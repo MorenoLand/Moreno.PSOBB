@@ -58,7 +58,7 @@ public sealed class EffectSpawnRecord
 
 /// <summary>
 /// Creates effect spawn records from the sprite definition tables and tags them with entity ids
-/// (<c>0x0050B7A4</c>, <c>0x0050AC1C</c>, <c>0x00508F14</c>). The original heap allocator
+/// (<c>0x0050A984</c>, <c>0x0050B7A4</c>, <c>0x0050AC1C</c>, <c>0x00508F14</c>). The original heap allocator
 /// (<c>0x005CABA4</c>, <c>0x007A8A38</c>) and list-link constructor (<c>0x008193CC</c>) are replaced
 /// by managed allocation.
 /// </summary>
@@ -104,15 +104,8 @@ public static class EffectSpawn
 	/// <param name="flags">The caller flags; bits <c>0x800</c> and <c>0x4000</c> select the render list owner.</param>
 	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
 	[Original(0x0050B7A4)]
-	public static EffectSpawnRecord? Create(ReadOnlySpan<uint> callerVector, int spriteId, short flags)
-	{
-		if (SpriteCount > spriteId)
-			return Build(callerVector, flags, StandardTableBase + (uint)(StandardEntrySize * spriteId), 1, 0, 0);
-		if (SpriteCount + ExtendedSpan <= spriteId)
-			return null;
-		uint extendedBase = ExtendedTableBase + (uint)(8 * (4 * (5 * spriteId - 2560) - (spriteId - 512)));
-		return Build(callerVector, flags, extendedBase, 1, 0, 0);
-	}
+	public static EffectSpawnRecord? Create(ReadOnlySpan<uint> callerVector, int spriteId, short flags) =>
+		CreateFromTable(callerVector, spriteId, flags, field34: 1, param38: 0, param3C: 0);
 
 	/// <summary>
 	/// Creates a spawn record carrying two extra caller parameters (<c>0x0050AC1C</c>).
@@ -124,14 +117,35 @@ public static class EffectSpawn
 	/// <param name="flags">The caller flags; bits <c>0x800</c> and <c>0x4000</c> select the render list owner.</param>
 	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
 	[Original(0x0050AC1C)]
-	public static EffectSpawnRecord? CreateWithViewport(ReadOnlySpan<uint> callerVector, int spriteId, int param38, int param3C, short flags)
+	public static EffectSpawnRecord? CreateWithViewport(ReadOnlySpan<uint> callerVector, int spriteId, int param38, int param3C, short flags) =>
+		CreateFromTable(callerVector, spriteId, flags, field34: 0, param38, param3C);
+
+	/// <summary>
+	/// Creates a default-flagged spawn record (<c>flags = 0</c>, default render list owner) carrying two extra caller parameters (<c>0x0050A984</c>).
+	/// </summary>
+	/// <param name="callerVector">The three-dword caller vector copied into the record.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <param name="param38">Value stored at <c>+0x38</c>.</param>
+	/// <param name="param3C">Value stored at <c>+0x3C</c>.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050A984)]
+	public static EffectSpawnRecord? CreateDefault(ReadOnlySpan<uint> callerVector, int spriteId, int param38, int param3C) =>
+		CreateFromTable(callerVector, spriteId, flags: 0, field34: 0, param38, param3C);
+
+	private static EffectSpawnRecord? CreateFromTable(
+		ReadOnlySpan<uint> callerVector,
+		int spriteId,
+		short flags,
+		int field34,
+		int param38,
+		int param3C)
 	{
 		if (SpriteCount > spriteId)
-			return Build(callerVector, flags, StandardTableBase + (uint)(StandardEntrySize * spriteId), 0, param38, param3C);
+			return Build(callerVector, flags, StandardTableBase + (uint)(StandardEntrySize * spriteId), field34, param38, param3C);
 		if (SpriteCount + ExtendedSpan <= spriteId)
 			return null;
 		uint extendedBase = ExtendedTableBase + (uint)(8 * (4 * (5 * spriteId - 2560) - (spriteId - 512)));
-		return Build(callerVector, flags, extendedBase, 0, param38, param3C);
+		return Build(callerVector, flags, extendedBase, field34, param38, param3C);
 	}
 
 	/// <summary>

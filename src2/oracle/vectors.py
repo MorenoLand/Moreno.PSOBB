@@ -10932,6 +10932,122 @@ def photon_blast_vectors(read):
         "initStateHex": init_state,
     }])
 
+    # Batch 43: 0x0050A984 (CreateDefault), 0x0067CD64 (BlastBurstSpawner),
+    # 0x007BA278, 0x0068327C, 0x00683398, 0x00684AB0 (BlastRenderTasks).
+    default_vectors = []
+    for name, sprite_id in [("standard", 0), ("extended", 1), ("overflow", 65)]:
+        sc = 1 if name in ("extended", "overflow") else 600
+        _, _, captured = run(
+            read, 0x0050A984, 0,
+            [VEC56, sprite_id, 13, 29],
+            registers={"fpcw": 0x027F},
+            memory=base_mem(0, primary_count=0, sprite_count=sc),
+            capture=spawn_capture,
+            fs_base=FS_BASE,
+        )
+        default_vectors.append({"name": name, "spriteId": sprite_id, **emit_spawn(captured)})
+
+    burst_results = []
+    MAT_STACK = 0x40115400
+    for btype in (0, 2, 5):
+        mem = base_mem(0, primary_count=0, sprite_count=600)
+        # Seed entity 0x0101 in field entity slot 0 (0x00AAD720) + Count=1 (0x00AAE16C).
+        ent = bytearray(0x100)
+        struct.pack_into("<H", ent, 28, 0x0101)
+        struct.pack_into("<3f", ent, 0x38, 12.5, -4.0, 25.25)
+        struct.pack_into("<i", ent, 0x60, 16384)  # 90 deg yaw
+        E_PTR = 0x40115000
+        mem = [m for m in mem if m[0] not in (0x00AAD720, 0x00AAE16C)]
+        mem += [
+            (E_PTR, bytes(ent)),
+            (0x00AAD720, struct.pack("<I", E_PTR)),
+            (0x00AAE16C, struct.pack("<i", 1)),
+            (0x00AF0328, struct.pack("<I", MAT_STACK)),
+            (0x00AF0380, struct.pack("<II", 128, 0)),
+            (MAT_STACK, bytes(256)),
+        ]
+        _, _, cap_b = run(
+            read, 0x0067CD64, 0, [btype, 0x0101],
+            registers={"fpcw": 0x027F},
+            memory=mem,
+            capture=[(BLOCK0 + 8, 4 * RECORD_STEP), (SENTINEL, 4)],
+            fs_base=FS_BASE,
+        )
+        cnt = (struct.unpack("<I", cap_b[SENTINEL])[0] - BLOCK0) // RECORD_STEP
+        recs = []
+        for idx in range(cnt):
+            rec = bytearray(cap_b[BLOCK0 + 8][idx * RECORD_STEP : idx * RECORD_STEP + RECORD_SIZE])
+            struct.pack_into("<II", rec, 0x0C, 0, 0)
+            recs.append(bytes(rec).hex())
+        burst_results.append({"blastType": btype, "records": recs})
+
+    TASK_BUF = 0x40116000
+    ASSETS = 0x40117000
+    ASSET_A = 0x40117800
+    ASSET_B = 0x40117C00
+    CNT_OBJ = 0x40117F00
+    POS_VEC = 0x40118000
+
+    a_blk = bytearray(0x100)
+    struct.pack_into("<II", a_blk, 0x28, 0x55110028, 0x5511002C)
+    struct.pack_into("<II", a_blk, 0x58, 0x66000058, 0x6600005C)
+    struct.pack_into("<II", a_blk, 0x68, 0x77000068, 0x7700006C)
+    struct.pack_into("<II", a_blk, 0x78, 0x66000078, 0x6600007C)
+    struct.pack_into("<II", a_blk, 0x88, 0x77000088, 0x7700008C)
+    b_blk = bytearray(0x40)
+    struct.pack_into("<I", b_blk, 0x14, CNT_OBJ)
+    assets_blk = bytearray(0x500)
+    struct.pack_into("<II", assets_blk, 0x42C, ASSET_A, ASSET_B)
+
+    task_mem = [
+        (0x00A9049C, struct.pack("<I", ASSETS)),
+        (ASSETS, bytes(assets_blk)),
+        (ASSET_A, bytes(a_blk)),
+        (ASSET_B, bytes(b_blk)),
+        (CNT_OBJ, struct.pack("<Ii", 0, 9)),
+        (POS_VEC, struct.pack("<3f", 3.5, -7.25, 19.0)),
+        (0x008193CC, b"\xC2\x04\x00"),
+    ]
+    _, _, cap_tbase = run(
+        read, 0x007BA278, 0, [0],
+        registers={"ecx": TASK_BUF, "fpcw": 0x027F},
+        memory=task_mem + [(TASK_BUF, b"\xCD" * 208)],
+        capture=[(TASK_BUF, 132)],
+    )
+    _, _, cap_aura1 = run(
+        read, 0x0068327C, 0, [0, 2, POS_VEC, 120],
+        registers={"ecx": TASK_BUF, "fpcw": 0x027F},
+        memory=task_mem + [(TASK_BUF, b"\xCD" * 208)],
+        capture=[(TASK_BUF, 208)],
+    )
+    _, _, cap_aura2 = run(
+        read, 0x00683398, 0, [0, 4, POS_VEC, 90, struct.unpack("<I", struct.pack("<f", 0.25))[0]],
+        registers={"ecx": TASK_BUF, "fpcw": 0x027F},
+        memory=task_mem + [(TASK_BUF, b"\xCD" * 208)],
+        capture=[(TASK_BUF, 208)],
+    )
+    _, _, cap_ring1 = run(
+        read, 0x00684AB0, 0, [0, POS_VEC],
+        registers={"ecx": TASK_BUF, "fpcw": 0x027F},
+        memory=task_mem + [(TASK_BUF, b"\xCD" * 0xA8 + struct.pack("<I", 1) + b"\xCD" * (208 - 0xAC))],
+        capture=[(TASK_BUF, 208)],
+    )
+    _, _, cap_ring0 = run(
+        read, 0x00684AB0, 0, [0, POS_VEC],
+        registers={"ecx": TASK_BUF, "fpcw": 0x027F},
+        memory=task_mem + [(TASK_BUF, b"\xCD" * 0xA8 + struct.pack("<I", 0) + b"\xCD" * (208 - 0xAC))],
+        capture=[(TASK_BUF, 208)],
+    )
+    write("0068327C.json", [{
+        "defaultSpawns": default_vectors,
+        "bursts": burst_results,
+        "taskBaseHex": cap_tbase[TASK_BUF].hex(),
+        "auraDefaultHex": cap_aura1[TASK_BUF].hex(),
+        "auraCustomHex": cap_aura2[TASK_BUF].hex(),
+        "ringMode1Hex": cap_ring1[TASK_BUF].hex(),
+        "ringMode0Hex": cap_ring0[TASK_BUF].hex(),
+    }])
+
 
 if __name__ == "__main__":
     main()
