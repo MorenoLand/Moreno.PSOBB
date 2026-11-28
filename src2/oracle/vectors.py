@@ -1624,6 +1624,7 @@ def main():
     controller_button_vectors(read)
     challenge_mode_vectors(read)
     player_motion_and_color_vectors(read)
+    chat_hud_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -8736,6 +8737,122 @@ def player_motion_and_color_vectors(read):
         "resetHeaderedPrimary": struct.unpack_from("<h", c_h54[CMD_BUF], 0)[0],
         "resetHeaderedSecondary": struct.unpack_from("<h", c_h54[CMD_BUF], 2)[0],
     }])
+
+
+def chat_hud_vectors(read):
+    """Generate golden vectors for Batch 28 ChatHudState (00720C00..007292D0)."""
+    HUD = 0x40090000
+    PTR_TBL = 0x40091000
+    W0, W1, W2, W3, W4 = 0x40092000, 0x40092100, 0x40092200, 0x40092300, 0x40092400
+    PLY1 = 0x40093000
+    PLY3 = 0x40093200
+    RECT = 0x40094000
+    OPS = 0x40094100
+    CB_STUB = 0x50000900
+    CB_LOG = 0x50000980
+
+    # 1. Nameplate colors (00720D94) across occupied alive, dead ActionId=3, empty, and >= 12.
+    p1 = bytearray(0x340)
+    struct.pack_into("<h", p1, 0x32C, 1)
+    p3 = bytearray(0x340)
+    struct.pack_into("<h", p3, 0x32C, 3)
+    slots_mem = [
+        (0x00A94254, struct.pack("<12I", 0, PLY1, 0, PLY3, *([0] * 8))),
+        (PLY1, bytes(p1)),
+        (PLY3, bytes(p3)),
+        (HUD, bytes(0x200)),
+    ]
+    nameplate_cases = []
+    for slot in (0, 1, 3, 12):
+        _, _, cap_np = run(read, 0x00720D94, 0, [slot], registers={"ecx": HUD}, memory=slots_mem, capture=[(HUD + 0x98, 4)])
+        nameplate_cases.append({"slot": slot, "color": struct.unpack("<I", cap_np[HUD + 0x98])[0]})
+
+    # 2. Chat log circular advance (0072193C), dialog transitions (00723E8C), visibility (007264C4), row height (007277C8).
+    _, _, c_adv29 = run(read, 0x0072193C, 0, [], registers={"ecx": HUD},
+                        memory=[(HUD, b"\x00" * 0xB0 + struct.pack("<i", 29) + b"\x00" * 0x40), (0x00A9A7CC, b"\xFF")],
+                        capture=[(HUD + 0xB0, 4), (0x00A9A7CC, 1)])
+    _, _, c_d1 = run(read, 0x00723E8C, 0, [1], registers={"ecx": HUD}, memory=[(HUD, bytes(0x40))], capture=[(HUD + 0x1C, 2)])
+    _, _, c_d2 = run(read, 0x00723E8C, 0, [2], registers={"ecx": HUD}, memory=[(HUD, bytes(0x40))], capture=[(HUD + 0x1C, 2)])
+
+    vis_tbl = bytearray(0x40)
+    struct.pack_into("<I", vis_tbl, 0x14, W0)
+    struct.pack_into("<I", vis_tbl, 0x20, W1)
+    struct.pack_into("<I", vis_tbl, 0x2C, W2)
+    struct.pack_into("<I", vis_tbl, 0x38, W3)
+    hud_vis = bytearray(0x40)
+    struct.pack_into("<I", hud_vis, 0x28, PTR_TBL)
+    w_vis = struct.pack("<II", 0, 4)
+    w_hid = struct.pack("<II", 0, 0)
+    vis_all_ok, _, _ = run(read, 0x007264C4, 0, [], registers={"ecx": HUD},
+                           memory=[(HUD, bytes(hud_vis)), (PTR_TBL, bytes(vis_tbl)), (W0, w_vis), (W1, w_vis), (W2, w_vis), (W3, w_vis)])
+    vis_one_off, _, _ = run(read, 0x007264C4, 0, [], registers={"ecx": HUD},
+                            memory=[(HUD, bytes(hud_vis)), (PTR_TBL, bytes(vis_tbl)), (W0, w_vis), (W1, w_vis), (W2, w_hid), (W3, w_vis)])
+
+    # 3. 0x00726CF0: DispatchChildWidgetActions with tiny stdcall(1 stack arg) callback recording (ecx, arg) to CB_LOG.
+    # Callback at CB_STUB: mov eax, [CB_LOG]; imul edx, eax, 8; add edx, CB_LOG+4; mov [edx], ecx; mov ecx, [esp+4]; mov [edx+4], ecx; inc eax; mov [CB_LOG], eax; ret 4
+    cb_code = bytes.fromhex(
+        "A180090050"              # mov eax, [0x50000980]
+        "6BD008"                  # imul edx, eax, 8
+        "81C284090050"            # add edx, 0x50000984
+        "890A"                    # mov [edx], ecx
+        "8B4C2404"                # mov ecx, [esp+4]
+        "894A04"                  # mov [edx+4], ecx
+        "40"                      # inc eax
+        "A380090050"              # mov [0x50000980], eax
+        "C20400"                  # ret 4
+    )
+    act_tbl = struct.pack("<5I", W0, W1, W2, W3, W4)
+    ops = bytes([1, 5, 5, 0xFE, 3, 7])
+    _, _, cap_disp = run(read, 0x00726CF0, 0, [OPS, CB_STUB], registers={"ecx": HUD},
+                         memory=[(HUD, bytes(hud_vis)), (PTR_TBL, act_tbl), (OPS, ops), (CB_STUB, cb_code), (CB_LOG, bytes(128))],
+                         capture=[(CB_LOG, 64)])
+    disp_count = struct.unpack_from("<I", cap_disp[CB_LOG], 0)[0]
+    ptr_to_id = {W0: 0, W1: 1, W2: 2, W3: 3, W4: 4}
+    disp_calls = [[ptr_to_id[p], a] for p, a in (struct.unpack_from("<Ii", cap_disp[CB_LOG], 4 + i * 8) for i in range(disp_count))]
+
+    # 4. 0x007275C0 banner + 0x00728938/64/7C badge + 0x00729288/D0 step (patch 0x00814298 -> xor eax, eax; ret 16).
+    ban_mem = bytearray(0xB0)
+    ban_mem[0x60] = 0x10
+    struct.pack_into("<III", ban_mem, 0x68, 0, 222, 111)
+    struct.pack_into("<iii", ban_mem, 0x9C, -1, 2, -1)
+    _, _, cap_b = run(read, 0x007275C0, 0, [], registers={"ecx": HUD}, memory=[(HUD, bytes(ban_mem))], capture=[(HUD, 0xB0)])
+
+    badge_tbl = struct.pack("<2I", W0, W1)
+    h_badge = bytearray(0x160)
+    struct.pack_into("<ff", h_badge, 64, 100.0, 50.0)
+    struct.pack_into("<I", h_badge, 100, PTR_TBL)
+    struct.pack_into("<bbb", h_badge, 104, 1, -1, 0)
+    _, _, cap_al = run(read, 0x0072897C, 0, [], registers={"ecx": HUD, "fpcw": 0x027F},
+                       memory=[(HUD, bytes(h_badge)), (PTR_TBL, badge_tbl), (W0, bytes(0x160)), (W1, bytes(0x160))],
+                       capture=[(W0 + 328, 8), (W1 + 328, 8)])
+
+    patch_snd = [(0x00814298, bytes.fromhex("31C0C3"))]  # xor eax,eax; ret (__cdecl)
+    step_buf = bytearray(0x80)
+    struct.pack_into("<HbbB", step_buf, 96, 0, 5, 1, 4)  # flags=0 (wrap), upper=5, lower=1, cur=4 -> next wraps to 1
+    _, _, c_sn = run(read, 0x00729288, 0, [], registers={"ecx": HUD}, memory=patch_snd + [(HUD, bytes(step_buf))], capture=[(HUD + 100, 1)])
+    struct.pack_into("<HbbB", step_buf, 96, 1, 5, 1, 1)  # flags=1 (clamp), cur=1 -> prev stays 1
+    _, _, c_sp = run(read, 0x007292D0, 0, [], registers={"ecx": HUD}, memory=patch_snd + [(HUD, bytes(step_buf))], capture=[(HUD + 100, 1)])
+
+    write("00720D94.json", [{
+        "nameplateCases": nameplate_cases,
+        "cursorAfterWrap": struct.unpack("<i", c_adv29[HUD + 0xB0])[0],
+        "headByteAfterWrap": c_adv29[0x00A9A7CC][0],
+        "dialogAfterMode1": list(c_d1[HUD + 0x1C]),
+        "dialogAfterMode2": list(c_d2[HUD + 0x1C]),
+        "visAllOk": vis_all_ok != 0,
+        "visOneOff": vis_one_off != 0,
+        "dispatchCalls": disp_calls,
+        "rowHeight21": run(read, 0x007277C8, 0, [21])[0],
+        "rowHeight10": run(read, 0x007277C8, 0, [10])[0],
+        "bannerValue": struct.unpack_from("<i", cap_b[HUD], 0x68)[0],
+        "bannerActiveId": struct.unpack_from("<i", cap_b[HUD], 0x9C)[0],
+        "bannerFlags": cap_b[HUD][0x60],
+        "alignedW0": list(struct.unpack("<2f", cap_al[W0 + 328])),
+        "alignedW1": list(struct.unpack("<2f", cap_al[W1 + 328])),
+        "stepNextWrapped": c_sn[HUD + 100][0],
+        "stepPrevClamped": c_sp[HUD + 100][0],
+    }])
+
 
 
 
