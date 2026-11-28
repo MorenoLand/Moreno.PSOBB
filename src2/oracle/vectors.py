@@ -1655,6 +1655,7 @@ def main():
     gameplay_batch39_vectors(read)
     photon_blast_vectors(read)
     technique_vectors(read)
+    lzss_compress_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -12122,6 +12123,41 @@ def technique_vectors(read):
         "helperCases": helper_cases,
         "setSlotCheck": {"techId": set_slot_unpack[0], "mask": set_slot_unpack[1], "boost": set_slot_unpack[2]},
     }])
+
+
+def lzss_compress_vectors(read):
+    # Batch 50: LzssCodec.Compress (0x007A47DC) + InitTree (0x007A5E30)
+    CODEC = 0x40122000
+    SRC = 0x4012A000
+    DST = 0x4012C000
+    cases = []
+    inputs = [
+        ("empty", b""),
+        ("short_lit", b"ABCD"),
+        ("repeated", b"ABRACADABRA" * 6),
+        ("zeros_run", b"\x00" * 64 + b"\xFF" * 32 + b"PSOBB-PACKET" * 8),
+        ("mixed_binary", bytes((i * 37 + (i // 5)) & 0xFF for i in range(250))),
+    ]
+    for name, raw in inputs:
+        total_out, _, cap = run(
+            read, 0x007A47DC, 0,
+            [SRC, len(raw), DST],
+            registers={"ecx": CODEC, "fpcw": 0x027F},
+            memory=[
+                (CODEC, bytes(29248)),
+                (SRC, raw + bytes(32)),
+                (DST, bytes(1024)),
+            ],
+            capture=[(DST, 512)],
+        )
+        out_bytes = bytes(cap[DST][:total_out])
+        cases.append({
+            "name": name,
+            "inputHex": raw.hex(),
+            "outputLen": total_out,
+            "outputHex": out_bytes.hex(),
+        })
+    write("007A47DC.json", cases)
 
 
 if __name__ == "__main__":
