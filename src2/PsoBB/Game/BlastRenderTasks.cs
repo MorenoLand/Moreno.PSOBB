@@ -50,6 +50,12 @@ public sealed class BlastAssetBundle
 
 	/// <summary>Gets or sets ring handles for default mode (<c>+0x5C, +0x7C, +0x58, +0x78</c>).</summary>
 	public uint[] RingHandlesDefault { get; set; } = new uint[4];
+
+	/// <summary>Gets the per-blast model/texture handle pairs keyed by <c>+0x42C</c> offset.</summary>
+	public Dictionary<int, (uint MeshHandle, uint TextureHandle)> VariantHandles { get; } = [];
+
+	/// <summary>Gets or sets the shared Photon Blast motion bank loaded from <c>+0x430</c>.</summary>
+	public Player.PlayerMotionSlot[] MotionBank { get; set; } = [];
 }
 
 /// <summary>

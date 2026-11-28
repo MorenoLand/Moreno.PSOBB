@@ -26,6 +26,12 @@ public sealed class FieldEntityEntry
 
 	/// <summary>Gets or sets the entity descriptor flags (<c>+0x30</c>).</summary>
 	public uint Flags { get; set; }
+
+	/// <summary>Gets or sets the entity world position (<c>+0x38..+0x40</c>).</summary>
+	public PsoBB.Mathematics.Vector3 Position { get; set; }
+
+	/// <summary>Gets or sets the entity Y-axis facing angle in 16-bit turn units (<c>+0x60</c>).</summary>
+	public int RotationY { get; set; }
 }
 
 /// <summary>

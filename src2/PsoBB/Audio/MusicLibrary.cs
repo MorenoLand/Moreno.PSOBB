@@ -12,6 +12,44 @@ public sealed class MusicLibrary
 {
 	private readonly IDataFiles _files;
 
+	/// <summary>Gets or sets whether the audio subsystem has initialized (<c>0x00A46C90</c>).</summary>
+	[OriginalGlobal(0x00A46C90)]
+	public static bool IsAudioReady { get; set; }
+
+	/// <summary>Gets or sets the active music library instance used by <c>0x00814F0C</c> (<c>0x00AC9CA8</c>).</summary>
+	[OriginalGlobal(0x00AC9CA8)]
+	public static MusicLibrary? Current { get; set; }
+
+	/// <summary>Gets or sets an optional host handler invoked with the resolved track path by <see cref="PlayTrack"/>.</summary>
+	public static Action<string>? PlayTrackHandler { get; set; }
+
+	/// <summary>
+	/// Returns whether the audio engine is initialized (<c>0x00483748</c>).
+	/// </summary>
+	/// <returns><see langword="true"/> when initialized.</returns>
+	[Original(0x00483748)]
+	public static bool CheckAudioReady() => IsAudioReady;
+
+	/// <summary>
+	/// Resolves <paramref name="trackName"/> to its relative path and starts playback when audio is initialized (<c>0x00814F0C</c>).
+	/// </summary>
+	/// <param name="trackName">The legacy track name (for example <c>farla.adx</c>).</param>
+	[Original(0x00814F0C)]
+	public static void PlayTrack(string trackName)
+	{
+		if (!CheckAudioReady())
+			return;
+
+		string path = GetTrackPath(trackName);
+		if (PlayTrackHandler is not null)
+		{
+			PlayTrackHandler(path);
+			return;
+		}
+
+		Current?.OpenSource(trackName).Dispose();
+	}
+
 	/// <summary>
 	/// Creates a music library over the client's data files.
 	/// </summary>

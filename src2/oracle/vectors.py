@@ -11482,6 +11482,222 @@ def photon_blast_vectors(read):
         "cutsceneTriggerCases": cam_trigger_cases,
     }])
 
+    # Batch 47: MusicLibrary.PlayTrack (0x00814F0C / 0x00483748) and
+    # Photon Blast initializers 0x00680BA0, 0x006802C0, 0x0068416C, 0x00682594, 0x00683858, 0x00684D10, 0x00681A9C.
+    STUB_PLAY = 0x4011D800
+    PLAY_PATH_BUF = 0x4011D900
+    PLAY_LEN = 0x4011D8F0
+    PLAY_INST = 0x4011D8E0
+    # stub_play: capture __thiscall Play(ecx, char* path): copies string at [esp+4] into PLAY_PATH_BUF, stores 1 in PLAY_LEN
+    stub_play = (
+        b"\x56\x57"
+        + b"\x8B\x74\x24\x10"
+        + b"\xBF" + struct.pack("<I", PLAY_PATH_BUF)
+        + b"\x8A\x06\x88\x07\x46\x47\x84\xC0\x75\xF6"
+        + b"\xC7\x05" + struct.pack("<II", PLAY_LEN, 1)
+        + b"\x31\xC0\x5F\x5E\xC2\x08\x00"
+    )
+    BGM_NAME = 0x4011DA00
+    bgm_cases = []
+    for ready, name in [(0, "farla.adx"), (1, "farla.adx"), (1, "maila2.adx")]:
+        _, _, cap_bgm = run(
+            read, 0x00814F0C, 0, [BGM_NAME],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A46C90, struct.pack("<I", ready)),
+                (0x00AC9CA8, struct.pack("<I", PLAY_INST)),
+                (0x00AF0700, bytes(0x200)),
+                (0x00AB5A60, bytes(0x200)),
+                (BGM_NAME, name.encode("ascii") + b"\0"),
+                (STUB_PLAY, stub_play),
+                (PLAY_LEN, struct.pack("<I", 0)),
+                (PLAY_PATH_BUF, bytes(64)),
+                (0x0086DF38, b"\xE9" + struct.pack("<i", STUB_PLAY - (0x0086DF38 + 5))),
+            ],
+            capture=[(PLAY_LEN, 4), (PLAY_PATH_BUF, 32)],
+        )
+        played = struct.unpack("<I", cap_bgm[PLAY_LEN])[0] != 0
+        opened = cap_bgm[PLAY_PATH_BUF].split(b"\0", 1)[0].decode("ascii") if played else None
+        bgm_cases.append({"ready": ready != 0, "name": name, "played": played, "openedPath": opened})
+
+    SUB47 = 0x4011E000
+    ARGS47 = 0x4011E400
+    ASSETS47 = 0x4011E500
+    ASSETA47 = 0x4011EA00
+    MBANK47 = 0x4011EC00
+    SLOTS47 = 0x4011ED00
+    OWNER47 = 0x4011EE00
+    LOG47 = 0x4011EF00
+
+    # Patch both operator new wrappers to bump allocator + hook Play/Ret stubs
+    bump_mem47 = [
+        (BUMP_PTR, struct.pack("<I", BUMP_BASE)),
+        (STUB_NEW, stub_new_45),
+        (BUMP_BASE, bytes(0x6000)),
+        (0x008581C5, b"\xE9" + struct.pack("<i", STUB_NEW - (0x008581C5 + 5))),
+        (0x005CABA4, b"\xE9" + struct.pack("<i", STUB_NEW - (0x005CABA4 + 5))),
+        (0x00AF0328, struct.pack("<I", MAT_STACK)),
+        (0x00AF0380, struct.pack("<II", 128, 0)),
+        (MAT_STACK, bytes(256)),
+        (0x007A9E5C, b"\xC2\x04\x00"),
+        (0x0067C8AC, b"\xC3"),
+        (0x00ACA348, struct.pack("<I", 0)),
+    ]
+
+    a47 = bytearray(0x100)
+    for off in (0x08, 0x18, 0x28, 0x38, 0x48, 0x98, 0xA8, 0xB8):
+        struct.pack_into("<II", a47, off, 0x55000000 + off, 0x66000000 + off)
+    struct.pack_into("<II", a47, 0x58, 0x66000058, 0x6600005C)
+    struct.pack_into("<II", a47, 0x68, 0x77000068, 0x7700006C)
+    struct.pack_into("<II", a47, 0x78, 0x66000078, 0x6600007C)
+    struct.pack_into("<II", a47, 0x88, 0x77000088, 0x7700008C)
+
+    mb47 = bytearray(16 * 8)
+    sl47 = bytearray(16 * 16)
+    for k in range(16):
+        s_addr = SLOTS47 + k * 16
+        struct.pack_into("<II", mb47, k * 8, 0, s_addr)
+        struct.pack_into("<IIhH", sl47, k * 16, 0, 50 + k, 0, 1)
+
+    assets47_buf = bytearray(0x500)
+    struct.pack_into("<II", assets47_buf, 0x42C, ASSETA47, MBANK47)
+
+    owner47_buf = bytearray(0x100)
+    struct.pack_into("<H", owner47_buf, 0x1C, 0x0101)
+    struct.pack_into("<3f", owner47_buf, 0x38, 12.5, -4.0, 25.25)
+    struct.pack_into("<i", owner47_buf, 0x60, 12345)
+
+    # Also Golla reset (0x00681A9C) check
+    orbit_buf = bytearray(0x180)
+    struct.pack_into("<4i", orbit_buf, 87 * 4, 11, 22, 33, 44)
+    _, _, cap_orb = run(
+        read, 0x00681A9C, 0, [7],
+        registers={"ecx": SUB47, "fpcw": 0x027F},
+        memory=[(SUB47, bytes(orbit_buf))],
+        capture=[(SUB47 + 87 * 4, 16)],
+    )
+    orbit_cleared = list(struct.unpack("<4i", cap_orb[SUB47 + 87 * 4]))
+
+    blast_specs = [
+        ("farlla", 0x00680BA0, True, 0, True, 0, False),
+        ("estlla", 0x006802C0, False, 1, False, 0, False),
+        ("pilla", 0x0068416C, True, 3, False, 1, False),
+        ("twins", 0x00682594, False, 4, False, 1, False),
+        ("mylla", 0x00683858, False, 5, True, 0, True),
+        ("companion", 0x00684D10, False, 5, True, 0, False),
+    ]
+    init_cases = []
+    for name, fn, has_coll, blast_type, sec_vp, alt_mode_sched, has_comp in blast_specs:
+        for is_burst, op_mode in [(1, 0), (0, 12 if alt_mode_sched else 2)]:
+            mem = base_mem(0, primary_count=0, sprite_count=600) + bump_mem47
+            mem = [m for m in mem if m[0] not in (0x00AAD720, 0x00AAE16C, 0x00AAFC9C, 0x00A9049C)]
+            meta_tbl = bytearray(16 * 8)
+            struct.pack_into("<I", meta_tbl, op_mode * 8, META0)
+            v5_buf = bytearray(0x40)
+            struct.pack_into("<I", v5_buf, 0x14, STUB_RET)
+            m5_buf = bytearray(0xC0)
+            struct.pack_into("<I", m5_buf, 0, V5)
+            modes_tbl = bytearray(13 * 4)
+            struct.pack_into("<I", modes_tbl, 5 * 4, MODE5)
+            sub47_init = bytearray(0x200)
+            struct.pack_into("<H", sub47_init, 0x1C, 0xFFFF)
+            launch = struct.pack("<3fHxxiIIBxxxi", 2.5, -1.0, 9.75, 0x0101, is_burst, 1, 0, 2, 777)
+            mem += [
+                (SUB47, bytes(sub47_init)),
+                (ARGS47, launch),
+                (0x00A9049C, struct.pack("<I", ASSETS47)),
+                (ASSETS47, bytes(assets47_buf)),
+                (ASSETA47, bytes(a47)),
+                (MBANK47, bytes(mb47)),
+                (SLOTS47, bytes(sl47)),
+                (OWNER47, bytes(owner47_buf)),
+                (0x00AAD720, struct.pack("<I", OWNER47) + bytes(60)),
+                (0x00AAE16C, struct.pack("<i", 1)),
+                (0x00AAE160, struct.pack("<i", 0)),
+                (0x00AAE164, struct.pack("<i", 0)),
+                (0x00AAE168, struct.pack("<i", 1)),
+                (0x00AAE190, struct.pack("<H", 0x4000)),
+                (0x00AAE194, struct.pack("<H", 0x4500)),
+                (0x00AAFC9C, struct.pack("<i", op_mode)),
+                (0x00A489FC, struct.pack("<I", 0x4)),
+                (0x00A489F4, struct.pack("<B", 0)),
+                (0x00A48A54, struct.pack("<I", 0)),
+                (0x00A48A00, bytes(modes_tbl)),
+                (MODE5, bytes(m5_buf)),
+                (V5, bytes(v5_buf)),
+                (STUB_RET, b"\xC3"),
+                (0x009ACC20, bytes(meta_tbl)),
+                (META0, bytes(32)),
+                (0x00A48AE0, struct.pack("<IIII", BANK0_HDR, 0, BANK1_HDR, 0)),
+                (BANK0_HDR, struct.pack("<I", BANK0_ARR)),
+                (BANK0_ARR, struct.pack("<16I", *[0x55000000 + k for k in range(16)])),
+                (BANK1_HDR, struct.pack("<I", BANK1_ARR)),
+                (BANK1_ARR, struct.pack("<16I", *[0x66000000 + k for k in range(16)])),
+                (0x00A46C90, struct.pack("<I", 1)),
+                (0x00AC9CA8, struct.pack("<I", PLAY_INST)),
+                (0x00AF0700, bytes(0x200)),
+                (0x00AB5A60, bytes(0x200)),
+                (STUB_PLAY, stub_play),
+                (PLAY_LEN, struct.pack("<I", 0)),
+                (PLAY_PATH_BUF, bytes(64)),
+                (0x0086DF38, b"\xE9" + struct.pack("<i", STUB_PLAY - (0x0086DF38 + 5))),
+            ]
+            _, _, cap_in = run(
+                read, fn, 0, [ARGS47],
+                registers={"ecx": SUB47, "fpcw": 0x027F},
+                memory=mem,
+                capture=[
+                    (SUB47, 0x1C0),
+                    (0x00AAE16C, 4),
+                    (0x00AAE160, 4),
+                    (PLAY_LEN, 4),
+                    (PLAY_PATH_BUF, 32),
+                    (OWNER_DEF + 24, 4),
+                    (BUMP_BASE, 0x6000),
+                    (MODE5, 0xB0),
+                ],
+                fs_base=FS_BASE,
+            )
+            sb = cap_in[SUB47]
+            played = struct.unpack("<I", cap_in[PLAY_LEN])[0] != 0
+            bgm_path = cap_in[PLAY_PATH_BUF].split(b"\0", 1)[0].decode("ascii") if played else None
+            head = struct.unpack("<I", cap_in[OWNER_DEF + 24])[0]
+            em_cnt = 0
+            bump_mem = cap_in[BUMP_BASE]
+            while head >= BUMP_BASE and head < BUMP_BASE + 0x6000:
+                vt = struct.unpack_from("<I", bump_mem, head - BUMP_BASE)[0]
+                if vt not in (0x00B38D50, 0x00B38B10):
+                    em_cnt += 1
+                head = struct.unpack_from("<I", bump_mem, head - BUMP_BASE + 0x10)[0]
+            init_cases.append({
+                "name": name,
+                "isBurst": is_burst,
+                "opMode": op_mode,
+                "primaryVtable": struct.unpack_from("<I", sb, 0x00)[0],
+                "secondaryVtable": struct.unpack_from("<I", sb, 0x04)[0],
+                "textureHandle": struct.unpack_from("<I", sb, 0x24)[0],
+                "meshHandle": struct.unpack_from("<I", sb, 0x34)[0],
+                "position": list(struct.unpack_from("<3f", sb, 0x38)),
+                "rotationY": struct.unpack_from("<i", sb, 0x60)[0],
+                "subState77": struct.unpack_from("<i", sb, 0x134)[0],
+                "blastType": struct.unpack_from("<i", sb, 0x138)[0],
+                "powerLevel": struct.unpack_from("<i", sb, 0x150)[0],
+                "actionFlags": struct.unpack_from("<I", sb, 0x154)[0],
+                "ownerEntityId": struct.unpack_from("<H", sb, 0x17C)[0],
+                "cutsceneTriggered": struct.unpack_from("<i", sb, 0xFC)[0],
+                "emitterRecords": em_cnt,
+                "playedBgm": bgm_path,
+                "entityCount": struct.unpack("<i", cap_in[0x00AAE16C])[0],
+                "objectCount": struct.unpack("<i", cap_in[0x00AAE160])[0],
+                "mode5Clip": cap_in[MODE5][0x9D],
+            })
+
+    write("00680BA0.json", [{
+        "bgmCases": bgm_cases,
+        "orbitCleared": orbit_cleared,
+        "initCases": init_cases,
+    }])
+
 
 if __name__ == "__main__":
     main()
