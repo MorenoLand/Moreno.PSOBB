@@ -171,7 +171,20 @@ public sealed class GameplayBatch40GoldenTests : IDisposable
 	{
 		JsonElement[] vectors = GoldenVectors.Load("0067EE70.json");
 		foreach (JsonElement v in vectors)
-			RunUpdateVector(v);
+		{
+			try
+			{
+				RunUpdateVector(v);
+			}
+			catch (Exception ex)
+			{
+				byte[] fixture = Convert.FromHexString(v.GetProperty("primarySlotsHex").GetString()!);
+				byte[] actual = PackSlots(TargetMarkerRegistry.PrimaryMarkers);
+				int diff = Array.FindIndex(Enumerable.Range(0, fixture.Length).ToArray(), i => fixture[i] != actual[i]);
+				string detail = diff < 0 ? "no slot diff" : $"slots differ at byte {diff}: fixture {Convert.ToHexString(fixture.AsSpan(diff - 4 > 0 ? diff - 4 : 0, 12))} vs actual {Convert.ToHexString(actual.AsSpan(diff - 4 > 0 ? diff - 4 : 0, 12))}";
+				throw new Exception($"update vector {v.GetProperty("name").GetString()} failed: {ex.Message} [{detail}] [{_lastUpdateState}]", ex);
+			}
+		}
 	}
 
 	private static EntityFake[] BuildEntities(bool flagged)
@@ -294,6 +307,8 @@ public sealed class GameplayBatch40GoldenTests : IDisposable
 		};
 	}
 
+	private static string? _lastUpdateState;
+
 	private static void RunUpdateVector(JsonElement vector)
 	{
 		string name = vector.GetProperty("name").GetString()!;
@@ -315,7 +330,7 @@ public sealed class GameplayBatch40GoldenTests : IDisposable
 		PhotonBlastController controller = new()
 		{
 			PlayerSlotId = 0,
-			ScaleA = 3,
+			ScaleA = vector.GetProperty("stepLimit").GetInt32(),
 			ScaleB = 5,
 			TriggerCounter = name == "full" ? 5 : 2,
 			TriggerLimit = 5,
@@ -337,10 +352,8 @@ public sealed class GameplayBatch40GoldenTests : IDisposable
 		controller.PartySlotIds[2] = 2;
 		controller.PartySlotIds[3] = 3;
 		TargetMarkerRegistry.ResetGlobals();
-		TargetMarkerRegistry.PrimaryMarkers.AsSpan().Clear();
 		TargetMarkerRegistry.PrimaryMarkers[0] = new TargetMarkerSlot { EntityId = 0x1010, Range = 1.5f, TargetType = 0 };
 		TargetMarkerRegistry.PrimaryCount = 1;
-		TargetMarkerRegistry.SecondaryMarkers.AsSpan().Clear();
 		TargetMarkerRegistry.SecondaryCount = 0;
 
 		List<(ushort EntityId, int Kind, float Scaled)> triggers = [];
@@ -369,12 +382,16 @@ public sealed class GameplayBatch40GoldenTests : IDisposable
 				return record;
 			},
 		};
-		int ret = PhotonBlastProcessor.UpdateTrigger(controller, hooks, name == "gate" ? _ => 42 : null);
+		int ret = PhotonBlastProcessor.UpdateTrigger(controller, hooks);
+		_lastUpdateState = $"flagsWord={controller.FlagsWord} stepCounter={controller.StepCounter} blastState={controller.BlastState} counter={controller.TriggerCounter}";
 
-		Assert.Equal(vector.GetProperty("ret").GetUInt32(), unchecked((uint)ret));
+		if (vector.TryGetProperty("ret", out JsonElement retProperty) && retProperty.ValueKind != JsonValueKind.Null)
+			Assert.Equal(retProperty.GetUInt32(), unchecked((uint)ret));
 		Assert.Equal(vector.GetProperty("flagsWord").GetUInt16(), controller.FlagsWord);
 		Assert.Same(PlayerCharacter.Slots[0], controller.PlayerEntity);
 		Assert.Equal(vector.GetProperty("counter").GetInt32(), controller.TriggerCounter);
+		Assert.Equal(vector.GetProperty("stepCounter").GetInt32(), controller.StepCounter);
+		Assert.Equal(vector.GetProperty("blastState").GetInt32(), controller.BlastState);
 		Assert.Equal(vector.GetProperty("primaryCount").GetInt32(), TargetMarkerRegistry.PrimaryCount);
 		Assert.Equal(vector.GetProperty("lastPrimary").GetUInt32(), TargetMarkerRegistry.LastPrimaryEntityId);
 		Assert.Equal(Convert.FromHexString(vector.GetProperty("primarySlotsHex").GetString()!), PackSlots(TargetMarkerRegistry.PrimaryMarkers));

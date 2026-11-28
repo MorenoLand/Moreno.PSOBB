@@ -108,7 +108,7 @@ def extended_from_double(value):
     return mantissa.to_bytes(8, "little") + ((sign << 15) | encoded).to_bytes(2, "little")
 
 
-def execute(read, pieces, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None):
+def execute(read, pieces, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None, code_hook=None):
     """Run one function with stack and memory inputs and return the machine."""
     machine = Uc(UC_ARCH_X86, UC_MODE_32)
     mapped = set()
@@ -136,13 +136,20 @@ def execute(read, pieces, address, size, stack=(), registers=None, memory=(), ca
         try:
             data = read(page, 0x1000)
         except ValueError:
-            print("FAULT-MISS", hex(target), "eip", hex(machine.reg_read(UC_X86_REG_EIP)))
+            eip = machine.reg_read(UC_X86_REG_EIP)
+            try:
+                code = bytes(machine.mem_read(eip, 10)).hex()
+            except UcError:
+                code = "unreadable"
+            print("FAULT-MISS", hex(target), "eip", hex(eip), "code", code, "ecx", hex(machine.reg_read(UC_X86_REG_ECX)))
             return False
         map_page(page)
         machine.mem_write(page, data)
         return True
 
     machine.hook_add(UC_HOOK_MEM_FETCH_UNMAPPED | UC_HOOK_MEM_READ_UNMAPPED | UC_HOOK_MEM_WRITE_UNMAPPED, map_fault)
+    if code_hook is not None:
+        machine.hook_add(UC_HOOK_CODE, code_hook)
     map_range(address, size)
     machine.mem_write(address, read(address, size))
     map_range(STACK - 0x10000, 0x10000)
@@ -185,9 +192,9 @@ def execute(read, pieces, address, size, stack=(), registers=None, memory=(), ca
     return machine, captured
 
 
-def run(read, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None):
+def run(read, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None, code_hook=None):
     """Run one function with stack and memory inputs and return eax, edx and captured memory."""
-    machine, captured = execute(read, PIECES, address, size, stack, registers, memory, capture, fs_base)
+    machine, captured = execute(read, PIECES, address, size, stack, registers, memory, capture, fs_base, code_hook)
     eax = machine.reg_read(UC_X86_REG_EAX) & 0xFFFFFFFF
     edx = machine.reg_read(UC_X86_REG_EDX) & 0xFFFFFFFF
     return eax, edx, captured
@@ -1646,6 +1653,7 @@ def main():
     gameplay_batch37_vectors(read)
     gameplay_batch38_vectors(read)
     gameplay_batch39_vectors(read)
+    photon_blast_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -10425,12 +10433,13 @@ def photon_blast_vectors(read):
     TRIG_LOG = 0x40104200
     TRIG_CTR = 0x40104380
     SND_LOG = 0x40104400
-    SND_CTR = 0x40104440
+    SND_CTR = 0x401044C0
     CTRL = 0x40104500
     ARMOR = 0x40105000
     PTR796 = 0x40105500
     VEC56 = 0x40105520
     FS_BASE = 0x40106000
+    FAKE_BASE = 0x40112000
     RECORD_STEP = 216
     RECORD_SIZE = 208
     MAX_RECORDS = 40
@@ -10458,7 +10467,11 @@ def photon_blast_vectors(read):
     stub_sound = (
         mov_eax_addr(SND_CTR)
         + b"\x8B\x54\x24\x04"
-        + b"\x89\x14\x85" + struct.pack("<I", SND_LOG)
+        + b"\xC1\xE0\x03"
+        + b"\x05" + struct.pack("<I", SND_LOG)
+        + b"\x89\x10"
+        + b"\x8B\x54\x24\x08"
+        + b"\x89\x50\x04"
         + inc_addr(SND_CTR)
         + b"\xC3"
     )
@@ -10496,10 +10509,13 @@ def photon_blast_vectors(read):
         ent0 = entity_blob(ENT0, 0x1010, ent0_flags, ent0_stats)
         armor = bytearray(0x460)
         struct.pack_into("<hh", armor, 0x1BC, armor444, 8)
-        primary = bytearray(32 * 12)
+        cleared = bytearray(32 * 12)
+        for slot_index in range(32):
+            struct.pack_into("<Ifi", cleared, slot_index * 12, 0xFFFF, 0.0, -1)
+        primary = bytearray(cleared)
         if primary_count:
             struct.pack_into("<Ifi", primary, 0, entity_id, 1.5, target_type or 0)
-        secondary = bytearray(32 * 12)
+        secondary = bytearray(cleared)
         if secondary_count:
             struct.pack_into("<Ifi", secondary, 0, entity_id, 1.5, target_type or 0)
         return [
@@ -10540,7 +10556,7 @@ def photon_blast_vectors(read):
     walker_capture = [
         (TRIG_LOG, 32 * 12),
         (TRIG_CTR, 4),
-        (SND_LOG, 16 * 4),
+        (SND_LOG, 16 * 8),
         (SND_CTR, 4),
         (BLOCK0 + 8, MAX_RECORDS * RECORD_STEP),
         (SENTINEL, 4),
@@ -10569,7 +10585,13 @@ def photon_blast_vectors(read):
 
     def emit_sounds(captured):
         calls = struct.unpack("<I", captured[SND_CTR])[0]
-        return list(struct.unpack_from("<16i", captured[SND_LOG]))[:calls]
+        raw = captured[SND_LOG]
+        return [struct.unpack_from("<i", raw, k * 8)[0] for k in range(calls)]
+
+    def emit_sound_pointers(captured):
+        calls = struct.unpack("<I", captured[SND_CTR])[0]
+        raw = captured[SND_LOG]
+        return [struct.unpack_from("<i", raw, k * 8 + 4)[0] for k in range(calls)]
 
     def run_walker(entry, controller_fields, extra, target_type, entity_id=0x1010):
         mem = base_mem(target_type, entity_id=entity_id, **extra)
@@ -10587,6 +10609,7 @@ def photon_blast_vectors(read):
         return {
             "triggers": emit_triggers(captured),
             "sounds": emit_sounds(captured),
+            "soundPointers": emit_sound_pointers(captured),
             "recordHexes": emit_records(captured),
             "scratch": list(struct.unpack("<4i", captured[0x00A904A0])),
             "ownerHead": struct.unpack("<I", captured[OWNER_DEF + 24])[0],
@@ -10632,6 +10655,9 @@ def photon_blast_vectors(read):
     # 0x0067EE70: trigger update.
     update_capture = [
         (CTRL + 0x08, 2),
+        (CTRL + 0x1C, 4),
+        (CTRL + 0x20, 4),
+        (CTRL + 0x24, 4),
         (CTRL + 0x38, 4),
         (CTRL + 0x44, 8),
         (0x00A903AC, 4),
@@ -10639,20 +10665,19 @@ def photon_blast_vectors(read):
         (0x00A900A0, 32 * 12),
     ] + walker_capture
     update_vectors = []
-    for name, fields, patch in [
-        ("early", [(0x3C, "<H", 0), (0x44, "<i", 2), (0x48, "<i", 5), (0x38, "<I", ENT0)], False),
+    for name, fields in [
+        ("early", [(0x3C, "<H", 0), (0x44, "<i", 2), (0x48, "<i", 5), (0x38, "<I", ENT0)]),
         ("full", [(0x3C, "<H", 0), (0x44, "<i", 5), (0x48, "<i", 5), (0x08, "<H", 0x8000), (0x38, "<I", ENT0),
                   (0x50, "<3i", 4, 5, 0), (0x60, "<4i", 0, 1, 3, 7), (0x28, "<i", 3), (0x40, "<i", 5),
-                  (0x80, "<4i", 0, 1, 2, 3)], False),
-        ("gate", [(0x3C, "<H", 0), (0x44, "<i", 2), (0x48, "<i", 5), (0x4C, "<i", 1), (0x38, "<I", ENT0)], True),
+                  (0x80, "<4i", 0, 1, 2, 3)]),
+        ("gate", [(0x3C, "<H", 0), (0x44, "<i", 2), (0x48, "<i", 5), (0x4C, "<i", 1), (0x38, "<I", ENT0),
+                  (0x28, "<i", 0), (0x20, "<i", 0), (0x24, "<i", 0)]),
     ]:
         mem = base_mem(0)
         buf = bytearray(0x200)
         for offset, fmt, *value in fields:
             struct.pack_into(fmt, buf, offset, *value)
         mem.append((CTRL, bytes(buf)))
-        if patch:
-            mem.append((0x0067F5B4, patch_alt))
         ret, _, captured = run(
             read, 0x0067EE70, 0, [],
             registers={"ecx": CTRL, "fpcw": 0x027F},
@@ -10662,10 +10687,13 @@ def photon_blast_vectors(read):
         )
         update_vectors.append({
             "name": name,
-            "ret": ret,
+            "ret": None if name == "gate" else ret,
             "flagsWord": struct.unpack("<H", captured[CTRL + 0x08])[0],
             "playerEntityPtr": struct.unpack("<I", captured[CTRL + 0x38])[0],
             "counter": struct.unpack("<i", captured[CTRL + 0x44][:4])[0],
+            "stepCounter": struct.unpack("<i", captured[CTRL + 0x20])[0],
+            "blastState": struct.unpack("<i", captured[CTRL + 0x24])[0],
+            "stepLimit": struct.unpack("<i", buf[0x28:0x2C])[0],
             "primaryCount": struct.unpack("<i", captured[0x00A903B0])[0],
             "lastPrimary": struct.unpack("<I", captured[0x00A903AC])[0],
             "primarySlotsHex": bytes(captured[0x00A900A0]).hex(),
@@ -10745,6 +10773,110 @@ def photon_blast_vectors(read):
         )
         tag_vectors.append({"name": name, "tag": tag, "buffer": captured[TAGBUF].hex()})
     write("00508F14.json", tag_vectors)
+
+    # 0x0067F5B4: auto blast state machine. Initializer entries are patched with
+    # mov eax,<fake>; ret 4 stubs so the sequencer logic runs for real while the
+    # per-type initializers stay out of scope.
+    TASK0 = 0x40113000
+    INIT_ENTRY = {0: 0x00680BA0, 1: 0x006802C0, 2: 0x006814DC, 3: 0x0068416C, 4: 0x00682594, 5: 0x00683858}
+    auto_capture = [
+        (CTRL + 0x08, 2),
+        (CTRL + 0x1C, 4),
+        (CTRL + 0x20, 4),
+        (CTRL + 0x24, 4),
+        (CTRL + 0x2C, 16),
+        (TASK0 + 8, 2),
+        (0x00A90220, 32 * 12),
+        (0x00A903B4, 8),
+    ] + [(FAKE_BASE + t * 0x100 + 8, 2) for t in INIT_ENTRY] + walker_capture
+
+    def run_auto(name, fields, patches=(), extra_mem=()):
+        mem = base_mem(0)
+        buf = bytearray(0x200)
+        for offset, fmt, *value in fields:
+            struct.pack_into(fmt, buf, offset, *value)
+        mem.append((CTRL, bytes(buf)))
+        mem.append((TASK0, bytes(0x20)))
+        for entry, fake in patches:
+            mem.append((entry, b"\xB8" + struct.pack("<I", fake) + b"\xC2\x04\x00"))
+        for target, data in extra_mem:
+            mem.append((target, data))
+        _, _, captured = run(
+            read, 0x0067F5B4, 0, [],
+            registers={"ecx": CTRL, "fpcw": 0x027F},
+            memory=mem,
+            capture=auto_capture,
+            fs_base=FS_BASE,
+        )
+        spawn_type = -1
+        for offset, fmt, *value in fields:
+            if offset == 0x50:
+                spawn_type = value[struct.unpack("<i", buf[0x20:0x24])[0]]
+        step = struct.unpack("<i", buf[0x20:0x24])[0]
+        limit = struct.unpack("<i", buf[0x28:0x2C])[0]
+        scale = struct.unpack("<i", buf[0x70 + 4 * step:0x74 + 4 * step])[0] if 0 <= step < 4 else 0
+        last_secondary_seed = next((struct.unpack("<I", data)[0] for target, data in extra_mem if target == 0x00A903B4), 0)
+        expects_spawn = name not in ("state1", "state2", "stepLimit", "gateBlock", "unknownType")
+        return {
+            "expectsSpawn": expects_spawn,
+            "stateSeed": struct.unpack("<i", buf[0x24:0x28])[0],
+            "stepSeed": step,
+            "stepLimit": limit,
+            "blastType": spawn_type,
+            "lastSecondarySeed": last_secondary_seed,
+            "requestIsFirst": step == 0,
+            "requestHasMore": step != limit - 1,
+            "requestScale": scale,
+            "spawnedFlags": 0x14,
+            "flagsSeed": struct.unpack("<H", buf[0x08:0x0A])[0],
+            "positionSeedHex": bytes(buf[0x2C:0x3C]).hex(),
+            "name": name,
+            "blastObjectPtr": struct.unpack("<I", captured[CTRL + 0x1C])[0],
+            "stepCounter": struct.unpack("<i", captured[CTRL + 0x20])[0],
+            "blastState": struct.unpack("<i", captured[CTRL + 0x24])[0],
+            "flagsWord": struct.unpack("<H", captured[CTRL + 0x08])[0],
+            "positionHex": bytes(captured[CTRL + 0x2C]).hex(),
+            "taskFlags": struct.unpack("<H", captured[TASK0 + 8])[0],
+            "fakeFlags": [struct.unpack("<H", captured[FAKE_BASE + t * 0x100 + 8])[0] for t in INIT_ENTRY],
+            "lastSecondary": struct.unpack("<I", captured[0x00A903B4][:4])[0],
+            "secondaryCount": struct.unpack("<i", captured[0x00A903B4][4:])[0],
+            "secondarySlotsHex": bytes(captured[0x00A90220]).hex(),
+            "triggers": emit_triggers(captured),
+            "sounds": emit_sounds(captured),
+            "soundPointers": emit_sound_pointers(captured),
+            "recordHexes": emit_records(captured),
+            "scratch": list(struct.unpack("<4i", captured[0x00A904A0])),
+        }
+
+    auto_vectors = []
+    auto_vectors.append(run_auto("state1", [(0x24, "<i", 1), (0x1C, "<I", TASK0)], extra_mem=[(TASK0 + 8, struct.pack("<H", 0x15))]))
+    auto_vectors.append(run_auto(
+        "state2",
+        [(0x24, "<i", 2), (0x2C, "<3f", 1.5, 2.5, 3.5), (0x08, "<H", 0x8000)],
+        extra_mem=[(0x00A903B8, struct.pack("<i", 1)), (0x00A90220, struct.pack("<Ifi", 0x1010, 1.5, 0))]))
+    auto_vectors.append(run_auto("stepLimit", [(0x20, "<i", 3), (0x28, "<i", 3)]))
+    for blast_type in range(6):
+        auto_vectors.append(run_auto(
+            f"type{blast_type}",
+            [(0x20, "<i", 0), (0x28, "<i", 5), (0x50, "<3i", blast_type, 0, 0), (0x60, "<4i", 0, 1, 3, 7)],
+            patches=[(INIT_ENTRY[blast_type], FAKE_BASE + blast_type * 0x100)]))
+    auto_vectors.append(run_auto(
+        "posCopy",
+        [(0x20, "<i", 2), (0x28, "<i", 5), (0x50, "<3i", 0, 0, 2), (0x1C, "<I", TASK0)],
+        patches=[(0x006814DC, FAKE_BASE + 2 * 0x100)],
+        extra_mem=[(0x00A903B4, struct.pack("<I", 0x1010)), (ENT0 + 0x38, struct.pack("<3f", 1.5, 2.5, 3.5)), (TASK0 + 8, struct.pack("<H", 1))]))
+    auto_vectors.append(run_auto(
+        "gatePass",
+        [(0x20, "<i", 2), (0x28, "<i", 5), (0x50, "<3i", 0, 0, 0), (0x1C, "<I", TASK0)],
+        patches=[(0x00680BA0, FAKE_BASE)],
+        extra_mem=[(TASK0 + 8, struct.pack("<H", 1))]))
+    auto_vectors.append(run_auto(
+        "gateBlock",
+        [(0x20, "<i", 2), (0x28, "<i", 5), (0x50, "<3i", 0, 0, 0), (0x1C, "<I", TASK0)]))
+    auto_vectors.append(run_auto(
+        "unknownType",
+        [(0x20, "<i", 0), (0x28, "<i", 5), (0x50, "<3i", 7, 0, 0), (0x1C, "<I", TASK0)]))
+    write("0067F5B4.json", auto_vectors)
 
 
 if __name__ == "__main__":

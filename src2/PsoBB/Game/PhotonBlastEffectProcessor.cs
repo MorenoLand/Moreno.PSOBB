@@ -1,3 +1,5 @@
+using PsoBB.Game.Tasks;
+using PsoBB.Mathematics;
 using PsoBB.Player;
 using PsoBB.Scenes;
 
@@ -69,8 +71,23 @@ public sealed class PhotonBlastController
 	/// <summary>Gets or sets the first blast scale at <c>+0x28</c>.</summary>
 	public int ScaleA { get; set; }
 
-	/// <summary>Gets or sets the second blast scale at <c>+0x40</c>.</summary>
+	/// <summary>Gets or sets the second blast scale at <c>+0x40</c>. The auto sequencer reads the same dword as its step limit.</summary>
 	public int ScaleB { get; set; }
+
+	/// <summary>Gets or sets the active auto-blast task at <c>+0x1C</c> created by the sequencer.</summary>
+	public GameTask? BlastObject { get; set; }
+
+	/// <summary>Gets or sets the auto-blast step counter at <c>+0x20</c>.</summary>
+	public int StepCounter { get; set; }
+
+	/// <summary>Gets or sets the auto-blast state at <c>+0x24</c> (0 idle, 1 active, 2 finish).</summary>
+	public int BlastState { get; set; }
+
+	/// <summary>Gets or sets the blast spawn position triple at <c>+0x2C</c>.</summary>
+	public Vector3 SpawnPosition { get; set; }
+
+	/// <summary>Gets the four per-step blast scales at <c>+0x70</c> passed to the initializers.</summary>
+	public int[] StepScales { get; } = new int[4];
 
 	/// <summary>Gets the four party slot ids at <c>+0x80</c> consumed by the trigger walkers.</summary>
 	public int[] PartySlotIds { get; } = new int[4];
@@ -100,12 +117,33 @@ public sealed class PhotonBlastTriggerHooks
 	/// <summary>Invoked where the original calls <c>0x00814298</c> with (soundId, 0, 0, 0).</summary>
 	public Action<int>? SoundPlayed { get; init; }
 
+	/// <summary>Invoked where the original calls <c>0x00814298</c> with (soundId, position, 0, 0).</summary>
+	public Action<int, float[]>? SoundPlayedPositional { get; init; }
+
+	/// <summary>
+	/// Invoked where the original allocates the blast task and calls its per-type initializer
+	/// (<c>0x006802C0</c>, <c>0x00680BA0</c>, <c>0x006814DC</c>, <c>0x00682594</c>, <c>0x00683858</c>,
+	/// <c>0x0068416C</c>); returns the new task or <see langword="null"/> when allocation fails.
+	/// </summary>
+	public Func<PhotonBlastSpawnRequest, GameTask?>? BlastSpawned { get; init; }
+
 	/// <summary>Invoked where the original calls <c>0x0050B7A4</c> with (entity vector, effect id, 16).</summary>
 	public Func<uint[], int, short, EffectSpawnRecord?>? SpawnEffect { get; init; }
 
 	/// <summary>Invoked where the original calls <c>0x0050AC1C</c> with (entity vector, effect id, 0, 15, 16).</summary>
 	public Func<uint[], int, int, int, short, EffectSpawnRecord?>? SpawnViewportEffect { get; init; }
 }
+
+/// <summary>
+/// The arguments the auto sequencer passes to the per-type blast initializer.
+/// </summary>
+public readonly record struct PhotonBlastSpawnRequest(
+	int BlastType,
+	int AllocationSize,
+	Vector3 Position,
+	bool IsFirstStep,
+	bool HasMoreSteps,
+	float StepScale);
 
 /// <summary>
 /// Fires the target-marker trigger walkers (<c>0x0067EF10</c>, <c>0x0067FA2C</c>) and the blast
@@ -154,17 +192,18 @@ public static class PhotonBlastProcessor
 
 	/// <summary>
 	/// Advances the blast trigger counter, registers party markers for blast types four and five and
-	/// fires the primary walker (<c>0x0067EE70</c>). The gate path at <c>+0x4C</c> dispatches to the
-	/// alternate controller <c>0x0067F5B4</c> through <paramref name="alternatePath"/>.
+	/// fires the primary walker (<c>0x0067EE70</c>). The gate path at <c>+0x4C</c> runs
+	/// <see cref="UpdateAutoBlast"/> and returns 0; the original returns the auto-blast task pointer
+	/// in eax, which its callers ignore.
 	/// </summary>
 	[Original(0x0067EE70)]
-	public static int UpdateTrigger(PhotonBlastController controller, PhotonBlastTriggerHooks hooks, Func<PhotonBlastController, int>? alternatePath = null)
+	public static int UpdateTrigger(PhotonBlastController controller, PhotonBlastTriggerHooks hooks)
 	{
 		controller.PlayerEntity = PlayerCharacter.GetSlot(controller.PlayerSlotId);
 		if (controller.AlternateGate != 0)
 		{
-			ArgumentNullException.ThrowIfNull(alternatePath);
-			return alternatePath(controller);
+			UpdateAutoBlast(controller, hooks, hooks.BlastSpawned);
+			return 0;
 		}
 		int counter = controller.TriggerCounter + 1;
 		controller.TriggerCounter = counter;
@@ -186,6 +225,96 @@ public static class PhotonBlastProcessor
 		ProcessPrimaryTriggers(controller, hooks);
 		controller.FlagsWord |= 1;
 		return (int)(0xFFFF0001u | controller.FlagsWord);
+	}
+
+	/// <summary>
+	/// Advances the auto photon-blast state machine (<c>0x0067F5B4</c>): state one clears the active
+	/// task's suspend and render-skip bits, state two plays sound 174 at the spawn position, fires the
+	/// secondary walker and flags the controller, and the idle state spawns the next per-type blast
+	/// task through <paramref name="blastSpawned"/> until the step counter reaches the step limit.
+	/// </summary>
+	[Original(0x0067F5B4)]
+	public static void UpdateAutoBlast(PhotonBlastController controller, PhotonBlastTriggerHooks hooks, Func<PhotonBlastSpawnRequest, GameTask?>? blastSpawned)
+	{
+		int step = controller.StepCounter;
+		if (controller.BlastState == 1)
+		{
+			if (controller.BlastObject is not null)
+			{
+				controller.BlastObject.Flags &= ~GameTaskFlags.SuspendUpdate;
+				controller.BlastObject.Flags &= ~GameTaskFlags.DisallowRender;
+			}
+			controller.BlastState = 0;
+			return;
+		}
+		if (controller.BlastState == 2)
+		{
+			hooks.SoundPlayedPositional?.Invoke(174, [controller.SpawnPosition.X, controller.SpawnPosition.Y, controller.SpawnPosition.Z]);
+			ProcessSecondaryTriggers(controller, hooks);
+			controller.FlagsWord |= 1;
+			return;
+		}
+		if (step != 0 && (controller.BlastObject?.AllParentsUnqueuedForDestruction() ?? true))
+			return;
+		int limit = controller.ScaleA;
+		if (step == limit)
+		{
+			controller.BlastState = 2;
+			return;
+		}
+		int blastType = controller.BlastTypes[step];
+		if (step != 0 && blastType is 2 or 3)
+		{
+			PhotonBlastTargetData? resolved = hooks.ReadTarget?.Invoke(FieldEntityRegistry.FindById((ushort)TargetMarkerRegistry.LastSecondaryEntityId));
+			if (resolved is not null)
+			{
+				uint[] position = resolved.Value.Vector56;
+				controller.SpawnPosition = new Vector3(
+					BitConverter.Int32BitsToSingle(unchecked((int)position[0])),
+					BitConverter.Int32BitsToSingle(unchecked((int)position[1])),
+					BitConverter.Int32BitsToSingle(unchecked((int)position[2])));
+			}
+		}
+		int allocationSize = blastType switch
+		{
+			1 => 420,
+			2 => 460,
+			3 => 428,
+			4 => 432,
+			_ => 424,
+		};
+		if (blastType is >= 0 and <= 5)
+		{
+			GameTask? spawned = blastSpawned?.Invoke(new PhotonBlastSpawnRequest(
+				blastType,
+				allocationSize,
+				controller.SpawnPosition,
+				step == 0,
+				step != limit - 1,
+				controller.StepScales[step]));
+			controller.BlastObject = spawned;
+			if (spawned is not null)
+			{
+				spawned.Flags |= GameTaskFlags.SuspendUpdate;
+				spawned.Flags |= GameTaskFlags.DisallowRender;
+			}
+			if (blastType is 4 or 5)
+			{
+				for (int i = 0; i < controller.MarkerPartySlots.Length; i++)
+				{
+					uint slot = (uint)controller.MarkerPartySlots[i];
+					if (slot < 4)
+						TargetMarkerRegistry.AddSecondaryMarker(slot, blastType, allowDuplicate: true);
+				}
+			}
+		}
+		else if (controller.BlastObject is not null)
+		{
+			controller.BlastObject.Flags |= GameTaskFlags.SuspendUpdate;
+			controller.BlastObject.Flags |= GameTaskFlags.DisallowRender;
+		}
+		controller.StepCounter++;
+		controller.BlastState = 1;
 	}
 
 	private readonly record struct BlastConstants(
