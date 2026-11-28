@@ -73,6 +73,18 @@ public static class CharacterClassStats
 	public static ReadOnlySpan<byte> GrowthRecord(int classByte) => CharacterStatTables.Growth.Slice(ClampClass(classByte) * GrowthRecordLength, GrowthRecordLength);
 
 	/// <summary>
+	/// Returns the 36-byte growth-cap record for the given <see cref="PsoBB.Player.PlayerCharacter"/> (<c>0x006AC458</c>).
+	/// </summary>
+	/// <param name="player">The player character whose <see cref="PsoBB.Player.PlayerCharacter.ClassId"/> is resolved.</param>
+	/// <returns>The 36-byte growth-cap record.</returns>
+	[Original(0x006AC458)]
+	public static ReadOnlySpan<byte> PlayerGrowthRecord(PsoBB.Player.PlayerCharacter player)
+	{
+		ArgumentNullException.ThrowIfNull(player);
+		return CharacterStatTables.Growth.Slice(PsoBB.Player.PlayerStatusController.GetClassId(player) * GrowthRecordLength, GrowthRecordLength);
+	}
+
+	/// <summary>
 	/// Pointer to the twelve loaded class level-up tables (<c>PlyLevelTbl.prs</c>) at <c>0x00A94878</c>.
 	/// </summary>
 	[OriginalGlobal(0x00A94878)]

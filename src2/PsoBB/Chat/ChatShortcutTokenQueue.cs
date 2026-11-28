@@ -1,6 +1,20 @@
 using System;
+using PsoBB.Player;
 
 namespace PsoBB.Chat;
+
+/// <summary>
+/// Receives hotkey macro dispatch calls triggered by <see cref="ChatShortcutTokenQueue.DispatchFrontToken"/> (<c>0x0077CEC0</c>).
+/// </summary>
+public interface ILobbyActionDispatcher
+{
+	/// <summary>
+	/// Executes the lobby/player hotkey action corresponding to the original native vtable byte offset (<c>76..284</c>).
+	/// </summary>
+	/// <param name="vtableByteOffset">The original native virtual method table offset.</param>
+	/// <returns>The signed 16-bit action dispatch status code.</returns>
+	short ExecuteSlot(int vtableByteOffset);
+}
 
 /// <summary>
 /// Parses chat shortcut token markup (<c>{f1}</c>, <c>{a}</c>, etc.), checks against the shipped 46-entry token table,
@@ -26,6 +40,22 @@ public static class ChatShortcutTokenQueue
 		"o", "p", "q", "r", "s", "t", "v", "w", "x", "y", "z",
 		"1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
 	];
+
+	private static readonly IReadOnlyDictionary<string, int> TokenVtableOffsets = new Dictionary<string, int>(StringComparer.Ordinal)
+	{
+		["f1"] = 88, ["f2"] = 96, ["f3"] = 104, ["f4"] = 76,
+		["f5"] = 116, ["f6"] = 120, ["f7"] = 124, ["f8"] = 128,
+		["f9"] = 132, ["f10"] = 136, ["f11"] = 140, ["f12"] = 144,
+		["a"] = 240, ["b"] = 176, ["c"] = 216, ["d"] = 220,
+		["e"] = 244, ["f"] = 224, ["g"] = 228, ["h"] = 172,
+		["j"] = 192, ["k"] = 200, ["l"] = 260, ["m"] = 100,
+		["n"] = 184, ["o"] = 180, ["p"] = 236, ["q"] = 188,
+		["r"] = 196, ["s"] = 208, ["t"] = 212, ["v"] = 256,
+		["w"] = 204, ["x"] = 252, ["y"] = 232, ["z"] = 248,
+		["1"] = 272, ["2"] = 276, ["3"] = 280, ["4"] = 284,
+		["5"] = 148, ["6"] = 152, ["7"] = 156, ["8"] = 160,
+		["9"] = 164, ["0"] = 168,
+	};
 
 	/// <summary>Gets the 10-slot FIFO queue of parsed shortcut tokens (<c>0x00A9B220</c>).</summary>
 	[OriginalGlobal(0x00A9B220)]
@@ -138,6 +168,28 @@ public static class ChatShortcutTokenQueue
 			QueuedTokenCount = (ushort)(--count);
 		CooldownFrames = DefaultCooldownFrames;
 		return count;
+	}
+
+	/// <summary>
+	/// Looks up the active local player and dispatches the front queued token in <see cref="QueuedTokens"/>
+	/// through its action dispatcher (<c>0x0077CEC0</c>).
+	/// </summary>
+	/// <param name="dispatcherOverride">Optional explicit dispatcher overriding <see cref="PlayerCharacter.ActionDispatcher"/>.</param>
+	/// <returns>The dispatched action status, or <c>-1</c> if player, dispatcher, or token is missing/unrecognized.</returns>
+	[Original(0x0077CEC0)]
+	public static int DispatchFrontToken(ILobbyActionDispatcher? dispatcherOverride = null)
+	{
+		PlayerCharacter? player = PlayerCharacter.GetSlot(0);
+		if (player is null)
+			return -1;
+
+		ILobbyActionDispatcher? dispatcher = dispatcherOverride ?? (player.ActionDispatcher as ILobbyActionDispatcher);
+		if (dispatcher is null)
+			return -1;
+
+		return TokenVtableOffsets.TryGetValue(QueuedTokens[0], out int offset)
+			? dispatcher.ExecuteSlot(offset)
+			: -1;
 	}
 
 	private static string[] CreateEmptyQueue()

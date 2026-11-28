@@ -158,6 +158,9 @@ public sealed class PlayerCharacter
 	/// <summary>Gets or sets the squared distance to the currently locked target, when tracking an active target.</summary>
 	public float? LockedTargetDistanceSquared { get; set; }
 
+	/// <summary>Gets or sets the active hotkey action dispatcher (<c>+0x38C</c>) invoked by <c>0x0077CEC0</c>.</summary>
+	public object? ActionDispatcher { get; set; }
+
 	/// <summary>Gets the selected animation and its clock.</summary>
 	public PlayerAnimation Animation { get; }
 

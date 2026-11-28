@@ -89,6 +89,7 @@ public sealed class FloatingPointMathTests
 			["TruncateTowardsZero"] = 0x0083C230,
 			["TruncateToInt64"] = 0x008CB1E8,
 			["HasNonFiniteComponent"] = 0x0078B26C,
+			["Clamp"] = 0x007A8F0C,
 		};
 		MethodInfo[] methods = typeof(FloatingPointMath)
 			.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)

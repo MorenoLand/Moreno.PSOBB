@@ -51,7 +51,25 @@ public struct GroundHitSlot
 }
 
 /// <summary>
-/// Traces downward vertical floor probes against stage collision sectors (<c>0x00780630</c>, <c>0x007806DC</c>, <c>0x00780874</c>).
+/// Controls how <see cref="GroundCollisionTracer.RayTestTriangle"/> records hits.
+/// </summary>
+public enum RayHitMode
+{
+	/// <summary>Mode <c>0</c>: keeps closest <c>t &lt; ClosestRayT</c>, sets <c>RayHitFlag = true</c>, writes slot 0.</summary>
+	Closest = 0,
+
+	/// <summary>Mode <c>1</c>: overwrites slot 0 unconditionally and sets <c>RayHitFlag = true</c>.</summary>
+	First = 1,
+
+	/// <summary>Mode <c>2</c>: appends up to 32 hits into <see cref="GroundCollisionTracer.RayHitResults"/> and sets <c>RayHitFlag = true</c>.</summary>
+	CollectAll = 2,
+
+	/// <summary>Mode <c>3</c>: updates closest <c>t &lt; ClosestRayT</c> in slot 0 without modifying <c>RayHitFlag</c>.</summary>
+	ClosestSilent = 3,
+}
+
+/// <summary>
+/// Traces downward vertical floor probes against stage collision sectors (<c>0x00780284</c>, <c>0x00780630</c>, <c>0x007806DC</c>, <c>0x00780874</c>).
 /// </summary>
 public static class GroundCollisionTracer
 {
@@ -59,10 +77,15 @@ public static class GroundCollisionTracer
 	private const float MinUpwardNormalY = 1e-5f;
 	private const float SweepDeltaY = -10000.0f;
 	private const float SentinelBestT = 2.0f;
+	private const float RayMinT = 0.0f;
+	private const float RayMaxT = 1.0f;
+	private const float RayMinPlaneDistance = 1e-5f;
+	private const float RayMinNegativeDot = -1e-5f;
 	private const uint PrimaryMaskFilter = 0xFFFFFFE1u;
 	private const uint ExcludedSectorFlag = 0x40000000u;
 	private const int MaxAllQuerySectors = 255;
 	private const int MaxCachedQuerySectors = 14;
+	private const int MaxRayCollectHits = 32;
 
 	/// <summary>Gets or sets the active stage sector table (<c>0x00AAB3F0</c>).</summary>
 	[OriginalGlobal(0x00AAB3F0)]
@@ -78,6 +101,25 @@ public static class GroundCollisionTracer
 	/// </summary>
 	[OriginalGlobal(0x00A9BC88)]
 	public static GroundHitSlot[] HitResults { get; } = new GroundHitSlot[5];
+
+	/// <summary>Gets or sets whether a general ray trace hit (<c>0x00A9BC8C</c>).</summary>
+	[OriginalGlobal(0x00A9BC8C)]
+	public static bool RayHitFlag { get; set; }
+
+	/// <summary>Gets or sets the 0-based write cursor for <see cref="RayHitResults"/> (<c>0x00A9BC90</c>).</summary>
+	[OriginalGlobal(0x00A9BC90)]
+	public static int RayHitCursor { get; set; }
+
+	/// <summary>Gets or sets the closest normalized ray hit distance <c>t</c> (<c>0x00A9BC94</c>).</summary>
+	[OriginalGlobal(0x00A9BC94)]
+	public static float ClosestRayT { get; set; } = 1.0f;
+
+	/// <summary>Gets or sets the number of hits collected in <see cref="RayHitMode.CollectAll"/> (<c>0x00A9BC98</c>).</summary>
+	[OriginalGlobal(0x00A9BC98)]
+	public static int RayHitCount { get; set; }
+
+	/// <summary>Gets the 32-slot hit buffer populated by <see cref="RayTestTriangle"/>.</summary>
+	public static GroundHitSlot[] RayHitResults { get; } = new GroundHitSlot[MaxRayCollectHits];
 
 	/// <summary>Gets the scratch sector list filled by <see cref="QueryAllSectors"/> (<c>0x00A9B500</c>).</summary>
 	[OriginalGlobal(0x00A9B500)]
@@ -95,8 +137,108 @@ public static class GroundCollisionTracer
 		StageSectors = null;
 		HitMask = 0;
 		Array.Clear(HitResults);
+		RayHitFlag = false;
+		RayHitCursor = 0;
+		ClosestRayT = 1.0f;
+		RayHitCount = 0;
+		Array.Clear(RayHitResults);
 		ScratchSectors.Clear();
 		SweepEnd = default;
+	}
+
+	/// <summary>
+	/// Tests a directed 3D ray segment (<paramref name="rayOrigin"/> + <c>t *</c> <paramref name="rayDelta"/>, <c>t in [0, 1]</c>)
+	/// against a single front-facing collision triangle (<c>0x00780284</c>).
+	/// </summary>
+	/// <param name="rayOrigin">The segment origin.</param>
+	/// <param name="rayDelta">The segment direction and length vector.</param>
+	/// <param name="layerMask">Triangle layer mask.</param>
+	/// <param name="triangle">The collision triangle.</param>
+	/// <param name="vertices">The sector vertex array indexed by <paramref name="triangle"/>.</param>
+	/// <param name="mode">Hit recording mode (<c>0..3</c>).</param>
+	/// <returns><see langword="true"/> when the ray intersects and passes mode capacity checks; otherwise <see langword="false"/>.</returns>
+	[Original(0x00780284)]
+	public static bool RayTestTriangle(
+		Vector3 rayOrigin,
+		Vector3 rayDelta,
+		ushort layerMask,
+		in CollisionTriangle triangle,
+		ReadOnlySpan<Vector3> vertices,
+		RayHitMode mode)
+	{
+		if ((triangle.Flags & layerMask) == 0)
+			return false;
+
+		double denom = Vector3.Dot(rayDelta, triangle.Normal);
+		if (denom >= RayMinNegativeDot)
+			return false;
+
+		Vector3 v0 = vertices[triangle.Vertex0];
+		double planeDist = Vector3.Dot(Vector3.Subtract(rayOrigin, v0), triangle.Normal);
+		if (planeDist <= RayMinPlaneDistance)
+			return false;
+
+		float t = (float)((float)planeDist / -denom);
+		if (t > RayMaxT || t < RayMinT)
+			return false;
+
+		Vector3 hit = new(
+			(float)((double)rayDelta.X * t + rayOrigin.X),
+			(float)((double)rayDelta.Y * t + rayOrigin.Y),
+			(float)((double)rayDelta.Z * t + rayOrigin.Z));
+		SweepEnd = hit;
+
+		Vector3 d0 = Vector3.Subtract(hit, v0);
+		Vector3 d1 = Vector3.Subtract(hit, vertices[triangle.Vertex1]);
+		Vector3.Cross(d0, d1, out Vector3 c01);
+		if (Vector3.Dot(c01, triangle.Normal) < RayMinT)
+			return false;
+
+		Vector3 d2 = Vector3.Subtract(hit, vertices[triangle.Vertex2]);
+		Vector3.Cross(d1, d2, out Vector3 c12);
+		if (Vector3.Dot(c12, triangle.Normal) < RayMinT)
+			return false;
+
+		Vector3.Cross(d2, d0, out Vector3 c20);
+		if (Vector3.Dot(c20, triangle.Normal) < RayMinT)
+			return false;
+
+		GroundHitSlot record = new() { Position = hit, Normal = triangle.Normal, Flags = triangle.Flags };
+		switch (mode)
+		{
+			case RayHitMode.Closest:
+				if (t < ClosestRayT)
+				{
+					ClosestRayT = t;
+					RayHitFlag = true;
+					RayHitResults[RayHitCursor] = record;
+				}
+				return true;
+
+			case RayHitMode.First:
+				RayHitFlag = true;
+				RayHitResults[RayHitCursor] = record;
+				return true;
+
+			case RayHitMode.CollectAll:
+				if (RayHitCount >= MaxRayCollectHits)
+					return false;
+				RayHitFlag = true;
+				RayHitResults[RayHitCursor++] = record;
+				RayHitCount++;
+				return true;
+
+			case RayHitMode.ClosestSilent:
+				if (t < ClosestRayT)
+				{
+					ClosestRayT = t;
+					RayHitResults[RayHitCursor] = record;
+				}
+				return true;
+
+			default:
+				return true;
+		}
 	}
 
 	/// <summary>

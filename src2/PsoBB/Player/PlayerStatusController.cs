@@ -445,6 +445,55 @@ public static class PlayerStatusController
 		return player.PackedAccessoryFlags;
 	}
 
+	/// <summary>
+	/// Returns element <paramref name="slotIndex"/> of the 13-slot player equipment table, or default when out of range.
+	/// </summary>
+	/// <typeparam name="T">The slot entry type.</typeparam>
+	/// <param name="equipmentSlots">The 13-slot equipment array.</param>
+	/// <param name="slotIndex">The zero-based equipment slot index (<c>0..12</c>).</param>
+	/// <returns>The slot element or <see langword="default"/> when <paramref name="slotIndex"/> &gt; 12.</returns>
+	[Original(0x0069792C)]
+	public static T? GetEquipmentSlot<T>(IReadOnlyList<T?> equipmentSlots, uint slotIndex)
+	{
+		ArgumentNullException.ThrowIfNull(equipmentSlots);
+		return slotIndex <= 12 && slotIndex < (uint)equipmentSlots.Count ? equipmentSlots[(int)slotIndex] : default;
+	}
+
+	/// <summary>
+	/// Combines character base stats, equipped weapon stats, and unit/armor bonuses into an 11-word (22-byte) effective stat block (<c>0x0069807C</c>).
+	/// </summary>
+	/// <param name="outputStats">Destination 11-short (22-byte) effective stat buffer.</param>
+	/// <param name="itemBonuses">Source 16-byte+ item bonus word buffer.</param>
+	/// <param name="weaponStats">Source 6-byte+ weapon stat word buffer.</param>
+	/// <param name="unitBonuses">Source 30-byte+ shield/armor/unit bonus word buffer.</param>
+	[Original(0x0069807C)]
+	public static void CombineCombatStats(
+		Span<byte> outputStats,
+		ReadOnlySpan<byte> itemBonuses,
+		ReadOnlySpan<byte> weaponStats,
+		ReadOnlySpan<byte> unitBonuses)
+	{
+		short atp = unchecked((short)(BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(0, 2)) + BinaryPrimitives.ReadInt16LittleEndian(weaponStats.Slice(2, 2))));
+		int dfpRaw = unchecked((short)(BinaryPrimitives.ReadInt16LittleEndian(unitBonuses.Slice(28, 2)) + BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(8, 2))));
+		short dfp = dfpRaw <= 0 ? (short)0 : unchecked((short)dfpRaw);
+		short mst = BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(2, 2));
+		short ataSum = unchecked((short)(BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(10, 2)) + BinaryPrimitives.ReadInt16LittleEndian(weaponStats.Slice(4, 2))));
+		short ata = unchecked((short)FloatingPointMath.TruncateToInt32((double)ataSum * 0.1f));
+		int evpRaw = unchecked((short)(BinaryPrimitives.ReadInt16LittleEndian(unitBonuses.Slice(0, 2)) + BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(4, 2))));
+		short evp = evpRaw <= 0 ? (short)0 : unchecked((short)evpRaw);
+		short lck = BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(12, 2));
+
+		BinaryPrimitives.WriteInt16LittleEndian(outputStats.Slice(0, 2), atp);
+		BinaryPrimitives.WriteInt16LittleEndian(outputStats.Slice(2, 2), dfp);
+		BinaryPrimitives.WriteInt16LittleEndian(outputStats.Slice(4, 2), mst);
+		BinaryPrimitives.WriteInt16LittleEndian(outputStats.Slice(6, 2), ata);
+		BinaryPrimitives.WriteInt16LittleEndian(outputStats.Slice(8, 2), evp);
+		BinaryPrimitives.WriteInt16LittleEndian(outputStats.Slice(10, 2), lck);
+
+		for (int i = 0; i < 5; i++)
+			BinaryPrimitives.WriteInt16LittleEndian(outputStats.Slice(12 + i * 2, 2), BinaryPrimitives.ReadInt16LittleEndian(unitBonuses.Slice(2 + i * 2, 2)));
+	}
+
 	private static PlayerCharacter? ResolveValidatedSlot(ReadOnlySpan<byte> payload) =>
 		PlayerSubcommandValidator.CanApplyToTarget(payload)
 			? PlayerCharacter.GetSlot(BinaryPrimitives.ReadUInt16LittleEndian(payload.Slice(2)))

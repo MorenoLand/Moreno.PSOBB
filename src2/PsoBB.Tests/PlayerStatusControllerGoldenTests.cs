@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text.Json;
 using PsoBB.Mathematics;
 using PsoBB.Player;
+using PsoBB.Save;
 using PsoBB.Scenes;
 using Xunit;
 
@@ -243,5 +244,34 @@ public sealed class PlayerStatusControllerGoldenTests : IDisposable
 		uint flags = PlayerStatusController.ClampAndValidateSaveStats(player, srcStats, dstStats);
 		Assert.Equal(b29.GetProperty("clampedFlags").GetUInt32(), flags);
 		Assert.Equal(Convert.FromHexString(b29.GetProperty("clampedOutHex").GetString()!), dstStats);
+
+		// Batch 33: 0x0069807C, 0x0069792C, 0x006AC458, 0x007A8F0C
+		JsonElement b33 = GoldenVectors.Load("00780284.json").Single();
+		foreach (JsonElement cl in b33.GetProperty("clampCases").EnumerateArray())
+			Assert.Equal(cl.GetProperty("expected").GetInt32(), FloatingPointMath.Clamp(cl.GetProperty("v").GetInt32(), cl.GetProperty("min").GetInt32(), cl.GetProperty("max").GetInt32()));
+
+		string?[] eqSlots = new string?[13];
+		eqSlots[5] = "arm";
+		Assert.Equal("arm", PlayerStatusController.GetEquipmentSlot(eqSlots, 5));
+		Assert.Null(PlayerStatusController.GetEquipmentSlot(eqSlots, 13));
+
+		player.ClassId = 2;
+		Assert.Equal(Convert.FromHexString(b33.GetProperty("growth2Hex").GetString()!), CharacterClassStats.PlayerGrowthRecord(player).ToArray());
+
+		byte[] combItem = new byte[16];
+		short[] ciWords = [200, 150, 80, 100, 40, 120, 15, 0];
+		for (int i = 0; i < ciWords.Length; i++)
+			BinaryPrimitives.WriteInt16LittleEndian(combItem.AsSpan(i * 2, 2), ciWords[i]);
+		byte[] combWep = new byte[6];
+		BinaryPrimitives.WriteInt16LittleEndian(combWep.AsSpan(2, 2), 95);
+		BinaryPrimitives.WriteInt16LittleEndian(combWep.AsSpan(4, 2), 37);
+		byte[] combUnit = new byte[32];
+		short[] cuWords = [-100, 12, 22, 33, 44, 55];
+		for (int i = 0; i < cuWords.Length; i++)
+			BinaryPrimitives.WriteInt16LittleEndian(combUnit.AsSpan(i * 2, 2), cuWords[i]);
+		BinaryPrimitives.WriteInt16LittleEndian(combUnit.AsSpan(28, 2), 25);
+		byte[] combOut = new byte[22];
+		PlayerStatusController.CombineCombatStats(combOut, combItem, combWep, combUnit);
+		Assert.Equal(Convert.FromHexString(b33.GetProperty("combinedStatsHex").GetString()!), combOut);
 	}
 }

@@ -91,4 +91,18 @@ public static class FloatingPointMath
 		double result = abs != rounded ? adjusted : rounded;
 		return value >= 0.0 ? result : -result;
 	}
+
+	/// <summary>
+	/// Clamps a signed 32-bit integer into <c>[min, max]</c> (<c>0x007A8F0C</c>).
+	/// </summary>
+	/// <param name="value">The value to clamp.</param>
+	/// <param name="min">Inclusive lower bound.</param>
+	/// <param name="max">Inclusive upper bound.</param>
+	/// <returns>The clamped integer (<paramref name="max"/> if <paramref name="max"/> &lt; <paramref name="min"/>).</returns>
+	[Original(0x007A8F0C)]
+	public static int Clamp(int value, int min, int max)
+	{
+		int result = value < min ? min : value;
+		return result > max ? max : result;
+	}
 }

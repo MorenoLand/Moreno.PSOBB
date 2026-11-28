@@ -1,0 +1,225 @@
+[
+	{
+		"mode0Flag": true,
+		"mode0T": 0.30000001192092896,
+		"mode0HitY": 4.999999523162842,
+		"mode2Count": 2,
+		"mode2Cursor": 2,
+		"mode3Flag": false,
+		"mode3T": 0.30000001192092896,
+		"dispatchCases": [
+			{
+				"token": "f1",
+				"expected": 88
+			},
+			{
+				"token": "f2",
+				"expected": 96
+			},
+			{
+				"token": "f3",
+				"expected": 104
+			},
+			{
+				"token": "f4",
+				"expected": 76
+			},
+			{
+				"token": "f5",
+				"expected": 116
+			},
+			{
+				"token": "f6",
+				"expected": 120
+			},
+			{
+				"token": "f7",
+				"expected": 124
+			},
+			{
+				"token": "f8",
+				"expected": 128
+			},
+			{
+				"token": "f9",
+				"expected": 132
+			},
+			{
+				"token": "f10",
+				"expected": 136
+			},
+			{
+				"token": "f11",
+				"expected": 140
+			},
+			{
+				"token": "f12",
+				"expected": 144
+			},
+			{
+				"token": "a",
+				"expected": 240
+			},
+			{
+				"token": "b",
+				"expected": 176
+			},
+			{
+				"token": "c",
+				"expected": 216
+			},
+			{
+				"token": "d",
+				"expected": 220
+			},
+			{
+				"token": "e",
+				"expected": 244
+			},
+			{
+				"token": "f",
+				"expected": 224
+			},
+			{
+				"token": "g",
+				"expected": 228
+			},
+			{
+				"token": "h",
+				"expected": 172
+			},
+			{
+				"token": "j",
+				"expected": 192
+			},
+			{
+				"token": "k",
+				"expected": 200
+			},
+			{
+				"token": "l",
+				"expected": 260
+			},
+			{
+				"token": "m",
+				"expected": 100
+			},
+			{
+				"token": "n",
+				"expected": 184
+			},
+			{
+				"token": "o",
+				"expected": 180
+			},
+			{
+				"token": "p",
+				"expected": 236
+			},
+			{
+				"token": "q",
+				"expected": 188
+			},
+			{
+				"token": "r",
+				"expected": 196
+			},
+			{
+				"token": "s",
+				"expected": 208
+			},
+			{
+				"token": "t",
+				"expected": 212
+			},
+			{
+				"token": "v",
+				"expected": 256
+			},
+			{
+				"token": "w",
+				"expected": 204
+			},
+			{
+				"token": "x",
+				"expected": 252
+			},
+			{
+				"token": "y",
+				"expected": 232
+			},
+			{
+				"token": "z",
+				"expected": 248
+			},
+			{
+				"token": "1",
+				"expected": 272
+			},
+			{
+				"token": "2",
+				"expected": 276
+			},
+			{
+				"token": "3",
+				"expected": 280
+			},
+			{
+				"token": "4",
+				"expected": 284
+			},
+			{
+				"token": "5",
+				"expected": 148
+			},
+			{
+				"token": "6",
+				"expected": 152
+			},
+			{
+				"token": "7",
+				"expected": 156
+			},
+			{
+				"token": "8",
+				"expected": 160
+			},
+			{
+				"token": "9",
+				"expected": 164
+			},
+			{
+				"token": "0",
+				"expected": 168
+			}
+		],
+		"clampCases": [
+			{
+				"v": -5,
+				"min": 0,
+				"max": 10,
+				"expected": 0
+			},
+			{
+				"v": 5,
+				"min": 0,
+				"max": 10,
+				"expected": 5
+			},
+			{
+				"v": 20,
+				"min": 0,
+				"max": 10,
+				"expected": 10
+			},
+			{
+				"v": 5,
+				"min": 10,
+				"max": 0,
+				"expected": 0
+			}
+		],
+		"growth2Hex": "5d0600009402790359021405640064000000000000000000000000000000000000000000",
+		"combinedStatsHex": "2701410096000f0000000f000c00160021002c003700"
+	}
+]

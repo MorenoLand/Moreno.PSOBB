@@ -1,6 +1,7 @@
 using System.Text.Json;
 using PsoBB.Chat;
 using PsoBB.Gui;
+using PsoBB.Player;
 using Xunit;
 
 namespace PsoBB.Tests;
@@ -46,6 +47,26 @@ public sealed class ChatShortcutAndFlipWidgetGoldenTests : IDisposable
 		Assert.Equal(vector.GetProperty("popCooldown").GetInt32(), ChatShortcutTokenQueue.CooldownFrames);
 		string[] expectedAfterPop = [.. vector.GetProperty("popRemaining").EnumerateArray().Select(x => x.GetString()!)];
 		Assert.Equal(expectedAfterPop, ChatShortcutTokenQueue.QueuedTokens[..expectedAfterPop.Length]);
+
+		// Batch 33: 0x0077CEC0 DispatchFrontToken across all 46 tokens
+		JsonElement b33 = GoldenVectors.Load("00780284.json").Single();
+		Assert.Equal(-1, ChatShortcutTokenQueue.DispatchFrontToken());
+		PlayerCharacter.Slots[0] = PlayerCharacter.Create(0, default, 0, new PlayerAnimationSet());
+		RecordingDispatcher dispatcher = new();
+		PlayerCharacter.Slots[0]!.ActionDispatcher = dispatcher;
+		foreach (JsonElement tCase in b33.GetProperty("dispatchCases").EnumerateArray())
+		{
+			ChatShortcutTokenQueue.ResetGlobals();
+			ChatShortcutTokenQueue.QueuedTokens[0] = tCase.GetProperty("token").GetString()!;
+			ChatShortcutTokenQueue.QueuedTokenCount = 1;
+			Assert.Equal(tCase.GetProperty("expected").GetInt32(), ChatShortcutTokenQueue.DispatchFrontToken());
+		}
+		PlayerCharacter.ResetGlobals();
+	}
+
+	private sealed class RecordingDispatcher : ILobbyActionDispatcher
+	{
+		public short ExecuteSlot(int vtableByteOffset) => unchecked((short)vtableByteOffset);
 	}
 
 	[Fact]

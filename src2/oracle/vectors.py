@@ -1629,6 +1629,7 @@ def main():
     gameplay_batch30_vectors(read)
     gameplay_batch31_vectors(read)
     gameplay_batch32_vectors(read)
+    gameplay_batch33_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -9392,6 +9393,137 @@ def gameplay_batch32_vectors(read):
         "e2HasRoot": e2_has_root,
         "e0ChildCount": e0_children,
         "foundE2Id": found_id,
+    }])
+
+
+def gameplay_batch33_vectors(read):
+    """Generate golden vectors for Batch 33 (00780284, 0077CEC0, 0069807C, 006AC458, 007A8F0C)."""
+    # 1. 0x00780284: RayTestTriangle
+    VERTS = 0x400AE200
+    TRI = 0x400AE300
+    ORIG = 0x400AE800
+    DELTA = 0x400AE810
+    HIT_BUF = 0x400AE900
+
+    verts = struct.pack("<9f", 0.0, 5.0, 10.0, 10.0, 5.0, -10.0, -10.0, 5.0, -10.0)
+    tri = struct.pack("<4H7f", 0, 1, 2, 0x20, 0.0, 1.0, 0.0, 0.0, 5.0, 0.0, 20.0)
+    orig = struct.pack("<3f", 1.0, 20.0, 1.0)
+    delta = struct.pack("<3f", 0.0, -50.0, 0.0)
+
+    def run_ray(orig_b, mode, best_t=0.5, cnt=0, flag=0):
+        mem = [
+            (0x00A9BC8C, struct.pack("<I", 0x400AE880)),
+            (0x400AE880, struct.pack("<i", flag)),
+            (0x00A9BC90, struct.pack("<I", HIT_BUF)),
+            (0x00A9BC94, struct.pack("<f", best_t)),
+            (0x00A9BC98, struct.pack("<i", cnt)),
+            (0x00AAB4C0, bytes(16)),
+            (VERTS, verts), (TRI, tri), (ORIG, orig_b), (DELTA, delta), (HIT_BUF, bytes(32 * 28)),
+        ]
+        e, _, cap = run(
+            read, 0x00780284, 0, [0, 0, 0, TRI, VERTS, mode],
+            registers={"eax": ORIG, "edx": DELTA, "ecx": 0x20, "fpcw": 0x027F},
+            memory=mem,
+            capture=[(0x400AE880, 4), (0x00A9BC90, 12), (HIT_BUF, 84)],
+        )
+        return e, struct.unpack("<i", cap[0x400AE880])[0], cap[0x00A9BC90], cap[HIT_BUF]
+
+    _, f0, g0, h0 = run_ray(orig, 0, best_t=0.5, cnt=0, flag=0)
+    _, _, _, _ = run_ray(orig, 2, best_t=1.0, cnt=0, flag=0)
+    # Two sequential mode-2 calls
+    mem_m2 = [
+        (0x00A9BC8C, struct.pack("<I", 0x400AE880)), (0x400AE880, bytes(4)),
+        (0x00A9BC90, struct.pack("<I", HIT_BUF)), (0x00A9BC94, struct.pack("<f", 1.0)),
+        (0x00A9BC98, bytes(4)), (0x00AAB4C0, bytes(16)),
+        (VERTS, verts), (TRI, tri), (ORIG, orig), (DELTA, delta), (HIT_BUF, bytes(32 * 28)),
+    ]
+    m2, _ = execute(read, PIECES, 0x00780284, 0, [0, 0, 0, TRI, VERTS, 2], registers={"eax": ORIG, "edx": DELTA, "ecx": 0x20, "fpcw": 0x027F}, memory=mem_m2)
+    m2.reg_write(UC_X86_REG_EAX, ORIG)
+    m2.reg_write(UC_X86_REG_EDX, DELTA)
+    m2.reg_write(UC_X86_REG_ECX, 0x20)
+    m2.reg_write(UC_X86_REG_ESP, STACK - 0x40)
+    m2.mem_write(STACK - 0x40, struct.pack("<7I", 0xFFFFFFFF, 0, 0, 0, TRI, VERTS, 2))
+    try:
+        m2.emu_start(0x00780284, 0xFFFFFFFF, count=100000)
+    except UcError:
+        if m2.reg_read(UC_X86_REG_EIP) != 0xFFFFFFFF:
+            raise
+    m2_cnt = struct.unpack("<i", m2.mem_read(0x00A9BC98, 4))[0]
+    m2_cur = (struct.unpack("<I", m2.mem_read(0x00A9BC90, 4))[0] - HIT_BUF) // 28
+
+    _, f3, g3, _ = run_ray(orig, 3, best_t=0.5, cnt=0, flag=0)
+
+    # 2. 0x0077CEC0: ChatShortcutTokenQueue.DispatchFrontToken across all 46 shipped tokens
+    PLY0 = 0x400AF000
+    DISP = 0x400AF200
+    VTBL = 0x400AF400
+    STUBS = 0x400AF800
+    vtbl_bytes = bytearray(320)
+    stub_bytes = bytearray()
+    for off in range(0, 300, 4):
+        stub_addr = STUBS + len(stub_bytes)
+        struct.pack_into("<I", vtbl_bytes, off, stub_addr)
+        # mov eax, off; ret (exact 16-bit/32-bit value)
+        stub_bytes += struct.pack("<BIB", 0xB8, off, 0xC3)
+
+    ply_b = bytearray(0x400)
+    struct.pack_into("<I", ply_b, 908, DISP)
+    ptrs_46 = struct.unpack("<46I", read(0x009F8000, 46 * 4))
+    disp_cases = []
+    for p in ptrs_46:
+        tok_s = bytes(read(p, 16)).decode("utf-16-le").split("\x00")[0]
+        tok_buf = tok_s.encode("utf-16-le").ljust(320, b"\x00")
+        d_mem = [
+            (0x00A9C4F4, bytes(4)),
+            (0x00A94254, struct.pack("<I", PLY0)),
+            (PLY0, bytes(ply_b)),
+            (DISP, struct.pack("<I", VTBL)),
+            (VTBL, bytes(vtbl_bytes)),
+            (STUBS, bytes(stub_bytes)),
+            (0x00A9B220, tok_buf),
+        ]
+        e, _, _ = run(read, 0x0077CEC0, 0, [], memory=d_mem)
+        disp_cases.append({"token": tok_s, "expected": struct.unpack("<h", struct.pack("<H", e & 0xFFFF))[0]})
+
+    # 3. 0x007A8F0C (Clamp), 0x006AC458 (PlayerGrowthRecord), 0x0069807C (CombineCombatStats)
+    clamp_cases = []
+    for v, mn, mx in [(-5, 0, 10), (5, 0, 10), (20, 0, 10), (5, 10, 0)]:
+        e, _, _ = run(read, 0x007A8F0C, 0, [v, mn, mx])
+        clamp_cases.append({"v": v, "min": mn, "max": mx, "expected": struct.unpack("<i", struct.pack("<I", e))[0]})
+
+    ply_c = bytearray(0x980)
+    ply_c[0x961] = 2
+    g_ptr, _, _ = run(read, 0x006AC458, 0, [PLY0], memory=[(PLY0, bytes(ply_c))])
+    growth2_hex = bytes(read(g_ptr, 36)).hex()
+
+    OUT_C = 0x400AFC00
+    ITEM_C = 0x400AFC40
+    WEP_C = 0x400AFC80
+    UNIT_C = 0x400AFCC0
+    ci = struct.pack("<8h", 200, 150, 80, 100, 40, 120, 15, 0)
+    cw = struct.pack("<3h", 0, 95, 37)
+    cu = bytearray(32)
+    struct.pack_into("<6h", cu, 0, -100, 12, 22, 33, 44, 55)
+    struct.pack_into("<h", cu, 28, 25)
+    _, _, cap_comb = run(
+        read, 0x0069807C, 0, [OUT_C, PLY0, ITEM_C, WEP_C, UNIT_C],
+        registers={"fpcw": 0x027F},
+        memory=[(OUT_C, bytes(24)), (PLY0, bytes(ply_c)), (ITEM_C, ci), (WEP_C, cw), (UNIT_C, bytes(cu))],
+        capture=[(OUT_C, 22)],
+    )
+
+    write("00780284.json", [{
+        "mode0Flag": f0 != 0,
+        "mode0T": struct.unpack_from("<f", g0, 4)[0],
+        "mode0HitY": struct.unpack_from("<f", h0, 4)[0],
+        "mode2Count": m2_cnt,
+        "mode2Cursor": m2_cur,
+        "mode3Flag": f3 != 0,
+        "mode3T": struct.unpack_from("<f", g3, 4)[0],
+        "dispatchCases": disp_cases,
+        "clampCases": clamp_cases,
+        "growth2Hex": growth2_hex,
+        "combinedStatsHex": cap_comb[OUT_C].hex(),
     }])
 
 
