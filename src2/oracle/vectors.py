@@ -1621,6 +1621,7 @@ def main():
     game_packet_sender_vectors(read)
     player_subcommand_vectors(read)
     player_status_vectors(read)
+    controller_button_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -8339,6 +8340,72 @@ def player_status_vectors(read):
         "externalEffectAfterSet": struct.unpack_from("<i", c_b4[PLAYER_OBJ], 0x364)[0],
         "statusAfterClearLock": struct.unpack_from("<I", c_b6[PLAYER_OBJ], 0x33C)[0],
     }])
+
+
+def controller_button_vectors(read):
+    """Generate golden vectors for Batch 24 ControllerButtonState bitmask remapping and repeat scheduling."""
+    BTN_OBJ = 0x40060000
+    masks = struct.unpack("<12I", read(0x00A0F644, 48))
+    aux_masks = struct.unpack("<2I", read(0x00A0F674, 8))
+    repeat_masks = struct.unpack("<2I", read(0x00A0F684, 8))
+
+    map_cases = []
+    for raw_mask in (0, 0x00010000, 0x00020000, 0x00040000, 0x00080000, 0x00100000, 0x01000000, 0x0F0F0025):
+        eax_clear, _, _ = run(read, 0x007C070C, 0, [raw_mask])
+        eax_src, _, _ = run(read, 0x007C09A0, 0, [raw_mask])
+        eax_exp, _, _ = run(read, 0x007C0E84, 0, [raw_mask])
+        map_cases.append({
+            "rawMask": raw_mask,
+            "mapToClear": eax_clear,
+            "remapSourceOnly": eax_src,
+            "expandMapped": eax_exp,
+        })
+    write("007C070C.json", [{
+        "masks": list(masks),
+        "auxMasks": list(aux_masks),
+        "repeatMasks": list(repeat_masks),
+        "cases": map_cases,
+    }])
+
+    # 0x007C09FC (IsPressedOrRepeating), 0x007C0EF8 (IsRepeating), 0x007C1294 (CopyDefaultMappingMasks), 0x007C12F8 (ClearState).
+    rep_cases = []
+    obj = bytearray(0x60)
+    struct.pack_into("<I", obj, 0x4C, 0x00000010)
+    # Channel 0 (SourceBit0 -> 0x00010000): held = 13 -> elapsed = 13 - 10 - 1 = 2 (matches interval 2, fails interval 3)
+    # Channel 12 (RepeatMask12 -> 0x00000020): held = 17 -> elapsed = 17 - 10 - 1 = 6
+    struct.pack_into("<h", obj, 0x2C + 0 * 2, 13)
+    struct.pack_into("<h", obj, 0x2C + 12 * 2, 17)
+    mem_obj = [(BTN_OBJ, bytes(obj))]
+    for mask, delay, interval in [
+        (0, 10, 2),
+        (0x00100000, 10, 2),       # cleared to 0 by Map
+        (0x00000010, 10, 2),       # matches Buttons (0x10)
+        (0x00010000, 10, 2),       # repeat matches channel 0
+        (0x00010000, 10, 3),       # fails interval 3
+        (0x00000020, 10, 3),       # repeat matches channel 12 (RepeatMask12)
+        (0x00000020, 17, 2),       # initialDelay too high
+    ]:
+        e1, _, _ = run(read, 0x007C09FC, 0, [mask, delay, interval], registers={"ecx": BTN_OBJ}, memory=mem_obj)
+        e2, _, _ = run(read, 0x007C0EF8, 0, [mask, delay, interval], registers={"ecx": BTN_OBJ}, memory=mem_obj)
+        rep_cases.append({
+            "mask": mask, "delay": delay, "interval": interval,
+            "pressedOrRepeating": e1 != 0,
+            "repeatingOnly": e2 != 0,
+        })
+
+    copy_eax, _, cap_copy = run(read, 0x007C1294, 0, [], capture=[(0x00AAE948, 24)])
+    clr_eax, _, cap_clr = run(read, 0x007C12F8, 0, [], registers={"ecx": BTN_OBJ}, memory=mem_obj, capture=[(BTN_OBJ, 0x50)])
+    clr_out = cap_clr[BTN_OBJ]
+    write("007C09FC.json", [{
+        "cases": rep_cases,
+        "copiedMasks": list(struct.unpack("<6I", cap_copy[0x00AAE948])),
+        "copyReturn": copy_eax,
+        "clearReturn": clr_eax,
+        "clearedDeviceIndex": struct.unpack_from("<i", clr_out, 4)[0],
+        "clearedButtons": struct.unpack_from("<I", clr_out, 0x4C)[0],
+        "clearedCounters": list(struct.unpack_from("<14h", clr_out, 0x2C)),
+    }])
+
 
 
 

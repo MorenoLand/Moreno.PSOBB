@@ -59,6 +59,35 @@ public sealed class ControllerButtonState
 	[OriginalGlobal(0x00A0F670)]
 	public static uint SourceBit3 { get; set; } = 0x00000800;
 
+	/// <summary>Additional mapping mask word 0 copied by <c>0x007C1294</c>.</summary>
+	[OriginalGlobal(0x00A0F674)]
+	public static uint AuxiliaryMask0 { get; set; } = 0x00000001;
+
+	/// <summary>Additional mapping mask word 1 copied by <c>0x007C1294</c>.</summary>
+	[OriginalGlobal(0x00A0F678)]
+	public static uint AuxiliaryMask1 { get; set; } = 0x00000004;
+
+	/// <summary>Repeat-slot mask 12 tested by <c>0x007C09FC</c> and <c>0x007C0EF8</c>.</summary>
+	[OriginalGlobal(0x00A0F684)]
+	public static uint RepeatMask12 { get; set; } = 0x00000020;
+
+	/// <summary>Repeat-slot mask 13 tested by <c>0x007C09FC</c> and <c>0x007C0EF8</c>.</summary>
+	[OriginalGlobal(0x00A0F688)]
+	public static uint RepeatMask13 { get; set; } = 0x00000080;
+
+	/// <summary>Runtime copy of the six active remapping masks written by <c>0x007C1294</c>.</summary>
+	[OriginalGlobal(0x00AAE948)]
+	public static uint[] CopiedMappingMasks { get; } = new uint[6];
+
+	/// <summary>Gets or sets the active input device slot index (<c>+0x04</c>).</summary>
+	public int DeviceIndex { get; set; } = -1;
+
+	/// <summary>Gets the 14 per-button hold counters (<c>+0x2C..+0x46</c>) used for repeat detection.</summary>
+	public short[] HeldFrameCounters { get; } = new short[14];
+
+	/// <summary>Gets or sets the raw/previous button state word at offset <c>0x48</c>.</summary>
+	public uint PreviousButtons { get; set; }
+
 	/// <summary>Gets or sets the controller button word at offset <c>0x4C</c>.</summary>
 	public uint Buttons { get; set; }
 
@@ -77,6 +106,41 @@ public sealed class ControllerButtonState
 		SourceBit1 = 0x00020000;
 		SourceBit2 = 0x00000400;
 		SourceBit3 = 0x00000800;
+		AuxiliaryMask0 = 0x00000001;
+		AuxiliaryMask1 = 0x00000004;
+		RepeatMask12 = 0x00000020;
+		RepeatMask13 = 0x00000080;
+		Array.Clear(CopiedMappingMasks);
+	}
+
+	/// <summary>
+	/// Copies the six remapping source/auxiliary masks into <see cref="CopiedMappingMasks"/>.
+	/// </summary>
+	/// <returns>The final copied mask value.</returns>
+	[Original(0x007C1294)]
+	public static uint CopyDefaultMappingMasks()
+	{
+		CopiedMappingMasks[0] = SourceBit0;
+		CopiedMappingMasks[1] = SourceBit1;
+		CopiedMappingMasks[2] = SourceBit2;
+		CopiedMappingMasks[3] = SourceBit3;
+		CopiedMappingMasks[4] = AuxiliaryMask0;
+		CopiedMappingMasks[5] = AuxiliaryMask1;
+		return CopiedMappingMasks[5];
+	}
+
+	/// <summary>
+	/// Resets all held counters, device index, and button words on this controller state instance.
+	/// </summary>
+	/// <returns>Always returns <c>0</c>.</returns>
+	[Original(0x007C12F8)]
+	public int ClearState()
+	{
+		DeviceIndex = -1;
+		PreviousButtons = 0;
+		Buttons = 0;
+		Array.Clear(HeldFrameCounters);
+		return 0;
 	}
 
 	/// <summary>
@@ -100,10 +164,132 @@ public sealed class ControllerButtonState
 	}
 
 	/// <summary>
+	/// Expands source bits to their corresponding clear masks while stripping destination map bits.
+	/// </summary>
+	/// <param name="value">The raw button mask.</param>
+	/// <returns>The mask with clear bits expanded and destination map bits removed.</returns>
+	[Original(0x007C070C)]
+	public static uint MapToClearMasks(uint value)
+	{
+		uint result = value;
+		if ((result & SourceBit0) != 0)
+			result |= ClearMask0;
+		if ((result & SourceBit1) != 0)
+			result |= ClearMask1;
+		if ((result & SourceBit2) != 0)
+			result |= ClearMask2;
+		if ((result & SourceBit3) != 0)
+			result |= ClearMask3;
+		return result & ~(MapBit0 | MapBit1 | MapBit2 | MapBit3);
+	}
+
+	/// <summary>
+	/// Replaces the four source bits with their destination map bits, discarding the source bits themselves.
+	/// </summary>
+	/// <param name="value">The raw button mask.</param>
+	/// <returns>The remapped button mask.</returns>
+	[Original(0x007C09A0)]
+	public static uint RemapSourceBitsOnly(uint value)
+	{
+		uint mapped = 0;
+		if ((value & SourceBit0) != 0)
+			mapped = MapBit0;
+		if ((value & SourceBit1) != 0)
+			mapped |= MapBit1;
+		if ((value & SourceBit2) != 0)
+			mapped |= MapBit2;
+		if ((value & SourceBit3) != 0)
+			mapped |= MapBit3;
+		return mapped | (value & ~(SourceBit0 | SourceBit1 | SourceBit2 | SourceBit3));
+	}
+
+	/// <summary>
+	/// Expands any matching source bits to include both their clear masks and destination map bits.
+	/// </summary>
+	/// <param name="value">The raw button mask.</param>
+	/// <returns>The expanded button mask.</returns>
+	[Original(0x007C0E84)]
+	public static uint ExpandMappedBits(uint value)
+	{
+		uint result = value;
+		if ((result & SourceBit0) != 0)
+			result |= ClearMask0;
+		if ((result & SourceBit1) != 0)
+			result |= ClearMask1;
+		if ((result & SourceBit2) != 0)
+			result |= ClearMask2;
+		if ((result & SourceBit3) != 0)
+			result |= ClearMask3;
+		if ((result & SourceBit0) != 0)
+			result |= MapBit0;
+		if ((result & SourceBit1) != 0)
+			result |= MapBit1;
+		if ((result & SourceBit2) != 0)
+			result |= MapBit2;
+		if ((result & SourceBit3) != 0)
+			result |= MapBit3;
+		return result;
+	}
+
+	/// <summary>
+	/// Returns whether the mapped mask intersects <see cref="Buttons"/> or matches any active hold-repeat interval.
+	/// </summary>
+	/// <param name="mask">The raw button mask.</param>
+	/// <param name="initialDelay">The initial hold frame threshold before repeating begins.</param>
+	/// <param name="repeatInterval">The repeat cadence divisor in frames.</param>
+	/// <returns><see langword="true"/> when triggered either on press or repeat.</returns>
+	[Original(0x007C09FC)]
+	public bool IsPressedOrRepeating(uint mask, int initialDelay, int repeatInterval)
+	{
+		uint mapped = Map(mask);
+		if (mapped == 0)
+			return false;
+		if ((mapped & Buttons) != 0)
+			return true;
+		return MatchesRepeatSchedule(mapped, initialDelay, repeatInterval);
+	}
+
+	/// <summary>
+	/// Returns whether any button in the mapped mask matches an active hold-repeat interval.
+	/// </summary>
+	/// <param name="mask">The raw button mask.</param>
+	/// <param name="initialDelay">The initial hold frame threshold before repeating begins.</param>
+	/// <param name="repeatInterval">The repeat cadence divisor in frames.</param>
+	/// <returns><see langword="true"/> when triggered by repeat timing.</returns>
+	[Original(0x007C0EF8)]
+	public bool IsRepeating(uint mask, int initialDelay, int repeatInterval)
+	{
+		uint mapped = Map(mask);
+		return mapped != 0 && MatchesRepeatSchedule(mapped, initialDelay, repeatInterval);
+	}
+
+	/// <summary>
 	/// Returns whether the mapped mask intersects the controller word.
 	/// </summary>
 	/// <param name="mask">The raw button mask.</param>
 	/// <returns><see langword="true"/> when a mapped bit is held.</returns>
 	[Original(0x007C1160)]
 	public bool IsPressed(uint mask) => (Map(mask) & Buttons) != 0;
+
+	private bool MatchesRepeatSchedule(uint mappedMask, int initialDelay, int repeatInterval)
+	{
+		Span<uint> channelMasks =
+		[
+			SourceBit0, SourceBit1, SourceBit2, SourceBit3,
+			ClearMask0, ClearMask1, ClearMask2, ClearMask3,
+			MapBit0, MapBit1, MapBit2, MapBit3,
+			RepeatMask12, RepeatMask13,
+		];
+
+		bool matched = false;
+		for (int i = 0; i < channelMasks.Length; i++)
+		{
+			if ((mappedMask & channelMasks[i]) == 0)
+				continue;
+			int elapsed = HeldFrameCounters[i] - initialDelay - 1;
+			if (elapsed >= 0 && elapsed % repeatInterval == 0)
+				matched = true;
+		}
+		return matched;
+	}
 }
