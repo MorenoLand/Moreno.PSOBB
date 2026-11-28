@@ -1,0 +1,37 @@
+[
+	{
+		"current": 100,
+		"delta": 50,
+		"maximum": 200,
+		"outCurrent": 150,
+		"outDelta": 50
+	},
+	{
+		"current": 180,
+		"delta": 50,
+		"maximum": 200,
+		"outCurrent": 200,
+		"outDelta": 20
+	},
+	{
+		"current": 50,
+		"delta": -30,
+		"maximum": 200,
+		"outCurrent": 20,
+		"outDelta": -30
+	},
+	{
+		"current": 20,
+		"delta": -50,
+		"maximum": 200,
+		"outCurrent": 0,
+		"outDelta": -20
+	},
+	{
+		"current": 100,
+		"delta": 0,
+		"maximum": 200,
+		"outCurrent": 100,
+		"outDelta": 0
+	}
+]

@@ -1,0 +1,8 @@
+[
+	{
+		"statusAfterClearBit0": 512,
+		"effectAfterUpdate": 10,
+		"externalEffectAfterSet": 42,
+		"statusAfterClearLock": 1
+	}
+]

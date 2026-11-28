@@ -82,11 +82,60 @@ public sealed class PlayerCharacter
 	/// <summary>Gets or sets the active area or map instance identifier used to detect area changes.</summary>
 	public int MapId { get; set; }
 
+	/// <summary>Gets or sets the current active map identifier checked against <see cref="MapId"/> by <c>0x00693468</c>.</summary>
+	[OriginalGlobal(0x00ACA374)]
+	public static int ActiveMapId { get; set; }
+
 	/// <summary>Gets or sets the player character's current action state index.</summary>
 	public short ActionId { get; set; }
 
-	/// <summary>Gets or sets the auxiliary entity state bitmask.</summary>
+	/// <summary>Gets or sets the auxiliary entity state bitmask (<c>+0x33C</c>).</summary>
 	public uint StatusFlags { get; set; }
+
+	/// <summary>Gets or sets the active status effect bitmask (<c>+0x30</c>).</summary>
+	public uint EffectFlags { get; set; }
+
+	/// <summary>Gets or sets the combat action/technique eligibility bitmask (<c>+0x328</c>).</summary>
+	public uint CombatStateFlags { get; set; }
+
+	/// <summary>Gets or sets the current HP value read by <c>0x0068BFE0</c> (<c>+0x334</c>).</summary>
+	public short CurrentHp { get; set; }
+
+	/// <summary>Gets or sets the maximum HP value read by <c>0x0068BFE0</c> (<c>+0x2BC</c>).</summary>
+	public short MaxHp { get; set; }
+
+	/// <summary>Gets or sets the current TP value read by <c>0x0068BFE0</c> (<c>+0x336</c>).</summary>
+	public short CurrentTp { get; set; }
+
+	/// <summary>Gets or sets the maximum TP value read by <c>0x0068BFE0</c> (<c>+0x2BE</c>).</summary>
+	public short MaxTp { get; set; }
+
+	/// <summary>Gets or sets the external effect identifier stored by <c>0x0069B418</c> (<c>+0x364</c>).</summary>
+	public int ExternalEffectId { get; set; }
+
+	/// <summary>Gets or sets the previous frame's heading captured by <c>0x00689714</c> (<c>+0x374</c>).</summary>
+	public int PreviousHeading { get; set; }
+
+	/// <summary>Gets or sets the character class index read by <c>0x0068C454</c> (<c>+0x961</c>).</summary>
+	public sbyte ClassId { get; set; }
+
+	/// <summary>Gets or sets the character section identifier read by <c>0x0068C470</c> (<c>+0x964</c>).</summary>
+	public int SectionId { get; set; }
+
+	/// <summary>Gets or sets the packed accessory/color bits stored by <c>0x00687EB0</c> (<c>+0x454</c>).</summary>
+	public uint PackedAccessoryFlags { get; set; }
+
+	/// <summary>Gets the three color channel bytes stored by <c>0x00687E80</c> (<c>+0x344..+0x346</c>).</summary>
+	public byte[] BodyColorChannels { get; } = new byte[3];
+
+	/// <summary>Gets the 16-entry circular buffer of recent XZ positions recorded by <c>0x00689714</c>.</summary>
+	public (float X, float Z)[] PositionHistory { get; } = new (float X, float Z)[16];
+
+	/// <summary>Gets or sets the circular write index into <see cref="PositionHistory"/> (<c>+0x784</c>).</summary>
+	public int PositionHistoryIndex { get; set; }
+
+	/// <summary>Gets the buff/debuff scalar and stat modifier block updated by <c>0x006900C0</c>.</summary>
+	public PlayerBuffState BuffState { get; } = new();
 
 	/// <summary>Gets or sets the squared distance to the currently locked target, when tracking an active target.</summary>
 	public float? LockedTargetDistanceSquared { get; set; }

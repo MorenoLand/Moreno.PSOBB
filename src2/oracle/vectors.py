@@ -1620,6 +1620,7 @@ def main():
     game_packet_handler_vectors(read)
     game_packet_sender_vectors(read)
     player_subcommand_vectors(read)
+    player_status_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -8169,6 +8170,176 @@ def player_subcommand_vectors(read):
             "parameterAfterSet": param_after_param,
         })
     write("006A9EE0.json", flag_cases)
+
+
+def player_status_vectors(read):
+    """Generate golden vectors for Batch 23 player stats, buffs, status flags, appearance, and position trail."""
+    SLOTS_BASE = 0x00A94254
+    ACTIVE_MAP = 0x00ACA374
+    ALLOW_LOCAL = 0x00AAECF0
+    DISPLAY_ID = 0x00A9C4F4
+    PLAYER_OBJ = 0x40050000
+    STATS_OBJ = 0x40052000
+    DELTAS_OBJ = 0x40053000
+    RECORD_OBJ = 0x40054000
+    PAYLOAD = 0x40055000
+
+    def slot_mem(player_bytes, allow_local=1, display_id=0, active_map=7):
+        slots = [PLAYER_OBJ] + [0] * 11
+        return [
+            (SLOTS_BASE, struct.pack("<12I", *slots)),
+            (PLAYER_OBJ, bytes(player_bytes)),
+            (ALLOW_LOCAL, struct.pack("<i", allow_local)),
+            (DISPLAY_ID, struct.pack("<I", display_id)),
+            (ACTIVE_MAP, struct.pack("<i", active_map)),
+        ]
+
+    # 1. 0x0068C574: ApplyCappedStatDelta (__usercall eax=&current, edx=&delta, cx=maximum).
+    capped_vectors = []
+    for cur, delta, maximum in [(100, 50, 200), (180, 50, 200), (50, -30, 200), (20, -50, 200), (100, 0, 200)]:
+        mem = [(STATS_OBJ, struct.pack("<h", cur)), (DELTAS_OBJ, struct.pack("<h", delta))]
+        run(read, 0x0068C574, 0, [], registers={"eax": STATS_OBJ, "edx": DELTAS_OBJ, "ecx": maximum & 0xFFFF}, memory=mem,
+            capture=[(STATS_OBJ, 2), (DELTAS_OBJ, 2)])
+        _, _, cap = run(read, 0x0068C574, 0, [], registers={"eax": STATS_OBJ, "edx": DELTAS_OBJ, "ecx": maximum & 0xFFFF}, memory=mem,
+                        capture=[(STATS_OBJ, 2), (DELTAS_OBJ, 2)])
+        capped_vectors.append({
+            "current": cur, "delta": delta, "maximum": maximum,
+            "outCurrent": struct.unpack("<h", cap[STATS_OBJ])[0],
+            "outDelta": struct.unpack("<h", cap[DELTAS_OBJ])[0],
+        })
+    write("0068C574.json", capped_vectors)
+
+    # 2. 0x0068C5C0: ApplyStatDeltas (__thiscall ecx=player, [esp+4]=deltasPtr).
+    stat_cases = []
+    for cur_s, cur_exp, del_s, del_exp in [
+        ([100, 200, 300, 50, 75, 10], 5000, [25, -50, -400, 100, -100, 32760], -6000),
+        ([10, 0, 10, 0, 10, 0], 10, [-20, 15, -5, 5, 0, -1], 25),
+    ]:
+        pbuf = bytearray(0x980)
+        struct.pack_into("<I", pbuf, 0x320, STATS_OBJ)
+        sbuf = bytearray(0x40)
+        for idx, val in enumerate(cur_s):
+            struct.pack_into("<h", sbuf, idx * 2, val)
+        struct.pack_into("<i", sbuf, 0x1C, cur_exp)
+        dbuf = bytearray(0x40)
+        for idx, val in enumerate(del_s):
+            struct.pack_into("<h", dbuf, idx * 2, val)
+        struct.pack_into("<i", dbuf, 0x1C, del_exp)
+        mem = [(PLAYER_OBJ, bytes(pbuf)), (STATS_OBJ, bytes(sbuf)), (DELTAS_OBJ, bytes(dbuf))]
+        _, _, cap = run(read, 0x0068C5C0, 0, [DELTAS_OBJ], registers={"ecx": PLAYER_OBJ}, memory=mem,
+                        capture=[(STATS_OBJ, 0x20), (DELTAS_OBJ, 0x20)])
+        stat_cases.append({
+            "inShorts": cur_s, "inExp": cur_exp, "inDeltaShorts": del_s, "inDeltaExp": del_exp,
+            "outShorts": [struct.unpack_from("<h", cap[STATS_OBJ], i * 2)[0] for i in range(6)],
+            "outExp": struct.unpack_from("<i", cap[STATS_OBJ], 0x1C)[0],
+            "outDeltaShorts": [struct.unpack_from("<h", cap[DELTAS_OBJ], i * 2)[0] for i in range(6)],
+            "outDeltaExp": struct.unpack_from("<i", cap[DELTAS_OBJ], 0x1C)[0],
+        })
+    write("0068C5C0.json", stat_cases)
+
+    # 3. 0x006900C0: ExpireBuffOrDebuff.
+    buff_cases = []
+    for cat in (0, 1, 2, 3, 9):
+        pbuf = bytearray(0x980)
+        struct.pack_into("<I", pbuf, 0x30, 0x7F)
+        struct.pack_into("<hhhh", pbuf, 0x2C4, 150, 210, 300, 120)
+        struct.pack_into("<hhhh", pbuf, 0x2CC, 500, 600, 700, 800)
+        struct.pack_into("<IfI", pbuf, 0x25C, 1, 0.25, 100)
+        struct.pack_into("<IfI", pbuf, 0x268, 2, 0.33, 200)
+        struct.pack_into("<IfI", pbuf, 0x274, 11, -0.25, 300)
+        struct.pack_into("<IfI", pbuf, 0x280, 12, 0.15, 400)
+        eax, _, cap = run(read, 0x006900C0, 0, [cat, 0], registers={"ecx": PLAYER_OBJ, "fpcw": 0x027F},
+                          memory=[(PLAYER_OBJ, bytes(pbuf))], capture=[(PLAYER_OBJ, 0x2E0)])
+        out = cap[PLAYER_OBJ]
+        buff_cases.append({
+            "category": cat,
+            "returnValue": eax,
+            "effectFlags": struct.unpack_from("<I", out, 0x30)[0],
+            "statsEffective": list(struct.unpack_from("<hhhh", out, 0x2CC)),
+            "slots": [
+                list(struct.unpack_from("<IfI", out, off)) for off in (0x25C, 0x268, 0x274, 0x280)
+            ],
+        })
+    write("006900C0.json", buff_cases)
+
+    # 4. 0x0068BFE0 (GetCureNeedMask) & 0x0068FB00 (CanReceiveSupportEffect) & 0x00693468 (IsActiveOnCurrentMap).
+    query_cases = []
+    for hp, max_hp, tp, max_tp, eff, s2, s3, st_flags, cbt_flags, map_id in [
+        (100, 100, 50, 50, 0, 0, 0, 0, 2, 7),
+        (99, 100, 50, 50, 0, 0, 0, 2, 2, 7),
+        (100, 100, 49, 50, 1, 0, 0, 0, 0x400000, 8),
+        (100, 100, 50, 50, 0, 11, 0, 4, 2, 7),
+        (100, 100, 50, 50, 0x20, 0, 12, 1, 2, 7),
+    ]:
+        pbuf = bytearray(0x980)
+        struct.pack_into("<hh", pbuf, 0x334, hp, tp)
+        struct.pack_into("<hh", pbuf, 0x2BC, max_hp, max_tp)
+        struct.pack_into("<I", pbuf, 0x30, eff)
+        struct.pack_into("<i", pbuf, 0x274, s2)
+        struct.pack_into("<i", pbuf, 0x280, s3)
+        struct.pack_into("<I", pbuf, 0x328, cbt_flags)
+        struct.pack_into("<I", pbuf, 0x33C, st_flags)
+        struct.pack_into("<i", pbuf, 0x14, map_id)
+        mem = slot_mem(pbuf)
+        cure, _, _ = run(read, 0x0068BFE0, 0, [], registers={"ecx": PLAYER_OBJ}, memory=mem)
+        supp, _, _ = run(read, 0x0068FB00, 0, [], registers={"ecx": PLAYER_OBJ}, memory=mem)
+        active, _, _ = run(read, 0x00693468, 0, [PLAYER_OBJ], memory=mem)
+        query_cases.append({
+            "hp": hp, "maxHp": max_hp, "tp": tp, "maxTp": max_tp, "effectFlags": eff,
+            "slot2Id": s2, "slot3Id": s3, "statusFlags": st_flags, "combatFlags": cbt_flags, "mapId": map_id,
+            "cureMask": cure, "canSupport": supp != 0, "isActiveMap": active != 0,
+        })
+    write("0068BFE0.json", query_cases)
+
+    # 5. 0x00689714 (RecordPositionHistory), 0x00687E80 (SetBodyColorChannels), 0x00687EB0 (PackAccessoryFlags), 0x0068C454/5C/70.
+    pbuf = bytearray(0x980)
+    struct.pack_into("<fff", pbuf, 0x38, 10.5, 2.0, -4.25)
+    struct.pack_into("<fff", pbuf, 0x44, 0.0, 2.0, 0.0)
+    struct.pack_into("<i", pbuf, 0x784, 15)  # wraps to 0
+    struct.pack_into("<i", pbuf, 0x36C, 0x4321)
+    struct.pack_into("<b", pbuf, 0x961, -3)
+    struct.pack_into("<i", pbuf, 0x964, 9)
+    rec = bytearray(0x320)
+    rec[0x2CF], rec[0x2EB], rec[0x307] = 0xAA, 0xBB, 0xCC
+    rec[0x1D3], rec[0x1EF], rec[0x20B], rec[0x227] = 0x11, 0x22, 0x33, 0x44
+    mem = [(PLAYER_OBJ, bytes(pbuf)), (RECORD_OBJ, bytes(rec))]
+    _, _, cap_trail = run(read, 0x00689714, 0, [], registers={"ecx": PLAYER_OBJ, "fpcw": 0x027F}, memory=mem, capture=[(PLAYER_OBJ, 0x980)])
+    mem2 = [(PLAYER_OBJ, bytes(cap_trail[PLAYER_OBJ])), (RECORD_OBJ, bytes(rec))]
+    run(read, 0x00687E80, 0, [RECORD_OBJ], registers={"ecx": PLAYER_OBJ}, memory=mem2)
+    _, _, cap_col = run(read, 0x00687E80, 0, [RECORD_OBJ], registers={"ecx": PLAYER_OBJ}, memory=mem2, capture=[(PLAYER_OBJ, 0x980)])
+    packed_eax, _, _ = run(read, 0x00687EB0, 0, [RECORD_OBJ], registers={"ecx": PLAYER_OBJ}, memory=mem2)
+    cls_eax, _, _ = run(read, 0x0068C454, 0, [], registers={"ecx": PLAYER_OBJ}, memory=mem2)
+    sec_eax, _, _ = run(read, 0x0068C470, 0, [], registers={"ecx": PLAYER_OBJ}, memory=mem2)
+    clamp_results = [run(read, 0x0068C45C, 0, [v])[0] for v in (-1, 0, 11, 12)]
+    write("00689714.json", [{
+        "historyIndex": struct.unpack_from("<i", cap_col[PLAYER_OBJ], 0x784)[0],
+        "slot0XZ": list(struct.unpack_from("<ff", cap_col[PLAYER_OBJ], 0x788)),
+        "prevPos": list(struct.unpack_from("<fff", cap_col[PLAYER_OBJ], 0x44)),
+        "prevHeading": struct.unpack_from("<i", cap_col[PLAYER_OBJ], 0x374)[0],
+        "colors": list(cap_col[PLAYER_OBJ][0x344:0x347]),
+        "packedFlags": packed_eax,
+        "classId": struct.unpack("<i", struct.pack("<I", cls_eax))[0],
+        "sectionId": sec_eax,
+        "clampedSlots": clamp_results,
+    }])
+
+    # 6. Subcommands 0x0068D830, 0x0068FFBC, 0x0069B418, 0x0069B640.
+    p0 = bytearray(0x980)
+    struct.pack_into("<I", p0, 0x33C, 0x201)
+    struct.pack_into("<I", p0, 0x30, 0xF0)
+    struct.pack_into("<i", p0, 0x14, 7)
+    base_sub_mem = slot_mem(p0, allow_local=1, display_id=0, active_map=7)
+    _, _, c_d8 = run(read, 0x0068D830, 0, [PAYLOAD], memory=base_sub_mem + [(PAYLOAD, struct.pack("<HH", 0, 0))], capture=[(PLAYER_OBJ, 0x370)])
+    _, _, c_ff = run(read, 0x0068FFBC, 0, [PAYLOAD], memory=base_sub_mem + [(PAYLOAD, struct.pack("<HHII", 0, 0, 0x0F, 0x0A))], capture=[(PLAYER_OBJ, 0x370)])
+    _, _, c_b4 = run(read, 0x0069B418, 0, [PAYLOAD], memory=base_sub_mem + [(PAYLOAD, struct.pack("<HHi", 0, 0, 42))], capture=[(PLAYER_OBJ, 0x370)])
+    _, _, c_b6 = run(read, 0x0069B640, 0, [PAYLOAD], memory=base_sub_mem + [(PAYLOAD, struct.pack("<HHH", 0, 5, 0xFFFF))], capture=[(PLAYER_OBJ, 0x370)])
+    write("0068D830.json", [{
+        "statusAfterClearBit0": struct.unpack_from("<I", c_d8[PLAYER_OBJ], 0x33C)[0],
+        "effectAfterUpdate": struct.unpack_from("<I", c_ff[PLAYER_OBJ], 0x30)[0],
+        "externalEffectAfterSet": struct.unpack_from("<i", c_b4[PLAYER_OBJ], 0x364)[0],
+        "statusAfterClearLock": struct.unpack_from("<I", c_b6[PLAYER_OBJ], 0x33C)[0],
+    }])
+
 
 
 
