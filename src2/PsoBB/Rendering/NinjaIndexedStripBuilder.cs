@@ -105,6 +105,16 @@ public static class NinjaIndexedStripBuilder
 	public static void BuildDiffusePosNormColorStrips(ReadOnlySpan<ushort> indices, ReadOnlySpan<uint> sourceWords, Action<int, int, int>? submitStrip = null) =>
 		BuildStrips(indices, sourceWords, 7, [0, 1, 2, 3, 4, 5, -1], NinjaMaterialState.ConstantDiffuseColor, checkStreamCache: true, indices.Length - 2, 28, submitStrip);
 
+	/// <summary>Expands indexed position+normal strips with the ambient-lit material color (<c>stride = 28</c>).</summary>
+	[Original(0x00834044)]
+	public static void BuildAmbientPosNormColorStrips(ReadOnlySpan<ushort> indices, ReadOnlySpan<uint> sourceWords, Action<int, int, int>? submitStrip = null) =>
+		BuildStrips(indices, sourceWords, 6, [0, 1, 2, 3, 4, 5, -1], NinjaMaterialState.AmbientMaterialColor, checkStreamCache: true, indices.Length - 2, 28, submitStrip);
+
+	/// <summary>Expands indexed position+normal+color+UV strips with the ambient-lit material color (<c>stride = 36</c>).</summary>
+	[Original(0x008340FC)]
+	public static void BuildAmbientPosNormColorUvStrips(ReadOnlySpan<ushort> indices, ReadOnlySpan<uint> sourceWords, Action<int, int, int>? submitStrip = null) =>
+		BuildStrips(indices, sourceWords, 8, [0, 1, 2, 3, 4, 5, -1, 6, 7], NinjaMaterialState.AmbientMaterialColor, checkStreamCache: false, indices.Length - 2, 36, submitStrip);
+
 	/// <summary>Expands indexed position+normal+color+UV strips whose source color is replaced by the constant diffuse color (<c>stride = 36</c>).</summary>
 	[Original(0x00833E60)]
 	public static void BuildDiffusePosNormColorUvStrips(ReadOnlySpan<ushort> indices, ReadOnlySpan<uint> sourceWords, Action<int, int, int>? submitStrip = null) =>

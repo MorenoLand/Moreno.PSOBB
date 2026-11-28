@@ -8,7 +8,7 @@ import struct
 from pathlib import Path
 
 from unicorn import UC_ARCH_X86, UC_MODE_32, Uc, UcError
-from unicorn import UC_HOOK_MEM_FETCH_UNMAPPED, UC_HOOK_MEM_READ_UNMAPPED, UC_HOOK_MEM_WRITE_UNMAPPED
+from unicorn import UC_HOOK_MEM_FETCH_UNMAPPED, UC_HOOK_MEM_READ_UNMAPPED, UC_HOOK_MEM_WRITE_UNMAPPED, UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX
 from unicorn.x86_const import UC_X86_REG_EBP, UC_X86_REG_EDI, UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP
 from unicorn.x86_const import UC_X86_REG_FPCW, UC_X86_REG_ST0, UC_X86_REG_XMM0
@@ -135,6 +135,7 @@ def execute(read, pieces, address, size, stack=(), registers=None, memory=(), ca
         try:
             data = read(page, 0x1000)
         except ValueError:
+            print("FAULT-MISS", hex(target), "eip", hex(machine.reg_read(UC_X86_REG_EIP)), "recent", [hex(a) for a in _trace[-24:]])
             return False
         map_page(page)
         machine.mem_write(page, data)
@@ -1613,6 +1614,7 @@ def main():
     ninja_indexed_lit_strip_vectors(read)
     ninja_indexed_strip_builder_vectors(read)
     ninja_material_state_vectors(read)
+    ninja_chunk_state_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -6596,6 +6598,390 @@ def ninja_material_state_vectors(read):
             "streamFlagsOut": struct.unpack("<I", captured[0x00ACC18C])[0],
         })
     write("00831DF4.json", vectors)
+
+
+def ninja_chunk_state_vectors(read):
+    """0x00834044, 0x008340FC and the Ninja chunk state helpers 0x0083205C..0x00832FB4."""
+    DEV = 0x50000100
+    VTBL = 0x50000200
+    STUB_STREAM = 0x50000400
+    STUB_DRAW = 0x50000410
+    STUB_STATE = 0x50000440
+    STUB_TEXSTAGE = 0x50000480
+    STUB_TRANSFORM = 0x500004E0
+    IDXBUF = 0x50001000
+    SRCBUF = 0x50002000
+    DRAWBUF = 0x50003000
+    MATBUF = 0x50005000
+    CAP_COUNT = 0x50006000
+    CAP_STRIDE = 0x50006004
+    CAP_STATE_BASE = 0x50006008
+    CAP_STATE_CALLS = 0x50006048
+    CAP_STAGE_FIRST = 0x50006100
+    CAP_TYPE_FIRST = 0x50006104
+    CAP_STAGE_VALUE_FIRST = 0x50006108
+    CAP_STAGE_LAST = 0x5000610C
+    CAP_TYPE_LAST = 0x50006110
+    CAP_STAGE_VALUE_LAST = 0x50006114
+    CAP_TEXSTAGE_CALLS = 0x50006118
+    CAP_TRANSFORM_STATE = 0x50006200
+    CAP_TRANSFORM_PTR = 0x50006204
+    CAP_TRANSFORM_CALLS = 0x50006208
+
+    def mov_eax_esp_disp(disp):
+        return bytes([0x8B, 0x44, 0x24, disp])
+
+    def mov_addr(addr):
+        return bytes([0xA3]) + struct.pack("<I", addr)
+
+    stub_state = (
+        mov_eax_esp_disp(8)
+        + bytes([0x8B, 0x0D]) + struct.pack("<I", CAP_STATE_CALLS)
+        + bytes([0x6B, 0xC9, 0x08])
+        + bytes([0x81, 0xC1]) + struct.pack("<I", CAP_STATE_BASE)
+        + bytes([0x89, 0x01])
+        + mov_eax_esp_disp(0xC)
+        + bytes([0x89, 0x41, 0x04])
+        + b"\xFF\x05" + struct.pack("<I", CAP_STATE_CALLS)
+        + b"\xC2\x0C\x00"
+    )
+    stub_texstage = (
+        mov_eax_esp_disp(8) + mov_addr(CAP_STAGE_LAST)
+        + mov_eax_esp_disp(0xC) + mov_addr(CAP_TYPE_LAST)
+        + mov_eax_esp_disp(0x10) + mov_addr(CAP_STAGE_VALUE_LAST)
+        + bytes([0x8B, 0x0D]) + struct.pack("<I", CAP_TEXSTAGE_CALLS)
+        + bytes([0x85, 0xC9])
+        + bytes([0x75, 0x1B])
+        + mov_eax_esp_disp(8) + mov_addr(CAP_STAGE_FIRST)
+        + mov_eax_esp_disp(0xC) + mov_addr(CAP_TYPE_FIRST)
+        + mov_eax_esp_disp(0x10) + mov_addr(CAP_STAGE_VALUE_FIRST)
+        + b"\xFF\x05" + struct.pack("<I", CAP_TEXSTAGE_CALLS)
+        + b"\xC2\x10\x00"
+    )
+    stub_transform = (
+        mov_eax_esp_disp(8) + mov_addr(CAP_TRANSFORM_STATE)
+        + mov_eax_esp_disp(0xC) + mov_addr(CAP_TRANSFORM_PTR)
+        + b"\xFF\x05" + struct.pack("<I", CAP_TRANSFORM_CALLS)
+        + b"\xC2\x0C\x00"
+    )
+
+    vtbl_bytes = bytearray(0x130)
+    struct.pack_into("<I", vtbl_bytes, 0x94, STUB_TRANSFORM)
+    struct.pack_into("<I", vtbl_bytes, 0xC8, STUB_STATE)
+    struct.pack_into("<I", vtbl_bytes, 0xF4, STUB_STREAM)
+    struct.pack_into("<I", vtbl_bytes, 0xFC, STUB_TEXSTAGE)
+    struct.pack_into("<I", vtbl_bytes, 0x120, STUB_DRAW)
+    base_mem = [
+        (DEV, struct.pack("<I", VTBL)),
+        (VTBL, bytes(vtbl_bytes)),
+        (STUB_STREAM, b"\xC2\x0C\x00"),
+        (STUB_DRAW, b"\xC2\x14\x00"),
+        (STUB_STATE, stub_state),
+        (STUB_TEXSTAGE, stub_texstage),
+        (STUB_TRANSFORM, stub_transform),
+        (0x00ACD528, struct.pack("<I", DEV)),
+        (0x00ACD52C, struct.pack("<I", DRAWBUF)),
+        (CAP_STATE_CALLS, struct.pack("<I", 0)),
+        (CAP_TEXSTAGE_CALLS, struct.pack("<I", 0)),
+        (CAP_TRANSFORM_CALLS, struct.pack("<I", 0)),
+    ]
+    stage_capture = [(CAP_STAGE_FIRST, 4), (CAP_TYPE_FIRST, 4), (CAP_STAGE_VALUE_FIRST, 4), (CAP_STAGE_LAST, 4), (CAP_TYPE_LAST, 4), (CAP_STAGE_VALUE_LAST, 4), (CAP_TEXSTAGE_CALLS, 4)]
+
+    def stage_states(captured):
+        calls = struct.unpack("<I", captured[CAP_TEXSTAGE_CALLS])[0]
+        first = [struct.unpack("<i", captured[a])[0] for a in (CAP_STAGE_FIRST, CAP_TYPE_FIRST, CAP_STAGE_VALUE_FIRST)]
+        last = [struct.unpack("<i", captured[a])[0] for a in (CAP_STAGE_LAST, CAP_TYPE_LAST, CAP_STAGE_VALUE_LAST)]
+        return calls, first, last
+
+    # 0x00834044 and 0x008340FC: the two ambient-lit builders.
+    builder_specs = [
+        (0x00834044, 6, [0, 1, 2, 3, 4, 5, -1], True, 28),
+        (0x008340FC, 8, [0, 1, 2, 3, 4, 5, -1, 6, 7], False, 36),
+    ]
+    for ea, src_stride, out_map, check_stream, stride_arg in builder_specs:
+        out_stride = len(out_map) * 4
+        vectors = []
+        for indices in ([2, 0, 1, 3], [3, 1, 4, 1, 5]):
+            for stream_flags in ([0, 2] if check_stream else [2]):
+                count = len(indices)
+                src_words = []
+                for vertex in range(8):
+                    for dword in range(src_stride):
+                        if dword < 3:
+                            src_words.append(struct.unpack("<I", struct.pack("<f", vertex * 1.5 + dword * 0.25))[0])
+                        else:
+                            src_words.append(0x40000000 | (vertex << 20) | dword)
+                src_bytes = struct.pack(f"<{len(src_words)}I", *src_words)
+                mem = base_mem + [
+                    (IDXBUF, struct.pack(f"<{count}H", *indices)),
+                    (SRCBUF, src_bytes),
+                    (DRAWBUF, b"\x77" * (count * out_stride)),
+                    (0x00ACC180, struct.pack("<I", 0x55667788)),
+                    (0x00ACC18C, struct.pack("<I", stream_flags)),
+                    (0x00ACD540, struct.pack("<I", 0xFFFFFFFF)),
+                ]
+                out_bytes = count * out_stride
+                _, _, captured = run(
+                    read,
+                    ea,
+                    0,
+                    [IDXBUF, count, SRCBUF],
+                    registers={"fpcw": 0x027F},
+                    memory=mem,
+                    capture=[(DRAWBUF, out_bytes), (CAP_COUNT, 4), (CAP_STRIDE, 4)],
+                )
+                vectors.append({
+                    "indices": indices,
+                    "sourceStride": src_stride,
+                    "outMap": out_map,
+                    "constantColor": 0x55667788,
+                    "streamFlags": stream_flags,
+                    "sourceWords": src_words,
+                    "expectedWords": list(struct.unpack(f"<{out_bytes // 4}I", captured[DRAWBUF])),
+                    "expectedTriangleCount": count - 2,
+                    "expectedStride": stride_arg,
+                })
+        write(f"{ea:08X}.json", vectors)
+
+    # 0x00835DB4, 0x00835DE8, 0x00835E1C: per-stage stream binds.
+    vectors = []
+    for stage in (0, 1):
+        _, _, captured = run(
+            read,
+            0x00835DB4,
+            0,
+            [],
+            registers={"ecx": stage, "edx": 0x00A21800, "fpcw": 0x027F},
+            memory=base_mem,
+            capture=stage_capture + [(CAP_TRANSFORM_STATE, 4), (CAP_TRANSFORM_PTR, 4), (CAP_TRANSFORM_CALLS, 4)],
+        )
+        calls, first, last = stage_states(captured)
+        vectors.append({
+            "stage": stage,
+            "stageStates": [first, last][:calls],
+            "transformState": struct.unpack("<i", captured[CAP_TRANSFORM_STATE])[0],
+            "matrixSource": "A21800",
+        })
+    write("00835DB4.json", vectors)
+    vectors = []
+    for stage in (0, 1):
+        _, _, captured = run(
+            read,
+            0x00835DE8,
+            0,
+            [],
+            registers={"ecx": stage, "fpcw": 0x027F},
+            memory=base_mem,
+            capture=stage_capture + [(CAP_TRANSFORM_STATE, 4), (CAP_TRANSFORM_PTR, 4), (CAP_TRANSFORM_CALLS, 4)],
+        )
+        calls, first, last = stage_states(captured)
+        vectors.append({
+            "stage": stage,
+            "stageStates": [first, last][:calls],
+            "transformState": struct.unpack("<i", captured[CAP_TRANSFORM_STATE])[0],
+            "matrixSource": "ACC000",
+        })
+    write("00835DE8.json", vectors)
+    vectors = []
+    for index, value in ((0, 0), (2, 0), (5, 0x40)):
+        _, _, captured = run(
+            read,
+            0x00835E1C,
+            0,
+            [value],
+            registers={"ecx": 0, "edx": index, "fpcw": 0x027F},
+            memory=base_mem,
+            capture=stage_capture,
+        )
+        calls, first, last = stage_states(captured)
+        vectors.append({
+            "index": index,
+            "value": value,
+            "stageStates": [first, last][:calls],
+        })
+    write("00835E1C.json", vectors)
+
+    # 0x0083205C: the opening chunk render states.
+    vectors = []
+    for colors in ([0.0, 0.0, 0.0, 0.0], [0.25, 0.5, 0.75, 1.0], [-0.2, 0.35, -1.0, 2.0]):
+        mem = base_mem + [
+            (0x00ACC170, struct.pack("<4f", *colors)),
+            (0x00ACC100, struct.pack("<i", 7)),
+        ]
+        _, _, captured = run(
+            read,
+            0x0083205C,
+            0,
+            [],
+            registers={"fpcw": 0x027F},
+            memory=mem,
+            capture=[(CAP_STATE_BASE, 48), (CAP_STATE_CALLS, 4)] + stage_capture + [(0x00ACC100, 4)],
+        )
+        states = list(struct.unpack("<12i", captured[CAP_STATE_BASE]))
+        calls, first, last = stage_states(captured)
+        vectors.append({
+            "colors": [float_bits(v) for v in colors],
+            "renderStates": [[states[i * 2], states[i * 2 + 1]] for i in range(struct.unpack("<I", captured[CAP_STATE_CALLS])[0])],
+            "stageStates": [first, last][:calls],
+            "stateValueOut": struct.unpack("<i", captured[0x00ACC100])[0],
+        })
+    write("0083205C.json", vectors)
+
+    # 0x00830B08: saved render value.
+    vectors = []
+    for value in (0, 5):
+        mem = base_mem + [(0x00ACC100, struct.pack("<i", 2))]
+        _, _, captured = run(
+            read,
+            0x00830B08,
+            0,
+            [value],
+            registers={"fpcw": 0x027F},
+            memory=mem,
+            capture=[(CAP_STATE_BASE, 8), (CAP_STATE_CALLS, 4), (0x00ACC100, 4)],
+        )
+        vectors.append({
+            "value": value,
+            "renderStates": [[struct.unpack("<i", captured[CAP_STATE_BASE][:4])[0], struct.unpack("<i", captured[CAP_STATE_BASE][4:8])[0]]],
+            "stateValueOut": struct.unpack("<i", captured[0x00ACC100])[0],
+        })
+    write("00830B08.json", vectors)
+
+    # 0x008362E4: render path mode.
+    vectors = []
+    mem = base_mem + [(0x00ACCAA0, struct.pack("<i", 0))]
+    _, _, captured = run(read, 0x008362E4, 0, [], registers={"fpcw": 0x027F}, memory=mem, capture=[(0x00ACCAA0, 4)])
+    vectors.append({"modeOut": struct.unpack("<i", captured[0x00ACCAA0])[0]})
+    write("008362E4.json", vectors)
+
+    # 0x00832B68: chunk texture binds and draw phase.
+    vectors = []
+    for record_words in ([0, 4, 1], [0, 1, 2], [0, 2, 2]):
+        for stream_flags in (0, 0x20):
+            mem = base_mem + [
+                (MATBUF, struct.pack("<8I", *record_words, 0, 0, 0, 0, 0)),
+                (0x00A21950, struct.pack("<8I", 1, 2, 3, 4, 5, 6, 7, 8)),
+                (0x00ACC18C, struct.pack("<I", stream_flags)),
+                (0x00ACC188, struct.pack("<I", 5)),
+            ]
+            _, _, captured = run(
+                read,
+                0x00832B68,
+                0,
+                [MATBUF],
+                registers={"fpcw": 0x027F},
+                memory=mem,
+                capture=[(CAP_STATE_BASE, 16), (CAP_STATE_CALLS, 4), (0x00ACC188, 4)],
+            )
+            calls = struct.unpack("<I", captured[CAP_STATE_CALLS])[0]
+            states = list(struct.unpack("<4i", captured[CAP_STATE_BASE]))
+            vectors.append({
+                "record": record_words,
+                "streamFlags": stream_flags,
+                "renderStates": [[states[i * 2], states[i * 2 + 1]] for i in range(calls)],
+                "drawPhaseOut": struct.unpack("<I", captured[0x00ACC188])[0],
+            })
+    write("00832B68.json", vectors)
+
+    # 0x00832BE8: draw phase only.
+    vectors = []
+    for record_words in ([0, 4, 1], [0, 1, 2], [0, 2, 2]):
+        mem = base_mem + [
+            (MATBUF, struct.pack("<8I", *record_words, 0, 0, 0, 0, 0)),
+            (0x00ACC188, struct.pack("<I", 5)),
+        ]
+        _, _, captured = run(
+            read,
+            0x00832BE8,
+            0,
+            [MATBUF],
+            registers={"fpcw": 0x027F},
+            memory=mem,
+            capture=[(0x00ACC188, 4)],
+        )
+        vectors.append({
+            "record": record_words,
+            "drawPhaseOut": struct.unpack("<I", captured[0x00ACC188])[0],
+        })
+    write("00832BE8.json", vectors)
+
+    # 0x00832C4C: stage address modes.
+    vectors = []
+    for record_words in ([0, 1, 0], [0, 0, 1]):
+        for stage_selector in (0, 1):
+            mem = base_mem + [
+                (MATBUF, struct.pack("<8I", *record_words, 0, 0, 0, 0, 0)),
+                (0x00ACCA80, struct.pack("<i", stage_selector)),
+                (0x00A21944, struct.pack("<2I", 3, 2)),
+            ]
+            _, _, captured = run(
+                read,
+                0x00832C4C,
+                0,
+                [MATBUF],
+                registers={"fpcw": 0x027F},
+                memory=mem,
+                capture=stage_capture,
+            )
+            calls, first, last = stage_states(captured)
+            vectors.append({
+                "record": record_words,
+                "stageSelector": stage_selector,
+                "stageStates": [first, last][:calls],
+            })
+    write("00832C4C.json", vectors)
+
+    # 0x00832F98: record render state.
+    vectors = []
+    for record_words in ([0, 0x1F4], [0, 0]):
+        mem = base_mem + [(MATBUF, struct.pack("<8I", *record_words, 0, 0, 0, 0, 0, 0))]
+        _, _, captured = run(
+            read,
+            0x00832F98,
+            0,
+            [MATBUF],
+            registers={"fpcw": 0x027F},
+            memory=mem,
+            capture=[(CAP_STATE_BASE, 8), (CAP_STATE_CALLS, 4)],
+        )
+        vectors.append({
+            "record": record_words,
+            "renderStates": [[struct.unpack("<i", captured[CAP_STATE_BASE][:4])[0], struct.unpack("<i", captured[CAP_STATE_BASE][4:8])[0]]],
+        })
+    write("00832F98.json", vectors)
+
+    # 0x00832FB4: chunk stream bind enable and disable.
+    vectors = []
+    for record_words in ([0, 1], [0, 0]):
+        for initial_flags in (0, 2):
+            mem = base_mem + [
+                (MATBUF, struct.pack("<8I", *record_words, 0, 0, 0, 0, 0, 0)),
+                (0x00ACC18C, struct.pack("<I", initial_flags)),
+                (0x00ACC188, struct.pack("<I", 5)),
+            ]
+            _, _, captured = run(
+                read,
+                0x00832FB4,
+                0,
+                [MATBUF],
+                registers={"fpcw": 0x027F},
+                memory=mem,
+                capture=stage_capture + [(CAP_TRANSFORM_STATE, 4), (CAP_TRANSFORM_PTR, 4), (CAP_TRANSFORM_CALLS, 4), (0x00ACC18C, 4), (0x00ACC188, 4)],
+            )
+            calls, first, last = stage_states(captured)
+            transform_calls = struct.unpack("<I", captured[CAP_TRANSFORM_CALLS])[0]
+            transform_state = struct.unpack("<i", captured[CAP_TRANSFORM_STATE])[0]
+            transform_ptr = struct.unpack("<I", captured[CAP_TRANSFORM_PTR])[0]
+            vectors.append({
+                "record": record_words,
+                "streamFlagsIn": initial_flags,
+                "streamFlagsOut": struct.unpack("<I", captured[0x00ACC18C])[0],
+                "drawPhaseOut": struct.unpack("<I", captured[0x00ACC188])[0],
+                "stageStates": [first, last][:calls],
+                "transformState": transform_state,
+                "matrixSource": ("A21800" if transform_ptr == 0x00A21800 else "ACC000" if transform_ptr == 0x00ACC000 else "other") if transform_calls else "none",
+            })
+    write("00832FB4.json", vectors)
 
 
 if __name__ == "__main__":

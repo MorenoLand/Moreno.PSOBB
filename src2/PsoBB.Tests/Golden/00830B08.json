@@ -1,0 +1,22 @@
+[
+	{
+		"value": 0,
+		"renderStates": [
+			[
+				24,
+				0
+			]
+		],
+		"stateValueOut": 0
+	},
+	{
+		"value": 5,
+		"renderStates": [
+			[
+				24,
+				5
+			]
+		],
+		"stateValueOut": 5
+	}
+]

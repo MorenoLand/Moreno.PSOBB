@@ -30,6 +30,8 @@ public class NinjaIndexedStripBuilderGoldenTests
 		("00833E60.json", (idx, src, cb) => NinjaIndexedStripBuilder.BuildDiffusePosNormColorUvStrips(idx, src, cb)),
 		("00833F10.json", (idx, src, cb) => NinjaIndexedStripBuilder.BuildAmbientPosStrips(idx, src, cb)),
 		("00833FA8.json", (idx, src, cb) => NinjaIndexedStripBuilder.BuildAmbientPosUvStrips(idx, src, cb)),
+		("00834044.json", (idx, src, cb) => NinjaIndexedStripBuilder.BuildAmbientPosNormColorStrips(idx, src, cb)),
+		("008340FC.json", (idx, src, cb) => NinjaIndexedStripBuilder.BuildAmbientPosNormColorUvStrips(idx, src, cb)),
 	];
 
 	public static IEnumerable<object[]> BuilderStripVectors()
