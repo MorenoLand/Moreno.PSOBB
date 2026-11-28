@@ -54,13 +54,26 @@ public sealed class EffectSpawnRecord
 
 	/// <summary>Gets or sets the copied caller vector dword at <c>+0x74</c>.</summary>
 	public uint Vector74 { get; set; }
+
+	/// <summary>Gets or sets the secondary vector dword at <c>+0x78</c>.</summary>
+	public uint Vector78 { get; set; }
+
+	/// <summary>Gets or sets the secondary vector dword at <c>+0x7C</c>.</summary>
+	public uint Vector7C { get; set; }
+
+	/// <summary>Gets or sets the secondary vector dword at <c>+0x80</c>.</summary>
+	public uint Vector80 { get; set; }
+
+	/// <summary>Gets or sets whether <c>+0x5C</c> binds to the record itself instead of the render list owner.</summary>
+	public bool IsSelfOwned { get; set; }
 }
 
 /// <summary>
 /// Creates effect spawn records from the sprite definition tables and tags them with entity ids
-/// (<c>0x0050A984</c>, <c>0x0050B7A4</c>, <c>0x0050AC1C</c>, <c>0x00508F14</c>). The original heap allocator
-/// (<c>0x005CABA4</c>, <c>0x007A8A38</c>) and list-link constructor (<c>0x008193CC</c>) are replaced
-/// by managed allocation.
+/// (<c>0x0050A0EC</c>, <c>0x0050A3A0</c>, <c>0x0050A664</c>, <c>0x0050A984</c>, <c>0x0050AC1C</c>,
+/// <c>0x0050AF30</c>, <c>0x0050B1DC</c>, <c>0x0050B510</c>, <c>0x0050B7A4</c>, <c>0x0050BAB4</c>,
+/// <c>0x0050BD5C</c>, <c>0x00508F14</c>). The original heap allocator (<c>0x005CABA4</c>, <c>0x007A8A38</c>)
+/// and list-link constructor (<c>0x008193CC</c>) are replaced by managed allocation.
 /// </summary>
 public static class EffectSpawn
 {
@@ -105,7 +118,7 @@ public static class EffectSpawn
 	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
 	[Original(0x0050B7A4)]
 	public static EffectSpawnRecord? Create(ReadOnlySpan<uint> callerVector, int spriteId, short flags) =>
-		CreateFromTable(callerVector, spriteId, flags, field34: 1, param38: 0, param3C: 0);
+		CreateFromTable(callerVector, default, spriteId, flags, field34: 1, param38: 0, param3C: 0, selfOwned: false);
 
 	/// <summary>
 	/// Creates a spawn record carrying two extra caller parameters (<c>0x0050AC1C</c>).
@@ -118,7 +131,7 @@ public static class EffectSpawn
 	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
 	[Original(0x0050AC1C)]
 	public static EffectSpawnRecord? CreateWithViewport(ReadOnlySpan<uint> callerVector, int spriteId, int param38, int param3C, short flags) =>
-		CreateFromTable(callerVector, spriteId, flags, field34: 0, param38, param3C);
+		CreateFromTable(callerVector, default, spriteId, flags, field34: 0, param38, param3C, selfOwned: false);
 
 	/// <summary>
 	/// Creates a default-flagged spawn record (<c>flags = 0</c>, default render list owner) carrying two extra caller parameters (<c>0x0050A984</c>).
@@ -130,22 +143,147 @@ public static class EffectSpawn
 	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
 	[Original(0x0050A984)]
 	public static EffectSpawnRecord? CreateDefault(ReadOnlySpan<uint> callerVector, int spriteId, int param38, int param3C) =>
-		CreateFromTable(callerVector, spriteId, flags: 0, field34: 0, param38, param3C);
+		CreateFromTable(callerVector, default, spriteId, flags: 0, field34: 0, param38, param3C, selfOwned: false);
+
+	/// <summary>
+	/// Creates a spawn record with optional self-ownership at <c>+0x5C</c> (<c>0x0050A0EC</c>).
+	/// </summary>
+	/// <param name="callerVector">Primary 3-dword vector at <c>+0x6C..+0x74</c>.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <param name="selfOwned">When <see langword="true"/>, marks the record as self-owned at <c>+0x5C</c>.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050A0EC)]
+	public static EffectSpawnRecord? CreateSelfOwned(ReadOnlySpan<uint> callerVector, int spriteId, bool selfOwned) =>
+		CreateFromTable(callerVector, default, spriteId, flags: 0, field34: 0, param38: 0, param3C: 0, selfOwned);
+
+	/// <summary>
+	/// Creates a spawn record with primary and secondary vectors and optional self-ownership (<c>0x0050A3A0</c>).
+	/// </summary>
+	/// <param name="callerVector">Primary 3-dword vector at <c>+0x6C..+0x74</c>.</param>
+	/// <param name="secondaryVector">Secondary 3-dword vector at <c>+0x78..+0x80</c>.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <param name="selfOwned">When <see langword="true"/>, marks the record as self-owned at <c>+0x5C</c>.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050A3A0)]
+	public static EffectSpawnRecord? CreateOrientedSelfOwned(
+		ReadOnlySpan<uint> callerVector,
+		ReadOnlySpan<uint> secondaryVector,
+		int spriteId,
+		bool selfOwned) =>
+		CreateFromTable(callerVector, secondaryVector, spriteId, flags: 0, field34: 0, param38: 0, param3C: 0, selfOwned);
+
+	/// <summary>
+	/// Creates a flagged spawn record with primary and secondary vectors and optional self-ownership (<c>0x0050A664</c>).
+	/// </summary>
+	/// <param name="callerVector">Primary 3-dword vector at <c>+0x6C..+0x74</c>.</param>
+	/// <param name="secondaryVector">Secondary 3-dword vector at <c>+0x78..+0x80</c>.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <param name="selfOwned">When <see langword="true"/>, marks the record as self-owned at <c>+0x5C</c>.</param>
+	/// <param name="flags">Caller flags stored at <c>+0x2C</c> and tested for alternate list owner.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050A664)]
+	public static EffectSpawnRecord? CreateOrientedSelfOwned(
+		ReadOnlySpan<uint> callerVector,
+		ReadOnlySpan<uint> secondaryVector,
+		int spriteId,
+		bool selfOwned,
+		short flags) =>
+		CreateFromTable(callerVector, secondaryVector, spriteId, flags, field34: 0, param38: 0, param3C: 0, selfOwned);
+
+	/// <summary>
+	/// Creates a default-flagged spawn record with primary and secondary vectors and two extra parameters (<c>0x0050AF30</c>).
+	/// </summary>
+	/// <param name="callerVector">Primary 3-dword vector at <c>+0x6C..+0x74</c>.</param>
+	/// <param name="secondaryVector">Secondary 3-dword vector at <c>+0x78..+0x80</c>.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <param name="param38">Value stored at <c>+0x38</c>.</param>
+	/// <param name="param3C">Value stored at <c>+0x3C</c>.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050AF30)]
+	public static EffectSpawnRecord? CreateOrientedWithParams(
+		ReadOnlySpan<uint> callerVector,
+		ReadOnlySpan<uint> secondaryVector,
+		int spriteId,
+		int param38,
+		int param3C) =>
+		CreateFromTable(callerVector, secondaryVector, spriteId, flags: 0, field34: 0, param38, param3C, selfOwned: false);
+
+	/// <summary>
+	/// Creates a flagged spawn record with primary and secondary vectors and two extra parameters (<c>0x0050B1DC</c>).
+	/// </summary>
+	/// <param name="callerVector">Primary 3-dword vector at <c>+0x6C..+0x74</c>.</param>
+	/// <param name="secondaryVector">Secondary 3-dword vector at <c>+0x78..+0x80</c>.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <param name="param38">Value stored at <c>+0x38</c>.</param>
+	/// <param name="param3C">Value stored at <c>+0x3C</c>.</param>
+	/// <param name="flags">Caller flags stored at <c>+0x2C</c> and tested for alternate list owner.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050B1DC)]
+	public static EffectSpawnRecord? CreateOrientedWithParams(
+		ReadOnlySpan<uint> callerVector,
+		ReadOnlySpan<uint> secondaryVector,
+		int spriteId,
+		int param38,
+		int param3C,
+		short flags) =>
+		CreateFromTable(callerVector, secondaryVector, spriteId, flags, field34: 0, param38, param3C, selfOwned: false);
+
+	/// <summary>
+	/// Creates a simple active-flagged spawn record (<c>Field34 = 1</c>, <c>Flags = 0</c>) (<c>0x0050B510</c>).
+	/// </summary>
+	/// <param name="callerVector">Primary 3-dword vector at <c>+0x6C..+0x74</c>.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050B510)]
+	public static EffectSpawnRecord? CreateSimple(ReadOnlySpan<uint> callerVector, int spriteId) =>
+		CreateFromTable(callerVector, default, spriteId, flags: 0, field34: 1, param38: 0, param3C: 0, selfOwned: false);
+
+	/// <summary>
+	/// Creates an active spawn record (<c>Field34 = 1</c>) with primary and secondary vectors and zero flags (<c>0x0050BAB4</c>).
+	/// </summary>
+	/// <param name="callerVector">Primary 3-dword vector at <c>+0x6C..+0x74</c>.</param>
+	/// <param name="secondaryVector">Secondary 3-dword vector at <c>+0x78..+0x80</c>.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050BAB4)]
+	public static EffectSpawnRecord? CreateOriented(
+		ReadOnlySpan<uint> callerVector,
+		ReadOnlySpan<uint> secondaryVector,
+		int spriteId) =>
+		CreateFromTable(callerVector, secondaryVector, spriteId, flags: 0, field34: 1, param38: 0, param3C: 0, selfOwned: false);
+
+	/// <summary>
+	/// Creates an active spawn record (<c>Field34 = 1</c>) with primary and secondary vectors and explicit flags (<c>0x0050BD5C</c>).
+	/// </summary>
+	/// <param name="callerVector">Primary 3-dword vector at <c>+0x6C..+0x74</c>.</param>
+	/// <param name="secondaryVector">Secondary 3-dword vector at <c>+0x78..+0x80</c>.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <param name="flags">Caller flags stored at <c>+0x2C</c> and tested for alternate list owner.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050BD5C)]
+	public static EffectSpawnRecord? CreateOriented(
+		ReadOnlySpan<uint> callerVector,
+		ReadOnlySpan<uint> secondaryVector,
+		int spriteId,
+		short flags) =>
+		CreateFromTable(callerVector, secondaryVector, spriteId, flags, field34: 1, param38: 0, param3C: 0, selfOwned: false);
 
 	private static EffectSpawnRecord? CreateFromTable(
 		ReadOnlySpan<uint> callerVector,
+		ReadOnlySpan<uint> secondaryVector,
 		int spriteId,
 		short flags,
 		int field34,
 		int param38,
-		int param3C)
+		int param3C,
+		bool selfOwned)
 	{
 		if (SpriteCount > spriteId)
-			return Build(callerVector, flags, StandardTableBase + (uint)(StandardEntrySize * spriteId), field34, param38, param3C);
+			return Build(callerVector, secondaryVector, flags, StandardTableBase + (uint)(StandardEntrySize * spriteId), field34, param38, param3C, selfOwned);
 		if (SpriteCount + ExtendedSpan <= spriteId)
 			return null;
 		uint extendedBase = ExtendedTableBase + (uint)(8 * (4 * (5 * spriteId - 2560) - (spriteId - 512)));
-		return Build(callerVector, flags, extendedBase, field34, param38, param3C);
+		return Build(callerVector, secondaryVector, flags, extendedBase, field34, param38, param3C, selfOwned);
 	}
 
 	/// <summary>
@@ -163,12 +301,23 @@ public static class EffectSpawn
 		return entityId;
 	}
 
-	private static EffectSpawnRecord Build(ReadOnlySpan<uint> callerVector, short flags, uint definitionBase, int field34, int param38, int param3C)
+	private static EffectSpawnRecord Build(
+		ReadOnlySpan<uint> callerVector,
+		ReadOnlySpan<uint> secondaryVector,
+		short flags,
+		uint definitionBase,
+		int field34,
+		int param38,
+		int param3C,
+		bool selfOwned)
 	{
-		uint owner = (flags & 0x800) != 0 && (flags & 0x4000) != 0 ? AlternateListOwner : DefaultListOwner;
+		uint owner = selfOwned
+			? DefaultListOwner
+			: (flags & 0x800) != 0 && (flags & 0x4000) != 0 ? AlternateListOwner : DefaultListOwner;
 		return new EffectSpawnRecord
 		{
 			ListOwner = owner,
+			IsSelfOwned = selfOwned,
 			Field34 = field34,
 			Param38 = param38,
 			Param3C = param3C,
@@ -183,6 +332,9 @@ public static class EffectSpawn
 			Vector6C = callerVector[0],
 			Vector70 = callerVector[1],
 			Vector74 = callerVector[2],
+			Vector78 = secondaryVector.Length > 0 ? secondaryVector[0] : 0u,
+			Vector7C = secondaryVector.Length > 1 ? secondaryVector[1] : 0u,
+			Vector80 = secondaryVector.Length > 2 ? secondaryVector[2] : 0u,
 		};
 	}
 }

@@ -11048,6 +11048,53 @@ def photon_blast_vectors(read):
         "ringMode0Hex": cap_ring0[TASK_BUF].hex(),
     }])
 
+    # Batch 44: Remaining 8 EffectSpawn spawner variants (0x0050A0EC..0x0050BD5C).
+    VEC78 = 0x40105540
+    sec_vec = struct.pack("<3I", 0xBBBB0001, 0xBBBB0002, 0xBBBB0003)
+
+    def emit_spawn_full(captured):
+        allocated = (struct.unpack("<I", captured[SENTINEL])[0] - BLOCK0) // RECORD_STEP
+        if allocated <= 0:
+            return {"record": None, "selfOwned5C": False}
+        rec = bytearray(captured[BLOCK0 + 8][:RECORD_SIZE])
+        struct.pack_into("<II", rec, 0x0C, 0, 0)
+        owner5c = struct.unpack_from("<I", rec, 0x5C)[0]
+        is_self = owner5c == (BLOCK0 + 8)
+        if is_self:
+            struct.pack_into("<I", rec, 0x5C, OWNER_DEF)
+        return {"record": bytes(rec).hex(), "selfOwned5C": is_self}
+
+    batch44_cases = []
+    variant_specs = [
+        ("50A0EC_std_self", 0x0050A0EC, [VEC56, 0, 1], 600),
+        ("50A0EC_ext_list", 0x0050A0EC, [VEC56, 1, 0], 1),
+        ("50A3A0_std_self", 0x0050A3A0, [VEC56, VEC78, 0, 1], 600),
+        ("50A3A0_ext_list", 0x0050A3A0, [VEC56, VEC78, 1, 0], 1),
+        ("50A664_self", 0x0050A664, [VEC56, VEC78, 0, 1, 0x8400], 600),
+        ("50A664_alt", 0x0050A664, [VEC56, VEC78, 1, 0, 0x8400], 1),
+        ("50AF30_std", 0x0050AF30, [VEC56, VEC78, 0, 7, 19], 600),
+        ("50AF30_ext", 0x0050AF30, [VEC56, VEC78, 1, 7, 19], 1),
+        ("50B1DC_alt", 0x0050B1DC, [VEC56, VEC78, 0, 9, 21, 0x8400], 600),
+        ("50B1DC_ext", 0x0050B1DC, [VEC56, VEC78, 1, 9, 21, 0x8000], 1),
+        ("50B510_std", 0x0050B510, [VEC56, 0], 600),
+        ("50B510_ext", 0x0050B510, [VEC56, 1], 1),
+        ("50BAB4_std", 0x0050BAB4, [VEC56, VEC78, 0], 600),
+        ("50BAB4_ext", 0x0050BAB4, [VEC56, VEC78, 1], 1),
+        ("50BD5C_alt", 0x0050BD5C, [VEC56, VEC78, 0, 0x8400], 600),
+        ("50BD5C_ext", 0x0050BD5C, [VEC56, VEC78, 1, 0x8000], 1),
+    ]
+    for name, fn, args, sc in variant_specs:
+        mem = base_mem(0, primary_count=0, sprite_count=sc) + [(VEC78, sec_vec)]
+        _, _, cap_v = run(
+            read, fn, 0, args,
+            registers={"fpcw": 0x027F},
+            memory=mem,
+            capture=spawn_capture,
+            fs_base=FS_BASE,
+        )
+        batch44_cases.append({"name": name, **emit_spawn_full(cap_v)})
+    write("0050A0EC.json", batch44_cases)
+
 
 if __name__ == "__main__":
     main()
