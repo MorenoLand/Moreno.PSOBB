@@ -87,6 +87,7 @@ public sealed class AngleTests
 			["Midpoint"] = 0x007A8CB8,
 			["SmoothedMidpoint"] = 0x007A8CD0,
 			["HeadingBetween"] = 0x007A90A8,
+			["DirectionToAngles"] = 0x007A8D98,
 		};
 		MethodInfo[] methods = typeof(Angle)
 			.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)

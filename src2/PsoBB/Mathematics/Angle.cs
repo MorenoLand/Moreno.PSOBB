@@ -79,4 +79,25 @@ public static class Angle
 		double angle = Math.Atan2((double)target.X - origin.X, (double)target.Z - origin.Z);
 		return FloatingPointMath.TruncateToInt32(angle * 65536.0 / 6.283184051513672);
 	}
+
+	/// <summary>
+	/// Converts a direction vector into X-axis pitch and Z-axis azimuth turn angles using the
+	/// client's signed horizontal magnitude helper.
+	/// </summary>
+	/// <param name="direction">The direction vector to convert.</param>
+	/// <param name="angleX">Receives the elevation angle in 16-bit turn units.</param>
+	/// <param name="angleZ">Receives the negated XY-plane azimuth in 16-bit turn units.</param>
+	[Original(0x007A8D98)]
+	public static void DirectionToAngles(Vector3 direction, out int angleX, out int angleZ)
+	{
+		const double TwoPiApprox = 6.283184051513672;
+		double azimuth = Math.Atan2(direction.X, direction.Y);
+		angleZ = -FloatingPointMath.TruncateToInt32(azimuth * 65536.0 / TwoPiApprox);
+
+		float horizontalSquared = (float)((double)direction.X * direction.X + (double)direction.Y * direction.Y);
+		double horizontal = !(horizontalSquared >= 0.0f)
+			? -Math.Sqrt(-horizontalSquared)
+			: Math.Sqrt(horizontalSquared);
+		angleX = FloatingPointMath.TruncateToInt32(Math.Atan2(direction.Z, horizontal) * 65536.0 / TwoPiApprox);
+	}
 }

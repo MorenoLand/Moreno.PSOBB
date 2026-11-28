@@ -11095,6 +11095,174 @@ def photon_blast_vectors(read):
         batch44_cases.append({"name": name, **emit_spawn_full(cap_v)})
     write("0050A0EC.json", batch44_cases)
 
+    # Batch 45: Angle.DirectionToAngles (0x007A8D98), EntityColliderSet (0x007B999C / 0x007B9A88),
+    # and PhotonBlastEmitterSpawner (0x0067D660).
+    DIR_VEC = 0x40118200
+    OUT_AX = 0x40118220
+    OUT_AZ = 0x40118224
+    dir_cases = []
+    for name, dx, dy, dz in [
+        ("up", 0.0, 1.0, 0.0),
+        ("forward", 0.0, 0.0, 1.0),
+        ("diagonal", 0.75, -0.5, 0.25),
+        ("neg_xy", -1.25, -2.5, 0.875),
+        ("neg_z", 3.0, 4.0, -5.0),
+        ("zero", 0.0, 0.0, 0.0),
+    ]:
+        _, _, cap_dir = run(
+            read, 0x007A8D98, 0, [DIR_VEC, OUT_AX, OUT_AZ],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (DIR_VEC, struct.pack("<3f", dx, dy, dz)),
+                (OUT_AX, bytes(4)),
+                (OUT_AZ, bytes(4)),
+            ],
+            capture=[(OUT_AX, 4), (OUT_AZ, 4)],
+        )
+        dir_cases.append({
+            "name": name,
+            "x": dx,
+            "y": dy,
+            "z": dz,
+            "angleX": struct.unpack("<i", cap_dir[OUT_AX])[0],
+            "angleZ": struct.unpack("<i", cap_dir[OUT_AZ])[0],
+        })
+
+    BUMP_PTR = 0x40119000
+    STUB_NEW = 0x40119010
+    BUMP_BASE = 0x40119040
+    stub_new_45 = (
+        b"\xA1" + struct.pack("<I", BUMP_PTR)
+        + b"\x8B\x4C\x24\x04\x83\xC1\x0F\x83\xE1\xF0\x01\xC1"
+        + b"\x89\x0D" + struct.pack("<I", BUMP_PTR)
+        + b"\xC3"
+    )
+    new_patch_mem = [
+        (BUMP_PTR, struct.pack("<I", BUMP_BASE)),
+        (STUB_NEW, stub_new_45),
+        (BUMP_BASE, bytes(0x2000)),
+        (0x008581C5, b"\xE9" + struct.pack("<i", STUB_NEW - (0x008581C5 + 5))),
+        (0x00AF0328, struct.pack("<I", MAT_STACK)),
+        (0x00AF0380, struct.pack("<II", 128, 0)),
+        (MAT_STACK, bytes(256)),
+    ]
+
+    COLL_ENT = 0x4011B000
+    COLL_TPL = 0x4011B200
+    tpl_entries = [
+        (1.0, 2.0, 3.0, 11, 22, 33, 44, -1.0, -2.0, -3.0, 55),
+        (-2.5, 0.75, 4.25, 101, 102, 103, 104, 0.0, 0.0, 0.0, 105),
+        (0.0, -6.0, 1.5, 201, 202, 203, 204, 9.0, 8.0, 7.0, 205),
+    ]
+    tpl_blob = bytearray(len(tpl_entries) * 44)
+    for idx, row in enumerate(tpl_entries):
+        struct.pack_into("<3f4I3fI", tpl_blob, idx * 44, *row)
+
+    def make_coll_ent(pos, rot_y, handles_ptr=0, entries_ptr=0, count=0, flags=0):
+        buf = bytearray(0xB0)
+        struct.pack_into("<H", buf, 0x08, flags)
+        struct.pack_into("<3f", buf, 0x38, *pos)
+        struct.pack_into("<i", buf, 0x60, rot_y)
+        struct.pack_into("<I", buf, 0x9C, handles_ptr)
+        struct.pack_into("<I", buf, 0xA4, entries_ptr)
+        struct.pack_into("<i", buf, 0xA8, count)
+        return bytes(buf)
+
+    # Case 1: InitializeAndUpdate (0x007B9A88)
+    _, _, cap_c1 = run(
+        read, 0x007B9A88, 0, [COLL_TPL, len(tpl_entries)],
+        registers={"ecx": COLL_ENT, "fpcw": 0x027F},
+        memory=new_patch_mem + [
+            (COLL_ENT, make_coll_ent((12.5, -4.0, 25.25), 16384)),
+            (COLL_TPL, bytes(tpl_blob)),
+        ],
+        capture=[(COLL_ENT, 0xB0), (BUMP_BASE, 0x100)],
+    )
+    c1_ent = cap_c1[COLL_ENT]
+    c1_handles_ptr = struct.unpack_from("<I", c1_ent, 0x9C)[0]
+    c1_entries_ptr = struct.unpack_from("<I", c1_ent, 0xA4)[0]
+    c1_count = struct.unpack_from("<i", c1_ent, 0xA8)[0]
+    c1_entries_off = c1_entries_ptr - BUMP_BASE
+    c1_handles_off = c1_handles_ptr - BUMP_BASE
+    c1_worlds = [
+        list(struct.unpack_from("<3f", cap_c1[BUMP_BASE], c1_entries_off + idx * 44 + 0x1C))
+        for idx in range(c1_count)
+    ]
+    c1_handles = list(struct.unpack_from(f"<{c1_count}I", cap_c1[BUMP_BASE], c1_handles_off))
+
+    # Case 2: UpdateWorldCenters (0x007B999C) active + skipped when queued for destruction
+    pre_entries_addr = 0x4011B400
+    _, _, cap_c2 = run(
+        read, 0x007B999C, 0, [COLL_ENT],
+        registers={"fpcw": 0x027F},
+        memory=new_patch_mem + [
+            (COLL_ENT, make_coll_ent((-3.5, 9.25, 14.75), -12345, handles_ptr=0x4011B600, entries_ptr=pre_entries_addr, count=len(tpl_entries), flags=0)),
+            (pre_entries_addr, bytes(tpl_blob)),
+        ],
+        capture=[(pre_entries_addr, len(tpl_blob))],
+    )
+    c2_worlds = [
+        list(struct.unpack_from("<3f", cap_c2[pre_entries_addr], idx * 44 + 0x1C))
+        for idx in range(len(tpl_entries))
+    ]
+    _, _, cap_c3 = run(
+        read, 0x007B999C, 0, [COLL_ENT],
+        registers={"fpcw": 0x027F},
+        memory=new_patch_mem + [
+            (COLL_ENT, make_coll_ent((-3.5, 9.25, 14.75), -12345, handles_ptr=0x4011B600, entries_ptr=pre_entries_addr, count=len(tpl_entries), flags=1)),
+            (pre_entries_addr, bytes(tpl_blob)),
+        ],
+        capture=[(pre_entries_addr, len(tpl_blob))],
+    )
+    c3_worlds = [
+        list(struct.unpack_from("<3f", cap_c3[pre_entries_addr], idx * 44 + 0x1C))
+        for idx in range(len(tpl_entries))
+    ]
+
+    # Case 4: PhotonBlastEmitterSpawner (0x0067D660) for all blast types 0..6
+    EMIT_ENT = 0x4011C000
+    emitter_cases = []
+    for btype in range(7):
+        mem = base_mem(0, primary_count=0, sprite_count=600) + new_patch_mem
+        ent_buf = bytearray(0x160)
+        struct.pack_into("<3f", ent_buf, 0x38, 12.5, -4.0, 25.25)
+        struct.pack_into("<i", ent_buf, 0x60, 12345)
+        mem.append((EMIT_ENT, bytes(ent_buf)))
+        _, _, cap_em = run(
+            read, 0x0067D660, 0, [btype],
+            registers={"ecx": EMIT_ENT, "fpcw": 0x027F},
+            memory=mem,
+            capture=[(EMIT_ENT, 0x160), (BUMP_BASE, 0x600), (BLOCK0 + 8, MAX_RECORDS * RECORD_STEP), (SENTINEL, 4)],
+            fs_base=FS_BASE,
+        )
+        em_count = struct.unpack_from("<i", cap_em[EMIT_ENT], 0x100)[0]
+        slots_ptr = struct.unpack_from("<I", cap_em[EMIT_ENT], 0x148)[0]
+        slots_off = slots_ptr - BUMP_BASE
+        slots = []
+        raw_recs = cap_em[BLOCK0 + 8]
+        for idx in range(em_count):
+            rec_ptr, _, _, _, delay, ax, ay, az = struct.unpack_from("<IIIIiiii", cap_em[BUMP_BASE], slots_off + idx * 32)
+            rec = bytearray(raw_recs[idx * RECORD_STEP : idx * RECORD_STEP + RECORD_SIZE])
+            struct.pack_into("<II", rec, 0x0C, 0, 0)
+            slots.append({
+                "delayFrames": delay,
+                "angleX": ax,
+                "angleY": ay,
+                "angleZ": az,
+                "recordHex": bytes(rec).hex(),
+            })
+        emitter_cases.append({"blastType": btype, "count": em_count, "slots": slots})
+
+    write("0067D660.json", [{
+        "directions": dir_cases,
+        "colliderInitCount": c1_count,
+        "colliderInitHandles": c1_handles,
+        "colliderInitWorlds": c1_worlds,
+        "colliderUpdateWorlds": c2_worlds,
+        "colliderSkippedWorlds": c3_worlds,
+        "emitters": emitter_cases,
+    }])
+
 
 if __name__ == "__main__":
     main()
