@@ -37,7 +37,7 @@ public struct StageLightEntry
 
 /// <summary>
 /// Manages stage room/entity directional lighting tables and fallback ambient/sun parameters
-/// (<c>0x007947DC</c>, <c>0x00794AC8</c>, <c>0x007959C8</c>).
+/// (<c>0x00794388</c>, <c>0x007947DC</c>, <c>0x00794AC8</c>, <c>0x007959C8</c>).
 /// </summary>
 public static class StageLightTable
 {
@@ -107,6 +107,40 @@ public static class StageLightTable
 		PrimaryCount = 0;
 		SecondaryCount = 0;
 		ClearEntries();
+	}
+
+	/// <summary>
+	/// Appends a primary entity lighting entry to <see cref="PrimaryLights"/> when capacity (<c>32</c>) remains (<c>0x00794388</c>).
+	/// </summary>
+	/// <param name="entityId">Owning entity/room identifier.</param>
+	/// <param name="direction">Directional light vector (<c>+0xE4..+0xEC</c>).</param>
+	/// <param name="color0">Primary color/parameter word (<c>+0xF0</c>).</param>
+	/// <param name="color1">Secondary color word (<c>+0xF4</c>).</param>
+	/// <param name="color2">Tertiary color word (<c>+0xF8</c>).</param>
+	/// <param name="color3">Quaternary color word (<c>+0xFC</c>).</param>
+	/// <returns><see langword="true"/> if appended; <see langword="false"/> when <see cref="PrimaryLights"/> is full.</returns>
+	[Original(0x00794388)]
+	public static bool RegisterPrimaryLight(
+		int entityId,
+		Vector3 direction,
+		uint color0,
+		uint color1,
+		uint color2,
+		uint color3)
+	{
+		int index = PrimaryCount;
+		if (index >= PrimaryCapacity)
+			return false;
+
+		PrimaryCount = index + 1;
+		ref StageLightEntry entry = ref PrimaryLights[index];
+		entry.EntityId = unchecked((uint)entityId);
+		entry.Direction = direction;
+		entry.Color0 = color0;
+		entry.Color1 = color1;
+		entry.Color2 = color2;
+		entry.Color3 = color3;
+		return true;
 	}
 
 	/// <summary>

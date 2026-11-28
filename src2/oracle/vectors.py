@@ -1635,6 +1635,7 @@ def main():
     gameplay_batch36_vectors(read)
     gameplay_batch37_vectors(read)
     gameplay_batch38_vectors(read)
+    gameplay_batch39_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -10277,6 +10278,124 @@ def gameplay_batch38_vectors(read):
         "permPlainHex": plain.hex(),
         "permEncHex": enc_bytes.hex(),
         "permDecHex": cap_dec[DEC].hex(),
+    }])
+
+
+def gameplay_batch39_vectors(read):
+    """Generate golden vectors for Batch 39 (00794388, 0067CE7C..0067E000, 007A59D4, 006239EC)."""
+    # 1. StageLightTable.RegisterPrimaryLight (0x00794388)
+    SRC_LIGHT = 0x400E0000
+    src_l = bytearray(260)
+    struct.pack_into("<3f4I", src_l, 228, -0.5, 0.75, 0.25, 0x11223344, 0x22334455, 0x33445566, 0x44556677)
+    _, _, cap_l1 = run(
+        read, 0x00794388, 0, [0x1234, SRC_LIGHT],
+        registers={"fpcw": 0x027F},
+        memory=[(SRC_LIGHT, bytes(src_l)), (0x00A9CEE0, bytes(32 * 44)), (0x00A9D4E0, struct.pack("<i", 3))],
+        capture=[(0x00A9CEE0 + 3 * 44, 44), (0x00A9D4E0, 4)],
+    )
+    _, _, cap_l2 = run(
+        read, 0x00794388, 0, [0x9999, SRC_LIGHT],
+        registers={"fpcw": 0x027F},
+        memory=[(SRC_LIGHT, bytes(src_l)), (0x00A9CEE0, bytes(32 * 44)), (0x00A9D4E0, struct.pack("<i", 32))],
+        capture=[(0x00A9D4E0, 4)],
+    )
+
+    # 2. TargetMarkerRegistry (0x0067CE7C, 0x0067D134, 0x0067D3EC, 0x0067D488, 0x0067D524, 0x0067E000)
+    rules_hex = [read(0x009CB4E0 + i * 44, 44).hex() for i in range(6)]
+    tm_mem = [
+        (0x00A900A0, b"\xAA" * (32 * 12)),
+        (0x00A90220, b"\xBB" * (32 * 12)),
+        (0x00A903AC, bytes(16)),
+    ]
+    m_tm, _ = execute(read, PIECES, 0x0067D134, 0, [], memory=tm_mem)
+    esp = STACK - 0x40
+    for fn, args in [
+        (0x0067CE7C, []),
+        (0x0067D524, [101, 2, 0]),
+        (0x0067D524, [101, 1, 0]),
+        (0x0067D524, [101, 1, 1]),
+        (0x0067D3EC, [202, 4, 0]),
+        (0x0067D488, [202, 0, 999, 0]),
+        (0x0067D488, [203, 0, 999, 0]),
+    ]:
+        m_tm.mem_write(esp, struct.pack("<I", 0xFFFFFFFF))
+        for idx, val in enumerate(args):
+            m_tm.mem_write(esp + 4 + 4 * idx, struct.pack("<I", val & 0xFFFFFFFF))
+        m_tm.reg_write(UC_X86_REG_ESP, esp)
+        m_tm.emu_start(fn, 0xFFFFFFFF)
+
+    pri_count = struct.unpack("<i", m_tm.mem_read(0x00A903B0, 4))[0]
+    pri_last = struct.unpack("<I", m_tm.mem_read(0x00A903AC, 4))[0]
+    pri_slots_hex = bytes(m_tm.mem_read(0x00A900A0, 32 * 12)).hex()
+    sec_count = struct.unpack("<i", m_tm.mem_read(0x00A903B8, 4))[0]
+    sec_last = struct.unpack("<I", m_tm.mem_read(0x00A903B4, 4))[0]
+    sec_slots_hex = bytes(m_tm.mem_read(0x00A90220, 32 * 12)).hex()
+
+    # 3. LzssCodec (0x007A59D4)
+    # Encoded items:
+    # - 4 literals: 'A','B','C','D' (flags bits 0..3 = 1) -> ring[4078..4081]
+    # - 1 match at ring 4078 (0xFEE: b0=0xEE, b1=0xF7 -> offset=0xFEE, len=(7+3)=10; self-overlapping RLE!) (bit 4 = 0)
+    # - 2 literals: 'X','Y' (bits 5..6 = 1)
+    # - 1 match at ring 4078 len 5 (b0=0xEE, b1=0xF2 -> offset=0xFEE, len=5) (bit 7 = 0)
+    # flags = 0b01101111 = 0x6F, total uncompressed = 4 + 10 + 2 + 5 = 21 bytes, payload = 1 + 4 + 2 + 2 + 2 = 11 bytes.
+    payload = bytes([0x6F, ord("A"), ord("B"), ord("C"), ord("D"), 0xEE, 0xF7, ord("X"), ord("Y"), 0xEE, 0xF2])
+    pkt = struct.pack("<II", 21, len(payload)) + payload
+    LZ_STATE = 0x400E2000
+    LZ_PKT = 0x400EA000
+    LZ_OUT = 0x400EB000
+    ret_lz, _, cap_lz = run(
+        read, 0x007A59D4, 0, [LZ_PKT, len(pkt), LZ_OUT],
+        registers={"ecx": LZ_STATE},
+        memory=[(LZ_STATE, bytes(0x7230)), (LZ_PKT, pkt), (LZ_OUT, bytes(64))],
+        capture=[(LZ_OUT, 21)],
+    )
+
+    # 4. AmbientTurnController (0x006239EC)
+    OBJ = 0x400EC000
+    def run_turn(state, cycles, accum, step_delta, rand_val):
+        buf = bytearray(0x110)
+        struct.pack_into("<hhi", buf, 256, state, cycles, accum)
+        rand_patch = bytes.fromhex("B8") + struct.pack("<I", rand_val) + bytes.fromhex("C3")
+        r, _, c = run(
+            read, 0x006239EC, 0, [],
+            registers={"ecx": OBJ, "fpcw": 0x027F},
+            memory=[(0x008587A5, rand_patch), (0x00A8ECD4, struct.pack("<i", step_delta)), (OBJ, bytes(buf))],
+            capture=[(OBJ, 264)],
+        )
+        ns, nc, na = struct.unpack_from("<hhi", c[OBJ], 256)
+        return {"ret": r, "state": ns, "cycles": nc, "accum": na}
+
+    turn_cases = [
+        run_turn(0, 0, 0, 5000, 0x0800),
+        run_turn(0, 0, 0, 5000, 0x1800),
+        run_turn(0, 0, 0, 5000, 0x2800),
+        run_turn(0, 0, 0, 5000, 0x3800),
+        run_turn(0, 0, 0, 5000, 0x5000),
+        run_turn(1, 0, 2000, 5000, 0),
+        run_turn(1, 2, 6000, 5000, 0),
+        run_turn(1, 3, 6000, 5000, 0),
+        run_turn(2, 1, -6000, 5000, 0),
+        run_turn(2, 3, -6000, 5000, 0),
+        run_turn(3, 0, 62000, 5000, 0),
+        run_turn(4, 0, -62000, 5000, 0),
+        run_turn(5, 4, 9102, 5000, 0),
+    ]
+
+    write("00794388.json", [{
+        "lightPriCount1": struct.unpack("<i", cap_l1[0x00A9D4E0])[0],
+        "lightEntryHex1": cap_l1[0x00A9CEE0 + 3 * 44].hex(),
+        "lightPriCount2": struct.unpack("<i", cap_l2[0x00A9D4E0])[0],
+        "rulesHex": rules_hex,
+        "priCount": pri_count,
+        "priLast": pri_last,
+        "priSlotsHex": pri_slots_hex,
+        "secCount": sec_count,
+        "secLast": sec_last,
+        "secSlotsHex": sec_slots_hex,
+        "lzssPacketHex": pkt.hex(),
+        "lzssRet": ret_lz,
+        "lzssOutHex": cap_lz[LZ_OUT].hex(),
+        "turnCases": turn_cases,
     }])
 
 
