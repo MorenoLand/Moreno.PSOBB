@@ -10878,6 +10878,60 @@ def photon_blast_vectors(read):
         [(0x20, "<i", 0), (0x28, "<i", 5), (0x50, "<3i", 7, 0, 0), (0x1C, "<I", TASK0)]))
     write("0067F5B4.json", auto_vectors)
 
+    # Batch 42: shared blast-initializer state helpers. The global-list constructor
+    # 0x007A9E5C is patched with a bare ret (its side effects are unobservable here).
+    SUB = 0x40114000
+    GLOBALS = 0x00A90520
+    init_mem = [
+        (0x00ACA348, struct.pack("<I", 0)),
+        (0x007A9E5C, b"\xC2\x04\x00"),
+        (SUB, b"\xCD" * 0x1A0),
+        (GLOBALS, bytes(0x40)),
+    ]
+    _, _, captured = run(
+        read, 0x006805C0, 0, [0],
+        registers={"ecx": SUB, "fpcw": 0x027F},
+        memory=init_mem,
+        capture=[(SUB + 0x180, 16)],
+    )
+    clear_viewport = captured[SUB + 0x180].hex()
+    _, _, captured2 = run(
+        read, 0x00680ED0, 0, [0],
+        registers={"ecx": SUB, "fpcw": 0x027F},
+        memory=init_mem,
+        capture=[(SUB + 0x184, 16)],
+    )
+    clear_secondary_viewport = captured2[SUB + 0x184].hex()
+    _, _, captured = run(
+        read, 0x0067C674, 0, [],
+        registers={"ecx": SUB, "fpcw": 0x027F},
+        memory=init_mem,
+        capture=[(SUB, 0x180)],
+    )
+    init_state = captured[SUB].hex()
+    scale_runs = []
+    for entry, base in ((0x0068304C, 0x00A90520), (0x00683780, 0x00A90530), (0x006837A0, 0x00A90540)):
+        _, _, cap_scale = run(
+            read, entry, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[(GLOBALS, bytes(0x40))],
+            capture=[(base, 12)],
+        )
+        scale_runs.append(list(struct.unpack("<3f", cap_scale[base])))
+    _, _, cap_84c = run(
+        read, 0x0068384C, 0, [],
+        registers={"fpcw": 0x027F},
+        memory=[(GLOBALS, struct.pack("<I", 0x7A))],
+        capture=[(0x00A90558, 4)],
+    )
+    write("0068304C.json", [{
+        "scales": scale_runs,
+        "viewportScale": struct.unpack("<i", cap_84c[0x00A90558])[0],
+        "clearViewportHex": clear_viewport,
+        "clearSecondaryViewportHex": clear_secondary_viewport,
+        "initStateHex": init_state,
+    }])
+
 
 if __name__ == "__main__":
     main()
