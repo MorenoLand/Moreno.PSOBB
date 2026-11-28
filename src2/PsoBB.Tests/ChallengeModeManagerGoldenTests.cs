@@ -217,6 +217,40 @@ public sealed class ChallengeModeManagerGoldenTests : IDisposable
 		Assert.Equal(0xDF, sent[2][2]);
 		Assert.Equal(0x06, sent[2][3]);
 
+		// Batch 31: 0x004D9218 TryRecordStageClearTime
+		JsonElement b31 = GoldenVectors.Load("0077CBC0.json").Single();
+		byte[] sysRec = new byte[CharacterSaveLoad.SystemChunkLength];
+		CharacterSaveLoad.Attach(
+			new byte[CharacterSaveLoad.PlayerChunkLength],
+			sysRec,
+			new byte[CharacterSaveLoad.SaveLength],
+			new byte[SystemSave.DefaultPages << SystemSave.PageShift]);
+		ChallengeModeManager.ResetGlobals();
+		ChallengeModeManager.EpisodeModeFlag = 0;
+		ChallengeModeManager.ActiveStageIndex = 2;
+		ChallengeModeManager.TeammateRecordCount = 1;
+		ChallengeModeManager.EncodeObfuscatedName(ChallengeModeManager.EncodedTeamTitleBuffer, ToNullTerminatedUInt16("TEAM_X"), 12);
+		ChallengeModeManager.TeamTitleColor = 0xFF102030u;
+		ChallengeModeManager.EncodeObfuscatedName(ChallengeModeManager.TeammateRecords[0].ObfuscatedTeamName, ToNullTerminatedUInt16("TEAM_X"), 12);
+		ChallengeModeManager.EncodeObfuscatedName(ChallengeModeManager.TeammateRecords[0].ObfuscatedPlayerName, ToNullTerminatedUInt16("ACE_P1"), 12);
+		ChallengeModeManager.TeammateRecords[0].Score = unchecked((int)0xFFF88040u);
+		ushort[] savedPreTitle = new ushort[12];
+		ChallengeModeManager.EncodeObfuscatedName(savedPreTitle, ToNullTerminatedUInt16("TEAM_X"), 12);
+		for (int i = 0; i < 12; i++)
+			BinaryPrimitives.WriteUInt16LittleEndian(sysRec.AsSpan(0x28E8 + i * 2, 2), savedPreTitle[i]);
+
+		Assert.True(ChallengeModeManager.TryRecordStageClearTime(500));
+		Assert.Equal(500, ChallengeModeManager.GetRecordedStageSeconds(2, 0xFFFF, 0));
+		Assert.Equal(b31.GetProperty("rec1Color555").GetUInt16(), BinaryPrimitives.ReadUInt16LittleEndian(sysRec.AsSpan(0x27DC, 2)));
+		ushort[] expectedSavedTitle = [.. b31.GetProperty("rec1SavedTitle").EnumerateArray().Select(e => (ushort)e.GetInt32())];
+		ushort[] actualSavedTitle = new ushort[12];
+		for (int i = 0; i < 12; i++)
+			actualSavedTitle[i] = BinaryPrimitives.ReadUInt16LittleEndian(sysRec.AsSpan(0x28E8 + i * 2, 2));
+		Assert.Equal(expectedSavedTitle, actualSavedTitle);
+		Assert.False(ChallengeModeManager.TryRecordStageClearTime(600));
+		Assert.True(ChallengeModeManager.TryRecordStageClearTime(420));
+		Assert.Equal(420, ChallengeModeManager.GetRecordedStageSeconds(2, 0xFFFF, 0));
+
 		CharacterSaveLoad.Reset();
 	}
 }

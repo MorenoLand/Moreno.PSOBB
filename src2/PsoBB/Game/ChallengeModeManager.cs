@@ -758,6 +758,99 @@ public static class ChallengeModeManager
 		return true;
 	}
 
+	/// <summary>
+	/// Records a single-stage Challenge Mode clear duration into the system save record when faster than any existing valid record,
+	/// also updating the saved team/teammate title and RGB555 color on a first clear in Episode 1.
+	/// </summary>
+	/// <param name="clearSeconds">The achieved stage clear duration in seconds.</param>
+	/// <param name="randomProvider">Optional deterministic RNG passed to <see cref="TryEncodeChallengeTime"/>.</param>
+	/// <returns><see langword="true"/> when a new record was written; otherwise <see langword="false"/>.</returns>
+	[Original(0x004D9218)]
+	public static bool TryRecordStageClearTime(int clearSeconds, Func<int>? randomProvider = null)
+	{
+		byte[]? systemRecord = CharacterSaveLoad.GetSystemRecord();
+		int stageCount = GetStageCount(-1);
+		if (systemRecord is null || ActiveStageIndex < 0 || ActiveStageIndex >= stageCount)
+			return false;
+
+		int slotOffset = GetRecordTimesByteOffset(10204, -1) + 4 * ActiveStageIndex;
+		uint existingEncoded = BinaryPrimitives.ReadUInt32LittleEndian(systemRecord.AsSpan(slotOffset, 4));
+		if (existingEncoded != 0)
+		{
+			int existingSeconds = DecodeValidatedChallengeTime(existingEncoded);
+			if (IsTimeOutOfBounds(existingSeconds))
+			{
+				BinaryPrimitives.WriteUInt32LittleEndian(systemRecord.AsSpan(slotOffset, 4), 0u);
+				return false;
+			}
+			if (clearSeconds >= existingSeconds)
+				return false;
+		}
+		else if (EpisodeModeFlag != 1 && EncodedTeamTitleBuffer[0] != 0)
+		{
+			UpdateSavedChallengeTitle(systemRecord);
+		}
+
+		uint encoded = TryEncodeChallengeTime(clearSeconds, randomProvider);
+		BinaryPrimitives.WriteUInt32LittleEndian(systemRecord.AsSpan(slotOffset, 4), encoded);
+		return true;
+	}
+
+	private static void UpdateSavedChallengeTitle(byte[] systemRecord)
+	{
+		ReadOnlySpan<ushort> selectedTitle = EncodedTeamTitleBuffer;
+		uint selectedColor = TeamTitleColor;
+
+		if (TeammateRecordCount > 0)
+		{
+			Span<ushort> currentEncoded = stackalloc ushort[12];
+			for (int i = 0; i < currentEncoded.Length; i++)
+				currentEncoded[i] = BinaryPrimitives.ReadUInt16LittleEndian(systemRecord.AsSpan(0x28E8 + i * 2, 2));
+
+			Span<ushort> currentDecoded = stackalloc ushort[12];
+			DecodeObfuscatedName(currentDecoded, currentEncoded, 12);
+
+			Span<ushort> teammateDecoded = stackalloc ushort[12];
+			for (int i = 0; i < TeammateRecordCount; i++)
+			{
+				ChallengeTeammateEntry entry = TeammateRecords[i];
+				DecodeObfuscatedName(teammateDecoded, entry.ObfuscatedTeamName, 12);
+				if (NullTerminatedEquals12(teammateDecoded, currentDecoded))
+				{
+					selectedTitle = entry.ObfuscatedPlayerName;
+					selectedColor = unchecked((uint)entry.Score);
+					break;
+				}
+			}
+		}
+
+		for (int i = 0; i < 11; i++)
+		{
+			ushort codeUnit = i < selectedTitle.Length ? selectedTitle[i] : (ushort)0;
+			if (codeUnit == 0)
+			{
+				for (int pad = i; pad < 11; pad++)
+					BinaryPrimitives.WriteUInt16LittleEndian(systemRecord.AsSpan(0x28E8 + pad * 2, 2), 0);
+				break;
+			}
+			BinaryPrimitives.WriteUInt16LittleEndian(systemRecord.AsSpan(0x28E8 + i * 2, 2), codeUnit);
+		}
+		BinaryPrimitives.WriteUInt16LittleEndian(systemRecord.AsSpan(0x28FE, 2), 0);
+		BinaryPrimitives.WriteUInt16LittleEndian(systemRecord.AsSpan(0x27DC, 2), unchecked((ushort)PackArgb8888ToRgb555(selectedColor)));
+	}
+
+	private static bool NullTerminatedEquals12(ReadOnlySpan<ushort> left, ReadOnlySpan<ushort> right)
+	{
+		for (int i = 0; i < 12; i++)
+		{
+			if (left[i] != right[i])
+				return false;
+			if (left[i] == 0)
+				return true;
+		}
+		return true;
+	}
+
 	private static ChallengeTeammateEntry[] CreateEmptyTeammateTable()
 	{
 		ChallengeTeammateEntry[] entries = new ChallengeTeammateEntry[16];

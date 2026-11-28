@@ -1627,6 +1627,7 @@ def main():
     chat_hud_vectors(read)
     gameplay_batch29_vectors(read)
     gameplay_batch30_vectors(read)
+    gameplay_batch31_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -9101,6 +9102,146 @@ def gameplay_batch30_vectors(read):
         "registryOrderAfter": [ptr_to_name[p] for p in reg_ptrs],
         "linkedState": linked_state,
         "unlinkedState": unlinked_state,
+    }])
+
+
+def gameplay_batch31_vectors(read):
+    """Generate golden vectors for Batch 31 (004D9218, 0077CBC0, 0077CDEC, 0077CE20, 0074946C)."""
+    # 1. 0x004D9218: ChallengeModeManager.TryRecordStageClearTime (register eax = clearSeconds)
+    SYS_REC = 0x400A8000
+    ENC_TMP = 0x400AB000
+    patch_rand = [(0x008587A5, bytes.fromhex("31C0C3"))]
+
+    def encode_u16(s):
+        b = struct.pack(f"<{len(s)+1}H", *[ord(c) for c in s], 0)
+        _, _, cap = run(read, 0x004D9EEC, 0, [ENC_TMP + 0x40, ENC_TMP, 12], memory=[(ENC_TMP, b), (ENC_TMP + 0x40, bytes(32))], capture=[(ENC_TMP + 0x40, 24)])
+        return cap[ENC_TMP + 0x40]
+
+    enc_team = encode_u16("TEAM_X")
+    enc_player = encode_u16("ACE_P1")
+    sys_buf = bytearray(0x29C8)
+    sys_buf[0x28E8:0x28E8 + 24] = enc_team
+    tm_entry = bytearray(52)
+    tm_entry[0:24] = enc_team
+    tm_entry[24:48] = enc_player
+    struct.pack_into("<I", tm_entry, 48, 0xFFF88040)
+
+    c_mem = patch_rand + [
+        (0x00A95DF8, struct.pack("<I", SYS_REC)),
+        (SYS_REC, bytes(sys_buf)),
+        (0x00AAFDB8, struct.pack("<i", 0)),
+        (0x00A48BE0, struct.pack("<i", 2)),
+        (0x00A48BFC, struct.pack("<i", 1)),
+        (0x00A48C30, bytes(enc_team)),
+        (0x00A48BF8, struct.pack("<I", 0xFF102030)),
+        (0x00A48C48, bytes(tm_entry) + bytes(52 * 15)),
+    ]
+    _, _, cap_c = run(read, 0x004D9218, 0, [], registers={"eax": 500}, memory=c_mem, capture=[(SYS_REC + 0x27DC, 2), (SYS_REC + 0x28E8, 24)])
+    rec1_color555 = struct.unpack("<H", cap_c[SYS_REC + 0x27DC])[0]
+    rec1_saved_title = list(struct.unpack("<12H", cap_c[SYS_REC + 0x28E8]))
+
+    # 2. 0x0077CDEC, 0x0077CBC0, 0x0077CE20: ChatShortcutTokenQueue
+    STR_ADDR = 0x400AB400
+    towlower_stub = bytes.fromhex("0FB7442404663D41007208663D5A0077020420C3")
+    chat_patch = [(0x0085A514, towlower_stub)]
+
+    def u16_z(s):
+        return struct.pack(f"<{len(s)+1}H", *[ord(c) for c in s], 0)
+
+    known_cases = []
+    for tok in ("f1", "f12", "a", "0", "i", "bad"):
+        e, _, _ = run(read, 0x0077CDEC, 0, [STR_ADDR], memory=[(STR_ADDR, u16_z(tok))])
+        known_cases.append({"token": tok, "expected": e != 0})
+
+    def read_queue(cap):
+        q_raw = cap[0x00A9B220]
+        cnt = struct.unpack("<H", cap[0x00A9B360])[0]
+        cd = struct.unpack("<i", cap[0x00A9B364])[0]
+        tokens = []
+        for idx in range(cnt):
+            slot = bytes(q_raw[idx * 32 : idx * 32 + 32])
+            tokens.append(slot.decode("utf-16-le").split("\x00")[0])
+        return cnt, cd, tokens
+
+    parse_cases = []
+    for txt in ("", "{f1}hello{A}", "{unknown}text", "{f1", "{x{b}y}"):
+        ret_eax, _, cap_p = run(
+            read, 0x0077CBC0, 0, [STR_ADDR],
+            memory=chat_patch + [(STR_ADDR, u16_z(txt)), (0x00A9B220, bytes(320)), (0x00A9B360, bytes(2)), (0x00A9B364, bytes(4))],
+            capture=[(0x00A9B220, 320), (0x00A9B360, 2), (0x00A9B364, 4)],
+        )
+        cnt, cd, toks = read_queue(cap_p)
+        parse_cases.append({
+            "text": txt,
+            "ret": struct.unpack("<i", struct.pack("<I", ret_eax))[0],
+            "queuedCount": cnt,
+            "cooldown": cd,
+            "queued": toks,
+        })
+
+    # Populate 3 tokens then pop 1 cleanly via execute sequence.
+    m_p, _ = execute(read, PIECES, 0x0077CBC0, 0, [STR_ADDR], memory=chat_patch + [(STR_ADDR, u16_z("{f1} {A} {0}")), (0x00A9B220, bytes(320)), (0x00A9B360, bytes(2)), (0x00A9B364, bytes(4))])
+    m_p.reg_write(UC_X86_REG_ESP, STACK - 0x40)
+    m_p.mem_write(STACK - 0x40, struct.pack("<I", 0xFFFFFFFF))
+    try:
+        m_p.emu_start(0x0077CE20, 0xFFFFFFFF, count=100000)
+    except UcError:
+        if m_p.reg_read(UC_X86_REG_EIP) != 0xFFFFFFFF:
+            raise
+    pop_ret = m_p.reg_read(UC_X86_REG_EAX)
+    pop_cnt = struct.unpack("<H", m_p.mem_read(0x00A9B360, 2))[0]
+    pop_cd = struct.unpack("<i", m_p.mem_read(0x00A9B364, 4))[0]
+    pop_raw = bytes(m_p.mem_read(0x00A9B220, 320))
+    pop_remaining = [pop_raw[i * 32 : i * 32 + 32].decode("utf-16-le").split("\x00")[0] for i in range(pop_cnt)]
+
+    # 3. 0x0074946C: DualPanelFlipWidget
+    FLIP = 0x400AC000
+    PTRS = 0x400AC200
+    PAN0 = 0x400AC300
+    PAN8 = 0x400AC400
+    flip_cases = []
+    for side, angle in [(1, 0xB300), (1, 0xF800), (0, 0x13300), (-1, 0x16800)]:
+        flip_buf = bytearray(0x80)
+        struct.pack_into("<I", flip_buf, 0x28, PTRS)
+        struct.pack_into("<b", flip_buf, 0x62, side)
+        struct.pack_into("<i", flip_buf, 0x68, angle)
+        ptrs_buf = bytearray(0x40)
+        struct.pack_into("<I", ptrs_buf, 0x00, PAN0)
+        struct.pack_into("<I", ptrs_buf, 0x20, PAN8)
+        f_mem = [(FLIP, bytes(flip_buf)), (PTRS, bytes(ptrs_buf)), (PAN0, bytes(0x40)), (PAN8, bytes(0x40))]
+        _, _, cap_f = run(
+            read, 0x0074946C, 0, [], registers={"ecx": FLIP, "fpcw": 0x027F},
+            memory=f_mem, capture=[(FLIP + 0x64, 8), (PAN0, 0x30), (PAN8, 0x30)],
+        )
+        fg = cap_f[FLIP + 0x64]
+        p0 = cap_f[PAN0]
+        p8 = cap_f[PAN8]
+        flip_cases.append({
+            "targetSide": side,
+            "startAngle": angle,
+            "endAngle": struct.unpack_from("<i", fg, 4)[0],
+            "flagA": fg[0],
+            "flagB": fg[1],
+            "pX": struct.unpack_from("<f", p0, 8)[0],
+            "pY": struct.unpack_from("<f", p0, 12)[0],
+            "pZ": struct.unpack_from("<f", p0, 24)[0],
+            "pColor": struct.unpack_from("<I", p0, 44)[0],
+            "sX": struct.unpack_from("<f", p8, 8)[0],
+            "sY": struct.unpack_from("<f", p8, 12)[0],
+            "sZ": struct.unpack_from("<f", p8, 24)[0],
+            "sColor": struct.unpack_from("<I", p8, 44)[0],
+        })
+
+    write("0077CBC0.json", [{
+        "rec1Color555": rec1_color555,
+        "rec1SavedTitle": rec1_saved_title,
+        "knownCases": known_cases,
+        "parseCases": parse_cases,
+        "popRet": pop_ret,
+        "popCount": pop_cnt,
+        "popCooldown": pop_cd,
+        "popRemaining": pop_remaining,
+        "flipCases": flip_cases,
     }])
 
 
