@@ -119,7 +119,7 @@ public sealed class CharacterMakingScene : IDisposable
 	public int PreviewObjectCount => Preview.Players.Count;
 
 	/// <summary>Gets the selected creation screen.</summary>
-	public int SelectedScreen => Preview.SelectedScreen;
+	public int SelectedScreen => FieldCameraController.ActiveModeIndex;
 
 	/// <summary>Gets the class-selection state of screen eight.</summary>
 	public CharacterClassSelection ClassSelection { get; } = new();
@@ -281,7 +281,7 @@ public sealed class CharacterMakingScene : IDisposable
 	private void LoadPreview(IDataFiles files, IRenderer renderer, AudioPipeline? audio)
 	{
 		_preview = new CharacterPreview();
-		_preview.SelectScreen(CharacterPreview.InitialScreen);
+		FieldCameraController.SelectCameraMode(CharacterPreview.InitialScreen);
 		_adTexture = SceneTextureLoader.Load(files, renderer, AdTextureName);
 		_backgroundTexture = SceneTextureLoader.Load(files, renderer, BackgroundTextureName);
 		_modelArchive = BmlArchive.Parse(files.Read(ModelArchiveName).Span);

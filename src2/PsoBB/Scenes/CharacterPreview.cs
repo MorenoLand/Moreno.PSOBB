@@ -35,12 +35,6 @@ public sealed class CharacterPreview : IDisposable
 
 	private readonly CharacterCreationScreen[] _screens;
 	private readonly CharacterPreviewModel[] _players;
-	private int _selectedScreen = -1;
-	private uint _status;
-	private Vector3 _requestedPosition;
-	private Vector3 _requestedDirection;
-	private Vector3 _screenPosition;
-	private Vector3 _screenDirection;
 	private bool _disposed;
 
 	/// <summary>
@@ -61,94 +55,8 @@ public sealed class CharacterPreview : IDisposable
 	/// <summary>Gets the four player preview slots.</summary>
 	public IReadOnlyList<CharacterPreviewModel> Players => _players;
 
-	/// <summary>Gets the active screen index, or minus one before a selection.</summary>
-	public int SelectedScreen => _selectedScreen;
-
 	/// <summary>Gets the number of preview slots with a model.</summary>
 	public int LoadedModelCount => _players.Count(player => player.IsLoaded);
-
-	/// <summary>Gets the shared screen status word that gates activation and transform writes.</summary>
-	public uint Status => _status;
-
-	/// <summary>Gets the last position passed to the transform writer, whether or not it was applied.</summary>
-	public Vector3 RequestedPosition => _requestedPosition;
-
-	/// <summary>Gets the last direction passed to the transform writer, whether or not it was applied.</summary>
-	public Vector3 RequestedDirection => _requestedDirection;
-
-	/// <summary>Gets the applied screen position, or zero before an activation opens the transform gate.</summary>
-	public Vector3 ScreenPosition => _screenPosition;
-
-	/// <summary>Gets the applied screen direction, or zero before an activation opens the transform gate.</summary>
-	public Vector3 ScreenDirection => _screenDirection;
-
-	/// <summary>
-	/// Activates one screen by index.
-	/// </summary>
-	/// <remarks>
-	/// The original also calls the selected screen's virtual initialiser and copies the six floats
-	/// at object offsets <c>0x3C</c> through <c>0x50</c> into the container; those fields are not
-	/// part of the constructor records.
-	/// </remarks>
-	/// <param name="index">The screen index from zero through twelve.</param>
-	/// <exception cref="ArgumentOutOfRangeException">The index is outside the table.</exception>
-	[Original(0x004D30FC, "CharacterMakingPreview_SelectScreen_004d30fc")]
-	public void SelectScreen(int index)
-	{
-		ArgumentOutOfRangeException.ThrowIfNegative(index);
-		ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, ScreenCount);
-		_selectedScreen = index;
-		_status |= 0x800;
-	}
-
-	/// <summary>
-	/// Selects one screen when the activation bit is clear, then sets that bit. A second call does
-	/// nothing until the container state is reset.
-	/// </summary>
-	/// <param name="index">The screen index from zero through twelve.</param>
-	/// <returns><see langword="true"/> when this call activated the screen.</returns>
-	/// <exception cref="ArgumentOutOfRangeException">The index is outside the table.</exception>
-	[Original(0x004D31F4, "CharacterMakingPreview_ActivateScreen_004d31f4")]
-	public bool ActivateScreen(int index)
-	{
-		ArgumentOutOfRangeException.ThrowIfNegative(index);
-		ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, ScreenCount);
-		if ((_status & 4) != 0)
-			return false;
-		_status |= 4;
-		_selectedScreen = index;
-		return true;
-	}
-
-	/// <summary>
-	/// Records a requested position and direction and applies them when the transform gate is open.
-	/// </summary>
-	/// <param name="position">The requested screen position.</param>
-	/// <param name="direction">The requested screen direction.</param>
-	[Original(0x004D33C0, "CharacterMakingPreview_SetTransform_004d33c0")]
-	public void SetScreenTransform(Vector3 position, Vector3 direction)
-	{
-		_requestedPosition = position;
-		_requestedDirection = direction;
-		if ((_status & 0xC) == 0)
-			return;
-		_screenPosition = position;
-		_screenDirection = direction;
-	}
-
-	/// <summary>
-	/// Restores the selection and transform state the resource group initialiser clears.
-	/// </summary>
-	/// <remarks>This is the selection and status portion of the reset at <c>0x4D471C</c>.</remarks>
-	public void ResetState()
-	{
-		_selectedScreen = 0;
-		_status = 0;
-		_requestedPosition = Vector3.Zero;
-		_requestedDirection = Vector3.Zero;
-		_screenPosition = Vector3.Zero;
-		_screenDirection = Vector3.Zero;
-	}
 
 	/// <summary>
 	/// Loads the first four model-bearing entries into the player slots, using the motion archive's

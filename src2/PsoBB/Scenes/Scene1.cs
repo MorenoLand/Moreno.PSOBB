@@ -1,6 +1,7 @@
 using System.Numerics;
 using PsoBB.Data;
 using PsoBB.Game;
+using PsoBB.Rendering;
 using PsoBB.Graphics;
 using PsoBB.Graphics.Textures;
 using PsoBB.Gui;
@@ -33,10 +34,10 @@ public sealed class Scene1 : IDisposable
 	public const uint TitleScreenConstructor = 0x004D5A14;
 
 	/// <summary>The position vector both the initialiser and the update write.</summary>
-	public static readonly Vector3 ScreenPosition = Vector3.Zero;
+	public static readonly PsoBB.Mathematics.Vector3 ScreenPosition = default;
 
 	/// <summary>The direction vector both the initialiser and the update write.</summary>
-	public static readonly Vector3 ScreenDirection = new(0f, 0f, -100f);
+	public static readonly PsoBB.Mathematics.Vector3 ScreenDirection = new(0f, 0f, -100f);
 
 	/// <summary>The full-screen overlay size used by the fade task at <c>0x00788820</c>.</summary>
 	public static readonly Vector2 FadeOverlaySize = new(640f, 480f);
@@ -88,10 +89,10 @@ public sealed class Scene1 : IDisposable
 		ArgumentNullException.ThrowIfNull(textures);
 		SceneManager.SetSceneParameter(SceneNumber);
 		_preview = new CharacterPreview();
-		_preview.SelectScreen(TitleScreenIndex);
-		_preview.SetScreenTransform(ScreenPosition, ScreenDirection);
+		FieldCameraController.SelectCameraMode(TitleScreenIndex);
+		FieldCameraController.SetModeScreenTransform(ScreenPosition, ScreenDirection);
 		TitleFlags |= 2;
-		_preview.ResetState();
+		CameraViewportState.ResetEnvironment(renderer.Settings.Width, renderer.Settings.Height);
 		TitleScreenWidth = renderer.Settings.Width;
 		TitleScreenHeight = renderer.Settings.Height;
 		_logo = new TitleLogo(files, textures, cinematicLogo);
@@ -110,7 +111,7 @@ public sealed class Scene1 : IDisposable
 	public TitleLogoSequence Sequence => _sequence;
 
 	/// <summary>Gets a value indicating whether the first update activated screen 9.</summary>
-	public bool IsScreenActive => (_preview.Status & 4) != 0;
+	public bool IsScreenActive => (FieldCameraController.Flags & 4) != 0;
 
 	/// <summary>Gets a value indicating whether the logo timeline has handed the scene to scene 2.</summary>
 	public bool IsComplete => _taskRequestedScene;
@@ -155,8 +156,8 @@ public sealed class Scene1 : IDisposable
 	{
 		ArgumentNullException.ThrowIfNull(input);
 		ObjectDisposedException.ThrowIf(_disposed, this);
-		_preview.ActivateScreen(TitleScreenIndex);
-		_preview.SetScreenTransform(ScreenPosition, ScreenDirection);
+		FieldCameraController.SwitchCameraMode(TitleScreenIndex);
+		FieldCameraController.SetModeScreenTransform(ScreenPosition, ScreenDirection);
 		_sequence.Update();
 		if (!_taskFinished && _sequence.IsFinished)
 			_taskFinished = true;

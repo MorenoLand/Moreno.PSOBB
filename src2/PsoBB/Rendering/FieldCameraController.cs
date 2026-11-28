@@ -35,6 +35,12 @@ public sealed class FieldCameraController
 	public static uint SnapRequested { get; set; }
 
 	/// <summary>
+	/// Gets or sets the cutscene camera active flag at <c>0x00A48A9C</c>; the camera mode constructor clears it and the cutscene preset task sets it on each update.
+	/// </summary>
+	[OriginalGlobal(0x00A48A9C)]
+	public static int CutsceneCameraActive { get; set; }
+
+	/// <summary>
 	/// Gets or sets the horizontal right basis vector derived from the camera yaw angle.
 	/// </summary>
 	[OriginalGlobal(0x00A489E8)]
@@ -275,6 +281,7 @@ public sealed class FieldCameraController
 		Current = null;
 		Flags = 0;
 		SnapRequested = 0;
+		CutsceneCameraActive = 0;
 		RightAxis = default;
 		UpAxis = default;
 		ActiveModeIndex = 0;
@@ -427,6 +434,65 @@ public sealed class FieldCameraController
 		StepTowards(ref target, ref desiredTarget, TargetSmoothing);
 		Target = target;
 		DesiredTarget = desiredTarget;
+	}
+
+	/// <summary>
+	/// Selects a camera mode directly: activates it, then copies its eye and target into the
+	/// controller's desired pair and current pair.
+	/// </summary>
+	/// <param name="index">The camera mode index to select.</param>
+	[Original(0x004D30FC)]
+	public static void SelectCameraMode(int index)
+	{
+		ActiveModeIndex = unchecked((byte)index);
+		FieldCameraMode? mode = Modes[ActiveModeIndex];
+		if (mode is null)
+			return;
+		mode.OnActivated();
+		if (Current is not FieldCameraController controller)
+			return;
+		controller.DesiredEye = mode.Eye;
+		controller.Eye = mode.Eye;
+		controller.DesiredTarget = mode.Target;
+		controller.Target = mode.Target;
+	}
+
+	/// <summary>
+	/// Switches the active camera mode while the switch gate bit is clear, saving the previous mode
+	/// index unless the switch originated from a cutscene mode, and notifies the selected mode.
+	/// </summary>
+	/// <param name="index">The camera mode index to activate.</param>
+	/// <returns><see langword="true"/> when the switch ran; <see langword="false"/> when the switch gate bit was already set.</returns>
+	[Original(0x004D31F4)]
+	public static bool SwitchCameraMode(int index)
+	{
+		if ((Flags & 4u) != 0)
+			return false;
+		Flags |= 4u;
+		byte current = ActiveModeIndex;
+		if (index != current && current != 5 && current != 9)
+			PreviousModeIndex = current;
+		ActiveModeIndex = unchecked((byte)index);
+		Modes[ActiveModeIndex]?.OnActivated();
+		return true;
+	}
+
+	/// <summary>
+	/// Writes a position and direction into the active camera mode's eye and target when either
+	/// transform gate bit is set.
+	/// </summary>
+	/// <param name="position">The position written to the active mode's eye.</param>
+	/// <param name="direction">The direction written to the active mode's target.</param>
+	[Original(0x004D33C0)]
+	public static void SetModeScreenTransform(Vector3 position, Vector3 direction)
+	{
+		if ((Flags & 0xCu) == 0)
+			return;
+		FieldCameraMode? mode = Modes[ActiveModeIndex];
+		if (mode is null)
+			return;
+		mode.Eye = position;
+		mode.Target = direction;
 	}
 
 	/// <summary>

@@ -7,6 +7,7 @@ using PsoBB.Gui;
 using PsoBB.Input;
 using PsoBB.Platform;
 using PsoBB.Scenes;
+using PsoBB.Rendering;
 
 namespace PsoBB.Tests;
 
@@ -21,12 +22,14 @@ public sealed class Scene1Tests : IDisposable
 	{
 		GameState.Reset();
 		Scene1.Reset();
+		FieldCameraController.ResetGlobals();
 	}
 
 	public void Dispose()
 	{
 		GameState.Reset();
 		Scene1.Reset();
+		FieldCameraController.ResetGlobals();
 	}
 
 	[Fact]
@@ -53,11 +56,8 @@ public sealed class Scene1Tests : IDisposable
 		using RecordingRenderer renderer = new(RenderSettings.Default);
 		using TextureCache textures = new(renderer);
 		using Scene1 scene = new(files, renderer, textures);
-		Assert.Equal(0, scene.Preview.SelectedScreen);
-		Assert.Equal(0u, scene.Preview.Status);
-		Assert.Equal(Vector3.Zero, scene.Preview.RequestedPosition);
-		Assert.Equal(Vector3.Zero, scene.Preview.RequestedDirection);
-		Assert.Equal(Vector3.Zero, scene.Preview.ScreenDirection);
+		Assert.Equal(0, FieldCameraController.ActiveModeIndex);
+		Assert.Equal(0u, FieldCameraController.Flags);
 	}
 
 	[Fact]
@@ -66,17 +66,18 @@ public sealed class Scene1Tests : IDisposable
 		using DataFileRegistry files = Scene1TestData.Registry();
 		using RecordingRenderer renderer = new(RenderSettings.Default);
 		using TextureCache textures = new(renderer);
+		FieldCameraController.Modes[Scene1.TitleScreenIndex] = new FieldCameraMode();
 		using Scene1 scene = new(files, renderer, textures);
 		MemoryGameInput source = new();
 		InputManager input = new(source);
 		input.Update(TimeSpan.Zero);
 		scene.Update(input);
-		Assert.Equal(Scene1.TitleScreenIndex, scene.Preview.SelectedScreen);
+		Assert.Equal(Scene1.TitleScreenIndex, FieldCameraController.ActiveModeIndex);
 		Assert.True(scene.IsScreenActive);
 		Assert.Equal(0x004D5A14u, scene.Preview.Screens[Scene1.TitleScreenIndex].ConstructorAddress);
-		Assert.Equal(Vector3.Zero, scene.Preview.ScreenPosition);
-		Assert.Equal(new Vector3(0f, 0f, -100f), scene.Preview.ScreenDirection);
-		Assert.False(scene.Preview.ActivateScreen(Scene1.TitleScreenIndex));
+		Assert.Equal(default, FieldCameraController.Modes[Scene1.TitleScreenIndex]!.Eye);
+		Assert.Equal(new PsoBB.Mathematics.Vector3(0f, 0f, -100f), FieldCameraController.Modes[Scene1.TitleScreenIndex]!.Target);
+		Assert.False(FieldCameraController.SwitchCameraMode(Scene1.TitleScreenIndex));
 	}
 
 	[Fact]

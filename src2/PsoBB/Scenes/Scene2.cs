@@ -1,5 +1,6 @@
 using System.Numerics;
 using PsoBB.Game;
+using PsoBB.Rendering;
 using PsoBB.Gui;
 using PsoBB.Input;
 
@@ -37,10 +38,10 @@ public sealed class Scene2 : IDisposable
 	public const int TitleScreenIndex = CharacterPreview.TitleScreen;
 
 	/// <summary>The position vector the initialiser writes.</summary>
-	public static readonly Vector3 ScreenPosition = Vector3.Zero;
+	public static readonly PsoBB.Mathematics.Vector3 ScreenPosition = default;
 
 	/// <summary>The direction vector the initialiser writes.</summary>
-	public static readonly Vector3 ScreenDirection = new(0f, 0f, -100f);
+	public static readonly PsoBB.Mathematics.Vector3 ScreenDirection = new(0f, 0f, -100f);
 
 	/// <summary>The replacement for the callback at <c>0x0083C4D8</c>, called when its flag is nonzero.</summary>
 	public static Action? SharedScreenCallback { get; set; }
@@ -96,8 +97,8 @@ public sealed class Scene2 : IDisposable
 			throw new InvalidOperationException("The scene is already started.");
 		_started = true;
 		_preview = new CharacterPreview();
-		_preview.SelectScreen(TitleScreenIndex);
-		_preview.SetScreenTransform(ScreenPosition, ScreenDirection);
+		FieldCameraController.SelectCameraMode(TitleScreenIndex);
+		FieldCameraController.SetModeScreenTransform(ScreenPosition, ScreenDirection);
 		EnterSharedScreenStateZero();
 	}
 

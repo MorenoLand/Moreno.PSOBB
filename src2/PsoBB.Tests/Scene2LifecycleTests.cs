@@ -4,6 +4,7 @@ using PsoBB.Gui;
 using PsoBB.Input;
 using PsoBB.Platform;
 using PsoBB.Scenes;
+using PsoBB.Rendering;
 
 namespace PsoBB.Tests;
 
@@ -19,6 +20,7 @@ public sealed class Scene2LifecycleTests : IDisposable
 		GameState.Reset();
 		Scene2.Reset();
 		Scene2TransitionOverlay.Reset();
+		FieldCameraController.ResetGlobals();
 	}
 
 	public void Dispose()
@@ -26,6 +28,7 @@ public sealed class Scene2LifecycleTests : IDisposable
 		GameState.Reset();
 		Scene2.Reset();
 		Scene2TransitionOverlay.Reset();
+		FieldCameraController.ResetGlobals();
 	}
 
 	[Fact]
@@ -42,10 +45,8 @@ public sealed class Scene2LifecycleTests : IDisposable
 		Assert.Equal(Scene2.EntryScreenState, GameState.SceneScreenState);
 		Assert.Equal(0xCu, GameState.PreviousSceneScreenState);
 		Assert.Equal(Scene2.SharedFadeState, GameState.SceneFadeState);
-		Assert.Equal(Scene2.TitleScreenIndex, scene.Preview.SelectedScreen);
-		Assert.Equal(Vector3.Zero, scene.Preview.RequestedPosition);
-		Assert.Equal(Scene2.ScreenDirection, scene.Preview.RequestedDirection);
-		Assert.Equal(Vector3.Zero, scene.Preview.ScreenDirection);
+		Assert.Equal(Scene2.TitleScreenIndex, FieldCameraController.ActiveModeIndex);
+		Assert.Equal(0u, FieldCameraController.Flags & 0xC);
 	}
 
 	[Fact]
