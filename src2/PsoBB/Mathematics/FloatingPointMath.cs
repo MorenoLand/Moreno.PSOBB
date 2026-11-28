@@ -61,6 +61,23 @@ public static class FloatingPointMath
 	}
 
 	/// <summary>
+	/// Returns whether either component of a two-dimensional vector is an infinity or a NaN, recognized by its all-ones exponent.
+	/// </summary>
+	/// <param name="x">The first component.</param>
+	/// <param name="y">The second component.</param>
+	/// <returns><see langword="true"/> when either component is not finite.</returns>
+	[Original(0x0078B26C)]
+	public static bool HasNonFiniteComponent(float x, float y) => IsNonFinite(x) || IsNonFinite(y);
+
+	/// <summary>
+	/// Returns whether a single-precision value is an infinity or a NaN.
+	/// </summary>
+	/// <param name="value">The value to test.</param>
+	/// <returns><see langword="true"/> when the value has an all-ones exponent.</returns>
+	internal static bool IsNonFinite(float value) =>
+		(BitConverter.SingleToUInt32Bits(value) & 0x7F800000u) == 0x7F800000u;
+
+	/// <summary>
 	/// Truncates a single-precision value toward zero in double precision, matching the x87 round-to-nearest-even adjustment used by the Ninja renderer.
 	/// </summary>
 	/// <param name="value">The value to truncate.</param>

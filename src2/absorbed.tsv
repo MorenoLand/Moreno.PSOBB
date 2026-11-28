@@ -436,3 +436,6 @@
 0x004D2610	The CLR garbage collector replaces the camera controller destructor: it only clears the camera global, destroys the 13 mode objects and frees the object.
 0x004E68CC	Jump thunk: the port calls the target directly, so the thunk has no counterpart.
 0x004EA84C	Jump thunk: the port calls the target directly, so the thunk has no counterpart.
+0x0068D5AC	Register-entry tail of GetSlot (0x0068D5A8); the stack wrapper calls the ported C# method directly.
+0x006A9F0C	Stack-argument prologue falling through to IsStandingActionReady (0x006A9F11); C# exposes only one managed signature.
+0x006ACF48	Stack-argument prologue falling through to IsValidActionSlot (0x006ACF4D); C# exposes only one managed signature.

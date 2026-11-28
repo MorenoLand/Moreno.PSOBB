@@ -1,0 +1,786 @@
+[
+	{
+		"address": "0x006A97C0",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A97C0",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000000000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A97C0",
+		"allowLocal": 1,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000000000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A97C0",
+		"allowLocal": 1,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000010000000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9E70",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9E70",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000000000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9E70",
+		"allowLocal": 1,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000000000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9E70",
+		"allowLocal": 1,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000010000000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A979C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002001d000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A979C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002001e000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A979C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200ff000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9800",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000002000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9800",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000000000200ffff000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9800",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000063000500000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9828",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000c000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9828",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000d000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9828",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200ffffffff000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9850",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000630012000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9850",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000012000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9850",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020013000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9888",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200120000000000803f00000040000040c0000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9888",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200120000000000803f0000c07f00000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9888",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200ffffffff0000803f0000004000004040000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A98C0",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A98C0",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020013000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A996C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002009dffffff0c0000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A996C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000d0000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9994",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002001e000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9994",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002001f000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A99BC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000001200000000000000803f00000040000040400000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A99BC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200ffff1200000000000000803f00000040000040400000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A99BC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000001300000000000000803f00000040000040400000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A99BC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000005000000000000000000000000000000807f0000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A99FC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000000803f000000c000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A99FC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000000803f000000c00ad723bc000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A99FC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000000c07f000000000000803f000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A99FC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000000803f000000400000c07f000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9A34",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000002000000000000020000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9A34",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000002000000000005100000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9A34",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000003000000000000020000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9A34",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000001000000ffff00020000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9A78",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000000000100020003000400050006000100000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9A78",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000000000001000200ffff0400050006000100000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9A78",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000000000100020003000400050006000200000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9ADC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000020000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9ADC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020005100000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9B0C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9B0C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200ffff0000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9B30",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9B30",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000002041000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9B30",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002009a992141000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9B30",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200cdccccbd000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9B30",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000000c07f000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9B68",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020001000000fbffffff0000803f00000040000040400000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9B68",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020001000000130000000000803f00000040000040400000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9B68",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020002000000050000000000803f00000040000040400000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9B68",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000000000005000000000080ff00000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9BAC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000000803f000000400000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9BAC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000000803f0000807f0000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9BD8",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200ffff0200000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9BD8",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000000300000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9BD8",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000000ffff000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9C00",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020002000000000001000000020000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9C00",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020002000000000001000000ffff00000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9C00",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000b000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9C48",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020012000002000005000000090000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9C48",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020012000002000005000000ffff00000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9C48",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200ff000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9C48",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020000ff0000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9C48",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000000000b000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9C8C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000000a00000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9C8C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "ff00000000000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9CC0",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000f000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9CC0",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020010000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9CEC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020012000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9CEC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200ffff0000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9D18",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200ff000200000000000000030004000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9D18",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200050002000000000000000300ffff0000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9D18",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020006000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9D5C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "fe00000000000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9D5C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "05000a0000000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9D5C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000b0000000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9D9C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200fbff00000000803f0000004000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9D9C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000000ffff0000803f0000004000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9D9C",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000000c07f0000004000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9DCC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020037000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9DCC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020038000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9DCC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 1,
+		"payloadHex": "0000020047000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9DCC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 1,
+		"payloadHex": "0000020048000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9DCC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 2,
+		"payloadHex": "00000200ffff0000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9DCC",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200feff0000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9E04",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000000803f0000004000004040000080400000a0400000c040",
+		"expected": true
+	},
+	{
+		"address": "0x006A9E04",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000000803f00000040000040400000807f0000a04000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9E44",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000000803f0000004000004040000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9E44",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "00000200000000000000803f000000400000c07f000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9EA4",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020003000000000000000000000000000000000000000000000000000000",
+		"expected": true
+	},
+	{
+		"address": "0x006A9EA4",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "0000020004000000000000000000000000000000000000000000000000000000",
+		"expected": false
+	},
+	{
+		"address": "0x006A9EA4",
+		"allowLocal": 0,
+		"displayId": 0,
+		"challengeMode": 0,
+		"payloadHex": "000002000000ffff000000000000000000000000000000000000000000000000",
+		"expected": false
+	}
+]

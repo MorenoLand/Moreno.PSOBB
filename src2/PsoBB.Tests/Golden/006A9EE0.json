@@ -1,0 +1,44 @@
+[
+	{
+		"slot": 0,
+		"ready": true,
+		"flagsAfterSet": 1,
+		"hasPendingAfterSet": true,
+		"hasBothAfterSet": false,
+		"flagsAfterBoth": 3,
+		"hasBothAfterBoth": true,
+		"flagsAfterClear1": 1,
+		"hasBothAfterClear1": false,
+		"hasPendingAfterClear1": true,
+		"flagsAfterClearAll": 0,
+		"parameterAfterSet": 305419896
+	},
+	{
+		"slot": 1,
+		"ready": false,
+		"flagsAfterSet": 0,
+		"hasPendingAfterSet": false,
+		"hasBothAfterSet": false,
+		"flagsAfterBoth": 0,
+		"hasBothAfterBoth": false,
+		"flagsAfterClear1": 0,
+		"hasBothAfterClear1": false,
+		"hasPendingAfterClear1": false,
+		"flagsAfterClearAll": 0,
+		"parameterAfterSet": 0
+	},
+	{
+		"slot": 2,
+		"ready": false,
+		"flagsAfterSet": 0,
+		"hasPendingAfterSet": false,
+		"hasBothAfterSet": false,
+		"flagsAfterBoth": 0,
+		"hasBothAfterBoth": false,
+		"flagsAfterClear1": 0,
+		"hasBothAfterClear1": false,
+		"hasPendingAfterClear1": false,
+		"flagsAfterClearAll": 0,
+		"parameterAfterSet": 0
+	}
+]

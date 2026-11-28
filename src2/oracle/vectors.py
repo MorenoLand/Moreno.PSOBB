@@ -1619,6 +1619,7 @@ def main():
     word_filter_vectors(read)
     game_packet_handler_vectors(read)
     game_packet_sender_vectors(read)
+    player_subcommand_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -7842,6 +7843,333 @@ def game_packet_sender_vectors(read):
     pkt8a = struct.pack("<10I", 0x008A0028, 1, 10, 20, 30, 40, 50, 60, 70, 80)
     _, _, cap_8a = run(read, 0x007D7B7C, 0, [PKT], registers={"ecx": THIS}, memory=base_mem + [(PKT, pkt8a)], capture=[(CAP_CB_CALLS, 4)])
     write("007D7B7C.json", [{"packetHex": pkt8a.hex(), "callbackCalls": struct.unpack("<i", cap_8a[CAP_CB_CALLS])[0]}])
+
+
+def player_subcommand_vectors(read):
+    """Generate golden vectors for Batch 22 field entity lookup, subcommand validators, and action flag table."""
+    SLOTS_BASE = 0x00A94254
+    ENTITY_TABLE = 0x00AAD720
+    ENTITY_COUNT = 0x00AAE16C
+    ALLOW_LOCAL = 0x00AAECF0
+    DISPLAY_ID = 0x00A9C4F4
+    CHALLENGE_MODE = 0x00A943CC
+    SCALAR_BASE = 0x00A947E8
+    FLAG_TABLE = 0x00A94800
+
+    PLAYER_OBJ = 0x40010000
+    ENTITY_OBJ_A = 0x40020000
+    ENTITY_OBJ_B = 0x40021000
+    ENTITY_OBJ_C = 0x40022000
+    PAYLOAD = 0x40030000
+
+    # 1. 0x007B4D18: FindById (player slots + binary search over sorted entities + 0xFFFF + empty table).
+    def make_entity_obj(eid):
+        buf = bytearray(0x40)
+        struct.pack_into("<H", buf, 0x1C, eid)
+        return bytes(buf)
+
+    slots = [0] * 12
+    slots[2] = PLAYER_OBJ
+    table_ptrs = [ENTITY_OBJ_A, ENTITY_OBJ_B, ENTITY_OBJ_C]
+    base_lookup_mem = [
+        (SLOTS_BASE, struct.pack("<12I", *slots)),
+        (PLAYER_OBJ, bytes(0x340)),
+        (ENTITY_OBJ_A, make_entity_obj(12)),
+        (ENTITY_OBJ_B, make_entity_obj(0x1005)),
+        (ENTITY_OBJ_C, make_entity_obj(0x5200)),
+        (ENTITY_TABLE, struct.pack("<3I", *table_ptrs) + bytes(656 * 4)),
+    ]
+    lookup_vectors = []
+    for count, eid in [(3, 0xFFFF), (3, 0), (3, 2), (3, 12), (3, 0x1005), (3, 0x5200), (3, 0x1006), (0, 0x1005), (0, 2)]:
+        mem = base_lookup_mem + [(ENTITY_COUNT, struct.pack("<i", count))]
+        eax, _, _ = run(read, 0x007B4D18, 0, [eid], memory=mem)
+        lookup_vectors.append({"entityCount": count, "entityId": eid, "foundAddress": eax})
+    write("007B4D18.json", lookup_vectors)
+
+    # 2. 0x007BA9EC: ClassifyEntityKind.
+    kind_vectors = []
+    for eid in (0xFFFF, 0x0000, 0x0005, 0x1005, 0x4001, 0x5123, 0xAFFF):
+        eax, _, _ = run(read, 0x007BA9EC, 0, [eid])
+        kind_vectors.append({"entityId": eid, "kind": eax & 0xFFFF})
+    write("007BA9EC.json", kind_vectors)
+
+    # 3. 0x0078B26C: HasNonFiniteComponent (2D vector __thiscall ecx -> float[2]).
+    vec2_vectors = []
+    for x_bits, y_bits in [
+        (0x3F800000, 0xC0200000),  # (1.0f, -2.5f)
+        (0x80000000, 0x00000000),  # (-0.0f, +0.0f)
+        (0x7F800000, 0x00000000),  # (+inf, 0)
+        (0x00000000, 0xFF800000),  # (0, -inf)
+        (0x7FC00001, 0x3F800000),  # (nan, 1.0f)
+        (0x3F800000, 0xFFC00000),  # (1.0f, qnan)
+    ]:
+        mem = [(PAYLOAD, struct.pack("<II", x_bits, y_bits))]
+        eax, _, _ = run(read, 0x0078B26C, 0, [], registers={"ecx": PAYLOAD}, memory=mem)
+        vec2_vectors.append({"xBits": x_bits, "yBits": y_bits, "nonFinite": eax != 0})
+    write("0078B26C.json", vec2_vectors)
+
+    # 4. 0x006A70EC: GetTechniqueTableLimit.
+    tech_vectors = []
+    for mode in (-1, 0, 1, 2):
+        eax, _, _ = run(read, 0x006A70EC, 0, [], memory=[(CHALLENGE_MODE, struct.pack("<i", mode))])
+        tech_vectors.append({"mode": mode, "limit": eax})
+    write("006A70EC.json", tech_vectors)
+
+    # 5. 0x006ACF4D / 0x006ACF48: IsValidActionSlot.
+    slot_vectors = []
+    for val in (-32768, -1, 0, 18, 19, 32767):
+        eax, _, _ = run(read, 0x006ACF4D, 0, [], registers={"eax": val & 0xFFFF})
+        slot_vectors.append({"value": val, "valid": eax != 0})
+    write("006ACF4D.json", slot_vectors)
+
+    # 6. 0x006AD144: IsValidSubSlot.
+    subslot_vectors = []
+    for val in (0, 15, 16, 255):
+        eax, _, _ = run(read, 0x006AD144, 0, [val])
+        subslot_vectors.append({"value": val, "valid": eax != 0})
+    write("006AD144.json", subslot_vectors)
+
+    # 7. Subcommand validators 0x006A979C..0x006A9EA4 (excluding 0x006A98E8).
+    # Keep player slot 2 (non-local when displayId=0) and player slot 0 (local when displayId=0),
+    # plus entity 0x1005 (kind != 0) and 0x0200 (kind == 0) in ENTITY_TABLE.
+    table2 = [make_entity_obj(0x0200), make_entity_obj(0x1005)]
+    val_base_mem = [
+        (SLOTS_BASE, struct.pack("<12I", PLAYER_OBJ, 0, PLAYER_OBJ, *([0] * 9))),
+        (PLAYER_OBJ, bytes(0x340)),
+        (ENTITY_OBJ_A, table2[0]),
+        (ENTITY_OBJ_B, table2[1]),
+        (ENTITY_TABLE, struct.pack("<2I", ENTITY_OBJ_A, ENTITY_OBJ_B) + bytes(657 * 4)),
+        (ENTITY_COUNT, struct.pack("<i", 2)),
+    ]
+
+    def run_val(addr, payload_bytes, allow_local=0, display_id=0, challenge_mode=0):
+        mem = val_base_mem + [
+            (ALLOW_LOCAL, struct.pack("<i", allow_local)),
+            (DISPLAY_ID, struct.pack("<I", display_id)),
+            (CHALLENGE_MODE, struct.pack("<i", challenge_mode)),
+            (PAYLOAD, payload_bytes.ljust(64, b"\x00")),
+        ]
+        eax, _, _ = run(read, addr, 0, [], registers={"ecx": PAYLOAD, "fpcw": 0x027F}, memory=mem)
+        return eax != 0
+
+    def pkt(u16_0=0, eid=2, rest=b""):
+        return struct.pack("<HH", u16_0, eid) + rest
+
+    validator_cases = []
+    def add_case(addr, payload_bytes, allow_local=0, display_id=0, challenge_mode=0):
+        expected = run_val(addr, payload_bytes, allow_local, display_id, challenge_mode)
+        validator_cases.append({
+            "address": f"0x{addr:08X}",
+            "allowLocal": allow_local,
+            "displayId": display_id,
+            "challengeMode": challenge_mode,
+            "payloadHex": payload_bytes.ljust(32, b"\x00").hex(),
+            "expected": expected,
+        })
+
+    # 0x006A97C0 CanApplyToTarget + 0x006A9E70 ValidateTargetOnly
+    for addr in (0x006A97C0, 0x006A9E70):
+        add_case(addr, pkt(0, 2), allow_local=0, display_id=0)
+        add_case(addr, pkt(0, 0), allow_local=0, display_id=0)  # blocked local
+        add_case(addr, pkt(0, 0), allow_local=1, display_id=0)  # allowed local
+        add_case(addr, pkt(0, 1), allow_local=1, display_id=0)  # missing slot
+    # 0x006A979C ValidateByteRange29
+    add_case(0x006A979C, pkt(0, 2, bytes([29])))
+    add_case(0x006A979C, pkt(0, 2, bytes([30])))
+    add_case(0x006A979C, pkt(0, 2, bytes([255])))
+    # 0x006A9800 ValidateEntityAt4AndNonNegative6
+    add_case(0x006A9800, struct.pack("<HHHh", 0, 0, 2, 0))
+    add_case(0x006A9800, struct.pack("<HHHh", 0, 0, 2, -1))
+    add_case(0x006A9800, struct.pack("<HHHh", 0, 0, 99, 5))
+    # 0x006A9828 ValidateInt32Below13
+    add_case(0x006A9828, pkt(0, 2, struct.pack("<i", 12)))
+    add_case(0x006A9828, pkt(0, 2, struct.pack("<i", 13)))
+    add_case(0x006A9828, pkt(0, 2, struct.pack("<i", -1)))
+    # 0x006A9850 ValidateLocalGuardAndInt32UpTo18 (ignores entity table!)
+    add_case(0x006A9850, pkt(0, 99, struct.pack("<i", 18)), allow_local=0, display_id=0)
+    add_case(0x006A9850, pkt(0, 0, struct.pack("<i", 18)), allow_local=0, display_id=0)
+    add_case(0x006A9850, pkt(0, 2, struct.pack("<i", 19)), allow_local=0, display_id=0)
+    # 0x006A9888 ValidateInt32UpTo18AndVector3
+    add_case(0x006A9888, pkt(0, 2, struct.pack("<ifff", 18, 1.0, 2.0, -3.0)))
+    add_case(0x006A9888, pkt(0, 2, struct.pack("<iIII", 18, 0x3F800000, 0x7FC00000, 0)))
+    add_case(0x006A9888, pkt(0, 2, struct.pack("<ifff", -1, 1.0, 2.0, 3.0)))
+    # 0x006A98C0 ValidateInt32UpTo18
+    add_case(0x006A98C0, pkt(0, 2, struct.pack("<i", 0)))
+    add_case(0x006A98C0, pkt(0, 2, struct.pack("<i", 19)))
+    # 0x006A996C ValidateInt32At8Below13
+    add_case(0x006A996C, pkt(0, 2, struct.pack("<ii", -99, 12)))
+    add_case(0x006A996C, pkt(0, 2, struct.pack("<ii", 0, 13)))
+    # 0x006A9994 ValidateInt32UpTo30
+    add_case(0x006A9994, pkt(0, 2, struct.pack("<i", 30)))
+    add_case(0x006A9994, pkt(0, 2, struct.pack("<i", 31)))
+    # 0x006A99BC ValidateActionVector3
+    add_case(0x006A99BC, pkt(0, 2, struct.pack("<hhifff", 0, 18, 0, 1.0, 2.0, 3.0)))
+    add_case(0x006A99BC, pkt(0, 2, struct.pack("<hhifff", -1, 18, 0, 1.0, 2.0, 3.0)))
+    add_case(0x006A99BC, pkt(0, 2, struct.pack("<hhifff", 0, 19, 0, 1.0, 2.0, 3.0)))
+    add_case(0x006A99BC, pkt(0, 2, struct.pack("<hhiIII", 0, 5, 0, 0, 0, 0x7F800000)))
+    # 0x006A99FC ValidateVector2AndNonNegativeFloat
+    add_case(0x006A99FC, pkt(0, 2, struct.pack("<ifff", 0, 1.0, -2.0, 0.0)))
+    add_case(0x006A99FC, pkt(0, 2, struct.pack("<ifff", 0, 1.0, -2.0, -0.01)))
+    add_case(0x006A99FC, pkt(0, 2, struct.pack("<iIIf", 0, 0x7FC00000, 0, 1.0)))
+    add_case(0x006A99FC, pkt(0, 2, struct.pack("<iffI", 0, 1.0, 2.0, 0x7FC00000)))
+    # 0x006A9A34 ValidateSubTargetAction
+    add_case(0x006A9A34, struct.pack("<HHihH", 0, 0, 2, 0, 0x0200))
+    add_case(0x006A9A34, struct.pack("<HHihH", 0, 0, 2, 0, 0x1005))  # kind != 0
+    add_case(0x006A9A34, struct.pack("<HHihH", 0, 0, 3, 0, 0x0200))  # cat > 2
+    add_case(0x006A9A34, struct.pack("<HHihH", 0, 0, 1, -1, 0x0200))
+    # 0x006A9A78 ValidateTargetAndSlotArray
+    add_case(0x006A9A78, pkt(0, 0, struct.pack("<8h", 0, 1, 2, 3, 4, 5, 6, 1)))
+    add_case(0x006A9A78, pkt(0, 0, struct.pack("<8h", 0, 1, 2, -1, 4, 5, 6, 1)))
+    add_case(0x006A9A78, pkt(0, 0, struct.pack("<8h", 0, 1, 2, 3, 4, 5, 6, 2)))
+    # 0x006A9ADC ValidateZeroKindSecondaryEntity
+    add_case(0x006A9ADC, pkt(0, 2, struct.pack("<H", 0x0200)))
+    add_case(0x006A9ADC, pkt(0, 2, struct.pack("<H", 0x1005)))
+    # 0x006A9B0C ValidateNonNegativeInt16
+    add_case(0x006A9B0C, pkt(0, 2, struct.pack("<h", 0)))
+    add_case(0x006A9B0C, pkt(0, 2, struct.pack("<h", -1)))
+    # 0x006A9B30 ValidateScalar0To10
+    add_case(0x006A9B30, pkt(0, 2, struct.pack("<f", 0.0)))
+    add_case(0x006A9B30, pkt(0, 2, struct.pack("<f", 10.0)))
+    add_case(0x006A9B30, pkt(0, 2, struct.pack("<f", 10.1)))
+    add_case(0x006A9B30, pkt(0, 2, struct.pack("<f", -0.1)))
+    add_case(0x006A9B30, pkt(0, 2, struct.pack("<I", 0x7FC00000)))
+    # 0x006A9B68 ValidateModeAndVector3 (notice offset+8 allows negative!)
+    add_case(0x006A9B68, pkt(0, 2, struct.pack("<hhifff", 1, 0, -5, 1.0, 2.0, 3.0)))
+    add_case(0x006A9B68, pkt(0, 2, struct.pack("<hhifff", 1, 0, 19, 1.0, 2.0, 3.0)))
+    add_case(0x006A9B68, pkt(0, 2, struct.pack("<hhifff", 2, 0, 5, 1.0, 2.0, 3.0)))
+    add_case(0x006A9B68, pkt(0, 2, struct.pack("<hhiIII", 0, 0, 5, 0xFF800000, 0, 0)))
+    # 0x006A9BAC ValidateVector2
+    add_case(0x006A9BAC, pkt(0, 2, struct.pack("<ff", 1.0, 2.0)))
+    add_case(0x006A9BAC, pkt(0, 2, struct.pack("<II", 0x3F800000, 0x7F800000)))
+    # 0x006A9BD8 ValidateMode3At6
+    add_case(0x006A9BD8, pkt(0, 2, struct.pack("<hh", -1, 2)))
+    add_case(0x006A9BD8, pkt(0, 2, struct.pack("<hh", 0, 3)))
+    add_case(0x006A9BD8, pkt(0, 2, struct.pack("<hh", 0, -1)))
+    # 0x006A9C00 ValidateInt32ListHeader
+    add_case(0x006A9C00, pkt(0, 2, struct.pack("<ihhh h", 2, 0, 1, 0, 2)))
+    add_case(0x006A9C00, pkt(0, 2, struct.pack("<ihhh h", 2, 0, 1, 0, -1)))
+    add_case(0x006A9C00, pkt(0, 2, struct.pack("<i", 11)))
+    # 0x006A9C48 ValidateCompactList & 0x006A9C8C ValidateCompactHeader (placed at offset +4)
+    add_case(0x006A9C48, pkt(0, 2, struct.pack("<bbbb Hhhh", 18, 0, 0, 2, 0, 5, 0, 9)))
+    add_case(0x006A9C48, pkt(0, 2, struct.pack("<bbbb Hhhh", 18, 0, 0, 2, 0, 5, 0, -1)))
+    add_case(0x006A9C48, pkt(0, 2, struct.pack("<bbbb H", -1, 0, 0, 0, 0)))
+    add_case(0x006A9C48, pkt(0, 2, struct.pack("<bbbb H", 0, -1, 0, 0, 0)))
+    add_case(0x006A9C48, pkt(0, 2, struct.pack("<bbbb H", 0, 0, 0, 11, 0)))
+    add_case(0x006A9C8C, struct.pack("<bbbb", 0, 0, 0, 10))
+    add_case(0x006A9C8C, struct.pack("<bbbb", -1, 0, 0, 0))
+    # 0x006A9CC0 ValidateSubSlot
+    add_case(0x006A9CC0, pkt(0, 2, bytes([15])))
+    add_case(0x006A9CC0, pkt(0, 2, bytes([16])))
+    # 0x006A9CEC ValidateActionSlot
+    add_case(0x006A9CEC, pkt(0, 2, struct.pack("<h", 18)))
+    add_case(0x006A9CEC, pkt(0, 2, struct.pack("<h", -1)))
+    # 0x006A9D18 ValidateExtendedList & 0x006A9D5C ValidateExtendedHeader
+    add_case(0x006A9D18, pkt(0, 2, struct.pack("<bbhhh hh h", -1, 0, 2, 0, 0, 0, 3, 4)))
+    add_case(0x006A9D18, pkt(0, 2, struct.pack("<bbhhh hh h", 5, 0, 2, 0, 0, 0, 3, -1)))
+    add_case(0x006A9D18, pkt(0, 2, struct.pack("<bbhhh", 6, 0, 0, 0, 0)))
+    add_case(0x006A9D5C, struct.pack("<bbhhh", -2, 0, 0, 0, 0))
+    add_case(0x006A9D5C, struct.pack("<bbhhh", 5, 0, 10, 0, 0))
+    add_case(0x006A9D5C, struct.pack("<bbhhh", 0, 0, 11, 0, 0))
+    # 0x006A9D9C ValidateNonNegative6AndVector2
+    add_case(0x006A9D9C, pkt(0, 2, struct.pack("<hhff", -5, 0, 1.0, 2.0)))
+    add_case(0x006A9D9C, pkt(0, 2, struct.pack("<hhff", 0, -1, 1.0, 2.0)))
+    add_case(0x006A9D9C, pkt(0, 2, struct.pack("<hhIf", 0, 0, 0x7FC00000, 2.0)))
+    # 0x006A9DCC ValidateTechniqueIndex
+    add_case(0x006A9DCC, pkt(0, 2, struct.pack("<h", 55)), challenge_mode=0)
+    add_case(0x006A9DCC, pkt(0, 2, struct.pack("<h", 56)), challenge_mode=0)
+    add_case(0x006A9DCC, pkt(0, 2, struct.pack("<h", 71)), challenge_mode=1)
+    add_case(0x006A9DCC, pkt(0, 2, struct.pack("<h", 72)), challenge_mode=1)
+    add_case(0x006A9DCC, pkt(0, 2, struct.pack("<h", -1)), challenge_mode=2)
+    add_case(0x006A9DCC, pkt(0, 2, struct.pack("<h", -2)), challenge_mode=0)
+    # 0x006A9E04 ValidateTwoVector3s
+    add_case(0x006A9E04, pkt(0, 2, struct.pack("<iffffff", 0, 1, 2, 3, 4, 5, 6)))
+    add_case(0x006A9E04, pkt(0, 2, struct.pack("<ifffIf", 0, 1, 2, 3, 0x7F800000, 5)))
+    # 0x006A9E44 ValidateVector3
+    add_case(0x006A9E44, pkt(0, 2, struct.pack("<ifff", 0, 1, 2, 3)))
+    add_case(0x006A9E44, pkt(0, 2, struct.pack("<iffI", 0, 1, 2, 0x7FC00000)))
+    # 0x006A9EA4 ValidateMode4AndNonNegative6
+    add_case(0x006A9EA4, pkt(0, 2, struct.pack("<hh", 3, 0)))
+    add_case(0x006A9EA4, pkt(0, 2, struct.pack("<hh", 4, 0)))
+    add_case(0x006A9EA4, pkt(0, 2, struct.pack("<hh", 0, -1)))
+    write("006A979C.json", validator_cases)
+
+    # 8. 0x006A9E84 ResetActionScalars & 0x006A9ED4 ClearCommandHeader.
+    _, _, cap_scalars = run(
+        read,
+        0x006A9E84,
+        0,
+        [],
+        memory=[(SCALAR_BASE, struct.pack("<3f", 9.0, 9.0, 9.0))],
+        capture=[(SCALAR_BASE, 12)],
+    )
+    eax_clr, _, cap_clr = run(
+        read,
+        0x006A9ED4,
+        0,
+        [],
+        registers={"ecx": PAYLOAD},
+        memory=[(PAYLOAD, b"\x11\x22\x33\x44\x55\x66\x77\x88\x99\xAA\xBB\xCC")],
+        capture=[(PAYLOAD, 12)],
+    )
+    write("006A9E84.json", [{
+        "scalars": list(struct.unpack("<3f", cap_scalars[SCALAR_BASE])),
+        "clearedHex": cap_clr[PAYLOAD].hex(),
+        "returnedPointer": eax_clr == PAYLOAD,
+    }])
+
+    # 9. 0x006A9EE0..0x006AA01C PlayerActionStateTable operations.
+    PLAYER_ACT1 = 0x40040000
+    PLAYER_ACT2 = 0x40041000
+    p1 = bytearray(0x340)
+    struct.pack_into("<h", p1, 0x32C, 1)
+    p2 = bytearray(0x340)
+    struct.pack_into("<h", p2, 0x32C, 2)
+    flag_base_mem = [
+        (SLOTS_BASE, struct.pack("<12I", PLAYER_ACT1, PLAYER_ACT2, *([0] * 10))),
+        (PLAYER_ACT1, bytes(p1)),
+        (PLAYER_ACT2, bytes(p2)),
+    ]
+
+    def run_flag_op(addr, stack_args, initial_table):
+        mem = flag_base_mem + [(FLAG_TABLE, bytes(initial_table))]
+        eax, _, cap = run(read, addr, 0, stack_args, memory=mem, capture=[(FLAG_TABLE, 12 * 8)])
+        return eax, cap[FLAG_TABLE]
+
+    flag_cases = []
+    # Ready vs not-ready vs empty slot checks across 0x006A9F0C, 0x006A9EE0, 0x006A9F90, 0x006A9F60, 0x006A9FE8, 0x006A9FBC, 0x006A9F34, 0x006AA01C
+    table = bytes(12 * 8)
+    for slot in (0, 1, 2):
+        ready_eax, _ = run_flag_op(0x006A9F0C, [slot], table)
+        eax_set, tbl_set = run_flag_op(0x006A9EE0, [slot], table)
+        has0, _ = run_flag_op(0x006A9F60, [slot], tbl_set)
+        hasboth0, _ = run_flag_op(0x006A9FE8, [slot], tbl_set)
+        _, tbl_both = run_flag_op(0x006A9F90, [slot], tbl_set)
+        hasboth1, _ = run_flag_op(0x006A9FE8, [slot], tbl_both)
+        _, tbl_clr1 = run_flag_op(0x006A9FBC, [slot], tbl_both)
+        hasboth2, _ = run_flag_op(0x006A9FE8, [slot], tbl_clr1)
+        has0_after_clr1, _ = run_flag_op(0x006A9F60, [slot], tbl_clr1)
+        _, tbl_clrall = run_flag_op(0x006A9F34, [slot], tbl_both)
+        _, tbl_param = run_flag_op(0x006AA01C, [slot, 0x12345678], tbl_clrall)
+        flags_after_set, param_after_param = struct.unpack_from("<Ii", tbl_set, slot * 8)[0], struct.unpack_from("<Ii", tbl_param, slot * 8)[1]
+        flags_after_both = struct.unpack_from("<I", tbl_both, slot * 8)[0]
+        flags_after_clr1 = struct.unpack_from("<I", tbl_clr1, slot * 8)[0]
+        flags_after_clrall = struct.unpack_from("<I", tbl_clrall, slot * 8)[0]
+        flag_cases.append({
+            "slot": slot,
+            "ready": ready_eax != 0,
+            "flagsAfterSet": flags_after_set,
+            "hasPendingAfterSet": has0 != 0,
+            "hasBothAfterSet": hasboth0 != 0,
+            "flagsAfterBoth": flags_after_both,
+            "hasBothAfterBoth": hasboth1 != 0,
+            "flagsAfterClear1": flags_after_clr1,
+            "hasBothAfterClear1": hasboth2 != 0,
+            "hasPendingAfterClear1": has0_after_clr1 != 0,
+            "flagsAfterClearAll": flags_after_clrall,
+            "parameterAfterSet": param_after_param,
+        })
+    write("006A9EE0.json", flag_cases)
+
 
 
 if __name__ == "__main__":

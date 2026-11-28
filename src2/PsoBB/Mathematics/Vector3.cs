@@ -109,14 +109,10 @@ public readonly record struct Vector3(float X, float Y, float Z)
 	/// </summary>
 	/// <returns><see langword="true"/> when a component is not finite.</returns>
 	[Original(0x007A8BA0)]
-	public bool HasNonFiniteComponent()
-	{
-		const uint ExponentMask = 0x7F800000u;
-		const uint InfiniteExponent = 0x7F800000u;
-		return (BitConverter.SingleToUInt32Bits(X) & ExponentMask) == InfiniteExponent
-			|| (BitConverter.SingleToUInt32Bits(Y) & ExponentMask) == InfiniteExponent
-			|| (BitConverter.SingleToUInt32Bits(Z) & ExponentMask) == InfiniteExponent;
-	}
+	public bool HasNonFiniteComponent() =>
+		FloatingPointMath.IsNonFinite(X)
+		|| FloatingPointMath.IsNonFinite(Y)
+		|| FloatingPointMath.IsNonFinite(Z);
 
 	/// <summary>
 	/// Returns whether a squared length lies strictly inside the original zero tolerance of one
