@@ -226,5 +226,22 @@ public sealed class PlayerStatusControllerGoldenTests : IDisposable
 		PlayerStatusController.HandleExpireBuffSubcommand(expireCmd);
 		Assert.Equal(0x0Cu, player.EffectFlags);
 		Assert.Equal((short)400, player.BuffState.EffectiveStatD0);
+
+		JsonElement b29 = GoldenVectors.Load("007AAC60.json").Single();
+		byte[] srcStats = new byte[36];
+		short[] inShorts = [-5, 5000, 100, 100, 100, 100, 100, -1];
+		for (int i = 0; i < inShorts.Length; i++)
+			BinaryPrimitives.WriteInt16LittleEndian(srcStats.AsSpan(i * 2, 2), inShorts[i]);
+		BinaryPrimitives.WriteInt32LittleEndian(srcStats.AsSpan(16, 4), 11);
+		BinaryPrimitives.WriteInt32LittleEndian(srcStats.AsSpan(20, 4), 22);
+		BinaryPrimitives.WriteInt32LittleEndian(srcStats.AsSpan(24, 4), 250);
+		BinaryPrimitives.WriteInt32LittleEndian(srcStats.AsSpan(28, 4), 99999999);
+		BinaryPrimitives.WriteInt32LittleEndian(srcStats.AsSpan(32, 4), 2000000);
+		byte[] dstStats = new byte[36];
+		player.ClassId = 0;
+		player.PackedAccessoryFlags = 0;
+		uint flags = PlayerStatusController.ClampAndValidateSaveStats(player, srcStats, dstStats);
+		Assert.Equal(b29.GetProperty("clampedFlags").GetUInt32(), flags);
+		Assert.Equal(Convert.FromHexString(b29.GetProperty("clampedOutHex").GetString()!), dstStats);
 	}
 }

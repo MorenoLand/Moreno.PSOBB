@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using PsoBB.Mathematics;
+using PsoBB.Save;
 
 namespace PsoBB.Player;
 
@@ -371,6 +372,77 @@ public static class PlayerStatusController
 			| ((uint)characterRecord[0x227] << 24);
 		player.PackedAccessoryFlags = packed;
 		return packed;
+	}
+
+	/// <summary>
+	/// Clamps saved character stats, level, experience, and meseta against class caps, updating <see cref="PlayerCharacter.PackedAccessoryFlags"/> on overflow.
+	/// </summary>
+	/// <param name="player">The player character specifying <see cref="PlayerCharacter.ClassId"/> and receiving validation flags.</param>
+	/// <param name="sourceStats">The 36-byte unvalidated source stat record.</param>
+	/// <param name="validatedStats">The 36-byte validated destination record.</param>
+	/// <returns>The updated <see cref="PlayerCharacter.PackedAccessoryFlags"/>.</returns>
+	[Original(0x006948DC)]
+	public static uint ClampAndValidateSaveStats(PlayerCharacter player, ReadOnlySpan<byte> sourceStats, Span<byte> validatedStats)
+	{
+		ReadOnlySpan<byte> classCaps = CharacterClassStats.GrowthRecord(player.ClassId);
+		for (int i = 0; i < 7; i++)
+		{
+			short raw = BinaryPrimitives.ReadInt16LittleEndian(sourceStats.Slice(i * 2, 2));
+			short cap = BinaryPrimitives.ReadInt16LittleEndian(classCaps.Slice(i * 2, 2));
+			short clamped;
+			if (raw < 0)
+			{
+				clamped = 1;
+				player.PackedAccessoryFlags |= 8u;
+			}
+			else if (raw > cap)
+			{
+				clamped = cap;
+				player.PackedAccessoryFlags |= 8u;
+			}
+			else
+			{
+				clamped = raw;
+			}
+			BinaryPrimitives.WriteInt16LittleEndian(validatedStats.Slice(i * 2, 2), clamped);
+		}
+
+		short stat7 = BinaryPrimitives.ReadInt16LittleEndian(sourceStats.Slice(14, 2));
+		if (stat7 < 0)
+		{
+			stat7 = 1;
+			player.PackedAccessoryFlags |= 8u;
+		}
+		BinaryPrimitives.WriteInt16LittleEndian(validatedStats.Slice(14, 2), stat7);
+
+		BinaryPrimitives.WriteInt32LittleEndian(validatedStats.Slice(16, 4), BinaryPrimitives.ReadInt32LittleEndian(sourceStats.Slice(16, 4)));
+		BinaryPrimitives.WriteInt32LittleEndian(validatedStats.Slice(20, 4), BinaryPrimitives.ReadInt32LittleEndian(sourceStats.Slice(20, 4)));
+
+		int level = BinaryPrimitives.ReadInt32LittleEndian(sourceStats.Slice(24, 4));
+		if ((uint)level > CharacterClassStats.MaxLevelValue)
+		{
+			level = level < 0 ? 0 : CharacterClassStats.MaxLevelValue;
+			player.PackedAccessoryFlags |= 2u;
+		}
+		BinaryPrimitives.WriteInt32LittleEndian(validatedStats.Slice(24, 4), level);
+
+		int exp = BinaryPrimitives.ReadInt32LittleEndian(sourceStats.Slice(28, 4));
+		int maxExp = CharacterClassStats.LevelValue(player.ClassId, CharacterClassStats.MaxLevelValue);
+		if ((uint)exp > (uint)maxExp)
+		{
+			exp = exp < 0 ? 0 : maxExp;
+			player.PackedAccessoryFlags |= 4u;
+		}
+		BinaryPrimitives.WriteInt32LittleEndian(validatedStats.Slice(28, 4), exp);
+
+		int meseta = BinaryPrimitives.ReadInt32LittleEndian(sourceStats.Slice(32, 4));
+		if ((uint)meseta > 999999u)
+		{
+			meseta = meseta < 0 ? 0 : 999999;
+			player.PackedAccessoryFlags |= 0x20u;
+		}
+		BinaryPrimitives.WriteInt32LittleEndian(validatedStats.Slice(32, 4), meseta);
+		return player.PackedAccessoryFlags;
 	}
 
 	private static PlayerCharacter? ResolveValidatedSlot(ReadOnlySpan<byte> payload) =>

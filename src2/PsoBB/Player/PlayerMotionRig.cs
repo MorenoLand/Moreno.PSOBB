@@ -1,4 +1,18 @@
+using PsoBB.Mathematics;
+
 namespace PsoBB.Player;
+
+/// <summary>
+/// Represents one root-motion translation keyframe along a motion track (<c>16</c> bytes: integer frame + 3 float channels).
+/// </summary>
+public struct RootMotionKeyframe
+{
+	/// <summary>Keyframe time in frames.</summary>
+	public int Frame;
+
+	/// <summary>Keyframe displacement value at offset <c>+12</c>.</summary>
+	public float Value;
+}
 
 /// <summary>
 /// Maps an action-table entry index (<c>16 * entry + 4</c>) to a slot in the player's motion bank.
@@ -19,6 +33,9 @@ public sealed class PlayerMotionSlot
 
 	/// <summary>Gets or sets the runtime flags word at offset <c>+0x0A</c>.</summary>
 	public ushort RuntimeFlags { get; set; }
+
+	/// <summary>Gets or sets the optional root-motion track keyframes referenced at <c>+0x00</c>.</summary>
+	public RootMotionKeyframe[] RootMotionTrack { get; set; } = [];
 }
 
 /// <summary>
@@ -154,4 +171,62 @@ public sealed class PlayerMotionRig
 	[Original(0x007AAC0C)]
 	public float GetMotionDuration(short entryIndex) =>
 		(float)MotionBank[Mappings[entryIndex].MotionSlotIndex].FrameCount;
+
+	/// <summary>
+	/// Extracts forward root-motion displacement between <see cref="BlendScalar0"/> and <c>BlendScalar0 + BlendScalar2</c>
+	/// along the track of <see cref="BoundMotion"/> and projects it onto the horizontal XZ plane using <paramref name="headingAngle"/>.
+	/// </summary>
+	/// <param name="headingAngle">Heading angle in 16-bit turn units (<c>+0x60</c>).</param>
+	/// <param name="deltaX">Resulting world X displacement.</param>
+	/// <param name="deltaZ">Resulting world Z displacement.</param>
+	/// <returns>The raw scalar displacement along the heading vector, or <c>0.0f</c> after track end.</returns>
+	[Original(0x007AAC60)]
+	public float ExtractRootMotionDelta(int headingAngle, out float deltaX, out float deltaZ)
+	{
+		RootMotionKeyframe[] track = BoundMotion!.RootMotionTrack;
+		int lastSegment = track.Length - 1;
+		uint startSample = unchecked((uint)(int)BlendScalar0);
+		int index = 0;
+		for (; index < lastSegment; index++)
+		{
+			if (unchecked((uint)track[index + 1].Frame) > startSample)
+				break;
+		}
+		if (index >= lastSegment)
+		{
+			deltaX = 0.0f;
+			deltaZ = 0.0f;
+			return 0.0f;
+		}
+
+		float startValue = InterpolateKeyframe(track, index, BlendScalar0);
+		float endSampleTime = BlendScalar0 + BlendScalar2;
+		uint endSample = unchecked((uint)(int)endSampleTime);
+		do
+		{
+			if (unchecked((uint)track[index + 1].Frame) >= endSample)
+				break;
+			index++;
+		}
+		while (index < lastSegment);
+
+		float endValue = index < lastSegment
+			? InterpolateKeyframe(track, index, endSampleTime)
+			: track[index].Value;
+
+		float displacement = endValue - startValue;
+		deltaX = displacement * (float)FixedPointTrigonometry.Sine(headingAngle);
+		deltaZ = displacement * (float)FixedPointTrigonometry.Cosine(headingAngle);
+		return displacement;
+	}
+
+	private static float InterpolateKeyframe(RootMotionKeyframe[] track, int index, float sampleTime)
+	{
+		uint frameA = unchecked((uint)track[index].Frame);
+		uint frameB = unchecked((uint)track[index + 1].Frame);
+		float span = unchecked(frameB - frameA);
+		float dv = track[index + 1].Value - track[index].Value;
+		float dt = sampleTime - frameA;
+		return track[index].Value + dv * dt / span;
+	}
 }

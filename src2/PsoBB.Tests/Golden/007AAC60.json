@@ -1,0 +1,32 @@
+[
+	{
+		"buttonCases": [
+			{
+				"mask": 65536,
+				"delay": 10,
+				"interval": 2,
+				"clearMatched": true,
+				"expandedMatched": true
+			},
+			{
+				"mask": 65536,
+				"delay": 10,
+				"interval": 3,
+				"clearMatched": false,
+				"expandedMatched": true
+			},
+			{
+				"mask": 32,
+				"delay": 10,
+				"interval": 2,
+				"clearMatched": false,
+				"expandedMatched": false
+			}
+		],
+		"rootMotionRet": 15.0,
+		"rootMotionDx": 10.606605529785156,
+		"rootMotionDz": 10.606605529785156,
+		"clampedFlags": 46,
+		"clampedOutHex": "0100dc026400640064006400640001000b00000016000000c7000000000000003f420f00"
+	}
+]

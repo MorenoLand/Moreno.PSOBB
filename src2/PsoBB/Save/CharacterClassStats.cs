@@ -73,16 +73,27 @@ public static class CharacterClassStats
 	public static ReadOnlySpan<byte> GrowthRecord(int classByte) => CharacterStatTables.Growth.Slice(ClampClass(classByte) * GrowthRecordLength, GrowthRecordLength);
 
 	/// <summary>
-	/// Returns the 12-byte fallback level record.
+	/// Pointer to the twelve loaded class level-up tables (<c>PlyLevelTbl.prs</c>) at <c>0x00A94878</c>.
 	/// </summary>
-	/// <param name="classByte">The class byte; the fallback table is shared by every class.</param>
+	[OriginalGlobal(0x00A94878)]
+	public static byte[]?[]? LoadedLevelTables { get; set; }
+
+	/// <summary>
+	/// Returns the 12-byte fallback or loaded level record at <c>0x006AC579</c>.
+	/// </summary>
+	/// <param name="classByte">The class byte.</param>
 	/// <param name="level">The zero-based level.</param>
-	/// <returns>The record.</returns>
+	/// <returns>The 12-byte level record, or <c>0x009691A4</c> when <see cref="LoadedLevelTables"/> is <see langword="null"/>.</returns>
 	[Original(0x006AC579)]
 	public static ReadOnlySpan<byte> LevelRecord(int classByte, int level)
 	{
+		if (LoadedLevelTables is null)
+			return CharacterStatTables.Levels.Slice(0, LevelRecordLength);
 		int clamped = level < 0 ? 0 : level > MaxLevelValue ? MaxLevelValue : level;
-		return CharacterStatTables.Levels.Slice(clamped * LevelRecordLength, LevelRecordLength);
+		byte[]? classTable = LoadedLevelTables[ClampClass(classByte)];
+		if (classTable is null)
+			return CharacterStatTables.Levels.Slice(0, LevelRecordLength);
+		return classTable.AsSpan(clamped * LevelRecordLength, LevelRecordLength);
 	}
 
 	/// <summary>

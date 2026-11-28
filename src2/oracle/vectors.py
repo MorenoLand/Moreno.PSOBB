@@ -1625,6 +1625,7 @@ def main():
     challenge_mode_vectors(read)
     player_motion_and_color_vectors(read)
     chat_hud_vectors(read)
+    gameplay_batch29_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -8852,6 +8853,70 @@ def chat_hud_vectors(read):
         "stepNextWrapped": c_sn[HUD + 100][0],
         "stepPrevClamped": c_sp[HUD + 100][0],
     }])
+
+
+def gameplay_batch29_vectors(read):
+    """Generate golden vectors for Batch 29 (007C04F4, 007C0C6C, 007AAC60, 006948DC)."""
+    # 1. 0x007C04F4 and 0x007C0C6C button repeat variants.
+    BTN_OBJ = 0x400A0000
+    b_obj = bytearray(0x60)
+    struct.pack_into("<I", b_obj, 0x4C, 0x00000000)
+    struct.pack_into("<h", b_obj, 0x2C + 4 * 2, 13)  # channel 4 (ClearMask0 = 0x00100000) held=13
+    struct.pack_into("<h", b_obj, 0x2C + 8 * 2, 17)  # channel 8 (MapBit0 = 0x01000000) held=17
+    btn_mem = [(BTN_OBJ, bytes(b_obj))]
+    btn_cases = []
+    for mask, delay, interval in [
+        (0x00010000, 10, 2),  # MapToClear sets ClearMask0 (ch 4), Expand sets both ClearMask0 & MapBit0
+        (0x00010000, 10, 3),  # Clear fails int=3 (ch4=2%3!=0), Expand passes ch8 (17-10-1=6%3==0)
+        (0x00000020, 10, 2),
+    ]:
+        ec, _, _ = run(read, 0x007C04F4, 0, [mask, delay, interval], registers={"ecx": BTN_OBJ}, memory=btn_mem)
+        ee, _, _ = run(read, 0x007C0C6C, 0, [mask, delay, interval], registers={"ecx": BTN_OBJ}, memory=btn_mem)
+        btn_cases.append({"mask": mask, "delay": delay, "interval": interval, "clearMatched": ec != 0, "expandedMatched": ee != 0})
+
+    # 2. 0x007AAC60: ExtractRootMotionDelta.
+    RIG = 0x400A1000
+    SLOT = 0x400A1200
+    TRACK_HDR = 0x400A1300
+    KEYS = 0x400A1400
+    OUT_DX = 0x400A1500
+    OUT_DZ = 0x400A1504
+    keys = struct.pack("<Ifff Ifff Ifff", 0, 0.0, 0.0, 0.0, 10, 0.0, 0.0, 10.0, 20, 0.0, 0.0, 30.0)
+    hdr = struct.pack("<III", KEYS, 0, 3)  # ptr, pad, count=3
+    slot_mem = struct.pack("<I", TRACK_HDR)
+    rig_buf = bytearray(0x100)
+    struct.pack_into("<I", rig_buf, 0x60, 0x2000)      # headingAngle = 0x2000 (45 deg)
+    struct.pack_into("<f", rig_buf, 0xC0, 5.0)         # BlendScalar0 = 5.0f
+    struct.pack_into("<f", rig_buf, 0xC8, 10.0)        # BlendScalar2 = 10.0f -> end = 15.0f
+    struct.pack_into("<I", rig_buf, 0xF8, SLOT)
+    rm_mem = [(RIG, bytes(rig_buf)), (SLOT, slot_mem), (TRACK_HDR, hdr), (KEYS, keys), (OUT_DX, bytes(4)), (OUT_DZ, bytes(4))]
+    m_rm, cap_rm = execute(read, PIECES, 0x007AAC60, 0, [OUT_DX, OUT_DZ], registers={"ecx": RIG, "fpcw": 0x027F}, memory=rm_mem, capture=[(OUT_DX, 4), (OUT_DZ, 4)])
+    rm_ret = float(read_extended(extension_read(m_rm, UC_X86_REG_ST0)))
+    rm_dx = struct.unpack("<f", cap_rm[OUT_DX])[0]
+    rm_dz = struct.unpack("<f", cap_rm[OUT_DZ])[0]
+
+    # 3. 0x006948DC: ClampAndValidateSaveStats.
+    PLY = 0x400A2000
+    SRC = 0x400A3000
+    DST = 0x400A3100
+    src_stats = bytearray(36)
+    struct.pack_into("<8h", src_stats, 0, -5, 5000, 100, 100, 100, 100, 100, -1)
+    struct.pack_into("<5i", src_stats, 16, 11, 22, 250, 99999999, 2000000)
+    ply_buf = bytearray(0x980)
+    ply_buf[0x961] = 0  # HUmar
+    struct.pack_into("<I", ply_buf, 692, SRC)
+    clamp_mem = [(0x00A94878, struct.pack("<I", 0)), (PLY, bytes(ply_buf)), (SRC, bytes(src_stats)), (DST, bytes(36))]
+    _, _, cap_cl = run(read, 0x006948DC, 0, [DST, 0], registers={"ecx": PLY}, memory=clamp_mem, capture=[(PLY + 1108, 4), (DST, 36)])
+
+    write("007AAC60.json", [{
+        "buttonCases": btn_cases,
+        "rootMotionRet": rm_ret,
+        "rootMotionDx": rm_dx,
+        "rootMotionDz": rm_dz,
+        "clampedFlags": struct.unpack("<I", cap_cl[PLY + 1108])[0],
+        "clampedOutHex": cap_cl[DST].hex(),
+    }])
+
 
 
 

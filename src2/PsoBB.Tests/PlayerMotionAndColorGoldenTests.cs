@@ -118,5 +118,20 @@ public sealed class PlayerMotionAndColorGoldenTests : IDisposable
 		Assert.Equal((short)root.GetProperty("resetHeaderedPrimary").GetInt32(), cmd.PrimaryAction);
 		Assert.Equal((short)root.GetProperty("resetHeaderedSecondary").GetInt32(), cmd.SecondaryWord);
 		Assert.Equal(0ul, BinaryPrimitives.ReadUInt64LittleEndian(rawHeader));
+
+		JsonElement b29 = GoldenVectors.Load("007AAC60.json").Single();
+		slotB.RootMotionTrack =
+		[
+			new RootMotionKeyframe { Frame = 0, Value = 0.0f },
+			new RootMotionKeyframe { Frame = 10, Value = 10.0f },
+			new RootMotionKeyframe { Frame = 20, Value = 30.0f },
+		];
+		rig.BoundMotion = slotB;
+		rig.BlendScalar0 = 5.0f;
+		rig.BlendScalar2 = 10.0f;
+		float ret = rig.ExtractRootMotionDelta(0x2000, out float dx, out float dz);
+		Assert.Equal(b29.GetProperty("rootMotionRet").GetSingle(), ret, 4);
+		Assert.Equal(b29.GetProperty("rootMotionDx").GetSingle(), dx, 4);
+		Assert.Equal(b29.GetProperty("rootMotionDz").GetSingle(), dz, 4);
 	}
 }

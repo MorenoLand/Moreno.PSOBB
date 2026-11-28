@@ -239,9 +239,33 @@ public sealed class ControllerButtonState
 	/// <param name="repeatInterval">The repeat cadence divisor in frames.</param>
 	/// <returns><see langword="true"/> when triggered either on press or repeat.</returns>
 	[Original(0x007C09FC)]
-	public bool IsPressedOrRepeating(uint mask, int initialDelay, int repeatInterval)
+	public bool IsPressedOrRepeating(uint mask, int initialDelay, int repeatInterval) =>
+		IsMappedPressedOrRepeating(Map(mask), initialDelay, repeatInterval);
+
+	/// <summary>
+	/// Maps shoulder source bits to their clear masks (via <see cref="MapToClearMasks"/>) and checks press or repeat timing.
+	/// </summary>
+	/// <param name="mask">The raw button mask.</param>
+	/// <param name="initialDelay">The initial hold frame threshold before repeating begins.</param>
+	/// <param name="repeatInterval">The repeat cadence divisor in frames.</param>
+	/// <returns><see langword="true"/> when triggered either on press or repeat.</returns>
+	[Original(0x007C04F4)]
+	public bool IsClearMappedPressedOrRepeating(uint mask, int initialDelay, int repeatInterval) =>
+		IsMappedPressedOrRepeating(MapToClearMasks(mask), initialDelay, repeatInterval);
+
+	/// <summary>
+	/// Expands mapped bits (via <see cref="ExpandMappedBits"/>) and checks press or repeat timing.
+	/// </summary>
+	/// <param name="mask">The raw button mask.</param>
+	/// <param name="initialDelay">The initial hold frame threshold before repeating begins.</param>
+	/// <param name="repeatInterval">The repeat cadence divisor in frames.</param>
+	/// <returns><see langword="true"/> when triggered either on press or repeat.</returns>
+	[Original(0x007C0C6C)]
+	public bool IsExpandedPressedOrRepeating(uint mask, int initialDelay, int repeatInterval) =>
+		IsMappedPressedOrRepeating(ExpandMappedBits(mask), initialDelay, repeatInterval);
+
+	private bool IsMappedPressedOrRepeating(uint mapped, int initialDelay, int repeatInterval)
 	{
-		uint mapped = Map(mask);
 		if (mapped == 0)
 			return false;
 		if ((mapped & Buttons) != 0)

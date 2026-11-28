@@ -85,4 +85,24 @@ public sealed class ControllerButtonStateGoldenTests : IDisposable
 		short[] expectedCounters = [.. root.GetProperty("clearedCounters").EnumerateArray().Select(e => (short)e.GetInt32())];
 		Assert.Equal(expectedCounters, state.HeldFrameCounters);
 	}
+
+	[Fact]
+	public void ClearAndExpandedRepeatSchedulersMatchTheMachineCode()
+	{
+		JsonElement masksRoot = GoldenVectors.Load("007C070C.json").Single();
+		ApplyShippedMasks(masksRoot);
+		JsonElement root = GoldenVectors.Load("007AAC60.json").Single();
+
+		ControllerButtonState state = new();
+		state.HeldFrameCounters[4] = 13;
+		state.HeldFrameCounters[8] = 17;
+		foreach (JsonElement vector in root.GetProperty("buttonCases").EnumerateArray())
+		{
+			uint mask = vector.GetProperty("mask").GetUInt32();
+			int delay = vector.GetProperty("delay").GetInt32();
+			int interval = vector.GetProperty("interval").GetInt32();
+			Assert.Equal(vector.GetProperty("clearMatched").GetBoolean(), state.IsClearMappedPressedOrRepeating(mask, delay, interval));
+			Assert.Equal(vector.GetProperty("expandedMatched").GetBoolean(), state.IsExpandedPressedOrRepeating(mask, delay, interval));
+		}
+	}
 }
