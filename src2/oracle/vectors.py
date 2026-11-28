@@ -1626,6 +1626,7 @@ def main():
     player_motion_and_color_vectors(read)
     chat_hud_vectors(read)
     gameplay_batch29_vectors(read)
+    gameplay_batch30_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -8918,12 +8919,189 @@ def gameplay_batch29_vectors(read):
     }])
 
 
+def gameplay_batch30_vectors(read):
+    """Generate golden vectors for Batch 30 (007868F8, 00786C54, 00786F64, 007B4D98, 007B4E84, 007BA13C)."""
+    # 1. 0x007868F8: EnemyUnit.InitializeStats
+    ENEMY = 0x400A4000
+    TPL = 0x400A4800
+    AREA = 0x400A4900
+    ELEM = 0x400A4A00
 
+    enemy_buf = bytearray(0x400)
+    struct.pack_into("<f", enemy_buf, 0x278, 0.25)   # PrimaryStatScale
+    struct.pack_into("<f", enemy_buf, 0x284, 0.5)    # SecondaryStatScale
+    struct.pack_into("<I", enemy_buf, 0x2E8, 0)      # InitFlags = 0
 
+    tpl = bytearray(32)
+    struct.pack_into("<7H", tpl, 0, 120, 45, 30, 200, 18, 22, 9)
+    struct.pack_into("<i", tpl, 24, 50)  # hpBonus = 50 -> hp=250, tp=95
 
+    area = struct.pack("<3H", 15, 75, 11)  # Dfp = 75 - 15 = 60; Ata = 11 + 22 = 33
+    elem = bytearray(32)
+    struct.pack_into("<6H", elem, 0, 12, 10, 20, 30, 40, 50)  # baseMst=42, R=[10,30,20,50,40]
+    struct.pack_into("<i", elem, 28, -5)  # baseEvp = 18 - 5 = 13 -> effEvp = 13 + trunc(6.5) = 19
 
+    m_s1, _, cap_s1 = run(
+        read, 0x007868F8, 0, [TPL, AREA, ELEM],
+        registers={"ecx": ENEMY, "fpcw": 0x027F},
+        memory=[(ENEMY, bytes(enemy_buf)), (TPL, bytes(tpl)), (AREA, area), (ELEM, bytes(elem))],
+        capture=[(ENEMY + 0x2BC, 0x30), (ENEMY + 0x2F6, 10), (ENEMY + 0x334, 4), (ENEMY + 0x346, 2)],
+    )
+    b1 = cap_s1[ENEMY + 0x2BC]
+    r1 = cap_s1[ENEMY + 0x2F6]
+    m_hp1, m_tp1 = struct.unpack("<2h", cap_s1[ENEMY + 0x334])
+    orig_hp1 = struct.unpack("<h", cap_s1[ENEMY + 0x346])[0]
 
+    # Reuse Area/Elem with InitFlags=4 (suppresses TP) and negative/wrap stats.
+    enemy_buf2 = bytearray(0x400)
+    struct.pack_into("<f", enemy_buf2, 0x278, 0.25)
+    struct.pack_into("<f", enemy_buf2, 0x284, 0.5)
+    struct.pack_into("<I", enemy_buf2, 0x2E8, 4)
+    struct.pack_into("<I", enemy_buf2, 0x31C, AREA)
+    struct.pack_into("<I", enemy_buf2, 0x320, ELEM)
+    tpl2 = bytearray(32)
+    struct.pack_into("<h6H", tpl2, 0, -41, 45, 30, 100, 18, 22, 9)  # trunc(-41*0.25)=-10 -> effAtp=-51
+    struct.pack_into("<i", tpl2, 24, 10)
+    m_s2, _, cap_s2 = run(
+        read, 0x007868F8, 0, [TPL, 0, 0],
+        registers={"ecx": ENEMY, "fpcw": 0x027F},
+        memory=[(ENEMY, bytes(enemy_buf2)), (TPL, bytes(tpl2)), (AREA, area), (ELEM, bytes(elem))],
+        capture=[(ENEMY + 0x2BC, 0x20), (ENEMY + 0x334, 4)],
+    )
+    b2 = cap_s2[ENEMY + 0x2BC]
+    m_hp2, m_tp2 = struct.unpack("<2h", cap_s2[ENEMY + 0x334])
 
+    # 2. 0x007BA13C + 0x007B4D98 + 0x007B4E84: FieldEntityRegistry
+    # 4 entity records + 1 missing record
+    E_NPC = 0x400A5000
+    E_M1 = 0x400A5400
+    E_M2 = 0x400A5800
+    E_OBJ = 0x400A5C00
+    E_DUP = 0x400A6000
+    def mk_ent(eid):
+        buf = bytearray(0x380)
+        struct.pack_into("<H", buf, 28, eid)
+        return bytes(buf)
+
+    bss_zero = (0x00AAD6E0, bytes(0xB00))
+    reg_mem = [
+        bss_zero,
+        (E_NPC, mk_ent(0x0005)),
+        (E_M1, mk_ent(0x1010)),
+        (E_M2, mk_ent(0x1005)),
+        (E_OBJ, mk_ent(0x5001)),
+        (E_DUP, mk_ent(0x1005)),
+    ]
+    def run_seq(steps, memory):
+        addr0, s0, r0 = steps[0]
+        m, _ = execute(read, PIECES, addr0, 0, s0, registers=r0, memory=memory)
+        esp = STACK - 0x40
+        for addr, stack, regs in steps[1:]:
+            m.mem_write(esp, struct.pack("<I", 0xFFFFFFFF))
+            for i, val in enumerate(stack):
+                m.mem_write(esp + 4 + 4 * i, struct.pack("<I", val & 0xFFFFFFFF))
+            for name, reg in (("eax", UC_X86_REG_EAX), ("ebx", UC_X86_REG_EBX), ("ecx", UC_X86_REG_ECX), ("edx", UC_X86_REG_EDX)):
+                m.reg_write(reg, (regs or {}).get(name, 0))
+            m.reg_write(UC_X86_REG_ESP, esp)
+            try:
+                m.emu_start(addr, 0xFFFFFFFF, count=1000000)
+            except UcError:
+                if m.reg_read(UC_X86_REG_EIP) != 0xFFFFFFFF:
+                    raise
+        return m
+
+    reg_m = run_seq([
+        (0x007BA13C, [], {}),
+        (0x007B4D98, [E_M1], {}),
+        (0x007B4D98, [E_NPC], {}),
+        (0x007B4D98, [E_OBJ], {}),
+        (0x007B4D98, [E_M2], {}),
+        (0x007B4D98, [E_DUP], {}),  # duplicate ID ignored
+        (0x007B4E84, [E_DUP], {}),  # ref mismatch -> 0xFFFF
+        (0x007B4E84, [E_M2], {}),   # removes E_M2
+    ], reg_mem)
+    reg_counts = struct.unpack("<4i", bytes(reg_m.mem_read(0x00AAE160, 16)))  # obj, enemy, npc, total
+    reg_ptrs = list(struct.unpack("<3I", bytes(reg_m.mem_read(0x00AAD720, 12))))
+    ptr_to_name = {E_NPC: "npc", E_M1: "m1", E_M2: "m2", E_OBJ: "obj", 0: "null"}
+
+    # 3. 0x00786C54 + 0x00786F64: EnemyUnit chain linking & unlinking
+    CE0 = 0x400A6400  # role 2 root
+    CE1 = 0x400A6800  # role 1 (becomes parent=CE0, next=CE2 after linking CE2, child=CE3)
+    CE2 = 0x400A6C00  # role 1 (becomes prev=CE1)
+    CE3 = 0x400A7000  # role 0 (becomes parent=CE1)
+    def mk_chain_unit(eid, role):
+        buf = bytearray(0x380)
+        struct.pack_into("<H", buf, 28, eid)
+        struct.pack_into("<H", buf, 40, 7)      # SubtypeId = 7
+        struct.pack_into("<I", buf, 48, 0)      # StateFlags = 0
+        struct.pack_into("<i", buf, 828, role)  # ChainRole
+        struct.pack_into("<i", buf, 884, 3)     # ChainGroupId = 3
+        return bytes(buf)
+
+    chain_mem = [
+        bss_zero,
+        (CE0, mk_chain_unit(0x1001, 2)),
+        (CE1, mk_chain_unit(0x1002, 1)),
+        (CE2, mk_chain_unit(0x1003, 1)),
+        (CE3, mk_chain_unit(0x1004, 0)),
+    ]
+    ch_m = run_seq([
+        (0x007BA13C, [], {}),
+        (0x007B4D98, [CE0], {}),
+        (0x007B4D98, [CE1], {}),
+        (0x007B4D98, [CE2], {}),
+        (0x007B4D98, [CE3], {}),
+        (0x00786C54, [], {"ecx": CE1}),
+        (0x00786C54, [], {"ecx": CE2}),
+        (0x00786C54, [], {"ecx": CE3}),
+    ], chain_mem)
+    c_names = {0: None, CE0: "e0", CE1: "e1", CE2: "e2", CE3: "e3"}
+    def read_links(m, addr):
+        return [c_names[p] for p in struct.unpack("<4I", bytes(m.mem_read(addr + 840, 16)))]
+
+    linked_state = {name: read_links(ch_m, ptr) for ptr, name in [(CE0, "e0"), (CE1, "e1"), (CE2, "e2"), (CE3, "e3")]}
+
+    # Now run unlink on CE1 cleanly (CE1 had parent=CE0, prev=null, next=CE2, child=CE3).
+    un_m = run_seq([
+        (0x007BA13C, [], {}),
+        (0x007B4D98, [CE0], {}),
+        (0x007B4D98, [CE1], {}),
+        (0x007B4D98, [CE2], {}),
+        (0x007B4D98, [CE3], {}),
+        (0x00786C54, [], {"ecx": CE1}),
+        (0x00786C54, [], {"ecx": CE2}),
+        (0x00786C54, [], {"ecx": CE3}),
+        (0x00786F64, [], {"ecx": CE1}),
+    ], chain_mem)
+    unlinked_state = {name: read_links(un_m, ptr) for ptr, name in [(CE0, "e0"), (CE1, "e1"), (CE2, "e2"), (CE3, "e3")]}
+
+    write("007868F8.json", [{
+        "stats1Ret": m_s1,
+        "stats1": {
+            "curHp": struct.unpack_from("<h", b1, 0)[0],
+            "curTp": struct.unpack_from("<h", b1, 2)[0],
+            "base": list(struct.unpack_from("<4h", b1, 8)),
+            "eff": list(struct.unpack_from("<4h", b1, 16)),
+            "ata": struct.unpack_from("<H", b1, 24)[0],
+            "lck": struct.unpack_from("<H", b1, 26)[0],
+            "resists": list(struct.unpack("<5H", r1)),
+            "maxHp": m_hp1,
+            "maxTp": m_tp1,
+            "origMaxHp": orig_hp1,
+        },
+        "stats2Ret": m_s2,
+        "stats2": {
+            "curHp": struct.unpack_from("<h", b2, 0)[0],
+            "curTp": struct.unpack_from("<h", b2, 2)[0],
+            "effAtp": struct.unpack_from("<h", b2, 16)[0],
+            "maxHp": m_hp2,
+            "maxTp": m_tp2,
+        },
+        "registryCountsAfter": list(reg_counts),
+        "registryOrderAfter": [ptr_to_name[p] for p in reg_ptrs],
+        "linkedState": linked_state,
+        "unlinkedState": unlinked_state,
+    }])
 
 
 if __name__ == "__main__":

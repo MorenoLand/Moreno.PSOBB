@@ -1,0 +1,104 @@
+[
+	{
+		"stats1Ret": 1,
+		"stats1": {
+			"curHp": 250,
+			"curTp": 95,
+			"base": [
+				120,
+				60,
+				42,
+				13
+			],
+			"eff": [
+				150,
+				75,
+				42,
+				19
+			],
+			"ata": 33,
+			"lck": 9,
+			"resists": [
+				10,
+				30,
+				20,
+				50,
+				40
+			],
+			"maxHp": 250,
+			"maxTp": 95,
+			"origMaxHp": 250
+		},
+		"stats2Ret": 1,
+		"stats2": {
+			"curHp": 110,
+			"curTp": 0,
+			"effAtp": -51,
+			"maxHp": 110,
+			"maxTp": 0
+		},
+		"registryCountsAfter": [
+			1,
+			1,
+			1,
+			3
+		],
+		"registryOrderAfter": [
+			"npc",
+			"m1",
+			"obj"
+		],
+		"linkedState": {
+			"e0": [
+				null,
+				null,
+				null,
+				"e1"
+			],
+			"e1": [
+				"e0",
+				null,
+				"e2",
+				null
+			],
+			"e2": [
+				null,
+				"e1",
+				null,
+				"e3"
+			],
+			"e3": [
+				"e2",
+				null,
+				null,
+				null
+			]
+		},
+		"unlinkedState": {
+			"e0": [
+				null,
+				null,
+				null,
+				"e2"
+			],
+			"e1": [
+				null,
+				null,
+				null,
+				null
+			],
+			"e2": [
+				"e0",
+				null,
+				null,
+				"e3"
+			],
+			"e3": [
+				"e2",
+				null,
+				null,
+				null
+			]
+		}
+	}
+]
