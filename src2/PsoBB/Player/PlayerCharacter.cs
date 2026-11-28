@@ -181,6 +181,24 @@ public sealed class PlayerCharacter : IPhotonBlastStats
 	/// <summary>Gets or sets the active hotkey action dispatcher (<c>+0x38C</c>) invoked by <c>0x0077CEC0</c>.</summary>
 	public object? ActionDispatcher { get; set; }
 
+	/// <summary>Gets or sets the player inventory container (<c>+0xDF4</c>) queried by <c>0x0068AADC</c>.</summary>
+	public InventoryContainer? Inventory { get; set; }
+
+	/// <summary>Gets or sets the active equipment slot table (<c>+0x45C</c>) checked by <c>0x0068BE94</c>.</summary>
+	public EquipmentSlotTable? EquipmentSlots { get; set; }
+
+	/// <summary>Gets the shortcut bar state (<c>+0x460</c>) cleared by <c>0x006ACDE0</c>.</summary>
+	public PlayerShortcutBarState ShortcutBar { get; } = new();
+
+	/// <summary>Gets the four consumable map-trap count bytes (<c>+0x89C..+0x89F</c>) read by <c>0x006959C0</c>.</summary>
+	public byte[] TrapCounts { get; } = new byte[4];
+
+	/// <summary>Gets or sets the class-specific android trap enable state (<c>+0x710</c>) checked by <c>0x0068BFA0</c>.</summary>
+	public int AndroidTrapState { get; set; }
+
+	/// <summary>Gets or sets the collider mask word (<c>[+0xA4] + 0x18</c>) checked by <c>0x0068BFA0</c>.</summary>
+	public uint ColliderMaskFlags { get; set; }
+
 	/// <summary>Gets the selected animation and its clock.</summary>
 	public PlayerAnimation Animation { get; }
 

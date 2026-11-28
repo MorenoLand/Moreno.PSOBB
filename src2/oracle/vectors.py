@@ -1656,6 +1656,7 @@ def main():
     photon_blast_vectors(read)
     technique_vectors(read)
     lzss_compress_vectors(read)
+    item_hotbar_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -12158,6 +12159,192 @@ def lzss_compress_vectors(read):
             "outputHex": out_bytes.hex(),
         })
     write("007A47DC.json", cases)
+
+
+def item_hotbar_vectors(read):
+    # Batch 51: InventoryLookup + PlayerItemHotbar (0x0068AADC family)
+    PLAYER = 0x40123000
+    INV_CTRL = 0x40124000
+    INV_ROOT = 0x40124400
+    NODE0 = 0x40124500
+    NODE1 = 0x40124580
+    ITEM0 = 0x40124800
+    ITEM1 = 0x40124980
+    EQ_TBL = 0x40126000
+    VT_TBL = 0x40125800
+    TRAP_MGR = 0x40124F00
+    TRAP_SLOT0 = 0x40125000
+    DESC_A = 0x40125200
+    DESC_B = 0x40125240
+    LOG_PKT = 0x40125300
+    LOG_CNT = 0x40125340
+    STUB_SEND = 0x40125400
+    STUB_EXT = 0x40125440
+    SFX_STUB = 0x40125480
+    SFX_LAST = 0x401254C0
+    SND_ARR = 0x40125500
+    COL_ENT = 0x40125600
+    NULLSUB2 = 0x0061CDB0
+
+    # Minimal broadcast stub (cdecl/thiscall void SendBroadcast(buf, len) at 0x007D3F38 -> ret 8):
+    # copies packet[0..len) into LOG_PKT and increments LOG_CNT
+    stub_send = bytes([
+        0x8B, 0x44, 0x24, 0x04,       # mov eax, [esp+4] (buf)
+        0x8B, 0x54, 0x24, 0x08,       # mov edx, [esp+8] (len)
+        0x8B, 0x08,                   # mov ecx, [eax]
+        0x89, 0x0D]) + struct.pack("<I", LOG_PKT) + bytes([
+        0x8B, 0x48, 0x04,             # mov ecx, [eax+4]
+        0x89, 0x0D]) + struct.pack("<I", LOG_PKT + 4) + bytes([
+        0x89, 0x15]) + struct.pack("<I", LOG_PKT + 8) + bytes([
+        0xFF, 0x05]) + struct.pack("<I", LOG_CNT) + bytes([
+        0xC2, 0x08, 0x00              # ret 8
+    ])
+    stub_ext = b"\xC2\x04\x00"  # ret 4
+    sfx_stub = bytes([
+        0x8B, 0x44, 0x24, 0x04,
+        0xA3]) + struct.pack("<I", SFX_LAST) + bytes([
+        0x33, 0xC0, 0xC3
+    ])
+
+    def make_item(item_id, flags, word_e8, bonus_b, cat, sub_t, sub_arg):
+        vt = bytes(0x60)
+        b = bytearray(0x100)
+        struct.pack_into("<I", b, 0x00, VT_TBL)  # vtable ptr
+        struct.pack_into("<I", b, 0xD8, item_id)
+        struct.pack_into("<I", b, 0xDC, flags)
+        struct.pack_into("<H", b, 0xE8, word_e8)
+        struct.pack_into("<b", b, 0xF0, bonus_b)
+        struct.pack_into("<BBB", b, 0xF2, cat, sub_t, sub_arg)
+        return bytes(b)
+
+    def make_node(type_tag, child_ptr, next_ptr, item_ptr):
+        b = bytearray(0x40)
+        struct.pack_into("<I", b, 0x04, type_tag)
+        struct.pack_into("<I", b, 0x10, next_ptr)
+        struct.pack_into("<I", b, 0x18, child_ptr)
+        struct.pack_into("<I", b, 0x1C, item_ptr)
+        return bytes(b)
+
+    vt_tbl = bytearray(0x80)
+    struct.pack_into("<I", vt_tbl, 0x40, STUB_EXT)
+
+    # 1) BuildItemDescriptor (0x005C425C) & MatchItemDescriptor (0x005CA70C)
+    eax_bd, _, cap_bd = run(
+        read, 0x005C425C, 0, [DESC_A],
+        registers={"ecx": ITEM0, "fpcw": 0x027F},
+        memory=[
+            (ITEM0, make_item(0x12345678, 0x500, 0x2345, 7, 3, 0, 1)),
+            (VT_TBL, bytes(vt_tbl)),
+            (STUB_EXT, stub_ext),
+            (DESC_A, b"\xFF" * 20),
+        ],
+        capture=[(DESC_A, 20)],
+    )
+    desc_b_match = bytearray(20)
+    desc_b_match[0], desc_b_match[1], desc_b_match[2] = 3, 0, 1
+    desc_b_miss = bytearray(desc_b_match)
+    desc_b_miss[2] = 2
+    eq_ok, _, _ = run(read, 0x005CA70C, 0, [DESC_A, DESC_B], memory=[(DESC_A, bytes(cap_bd[DESC_A])), (DESC_B, bytes(desc_b_match))])
+    eq_no, _, _ = run(read, 0x005CA70C, 0, [DESC_A, DESC_B], memory=[(DESC_A, bytes(cap_bd[DESC_A])), (DESC_B, bytes(desc_b_miss))])
+
+    # 2) UseHotbarItem (0x0068AADC) across consumable hit, HP-full sfx miss, Telepipe shortcut clear, and trap dispatch
+    hotbar_cases = []
+    for label, action, hp, max_hp, op_mode, trap_cnt, trap_slot_val in [
+        ("monomate_ok", 0, 50, 100, 2, 0, 0),
+        ("monomate_full_sfx23", 0, 100, 100, 2, 0, 0),
+        ("dimate_ok", 1, 50, 100, 2, 0, 0),
+        ("telepipe_clears_bar", 10, 100, 100, 2, 0, 0),
+        ("trap_ok", 14, 100, 100, 2, 3, 0),
+        ("trap_blocked_mode", 14, 100, 100, 0, 3, 0),
+        ("action_oob", 17, 100, 100, 2, 0, 0),
+    ]:
+        pbuf = bytearray(0xE00)
+        struct.pack_into("<H", pbuf, 0x1C, 0x0001)
+        struct.pack_into("<h", pbuf, 0x32C, 0)
+        struct.pack_into("<h", pbuf, 0x334, hp)
+        struct.pack_into("<h", pbuf, 0x2BC, max_hp)
+        struct.pack_into("<I", pbuf, 0x45C, EQ_TBL)
+        struct.pack_into("<h", pbuf, 0x460 + 6, 99)
+        struct.pack_into("<h", pbuf, 0x460 + 32, 77)
+        struct.pack_into("<BBBB", pbuf, 0x89C, trap_cnt, trap_cnt, trap_cnt, trap_cnt)
+        struct.pack_into("<i", pbuf, 0x964, 0x10)
+        struct.pack_into("<I", pbuf, 0xDF4, INV_CTRL)
+
+        inv_ctrl = bytearray(0x200)
+        struct.pack_into("<I", inv_ctrl, 0x1C4, INV_ROOT)
+        inv_root = make_node(0, NODE0, 0, 0)
+        # chain 3 nodes: Monomate (3,0,0) -> Dimate (3,0,1) -> Telepipe (3,5,0)
+        NODE2 = 0x40124600
+        ITEM2 = 0x40124B00
+        node0 = make_node(0x00A943BC, 0, NODE1, ITEM0)
+        node1 = make_node(0x00A943BC, 0, NODE2, ITEM1)
+        node2 = make_node(0x00A943BC, 0, 0, ITEM2)
+        item0 = make_item(0x11001100, 0, 0, 0, 3, 0, 0)
+        item1 = make_item(0x22002200, 0, 0, 0, 3, 0, 1)
+        item2 = make_item(0x33003300, 0, 0, 0, 3, 5, 0)
+
+        trap_mgr = bytearray(0x100)
+        struct.pack_into("<I", trap_mgr, 84 + 4 * 1, TRAP_SLOT0)
+        trap_slot = bytearray(0x40)
+        struct.pack_into("<h", trap_slot, 32, trap_slot_val)
+
+        mem = [
+            (PLAYER, bytes(pbuf)),
+            (INV_CTRL, bytes(inv_ctrl)),
+            (INV_ROOT, inv_root),
+            (NODE0, node0), (NODE1, node1), (NODE2, node2),
+            (ITEM0, item0), (ITEM1, item1), (ITEM2, item2),
+            (VT_TBL, bytes(vt_tbl)),
+            (EQ_TBL, bytes(14 * 292)),
+            (TRAP_MGR, bytes(trap_mgr)),
+            (TRAP_SLOT0, bytes(trap_slot)),
+            (0x00A98478, struct.pack("<I", TRAP_MGR)),
+            (0x00AAFC9C, struct.pack("<i", op_mode)),
+            (0x00A942C0, struct.pack("<i", 0)),
+            (0x00A94290, bytes(8)),
+            (0x00A49510, struct.pack("<i", 0)),
+            (0x00A95624, struct.pack("<i", 0)),
+            (0x00AAECF0, struct.pack("<i", 0)),
+            (0x00A94370, bytes(16)),
+            (0x00A9CBA0, bytes(16)),
+            (0x009CBA2C, struct.pack("<I", 0x00A943BC)),
+            (0x00AAB284, struct.pack("<I", 0x40125900)),
+            (0x40125900, bytes(16)),
+            (0x007D3F38, b"\xE9" + struct.pack("<i", STUB_SEND - (0x007D3F38 + 5))),
+            (0x00814298, b"\xE9" + struct.pack("<i", SFX_STUB - (0x00814298 + 5))),
+            (STUB_SEND, stub_send),
+            (STUB_EXT, stub_ext),
+            (SFX_STUB, sfx_stub),
+            (SFX_LAST, struct.pack("<i", -1)),
+            (LOG_PKT, bytes(16)),
+            (LOG_CNT, struct.pack("<i", 0)),
+            (SND_ARR, bytes(64)),
+            (COL_ENT, bytes(64)),
+        ]
+        eax_h, _, cap_h = run(
+            read, 0x0068AADC, 0, [action],
+            registers={"ecx": PLAYER, "fpcw": 0x027F},
+            memory=mem,
+            capture=[(LOG_CNT, 4), (LOG_PKT, 12), (SFX_LAST, 4), (PLAYER + 0x460 + 32, 2)],
+        )
+        cnt = struct.unpack("<i", cap_h[LOG_CNT])[0]
+        pkt_hdr = list(cap_h[LOG_PKT][:8]) if cnt > 0 else None
+        hotbar_cases.append({
+            "label": label, "action": action, "hp": hp, "maxHp": max_hp, "opMode": op_mode,
+            "trapCnt": trap_cnt, "trapSlotVal": trap_slot_val,
+            "ok": eax_h != 0,
+            "sentCount": cnt,
+            "sentPktHex": cap_h[LOG_PKT][:8].hex() if cnt > 0 else None,
+            "lastSfx": struct.unpack("<i", cap_h[SFX_LAST])[0],
+            "clearedPair0": struct.unpack("<h", cap_h[PLAYER + 0x460 + 32])[0],
+        })
+
+    write("0068AADC.json", [{
+        "builtDescHex": bytes(cap_bd[DESC_A]).hex(),
+        "descMatchOk": eq_ok != 0,
+        "descMatchMiss": eq_no != 0,
+        "hotbarCases": hotbar_cases,
+    }])
 
 
 if __name__ == "__main__":

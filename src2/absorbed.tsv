@@ -450,3 +450,4 @@
 0x007BA898	Stack-argument prologue falling through to AllocateObjectId (0x007BA89D); C# exposes one managed signature.
 0x007BA8D0	Stack-argument prologue falling through to AllocateEnemyId (0x007BA8D5); C# exposes one managed signature.
 0x006DED14	Stack-argument prologue falling through to TechniqueStatCalculator.CalculateStats (0x006DED21); C# exposes one managed signature.
+0x008076D4	Stack-argument prologue falling through to PlayerItemHotbar.IsOperationModeCategory14 (0x008076D8); C# exposes one managed signature.
