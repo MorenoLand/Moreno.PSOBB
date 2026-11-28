@@ -140,6 +140,20 @@ public sealed class EnemyUnitAndRegistryGoldenTests : IDisposable
 		};
 		AssertLinksMatch(vector.GetProperty("linkedState"), unitNames, [e0, e1, e2, e3]);
 
+		Assert.True(e2.HasChainRootParent());
+		Assert.False(e0.HasChainRootParent());
+		Assert.Equal(2, e0.CountChainChildren());
+		Assert.Equal(0, e1.CountChainChildren());
+		Assert.Equal(1, e2.CountChainChildren());
+		Assert.Same(e2.Entry, FieldEntityRegistry.FindEnemyById(0x1003));
+		Assert.Null(FieldEntityRegistry.FindEnemyById(0x0005));
+		Assert.Null(FieldEntityRegistry.FindEnemyById(0x1099));
+
+		JsonElement extra = GoldenVectors.Load("00780874.json").Single();
+		Assert.Equal(extra.GetProperty("e2HasRoot").GetBoolean(), e2.HasChainRootParent());
+		Assert.Equal(extra.GetProperty("e0ChildCount").GetInt32(), e0.CountChainChildren());
+		Assert.Equal(extra.GetProperty("foundE2Id").GetUInt16(), FieldEntityRegistry.FindEnemyById(0x1003)!.EntityId);
+
 		e1.UnlinkChain();
 		AssertLinksMatch(vector.GetProperty("unlinkedState"), unitNames, [e0, e1, e2, e3]);
 	}

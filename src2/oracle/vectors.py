@@ -1628,6 +1628,7 @@ def main():
     gameplay_batch29_vectors(read)
     gameplay_batch30_vectors(read)
     gameplay_batch31_vectors(read)
+    gameplay_batch32_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -9242,6 +9243,155 @@ def gameplay_batch31_vectors(read):
         "popCooldown": pop_cd,
         "popRemaining": pop_remaining,
         "flipCases": flip_cases,
+    }])
+
+
+def gameplay_batch32_vectors(read):
+    """Generate golden vectors for Batch 32 (00780630, 007806DC, 00780874, 00786B3C, 00786BF0, 00786C24)."""
+    # 1. Ground collision tracer (0x00780630, 0x007806DC, 0x00780874)
+    STAGE_GRID = 0x400AE000
+    SECTOR0 = 0x400AE100
+    MESH0 = 0x400AE180
+    VERTS = 0x400AE200
+    TRIS = 0x400AE300
+    CACHE = 0x400AE400
+    POS = 0x400AE500
+    HIT_RES = 0x400AE600
+
+    verts_bytes = struct.pack(
+        "<18f",
+        0.0, 5.0, 10.0, 10.0, 5.0, -10.0, -10.0, 5.0, -10.0,
+        0.0, 12.0, 10.0, 10.0, 12.0, -10.0, -10.0, 12.0, -10.0,
+    )
+    tris_bytes = (
+        struct.pack("<4H7f", 0, 1, 2, 0x20 | 0x04, 0.0, 1.0, 0.0, 0.0, 5.0, 0.0, 20.0)
+        + struct.pack("<4H7f", 3, 4, 5, 0x02, 0.0, 1.0, 0.0, 0.0, 12.0, 0.0, 20.0)
+    )
+    mesh_bytes = struct.pack("<IIII", 0, VERTS, 2, TRIS)
+    sector_bytes = struct.pack("<Ifff fI", MESH0, 0.0, 5.0, 0.0, 25.0, 0x20 | 0x04)
+    grid_buf = bytearray(0x40)
+    struct.pack_into("<II", grid_buf, 0x1C, SECTOR0, 0)
+
+    col_base_mem = [
+        (0x00A9B500, bytes(0x780)),  # ScratchSectors + HitMask (0xA9BC84) + HitResults pointer (0xA9BC88)
+        (0x00AAB3F0, struct.pack("<I", STAGE_GRID)),
+        (0x00AAB4C0, bytes(16)),
+        (0x00A9BC88, struct.pack("<I", HIT_RES)),
+        (STAGE_GRID, bytes(grid_buf)),
+        (SECTOR0, sector_bytes),
+        (MESH0, mesh_bytes),
+        (VERTS, verts_bytes),
+        (TRIS, tris_bytes),
+        (HIT_RES, bytes(160)),
+    ]
+
+    pos_hit = struct.pack("<3f", 1.0, 20.0, 1.0)
+    ret_hit, _, cap_hit = run(
+        read, 0x007806DC, 0, [POS, CACHE, 0x20 | 0x04 | 0x02],
+        registers={"fpcw": 0x027F},
+        memory=col_base_mem + [(POS, pos_hit), (CACHE, bytes(0x40))],
+        capture=[(0x00A9BC84, 4), (0x00AAB4C0, 12), (HIT_RES, 140), (CACHE, 8)],
+    )
+    pos_miss = struct.pack("<3f", 500.0, 20.0, 500.0)
+    ret_miss, _, cap_miss = run(
+        read, 0x00780630, 0, [POS, 0x20],
+        registers={"fpcw": 0x027F},
+        memory=col_base_mem + [(POS, pos_miss)],
+        capture=[(0x00A9BC84, 4)],
+    )
+
+    hm = struct.unpack("<I", cap_hit[0x00A9BC84])[0]
+    sweep_end = struct.unpack("<3f", cap_hit[0x00AAB4C0])
+    slots_raw = cap_hit[HIT_RES]
+
+    # 2. 0x00786B3C (FindEnemyById), 0x00786BF0 (HasChainRootParent), 0x00786C24 (CountChainChildren)
+    CE0 = 0x400A6400
+    CE1 = 0x400A6800
+    CE2 = 0x400A6C00
+    CE3 = 0x400A7000
+    def mk_chain_unit(eid, role):
+        buf = bytearray(0x380)
+        struct.pack_into("<H", buf, 28, eid)
+        struct.pack_into("<H", buf, 40, 7)
+        struct.pack_into("<i", buf, 828, role)
+        struct.pack_into("<i", buf, 884, 3)
+        return bytes(buf)
+
+    chain_mem = [
+        (0x00AAD6E0, bytes(0xB00)),
+        (CE0, mk_chain_unit(0x1001, 2)),
+        (CE1, mk_chain_unit(0x1002, 1)),
+        (CE2, mk_chain_unit(0x1003, 1)),
+        (CE3, mk_chain_unit(0x1004, 0)),
+    ]
+    def run_seq(steps, memory):
+        addr0, s0, r0 = steps[0]
+        m, _ = execute(read, PIECES, addr0, 0, s0, registers=r0, memory=memory)
+        esp = STACK - 0x40
+        for addr, stack, regs in steps[1:]:
+            m.mem_write(esp, struct.pack("<I", 0xFFFFFFFF))
+            for i, val in enumerate(stack):
+                m.mem_write(esp + 4 + 4 * i, struct.pack("<I", val & 0xFFFFFFFF))
+            for name, reg in (("eax", UC_X86_REG_EAX), ("ecx", UC_X86_REG_ECX), ("edx", UC_X86_REG_EDX)):
+                m.reg_write(reg, (regs or {}).get(name, 0))
+            m.reg_write(UC_X86_REG_ESP, esp)
+            try:
+                m.emu_start(addr, 0xFFFFFFFF, count=100000)
+            except UcError:
+                if m.reg_read(UC_X86_REG_EIP) != 0xFFFFFFFF:
+                    raise
+        return m
+
+    m_f = run_seq([
+        (0x007BA13C, [], {}),
+        (0x007B4D98, [CE0], {}),
+        (0x007B4D98, [CE1], {}),
+        (0x007B4D98, [CE2], {}),
+        (0x007B4D98, [CE3], {}),
+        (0x00786C54, [], {"ecx": CE1}),
+        (0x00786C54, [], {"ecx": CE2}),
+        (0x00786C54, [], {"ecx": CE3}),
+        (0x00786BF0, [], {"ecx": CE2}),
+    ], chain_mem)
+    e2_has_root = m_f.reg_read(UC_X86_REG_EAX) != 0
+
+    m_c = run_seq([
+        (0x007BA13C, [], {}),
+        (0x007B4D98, [CE0], {}),
+        (0x007B4D98, [CE1], {}),
+        (0x007B4D98, [CE2], {}),
+        (0x007B4D98, [CE3], {}),
+        (0x00786C54, [], {"ecx": CE1}),
+        (0x00786C54, [], {"ecx": CE2}),
+        (0x00786C54, [], {"ecx": CE3}),
+        (0x00786C24, [], {"ecx": CE0}),
+    ], chain_mem)
+    e0_children = m_c.reg_read(UC_X86_REG_EAX)
+
+    m_find = run_seq([
+        (0x007BA13C, [], {}),
+        (0x007B4D98, [CE0], {}),
+        (0x007B4D98, [CE1], {}),
+        (0x007B4D98, [CE2], {}),
+        (0x007B4D98, [CE3], {}),
+        (0x00786B3C, [0x1003], {}),
+    ], chain_mem)
+    found_ptr = m_find.reg_read(UC_X86_REG_EAX)
+    found_id = struct.unpack("<H", m_find.mem_read(found_ptr + 28, 2))[0]
+
+    write("00780874.json", [{
+        "hitRetNonZero": ret_hit != 0,
+        "hitMask": hm,
+        "sweepEndY": sweep_end[1],
+        "slot0Y": struct.unpack_from("<f", slots_raw, 4)[0],
+        "slot0Flags": struct.unpack_from("<I", slots_raw, 24)[0],
+        "slot2Y": struct.unpack_from("<f", slots_raw, 56 + 4)[0],
+        "slot3Y": struct.unpack_from("<f", slots_raw, 84 + 4)[0],
+        "missRetZero": ret_miss == 0,
+        "missMask": struct.unpack("<I", cap_miss[0x00A9BC84])[0],
+        "e2HasRoot": e2_has_root,
+        "e0ChildCount": e0_children,
+        "foundE2Id": found_id,
     }])
 
 

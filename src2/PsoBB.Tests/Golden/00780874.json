@@ -1,0 +1,16 @@
+[
+	{
+		"hitRetNonZero": true,
+		"hitMask": 7,
+		"sweepEndY": -9980.0,
+		"slot0Y": 5.0,
+		"slot0Flags": 36,
+		"slot2Y": 5.0,
+		"slot3Y": 12.0,
+		"missRetZero": true,
+		"missMask": 0,
+		"e2HasRoot": true,
+		"e0ChildCount": 2,
+		"foundE2Id": 4099
+	}
+]

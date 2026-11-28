@@ -361,6 +361,36 @@ public sealed class EnemyUnit
 		ChainChild = null;
 	}
 
+	/// <summary>
+	/// Walks backward through <see cref="ChainPrevious"/> to the head of this sibling chain and returns whether it has a <see cref="ChainParent"/>.
+	/// </summary>
+	/// <returns><see langword="true"/> when the sibling head is parented; otherwise <see langword="false"/>.</returns>
+	[Original(0x00786BF0)]
+	public bool HasChainRootParent()
+	{
+		EnemyUnit current = this;
+		while (current.ChainPrevious is not null)
+			current = current.ChainPrevious;
+		return current.ChainParent is not null;
+	}
+
+	/// <summary>
+	/// Counts the immediate child node plus all following <see cref="ChainNext"/> sibling nodes under <see cref="ChainChild"/>.
+	/// </summary>
+	/// <returns>The number of direct children in the child list.</returns>
+	[Original(0x00786C24)]
+	public int CountChainChildren()
+	{
+		EnemyUnit? child = ChainChild;
+		if (child is null)
+			return 0;
+
+		int count = 0;
+		for (EnemyUnit? next = child.ChainNext; next is not null; next = next.ChainNext)
+			count++;
+		return count + 1;
+	}
+
 	private static EnemyUnit WalkChainTail(EnemyUnit node)
 	{
 		while (node.ChainNext is not null)

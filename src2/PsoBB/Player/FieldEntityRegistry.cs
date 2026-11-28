@@ -157,6 +157,32 @@ public static class FieldEntityRegistry
 	}
 
 	/// <summary>
+	/// Looks up a non-player enemy entry in <see cref="Entities"/> within the enemy slice (<c>[0x1000..0x3FFF]</c>).
+	/// </summary>
+	/// <param name="entityId">The 16-bit entity identifier.</param>
+	/// <returns>The matching <see cref="FieldEntityEntry"/>, or <see langword="null"/>.</returns>
+	[Original(0x00786B3C)]
+	public static FieldEntityEntry? FindEnemyById(ushort entityId)
+	{
+		if (entityId < FirstEnemyEntityId || entityId >= FirstObjectEntityId)
+			return null;
+
+		int low = NpcCount;
+		int high = NpcCount + EnemyCount - 1;
+		while (low < high)
+		{
+			int mid = (low + high) / 2;
+			if ((Entities[mid]?.EntityId ?? 0) >= entityId)
+				high = mid;
+			else
+				low = mid + 1;
+		}
+
+		FieldEntityEntry? candidate = (uint)low < (uint)Entities.Length ? Entities[low] : null;
+		return candidate is not null && candidate.EntityId == entityId ? candidate : null;
+	}
+
+	/// <summary>
 	/// Extracts the entity category bits from a 16-bit entity identifier, preserving <c>0xFFFF</c> as invalid.
 	/// </summary>
 	/// <param name="entityId">The 16-bit entity identifier.</param>

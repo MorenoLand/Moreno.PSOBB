@@ -1,0 +1,252 @@
+using PsoBB.Mathematics;
+
+namespace PsoBB.Game;
+
+/// <summary>
+/// Represents one collision triangle tested by <see cref="GroundCollisionTracer"/> (<c>0x24</c> bytes per entry).
+/// </summary>
+public readonly record struct CollisionTriangle(
+	ushort Vertex0,
+	ushort Vertex1,
+	ushort Vertex2,
+	ushort Flags,
+	Vector3 Normal,
+	Vector3 Center,
+	float Radius);
+
+/// <summary>
+/// Represents one collision spatial sector referenced by stage ground queries.
+/// </summary>
+public sealed class CollisionSector
+{
+	/// <summary>Gets or sets the sector bounding center (<c>+0x04..+0x0C</c>).</summary>
+	public Vector3 Center { get; set; }
+
+	/// <summary>Gets or sets the sector XZ bounding radius (<c>+0x10</c>).</summary>
+	public float Radius { get; set; }
+
+	/// <summary>Gets or sets the sector layer and exclusion flags (<c>+0x14</c>).</summary>
+	public uint Flags { get; set; }
+
+	/// <summary>Gets or sets the indexed vertex positions (<c>+0x04</c>).</summary>
+	public Vector3[] Vertices { get; set; } = [];
+
+	/// <summary>Gets or sets the collision triangles (<c>+0x0C</c>).</summary>
+	public CollisionTriangle[] Triangles { get; set; } = [];
+}
+
+/// <summary>
+/// Stores one 28-byte floor contact record inside <see cref="GroundCollisionTracer.HitResults"/>.
+/// </summary>
+public struct GroundHitSlot
+{
+	/// <summary>The world-space hit position (<c>+0x00..+0x08</c>).</summary>
+	public Vector3 Position;
+
+	/// <summary>The hit surface normal (<c>+0x0C..+0x14</c>).</summary>
+	public Vector3 Normal;
+
+	/// <summary>The matched triangle flags (<c>+0x18</c>).</summary>
+	public uint Flags;
+}
+
+/// <summary>
+/// Traces downward vertical floor probes against stage collision sectors (<c>0x00780630</c>, <c>0x007806DC</c>, <c>0x00780874</c>).
+/// </summary>
+public static class GroundCollisionTracer
+{
+	private const float EdgeEpsilon = -1e-4f;
+	private const float MinUpwardNormalY = 1e-5f;
+	private const float SweepDeltaY = -10000.0f;
+	private const float SentinelBestT = 2.0f;
+	private const uint PrimaryMaskFilter = 0xFFFFFFE1u;
+	private const uint ExcludedSectorFlag = 0x40000000u;
+	private const int MaxAllQuerySectors = 255;
+	private const int MaxCachedQuerySectors = 14;
+
+	/// <summary>Gets or sets the active stage sector table (<c>0x00AAB3F0</c>).</summary>
+	[OriginalGlobal(0x00AAB3F0)]
+	public static IReadOnlyList<CollisionSector?>? StageSectors { get; set; }
+
+	/// <summary>Gets or sets the hit-layer bitmask produced by the last trace (<c>0x00A9BC84</c>).</summary>
+	[OriginalGlobal(0x00A9BC84)]
+	public static uint HitMask { get; set; }
+
+	/// <summary>
+	/// Gets the five 28-byte contact slots written by <see cref="TraceGround"/> (<c>0x00A9BC88</c>):
+	/// slot 0 = primary closest floor hit, 1 = layer <c>0x10</c>, 2 = layer <c>0x04</c>, 3 = layer <c>0x02</c>, 4 = layer <c>0x08</c>.
+	/// </summary>
+	[OriginalGlobal(0x00A9BC88)]
+	public static GroundHitSlot[] HitResults { get; } = new GroundHitSlot[5];
+
+	/// <summary>Gets the scratch sector list filled by <see cref="QueryAllSectors"/> (<c>0x00A9B500</c>).</summary>
+	[OriginalGlobal(0x00A9B500)]
+	public static List<CollisionSector> ScratchSectors { get; } = [];
+
+	/// <summary>Gets or sets the sweep target endpoint (<c>0x00AAB4C0</c>).</summary>
+	[OriginalGlobal(0x00AAB4C0)]
+	public static Vector3 SweepEnd { get; set; }
+
+	/// <summary>
+	/// Resets all collision tracer globals to clean defaults.
+	/// </summary>
+	public static void ResetGlobals()
+	{
+		StageSectors = null;
+		HitMask = 0;
+		Array.Clear(HitResults);
+		ScratchSectors.Clear();
+		SweepEnd = default;
+	}
+
+	/// <summary>
+	/// Collects up to 255 active stage sectors within horizontal range matching <paramref name="layerMask"/> and sweeps against them.
+	/// </summary>
+	/// <param name="position">The world-space ray origin.</param>
+	/// <param name="layerMask">The collision triangle/sector bitmask.</param>
+	/// <returns>The active <see cref="HitResults"/> array when a primary hit occurred; otherwise <see langword="null"/>.</returns>
+	[Original(0x00780630)]
+	public static GroundHitSlot[]? QueryAllSectors(Vector3 position, uint layerMask)
+	{
+		CollectMatchingSectors(position, layerMask, excludedFlags: 0u, ScratchSectors, MaxAllQuerySectors);
+		return ScratchSectors.Count > 0 && TraceGround(position, layerMask, ScratchSectors) != 0 ? HitResults : null;
+	}
+
+	/// <summary>
+	/// Attempts a ground trace against <paramref name="cachedSectors"/>, refreshing it from <see cref="StageSectors"/> if no primary hit is found.
+	/// </summary>
+	/// <param name="position">The world-space ray origin.</param>
+	/// <param name="cachedSectors">Caller-owned cache list refreshed with up to 14 matching sectors on miss.</param>
+	/// <param name="layerMask">The collision layer bitmask.</param>
+	/// <returns>The active <see cref="HitResults"/> array when a primary hit occurred; otherwise <see langword="null"/>.</returns>
+	[Original(0x007806DC)]
+	public static GroundHitSlot[]? QueryCachedOrAllSectors(Vector3 position, List<CollisionSector> cachedSectors, uint layerMask)
+	{
+		ArgumentNullException.ThrowIfNull(cachedSectors);
+		if (cachedSectors.Count > 0 && TraceGround(position, layerMask, cachedSectors) != 0)
+			return HitResults;
+
+		CollectMatchingSectors(position, layerMask, ExcludedSectorFlag, cachedSectors, MaxCachedQuerySectors);
+		return cachedSectors.Count > 0 && TraceGround(position, layerMask, cachedSectors) != 0 ? HitResults : null;
+	}
+
+	/// <summary>
+	/// Traces a downward vertical floor sweep from <paramref name="position"/> across <paramref name="sectors"/>,
+	/// recording closest primary and auxiliary layer contacts in <see cref="HitResults"/>.
+	/// </summary>
+	/// <param name="position">The world-space ray origin.</param>
+	/// <param name="layerMask">Bitmask controlling which triangles and auxiliary slots are captured.</param>
+	/// <param name="sectors">Candidate collision sectors to test.</param>
+	/// <returns><c>1</c> if a primary ground hit (<c>flags &amp; layerMask &amp; ~0x1E</c>) occurred; otherwise <c>0</c>.</returns>
+	[Original(0x00780874)]
+	public static uint TraceGround(Vector3 position, uint layerMask, IReadOnlyList<CollisionSector> sectors)
+	{
+		ArgumentNullException.ThrowIfNull(sectors);
+		float bestT = SentinelBestT;
+		HitMask = 0;
+		SweepEnd = new Vector3(position.X, SweepDeltaY + position.Y, position.Z);
+
+		float px = position.X;
+		float py = position.Y;
+		float pz = position.Z;
+
+		for (int s = 0; s < sectors.Count; s++)
+		{
+			CollisionSector sector = sectors[s];
+			Vector3[] vertices = sector.Vertices;
+			CollisionTriangle[] triangles = sector.Triangles;
+			for (int tIdx = 0; tIdx < triangles.Length; tIdx++)
+			{
+				ref readonly CollisionTriangle tri = ref triangles[tIdx];
+				if ((tri.Flags & layerMask) == 0)
+					continue;
+
+				float cdx = tri.Center.X - px;
+				float cdz = tri.Center.Z - pz;
+				if (cdx * cdx + cdz * cdz > tri.Radius * tri.Radius)
+					continue;
+
+				float ny = tri.Normal.Y;
+				if (ny < MinUpwardNormalY)
+					continue;
+
+				ref readonly Vector3 v0 = ref vertices[tri.Vertex0];
+				ref readonly Vector3 v1 = ref vertices[tri.Vertex1];
+				ref readonly Vector3 v2 = ref vertices[tri.Vertex2];
+				if (v0.Y > py && v1.Y > py && v2.Y > py)
+					continue;
+
+				float d0x = v0.X - px;
+				float d0z = v0.Z - pz;
+				float d1x = v1.X - px;
+				float d1z = v1.Z - pz;
+				if (d0z * d1x - d0x * d1z < EdgeEpsilon)
+					continue;
+
+				float d2x = v2.X - px;
+				float d2z = v2.Z - pz;
+				if (d1z * d2x - d1x * d2z < EdgeEpsilon)
+					continue;
+				if (d2z * d0x - d2x * d0z < EdgeEpsilon)
+					continue;
+
+				float nx = tri.Normal.X;
+				float nz = tri.Normal.Z;
+				float d0y = v0.Y - py;
+				float hitT = -(-(d0y * ny + d0x * nx + d0z * nz) / (ny * SweepDeltaY));
+				float hitY = SweepDeltaY * hitT + py;
+				Vector3 hitPos = new(px, hitY, pz);
+
+				RecordAuxSlot(layerMask, tri.Flags, 0x10u, 1, hitPos, tri.Normal);
+				RecordAuxSlot(layerMask, tri.Flags, 0x04u, 2, hitPos, tri.Normal);
+				RecordAuxSlot(layerMask, tri.Flags, 0x02u, 3, hitPos, tri.Normal);
+				RecordAuxSlot(layerMask, tri.Flags, 0x08u, 4, hitPos, tri.Normal);
+
+				if ((tri.Flags & layerMask & PrimaryMaskFilter) != 0 && hitT < bestT)
+				{
+					bestT = hitT;
+					HitMask |= 1u;
+					HitResults[0] = new GroundHitSlot { Position = hitPos, Normal = tri.Normal, Flags = tri.Flags };
+				}
+			}
+		}
+
+		return HitMask & 1u;
+	}
+
+	private static void RecordAuxSlot(uint layerMask, ushort triFlags, uint bit, int slotIndex, Vector3 hitPos, Vector3 normal)
+	{
+		if ((layerMask & bit) != 0 && (triFlags & bit) != 0)
+		{
+			HitMask |= bit;
+			HitResults[slotIndex] = new GroundHitSlot { Position = hitPos, Normal = normal, Flags = triFlags };
+		}
+	}
+
+	private static void CollectMatchingSectors(Vector3 position, uint layerMask, uint excludedFlags, List<CollisionSector> output, int maxCount)
+	{
+		output.Clear();
+		IReadOnlyList<CollisionSector?>? all = StageSectors;
+		if (all is null)
+			return;
+
+		for (int i = 0; i < all.Count; i++)
+		{
+			CollisionSector? sector = all[i];
+			if (sector is null)
+				break;
+
+			if ((sector.Flags & layerMask) == 0 || (sector.Flags & excludedFlags) != 0)
+				continue;
+
+			float dx = sector.Center.X - position.X;
+			float dz = sector.Center.Z - position.Z;
+			if (dx * dx + dz * dz <= sector.Radius * sector.Radius)
+			{
+				output.Add(sector);
+				if (output.Count >= maxCount)
+					break;
+			}
+		}
+	}
+}
