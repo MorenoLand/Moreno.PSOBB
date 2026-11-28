@@ -1654,6 +1654,7 @@ def main():
     gameplay_batch38_vectors(read)
     gameplay_batch39_vectors(read)
     photon_blast_vectors(read)
+    technique_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -11964,6 +11965,162 @@ def photon_blast_vectors(read):
         "sweeps": sweep_cases,
         "scan": scan_res,
         "gollaCases": golla_cases,
+    }])
+
+
+def technique_vectors(read):
+    # Batch 49: TechniqueStatCalculator (0x006DED21, 0x006DEC5C, 0x006E1D40,
+    # 0x006E1D98, 0x006E1ED0, 0x006E1FC8, 0x006E2174, 0x00687C48, 0x0068C3DC,
+    # 0x006E06D0, 0x006A8EB0, 0x006AD29C).
+    PLAYER0 = 0x40120000
+    BOOST_ENTRY = 0x40121000
+    NULLSUB2 = 0x0061CDB0
+
+    def make_player_cls(cls_byte):
+        buf = bytearray(0xA00)
+        struct.pack_into("<b", buf, 0x961, cls_byte)
+        return bytes(buf)
+
+    def make_boost_tbl(slot_data):
+        # 4 * 9 * 8 bytes initialized to empty (-1, 0, 0.0f)
+        buf = bytearray(4 * 9 * 8)
+        for p in range(4):
+            for s in range(9):
+                struct.pack_into("<hHf", buf, (p * 9 + s) * 8, -1, 0, 0.0)
+        for p, s, tid, mask, boost in slot_data:
+            struct.pack_into("<hHf", buf, (p * 9 + s) * 8, tid, mask, boost)
+        return bytes(buf)
+
+    # 1) ValidateBinaryFlag (0x006A8EB0), ClampNonNegative (0x006E06D0), GetClassBaseTechniqueBoost (0x006AD29C)
+    flag_cases = []
+    for val in (0, 1, 2, 255):
+        eax, _, _ = run(read, 0x006A8EB0, 0, [], registers={"ecx": BOOST_ENTRY, "fpcw": 0x027F}, memory=[(BOOST_ENTRY, struct.pack("<Bxxx", val))])
+        flag_cases.append({"val": val, "res": eax})
+
+    clamp_cases = []
+    for val in (-100, -1, 0, 1, 25):
+        eax, _, _ = run(read, 0x006E06D0, 0, [], registers={"eax": val & 0xFFFFFFFF, "fpcw": 0x027F})
+        clamp_cases.append({"val": val, "res": struct.unpack("<i", struct.pack("<I", eax))[0]})
+
+    cls_boost_cases = []
+    for cls_id, tid in [(-1, 0), (6, 9), (6, 10), (7, 1), (8, 18), (10, 13), (12, 9)]:
+        st0_cb, _, _, _ = run_extended(read, 0x006AD29C, 0, [cls_id & 0xFF, tid], registers={"fpcw": 0x027F})
+        cls_boost_cases.append({"clsId": cls_id, "techId": tid, "boost": float(st0_cb)})
+
+    # 2) CalculateStats (0x006DED21) across all 19 techniques, multiple levels, battle mode & boosts
+    def unpack_stats(raw):
+        f0, f1, f2, f3 = struct.unpack_from("<4f", raw, 0)
+        tp, cast_f, sec_v, elem = struct.unpack_from("<4h", raw, 16)
+        ang, spr = struct.unpack_from("<2i", raw, 24)
+        rec, mt, tpg, sp, spt, ssec, sang = struct.unpack_from("<hBB4h", raw, 32)
+        return {
+            "range": f0, "radius": f1, "power": f2, "aux": f3,
+            "tpCost": tp, "castFrames": cast_f, "secondary": sec_v, "element": elem,
+            "angle": ang, "spreadAngle": spr, "recovery": rec,
+            "multiTarget": mt, "tpGrowth": tpg,
+        }
+
+    calc_cases = []
+    combos = (
+        [(t, lvl, 0xFFFF, 0, 0, 6, []) for t in range(19) for lvl in (0, 1, 14, 29)]
+        + [
+            (9, 20, 0, 0, 0, 6, [(0, 2, 9, 0x04, 0.4)]),
+            (10, 1, 0, 0, 0, 6, [(0, 0, 10, 0x02, 0.25)]),
+            (11, 29, 0, 1, 1, 8, [(0, 1, 11, 0x01, 0.35)]),
+            (12, 10, 0, 0, 0, 10, [(0, 3, 12, 0x08, 0.5)]),
+            (15, 29, 0, 1, 1, 6, [(0, 0, 15, 0x10, 0.3)]),
+            (16, 0, 0, 0, 0, 6, [(0, 0, 16, 0x20, 0.5)]),
+            (0, -3, 0xFFFF, 0, 0, 0, []),
+        ]
+    )
+    for tid, lvl, pslot, bm, crs, cls_id, boosts in combos:
+        slots_arr = struct.pack("<12I", PLAYER0, *([0] * 11))
+        _, _, cap = run(
+            read, 0x006DED21, 0, [],
+            registers={"eax": tid, "edx": lvl & 0xFFFFFFFF, "ecx": pslot, "fpcw": 0x027F},
+            memory=[
+                (0x00A94254, slots_arr),
+                (PLAYER0, make_player_cls(cls_id)),
+                (0x00A942C0, struct.pack("<i", bm)),
+                (0x00A94290, struct.pack("<Bxxx", crs)),
+                (0x00A96520, make_boost_tbl(boosts)),
+                (0x00A96650, bytes(44)),
+            ],
+            capture=[(0x00A96650, 44)],
+        )
+        res = unpack_stats(cap[0x00A96650])
+        res.update({"techId": tid, "level": lvl, "slot": pslot, "battleMode": bm, "ruleByte": crs, "clsId": cls_id, "boosts": boosts})
+        calc_cases.append(res)
+
+    # 3) GetEffectivePower (0x006DEC5C)
+    eff_cases = []
+    for tid, lvl, bm, crs in [(0, 5, 0, 0), (0, 20, 0, 0), (0, 20, 1, 1), (9, 29, 0, 0), (9, 29, 1, 1), (18, 15, 0, 0), (19, 0, 0, 0), (0, 30, 0, 0)]:
+        st0_ef, _, _, _ = run_extended(
+            read, 0x006DEC5C, 0, [tid, lvl],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (NULLSUB2, b"\xC3"),
+                (0x00A942C0, struct.pack("<i", bm)),
+                (0x00A94290, struct.pack("<Bxxx", crs)),
+                (0x00A96650, bytes(44)),
+            ],
+        )
+        eff_cases.append({"techId": tid, "level": lvl, "battleMode": bm, "ruleByte": crs, "power": float(st0_ef)})
+
+    # 4) ResetBoostTables (0x006E2174), SetEquipmentBoost (0x006E1D40), GetTotalPowerBoost (0x006E1D98),
+    # GetTechniqueFlagMask (0x006E1ED0), GetBoostTier (0x006E1FC8)
+    _, _, cap_rst = run(
+        read, 0x006E2174, 0, [],
+        registers={"fpcw": 0x027F},
+        memory=[(0x00A96400, b"\x11" * 288), (0x00A96520, b"\x22" * 288), (0x00A96640, bytes(16))],
+        capture=[(0x00A96640, 16), (0x00A96520, 16), (0x00A96400, 16)],
+    )
+    reset_scalars = list(struct.unpack("<4f", cap_rst[0x00A96640]))
+
+    helper_cases = []
+    for cls_id, tid, lvl, pslot, bm_boosts in [
+        (8, 18, 5, 0, [(0, 0, 18, 0x04, 0.2), (0, 4, 18, 0x10, 0.9)]),
+        (6, 10, 1, 0, [(0, 1, 10, 0x03, 0.5)]),
+        (6, 10, 10, 0, [(0, 1, 10, 0x03, 0.5), (0, 2, 10, 0x0C, 0.6)]),
+        (7, 1, 20, 5, [(0, 0, 1, 0xFF, 0.5)]),
+    ]:
+        slots_arr = struct.pack("<12I", PLAYER0, *([0] * 11))
+        base_mem_t = [
+            (0x00A94254, slots_arr),
+            (PLAYER0, make_player_cls(cls_id)),
+            (0x00A942C0, struct.pack("<i", 0)),
+            (0x00A94290, struct.pack("<Bxxx", 0)),
+            (0x00A96520, make_boost_tbl(bm_boosts)),
+            (0x00A96650, bytes(44)),
+        ]
+        st0_tot, _, _, _ = run_extended(read, 0x006E1D98, 0, [tid, pslot], registers={"fpcw": 0x027F}, memory=base_mem_t)
+        eax_mask, _, _ = run(read, 0x006E1ED0, 0, [tid, pslot], registers={"fpcw": 0x027F}, memory=base_mem_t)
+        eax_tier, _, _ = run(read, 0x006E1FC8, 0, [tid, lvl, pslot], registers={"fpcw": 0x027F}, memory=base_mem_t)
+        helper_cases.append({
+            "clsId": cls_id, "techId": tid, "level": lvl, "slot": pslot, "boosts": bm_boosts,
+            "totalBoost": float(st0_tot),
+            "flagMask": struct.unpack("<i", struct.pack("<I", eax_mask))[0],
+            "tier": eax_tier,
+        })
+
+    # Verify SetEquipmentBoost (0x006E1D40) writes slot properly
+    _, _, cap_set = run(
+        read, 0x006E1D40, 0, [BOOST_ENTRY, 2, 5],
+        registers={"fpcw": 0x027F},
+        memory=[(BOOST_ENTRY, struct.pack("<hHf", 9, 0x1234, 0.75)), (0x00A96520, make_boost_tbl([]))],
+        capture=[(0x00A96520 + (2 * 9 + 5) * 8, 8)],
+    )
+    set_slot_unpack = struct.unpack("<hHf", cap_set[0x00A96520 + (2 * 9 + 5) * 8])
+
+    write("006DED21.json", [{
+        "flagCases": flag_cases,
+        "clampCases": clamp_cases,
+        "classBoostCases": cls_boost_cases,
+        "calcCases": calc_cases,
+        "effPowerCases": eff_cases,
+        "resetScalars": reset_scalars,
+        "helperCases": helper_cases,
+        "setSlotCheck": {"techId": set_slot_unpack[0], "mask": set_slot_unpack[1], "boost": set_slot_unpack[2]},
     }])
 
 
