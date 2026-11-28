@@ -35,6 +35,9 @@ public sealed class RadialShockwaveEffect
 	/// <summary>Gets or sets animation stage (<c>+0x1C</c>: <c>0</c> = expanding, <c>1</c> = fading).</summary>
 	public int Stage { get; set; }
 
+	/// <summary>Gets or sets world-space origin (<c>+0x20..+0x2B</c>).</summary>
+	public Vector3 Position { get; set; }
+
 	/// <summary>Gets or sets normalized fade alpha (<c>+0x2C</c>).</summary>
 	public float Alpha { get; set; }
 
@@ -96,6 +99,30 @@ public sealed class RadialShockwaveEffect
 	}
 
 	/// <summary>
+	/// Constructs a shockwave ring effect at <paramref name="position"/> expanding out to <paramref name="maxRadius"/> (<c>0x0053D420</c>).
+	/// </summary>
+	/// <param name="position">World-space effect origin.</param>
+	/// <param name="maxRadius">Maximum expansion radius.</param>
+	/// <returns>The initialized <see cref="RadialShockwaveEffect"/>.</returns>
+	[Original(0x0053D420)]
+	public static RadialShockwaveEffect Create(Vector3 position, float maxRadius)
+	{
+		RadialShockwaveEffect effect = new()
+		{
+			Position = position,
+			Radius = 10.0f,
+			Alpha = 1.0f,
+			Stage = 0,
+			MaxRadius = maxRadius,
+			SpinAngle = 0,
+			ColorPhase = 0,
+		};
+		effect.UpdateRingGeometry(13.0f, 7.0f);
+		effect.UpdateVertexColors(1.0, 0);
+		return effect;
+	}
+
+	/// <summary>
 	/// Advances radial expansion, opacity decay, spin angle, and rotating vertex colors (<c>0x0053D704</c>).
 	/// </summary>
 	/// <returns>The final tail-loop index written (<c>ColorPhase</c>), or <c>0</c> if faded out.</returns>
@@ -117,15 +144,7 @@ public sealed class RadialShockwaveEffect
 				Radius = MaxRadius;
 			}
 
-			double rInner = nextRadius - RingHalfThickness;
-			double rOuter = nextRadius + RingHalfThickness;
-			for (int i = 0; i < SegmentCount; i++)
-			{
-				Vector3 dir = Directions[i];
-				OuterPositions[i] = new Vector3((float)(dir.X * rOuter), 0.0f, (float)(dir.Z * rOuter));
-				InnerPositions[i] = new Vector3((float)(dir.X * rInner), 0.0f, (float)(dir.Z * rInner));
-			}
-
+			UpdateRingGeometry(nextRadius + RingHalfThickness, nextRadius - RingHalfThickness);
 			alpha = Alpha;
 		}
 		else if (Stage == 1)
@@ -151,16 +170,30 @@ public sealed class RadialShockwaveEffect
 			nextPhase = 0;
 		ColorPhase = nextPhase;
 
+		UpdateVertexColors(alpha, nextPhase);
+		return nextPhase;
+	}
+
+	private void UpdateRingGeometry(double outerRadius, double innerRadius)
+	{
+		for (int i = 0; i < SegmentCount; i++)
+		{
+			Vector3 dir = Directions[i];
+			OuterPositions[i] = new Vector3((float)(dir.X * outerRadius), 0.0f, (float)(dir.Z * outerRadius));
+			InnerPositions[i] = new Vector3((float)(dir.X * innerRadius), 0.0f, (float)(dir.Z * innerRadius));
+		}
+	}
+
+	private void UpdateVertexColors(double alpha, int phase)
+	{
 		uint alphaBits = unchecked((uint)(long)(alpha * ColorScale)) << 24;
-		uint activeTint = alphaBits | PaletteColors[nextPhase];
+		uint activeTint = alphaBits | PaletteColors[phase];
 		uint wrapTint = alphaBits | PaletteColors[0];
 
-		int headCount = RingVertexCount - nextPhase;
+		int headCount = RingVertexCount - phase;
 		for (int i = 0; i < headCount; i++)
 			VertexColors[i] = activeTint;
-		for (int i = 0; i < nextPhase; i++)
+		for (int i = 0; i < phase; i++)
 			VertexColors[headCount + i] = wrapTint;
-
-		return nextPhase;
 	}
 }

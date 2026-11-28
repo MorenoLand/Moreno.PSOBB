@@ -1633,6 +1633,7 @@ def main():
     gameplay_batch34_vectors(read)
     gameplay_batch35_vectors(read)
     gameplay_batch36_vectors(read)
+    gameplay_batch37_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -9953,6 +9954,150 @@ def gameplay_batch36_vectors(read):
         "ringRet2": r_step2,
         "ringState2Hex": cap_r2[RING].hex(),
         "bannerSliceHex": cap_ban[BAN][164:230].hex(),
+    }])
+
+
+def gameplay_batch37_vectors(read):
+    # 1. StageLightTable: 0x007959C8, 0x00794AC8, 0x007947DC
+    # Note PrimaryLights (0x00A9CEE0, 32*44 = 1408B), SecondaryLights (0x00A9CD80, 8*44 = 352B)
+    dirt_sec = b"\x55" * (8 * 44)
+    dirt_pri = b"\x77" * (32 * 44)
+    init_mem = [
+        (0x00A9CD80, dirt_sec),
+        (0x00A9CEE0, dirt_pri),
+        (0x00A9D4DC, struct.pack("<i", 5)),
+        (0x00A9D4E0, struct.pack("<i", 9)),
+    ]
+    _, _, cap_r1 = run(
+        read, 0x007959C8, 0, [],
+        memory=init_mem,
+        capture=[(0x00A9CD80, 8 * 44), (0x00A9CEE0, 32 * 44), (0x00A9D4DC, 8)],
+    )
+    sec_cnt_after_59C8, pri_cnt_after_59C8 = struct.unpack("<2i", cap_r1[0x00A9D4DC])
+
+    _, _, cap_r2 = run(
+        read, 0x00794AC8, 0, [],
+        memory=init_mem,
+        capture=[(0x00A9CD80, 8 * 44), (0x00A9CEE0, 32 * 44), (0x00A9D4DC, 8)],
+    )
+    sec_cnt_after_4AC8, pri_cnt_after_4AC8 = struct.unpack("<2i", cap_r2[0x00A9D4DC])
+
+    # ResolveLight (0x007947DC): populate 7 primary lights (tests unrolled 5-step loop + tail)
+    OUT_DIR = 0x400CC000
+    OUT_COL = 0x400CC020
+    pri_tbl = bytearray(bytes(cap_r2[0x00A9CEE0]))
+    struct.pack_into("<3f8I", pri_tbl, 6 * 44, 0.25, -0.5, 0.75, 0x11223344, 0x22334455, 0x33445566, 0x44556677, 0, 0, 0, 4242)
+    fb_mem = [
+        (0x00A9CEE0, bytes(pri_tbl)),
+        (0x00A9D4E0, struct.pack("<i", 7)),
+        (0x00A9D46C, struct.pack("<3f", -1.0, 2.0, -3.0)),
+        (0x00A9D484, struct.pack("<4I", 0xAABBCCDD, 0x01020304, 0x05060708, 0x090A0B0C)),
+        (OUT_DIR, bytes(12)),
+        (OUT_COL, bytes(16)),
+    ]
+    res_hit, _, cap_hit = run(read, 0x007947DC, 0, [OUT_DIR, OUT_COL, 4242], memory=fb_mem, capture=[(OUT_DIR, 12), (OUT_COL, 16)])
+    res_miss, _, cap_miss = run(read, 0x007947DC, 0, [OUT_DIR, OUT_COL, 9999], memory=fb_mem, capture=[(OUT_DIR, 12), (OUT_COL, 16)])
+
+    # 2. RadialShockwaveEffect.Create (0x0053D420)
+    _, _, cap_tbl = run(
+        read, 0x0053DF30, 0, [],
+        registers={"fpcw": 0x027F},
+        memory=[(0x008587A5, bytes.fromhex("B800400000C3")), (0x00A73660, bytes(72)), (0x00A736A8, bytes(48))],
+        capture=[(0x00A73660, 72), (0x00A736A8, 48)],
+    )
+    POS_IN = 0x400CC100
+    RING_C = 0x400CC200
+    _, _, cap_ringc = run(
+        read, 0x0053D420, 0, [0, POS_IN, struct.unpack("<I", struct.pack("<f", 45.0))[0]],
+        registers={"ecx": RING_C, "fpcw": 0x027F},
+        memory=[
+            (0x008193CC, bytes.fromhex("C20400")),  # ret 4 base ctor stub
+            (0x00A73660, bytes(cap_tbl[0x00A73660])),
+            (0x00A736A8, bytes(cap_tbl[0x00A736A8])),
+            (POS_IN, struct.pack("<3f", 12.5, 3.0, -7.25)),
+            (RING_C, bytes(260)),
+        ],
+        capture=[(RING_C, 256)],
+    )
+
+    # 3. ChallengeModeManager.FormatStageSummary (0x004DD29C)
+    SUM = 0x400CD000
+    UTX = 0x400CE000
+    UTX_LIST = 0x400CE100
+    STR_BASE = 0x400CE400
+    labels = {
+        83: "STAGE ",
+        84: "TIME",
+        85: "BEST",
+        86: "NEW RECORD!",
+        87: "TITLE",
+        88: "RANK",
+    }
+    utx_hdr = bytearray(64)
+    struct.pack_into("<I", utx_hdr, 48, UTX_LIST)
+    utx_ptrs = bytearray(400)
+    str_blob = bytearray()
+    for idx, text in labels.items():
+        addr = STR_BASE + len(str_blob)
+        struct.pack_into("<I", utx_ptrs, idx * 4, addr)
+        str_blob += text.encode("utf-16-le") + b"\x00\x00"
+
+    PTD = 0x400CF000
+    ptd_stub = bytes.fromhex("B8") + struct.pack("<I", PTD) + b"\xC3"
+
+    def run_summary(stage, best, prev_t, prev_title, prev_rank, cur_t, cur_title, cur_rank, ep_flag=0):
+        buf = bytearray(0x280)
+        struct.pack_into("<i", buf, 0x22C, stage)
+        struct.pack_into("<i", buf, 0x234, best)
+        struct.pack_into("<i", buf, 0x238, prev_t)
+        pt = prev_title.encode("utf-16-le") + b"\x00\x00"
+        buf[0x23C:0x23C + len(pt)] = pt
+        struct.pack_into("<i", buf, 0x254, prev_rank)
+        struct.pack_into("<i", buf, 0x258, cur_t)
+        ct = cur_title.encode("utf-16-le") + b"\x00\x00"
+        buf[0x25C:0x25C + len(ct)] = ct
+        struct.pack_into("<i", buf, 0x274, cur_rank)
+        _, _, cap = run(
+            read, 0x004DD29C, 0, [],
+            registers={"ecx": SUM},
+            memory=[
+                (0x0, bytes(0x1000)),
+                (0x0085C583, ptd_stub),
+                (PTD, bytes(512)),
+                (0x0085E57A, b"\xC3"),
+                (0x0085E4C5, b"\xC3"),
+                (0x00A9CD50, struct.pack("<I", UTX)),
+                (UTX, bytes(utx_hdr)),
+                (UTX_LIST, bytes(utx_ptrs)),
+                (STR_BASE, bytes(str_blob)),
+                (0x00AAFDB8, struct.pack("<I", ep_flag)),  # EpisodeModeFlag (sub_4D91F8)
+                (0x00A48C30, bytes(4)),
+                (SUM, bytes(buf)),
+            ],
+            capture=[(SUM, 0x22C)],
+        )
+        raw = bytes(cap[SUM][0x2C:0x22C])
+        return raw.decode("utf-16-le").split("\x00")[0]
+
+    sum1 = run_summary(2, 1250, 1500, "Rookie", 1, 1325, "Veteran", 3, ep_flag=0)
+    sum2 = run_summary(0, 0, 0, "SameTitle", 2, 1200, "SameTitle", 2, ep_flag=0)
+
+    write("00794AC8.json", [{
+        "secCount59C8": sec_cnt_after_59C8,
+        "priCount59C8": pri_cnt_after_59C8,
+        "secCount4AC8": sec_cnt_after_4AC8,
+        "priCount4AC8": pri_cnt_after_4AC8,
+        "priTailHex59C8": cap_r1[0x00A9CEE0][31 * 44:].hex(),
+        "secTailHex4AC8": cap_r2[0x00A9CD80][7 * 44:].hex(),
+        "resolveHitRet": res_hit,
+        "resolveHitDirHex": cap_hit[OUT_DIR].hex(),
+        "resolveHitColHex": cap_hit[OUT_COL].hex(),
+        "resolveMissRet": res_miss,
+        "resolveMissDirHex": cap_miss[OUT_DIR].hex(),
+        "resolveMissColHex": cap_miss[OUT_COL].hex(),
+        "ringCreateHex": cap_ringc[RING_C].hex(),
+        "summary1": sum1,
+        "summary2": sum2,
     }])
 
 

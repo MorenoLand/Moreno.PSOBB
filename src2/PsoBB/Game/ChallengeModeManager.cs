@@ -1,10 +1,12 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Text;
 using PsoBB.Mathematics;
 using PsoBB.Net;
 using PsoBB.Player;
 using PsoBB.Save;
 using PsoBB.Scenes;
+using PsoBB.Text;
 
 namespace PsoBB.Game;
 
@@ -858,4 +860,146 @@ public static class ChallengeModeManager
 			entries[i] = new ChallengeTeammateEntry();
 		return entries;
 	}
+
+	private static readonly string[] StageRankLabels = ["", "B", "A", "S"];
+
+	/// <summary>
+	/// Formats the multi-line Challenge Mode stage clear summary string into <paramref name="summary"/> (<c>0x004DD29C</c>).
+	/// </summary>
+	/// <param name="summary">The summary state to format into.</param>
+	/// <param name="unitxt">The group-12 text lookup table.</param>
+	/// <returns>The formatted summary string.</returns>
+	public static string FormatStageSummary(ChallengeStageSummary summary, UnitxtTable unitxt)
+	{
+		ArgumentNullException.ThrowIfNull(unitxt);
+		return FormatStageSummary(summary, unitxt.GetCharacterCreationString);
+	}
+
+	/// <summary>
+	/// Formats the multi-line Challenge Mode stage clear summary string into <paramref name="summary"/> (<c>0x004DD29C</c>).
+	/// </summary>
+	/// <param name="summary">The summary state to format into.</param>
+	/// <param name="getGroup12String">Group-12 string resolver matching <c>0x007930DC</c>.</param>
+	/// <returns>The formatted summary string.</returns>
+	[Original(0x004DD29C)]
+	public static string FormatStageSummary(ChallengeStageSummary summary, Func<int, string> getGroup12String)
+	{
+		ArgumentNullException.ThrowIfNull(summary);
+		ArgumentNullException.ThrowIfNull(getGroup12String);
+
+		StringBuilder sb = new();
+		char stageChar = (char)unchecked((sbyte)(summary.StageIndex + 49));
+		SplitPlayTime(summary.CurrentTime, out int curH, out int curM, out int curS);
+		string stageWord = getGroup12String(83);
+		string clearLabel = getGroup12String(84);
+		AppendChunk(sb, $"{clearLabel} < {stageWord}{stageChar} >\n   {curH}'{curM:D2}\"{curS:D2}\n");
+
+		if (summary.BestTime != 0)
+		{
+			SplitPlayTime(summary.BestTime, out int bestH, out int bestM, out int bestS);
+			string bestLabel = getGroup12String(85);
+			AppendChunk(sb, $"{bestLabel}\n  {bestH:D2}'{bestM:D2}\"{bestS:D2}\n");
+		}
+
+		if (summary.PreviousTime != 0)
+		{
+			int diff = summary.CurrentTime - summary.PreviousTime;
+			if (diff == 0)
+			{
+				AppendChunk(sb, "   0'00\"00\n");
+			}
+			else if (diff < 0)
+			{
+				SplitPlayTime(-diff, out int dh, out int dm, out int ds);
+				string newRecordLabel = getGroup12String(86);
+				AppendChunk(sb, $"  -{dh}'{dm:D2}\"{ds:D2}  {newRecordLabel}\n");
+			}
+			else
+			{
+				SplitPlayTime(diff, out int dh, out int dm, out int ds);
+				AppendChunk(sb, $"  +{dh}'{dm:D2}\"{ds:D2}\n");
+			}
+		}
+		else
+		{
+			AppendChunk(sb, "    ");
+			AppendChunk(sb, getGroup12String(86));
+		}
+
+		sb.Append('\n');
+
+		if (ResolveEpisodeIndex(-1) == 0)
+		{
+			string titleLabel = getGroup12String(87);
+			string prevTitle = summary.PreviousTitle ?? string.Empty;
+			string curTitle = summary.CurrentTitle ?? string.Empty;
+			bool changed = prevTitle.Length > 0 && !EqualsPrefix12(prevTitle, curTitle);
+			AppendChunk(sb, changed
+				? $"{titleLabel}\n  {prevTitle} -> {curTitle}\n"
+				: $"{titleLabel}\n  {curTitle}\n");
+			sb.Append('\n');
+		}
+
+		if (summary.CurrentRank != 0)
+		{
+			string rankLabel = getGroup12String(88);
+			string curRank = StageRankLabels[summary.CurrentRank];
+			if (summary.PreviousRank != 0 && summary.PreviousRank != summary.CurrentRank)
+				AppendChunk(sb, $"{rankLabel}\n  {StageRankLabels[summary.PreviousRank]} -> {curRank}\n");
+			else
+				AppendChunk(sb, $"{rankLabel}\n  {curRank}\n");
+		}
+
+		string formatted = sb.ToString();
+		summary.FormattedText = formatted;
+		return formatted;
+	}
+
+	private static void AppendChunk(StringBuilder sb, string chunk)
+	{
+		if (chunk.Length > 48)
+			sb.Append(chunk.AsSpan(0, 48));
+		else
+			sb.Append(chunk);
+	}
+
+	private static bool EqualsPrefix12(string a, string b)
+	{
+		ReadOnlySpan<char> sa = a.AsSpan(0, Math.Min(a.Length, 12));
+		ReadOnlySpan<char> sb = b.AsSpan(0, Math.Min(b.Length, 12));
+		return sa.SequenceEqual(sb);
+	}
+}
+
+/// <summary>
+/// Holds input fields and formatted text buffer passed to <see cref="ChallengeModeManager.FormatStageSummary(ChallengeStageSummary, Func{int, string})"/>.
+/// </summary>
+public sealed class ChallengeStageSummary
+{
+	/// <summary>Gets or sets the formatted UTF-16 summary buffer (<c>+0x2C..+0x22B</c>).</summary>
+	public string FormattedText { get; set; } = string.Empty;
+
+	/// <summary>Gets or sets the 0-based stage index (<c>+0x22C</c>).</summary>
+	public int StageIndex { get; set; }
+
+	/// <summary>Gets or sets the prior personal best clear time in seconds (<c>+0x234</c>).</summary>
+	public int BestTime { get; set; }
+
+	/// <summary>Gets or sets the previous record clear time in seconds (<c>+0x238</c>).</summary>
+	public int PreviousTime { get; set; }
+
+	/// <summary>Gets or sets the previous title name (<c>+0x23C</c>, up to 12 chars compared).</summary>
+	public string PreviousTitle { get; set; } = string.Empty;
+
+	/// <summary>Gets or sets the previous stage rank (<c>+0x254</c>: <c>0..3</c>).</summary>
+	public int PreviousRank { get; set; }
+
+	/// <summary>Gets or sets the newly recorded stage clear time in seconds (<c>+0x258</c>).</summary>
+	public int CurrentTime { get; set; }
+
+	/// <summary>Gets or sets the current title name (<c>+0x25C</c>).</summary>
+	public string CurrentTitle { get; set; } = string.Empty;
+
+	/// <summary>Gets or sets the newly awarded stage rank (<c>+0x274</c>: <c>0..3</c>).</summary>
+	public int CurrentRank { get; set; }
 }
