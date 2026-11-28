@@ -60,6 +60,42 @@ public sealed class GamePacketHandlers
 	/// <summary>Gets or sets the active entry count for the lobby menu table.</summary>
 	public int LobbyMenuCount { get; set; }
 
+	/// <summary>Gets or sets the two block/ship identifiers read from offsets +18504/+18505 dwords by <c>0xA0</c>/<c>0xA1</c>.</summary>
+	public uint BlockQueryIdA { get; set; }
+
+	/// <summary>Gets or sets the second block/ship identifier read from +18505 dwords.</summary>
+	public uint BlockQueryIdB { get; set; }
+
+	/// <summary>Gets or sets the client protocol version word at offset 74024 sent by <c>0x007D34EC</c>.</summary>
+	public ushort ClientVersion { get; set; }
+
+	/// <summary>Gets or sets the selected block index stored at offset 74064 by <c>0x007D34EC</c>.</summary>
+	public int SelectedBlockIndex { get; set; }
+
+	/// <summary>Gets or sets the block sub-flag byte stored at offset 74068.</summary>
+	public byte SelectedBlockSubFlag { get; set; }
+
+	/// <summary>Gets or sets the 16-byte ASCII slot-A credential label at offset 90914.</summary>
+	public string BlockLabelA { get; set; } = string.Empty;
+
+	/// <summary>Gets or sets the 16-byte ASCII slot-B credential label at offset 90962.</summary>
+	public string BlockLabelB { get; set; } = string.Empty;
+
+	/// <summary>Gets or sets whether protocol routing tripped an unknown opcode error at offset 65652.</summary>
+	public bool ProtocolError { get; set; }
+
+	/// <summary>Gets or sets the last team request identifier written by <c>0x007D7800</c> at offset 30748 dwords.</summary>
+	public uint LastTeamRequestId { get; set; }
+
+	/// <summary>Gets or sets the command 0x88 callback at slot +30792.</summary>
+	public Action<ReadOnlyMemory<byte>>? OnCommand88 { get; set; }
+
+	/// <summary>Gets or sets the command 0xD8 filtered block callback at slot +30779.</summary>
+	public Action<ReadOnlyMemory<byte>>? OnFilteredEntryBlock { get; set; }
+
+	/// <summary>Gets or sets the command 0x8A callback at slot +30793.</summary>
+	public Action<ReadOnlyMemory<byte>>? OnCommand8A { get; set; }
+
 	/// <summary>Gets the 44-byte menu records table populated by ship/block/alternate menu replies.</summary>
 	public List<byte[]> MenuEntries { get; } = [];
 
@@ -427,6 +463,114 @@ public sealed class GamePacketHandlers
 	[Original(0x007C94AC)]
 	public void DispatchQuestRankLargeTable(ReadOnlySpan<byte> packet) =>
 		OnQuestRankLargeTable?.Invoke(packet[..0x2B08].ToArray());
+
+	/// <summary>
+	/// Forwards a 0xC8-byte command 0x88 reply packet to listeners.
+	/// </summary>
+	/// <param name="packet">The 0xC8-byte packet.</param>
+	[Original(0x007CC810)]
+	public void DispatchCommand88(ReadOnlySpan<byte> packet) =>
+		OnCommand88?.Invoke(packet[..0xC8].ToArray());
+
+	/// <summary>
+	/// Copies a 0x11A8-byte command 0xD8 block, filters both UTF-16 names inside every 94-dword
+	/// record through <see cref="WordFilter.Filter"/>, and forwards the result.
+	/// </summary>
+	/// <param name="packet">The 0x11A8-byte packet.</param>
+	[Original(0x007D7A20)]
+	public void DispatchFilteredEntryBlock(ReadOnlySpan<byte> packet)
+	{
+		byte[] copy = packet[..0x11A8].ToArray();
+		for (int dwordIndex = 0; dwordIndex < 1128; dwordIndex += 94)
+		{
+			FilterUtf16InPlace(copy.AsSpan((dwordIndex + 2) * 4));
+			FilterUtf16InPlace(copy.AsSpan((dwordIndex + 10) * 4));
+		}
+		OnFilteredEntryBlock?.Invoke(copy);
+	}
+
+	/// <summary>
+	/// Forwards the 32-byte body (dwords 2 through 9) of a command 0x8A packet to listeners.
+	/// </summary>
+	/// <param name="packet">The 40-byte command 0x8A packet.</param>
+	[Original(0x007D7B7C)]
+	public void DispatchCommand8A(ReadOnlySpan<byte> packet) =>
+		OnCommand8A?.Invoke(packet[8..40].ToArray());
+
+	/// <summary>
+	/// Gets the server opcode dispatch table corresponding to <c>0x00A0F920</c>.
+	/// </summary>
+	[OriginalGlobal(0x00A0F920)]
+	public static IReadOnlyList<byte> SupportedDispatchOpcodes { get; } =
+	[
+		0x06, 0x07, 0x08, 0x11, 0x13, 0x1A, 0x1D, 0x1F,
+		0x41, 0x44, 0x60, 0x62, 0x64, 0x81, 0x83, 0x88,
+		0x8A, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6,
+		0xA7, 0xB0, 0xB1, 0xC0, 0xC4, 0xD8, 0xEE,
+	];
+
+	/// <summary>
+	/// Routes an incoming packet to the matching handler by byte 2, or sets
+	/// <see cref="ProtocolError"/> and returns 1 when the opcode is not handled here.
+	/// </summary>
+	/// <param name="packet">The framed packet buffer (length word at +0, opcode at +2).</param>
+	/// <param name="world">Optional lobby world for 0x60/0x62 subcommand forwarding.</param>
+	/// <returns>Zero when handled; one when unhandled.</returns>
+	[Original(0x007D3470)]
+	public int RoutePacket(Span<byte> packet, LobbyWorld? world = null)
+	{
+		byte opcode = packet[2];
+		switch (opcode)
+		{
+			case 0x06: DispatchFilteredTextReply(packet); return 0;
+			case 0x07:
+			case 0xA0:
+			case 0xA1: HandleShipMenuList(packet); return 0;
+			case 0x08: HandleBlockMenuList(packet); return 0;
+			case 0x11: DispatchErrorNotification(packet); return 0;
+			case 0x13: HandleChatMessageReply(packet); return 0;
+			case 0x1A: DispatchCommand1ABanner(packet); return 0;
+			case 0x1D: SendCommand1DAck(); return 0;
+			case 0x1F: HandleAlternateMenuList(packet); return 0;
+			case 0x41: HandleGuildCardEntry(packet); return 0;
+			case 0x44: HandleTeamInviteReply(packet); return 0;
+			case 0x60:
+			case 0x62:
+				if (world is not null)
+					ForwardVariableCommand(packet, world);
+				return 0;
+			case 0x64: HandleGameJoinSync(packet); return 0;
+			case 0x81: DispatchFilteredSimpleMail(packet); return 0;
+			case 0x83: HandleLobbyMenuReply(packet); return 0;
+			case 0x88: DispatchCommand88(packet); return 0;
+			case 0x8A: DispatchCommand8A(packet); return 0;
+			case 0xA2: DispatchTeamMemberChunk(packet); return 0;
+			case 0xA3: DispatchTeamInfo(packet); return 0;
+			case 0xA4: HandleMemberRecordList(packet); return 0;
+			case 0xA5: DispatchTeamActionReply(packet); return 0;
+			case 0xA6: HandleTeamStatusReply(packet); return 0;
+			case 0xA7: HandleGuildMailReply(packet); return 0;
+			case 0xB0: DispatchTeamNotice(packet); return 0;
+			case 0xB1: HandleTimestampStatus(packet); return 0;
+			case 0xC0: DispatchQuestRankTable(packet); return 0;
+			case 0xC4: DispatchQuestRankLargeTable(packet); return 0;
+			case 0xD8: DispatchFilteredEntryBlock(packet); return 0;
+			case 0xEE: DispatchTeamNoticeAlternate(packet); return 0;
+			default:
+				ProtocolError = true;
+				return 1;
+		}
+	}
+
+	private static void FilterUtf16InPlace(Span<byte> utf16Buffer)
+	{
+		string filtered = FilterUtf16Text(utf16Buffer);
+		byte[] encoded = Encoding.Unicode.GetBytes(filtered);
+		int copy = Math.Min(encoded.Length, utf16Buffer.Length - 2);
+		encoded.AsSpan(0, copy).CopyTo(utf16Buffer);
+		utf16Buffer[copy] = 0;
+		utf16Buffer[copy + 1] = 0;
+	}
 
 	private void CopyMenuEntries(
 		ReadOnlySpan<byte> packet,
