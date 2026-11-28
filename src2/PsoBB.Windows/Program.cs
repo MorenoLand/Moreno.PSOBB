@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Numerics;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
@@ -6,12 +8,17 @@ using PsoBB.Compression;
 using PsoBB.Core;
 using PsoBB.Data;
 using PsoBB.Graphics;
+using PsoBB.Graphics.Textures;
 using PsoBB.Net;
 using PsoBB.Gui;
+using PsoBB.Platform;
 using PsoBB.Imaging;
 using PsoBB.Platform.Windows;
+using PsoBB.Rendering;
 using PsoBB.Rendering.Direct3D11;
+using PsoBB.Scene;
 using PsoBB.Text;
+using RenderVector3 = PsoBB.Mathematics.Vector3;
 
 namespace PsoBB.Windows;
 
@@ -44,6 +51,8 @@ internal static class Program
 	{
 		string dataFolder = Environment.GetEnvironmentVariable("PSOBB_DATA") ?? AppContext.BaseDirectory;
 		string? previewEntry = null;
+		string? mapName = null;
+		string? cameraText = null;
 		bool scene1 = false;
 		bool scene2 = false;
 		bool nowLoading = false;
@@ -54,6 +63,10 @@ internal static class Program
 		{
 			if (args[index] == "--preview" && index + 1 < args.Length)
 				previewEntry = args[++index];
+			else if (args[index] == "--map" && index + 1 < args.Length)
+				mapName = args[++index];
+			else if (args[index] == "--camera" && index + 1 < args.Length)
+				cameraText = args[++index];
 			else if (args[index] == "--scene1")
 				scene1 = true;
 			else if (args[index] == "--scene2")
@@ -81,7 +94,9 @@ internal static class Program
 		try
 		{
 			window = new GameWindow("Phantasy Star Online Blue Burst", WindowWidth, WindowHeight, ReadClientCursor(dataFolder));
-			if (previewEntry is not null)
+			if (mapName is not null)
+				RunMap(window, dataFolder, mapName, cameraText);
+			else if (previewEntry is not null)
 				RunPreview(window, dataFolder, previewEntry);
 			else if (scene1)
 				RunScene1(window, dataFolder);
@@ -105,6 +120,171 @@ internal static class Program
 		finally
 		{
 			window?.Dispose();
+		}
+	}
+
+	private static void RunMap(GameWindow window, string dataFolder, string name, string? cameraText)
+	{
+		WindowsFileSystem files = new(dataFolder);
+		using DataFileRegistry registry = new(files, DataArchiveSource.Gsl("data/data.gsl"));
+		string prefix = name.StartsWith("map_", StringComparison.OrdinalIgnoreCase) ? name.ToLowerInvariant() : $"map_{name.ToLowerInvariant()}";
+		string sceneDirectory = registry.Exists($"scene/{prefix}n.rel") ? "scene" : "data/scene";
+		MapSceneFiles sceneFiles = MapSceneFiles.ForFloor(prefix, $"{prefix}_00", sceneDirectory);
+		MapScene scene = new SceneLoader(registry).Load(sceneFiles);
+		string mapPrefix = sceneFiles.RenderGeometry[..^5];
+		using Direct3D11Renderer renderer = new(window.Handle, new RenderSettings(window.ClientWidth, window.ClientHeight, true, 0, true));
+		renderer.SetRenderState(RenderStateId.Lighting, 0);
+		renderer.SetRenderState(RenderStateId.SpecularEnable, 0);
+		renderer.SetRenderState(RenderStateId.FogEnable, 0);
+		using TextureCache cache = new(renderer);
+		IReadOnlyList<XvmTexture> mapTextures = [];
+		if (MapTextureArchive.TryLoadForMap(registry, mapPrefix, out mapTextures))
+			foreach (XvmTexture texture in mapTextures)
+				cache.Register(texture);
+		MapPreviewCamera camera = MapPreviewCamera.FromText(cameraText);
+		using MapSceneSurfaceBuilder mapRenderer = new(cache, mapTextures);
+		RenderScene surfaces = mapRenderer.Build(scene, camera.ToSceneCamera());
+		using WindowsGameInput input = new(window.Handle);
+		Stopwatch clock = Stopwatch.StartNew();
+		SceneRenderer sceneRenderer = new();
+		while (window.Pump())
+		{
+			double elapsed = Math.Min(clock.Elapsed.TotalSeconds, 0.1);
+			clock.Restart();
+			input.Poll();
+			camera.Update(input, elapsed);
+			RenderScene frame = new()
+			{
+				Camera = camera.ToSceneCamera(),
+				Opaque = surfaces.Opaque,
+				AlphaTested = surfaces.AlphaTested,
+				Transparent = surfaces.Transparent,
+			};
+			renderer.BeginFrame();
+			renderer.SetViewport(0, 0, renderer.Settings.Width, renderer.Settings.Height);
+			renderer.Clear(0xFF101018);
+			sceneRenderer.Render(renderer, frame);
+			renderer.EndFrame();
+		}
+	}
+
+	private sealed class MapPreviewCamera
+	{
+		private double _focusX;
+		private double _focusY;
+		private double _focusZ;
+		private double _yaw;
+		private double _pitch;
+		private double _distance;
+		private double _age;
+		private bool _dragging;
+
+		public static MapPreviewCamera FromText(string? text)
+		{
+			double[] values = text is null ? [0, 0, 0, 1, 0, 0] : Parse(text);
+			MapPreviewCamera camera = new()
+			{
+				_focusX = values[3],
+				_focusY = values[4],
+				_focusZ = values[5],
+			};
+			double x = values[0] - camera._focusX;
+			double y = values[1] - camera._focusY;
+			double z = values[2] - camera._focusZ;
+			camera._distance = Math.Max(1.0, Math.Sqrt(x * x + y * y + z * z));
+			camera._yaw = Math.Atan2(z, x);
+			camera._pitch = Math.Clamp(Math.Asin(Math.Clamp(y / camera._distance, -1.0, 1.0)), 0.25, 1.3);
+			return camera;
+		}
+
+		public SceneCamera ToSceneCamera()
+		{
+			double cosPitch = Math.Cos(_pitch);
+			double eyeX = _focusX + cosPitch * Math.Cos(_yaw) * _distance;
+			double eyeY = _focusY + Math.Sin(_pitch) * _distance;
+			double eyeZ = _focusZ + cosPitch * Math.Sin(_yaw) * _distance;
+			double dx = _focusX - eyeX;
+			double dy = _focusY - eyeY;
+			double dz = _focusZ - eyeZ;
+			double length = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+			double targetX = length > 0 ? eyeX + dx / length : eyeX + 1;
+			double targetY = length > 0 ? eyeY + dy / length : eyeY;
+			double targetZ = length > 0 ? eyeZ + dz / length : eyeZ;
+			return new SceneCamera(
+				new RenderVector3((float)eyeX, (float)eyeY, (float)eyeZ),
+				new RenderVector3((float)targetX, (float)targetY, (float)targetZ),
+				new RenderVector3(0, -1, 0),
+				SceneCamera.DefaultFieldOfViewAngle,
+				SceneCamera.DefaultFieldOfViewAspect,
+				SceneCamera.DefaultNearPlane,
+				SceneCamera.DefaultFarPlane);
+		}
+
+		public void Update(WindowsGameInput input, double elapsed)
+		{
+			_age += elapsed;
+			KeyboardState keyboard = input.Keyboard;
+			MouseState mouse = input.Mouse;
+			bool fast = keyboard.IsKeyDown(GameKey.LeftShift);
+			bool pressed = (mouse.Buttons & (MouseButtons.Left | MouseButtons.Right)) != 0;
+			bool beganDrag = pressed && !_dragging;
+			_dragging = pressed;
+			if (_age >= 0.5 && pressed && !beganDrag)
+			{
+				_yaw -= mouse.DeltaX * 0.005;
+				_pitch = Math.Clamp(_pitch - mouse.DeltaY * 0.005, 0.25, 1.3);
+			}
+			if (mouse.WheelDelta != 0)
+				_distance = Math.Clamp(_distance * Math.Pow(0.9, mouse.WheelDelta / 120.0), 1.0, 100000.0);
+			double turn = elapsed * (fast ? 2.5 : 1.2);
+			if (keyboard.IsKeyDown(GameKey.Left))
+				_yaw += turn;
+			if (keyboard.IsKeyDown(GameKey.Right))
+				_yaw -= turn;
+			if (keyboard.IsKeyDown(GameKey.Up))
+				_pitch = Math.Min(_pitch + turn, 1.3);
+			if (keyboard.IsKeyDown(GameKey.Down))
+				_pitch = Math.Max(_pitch - turn, 0.25);
+			double pan = elapsed * (fast ? 1200.0 : 400.0);
+			double forwardX = -Math.Cos(_yaw);
+			double forwardZ = -Math.Sin(_yaw);
+			double rightX = Math.Sin(_yaw);
+			double rightZ = -Math.Cos(_yaw);
+			if (keyboard.IsKeyDown(GameKey.W))
+			{
+				_focusX += forwardX * pan;
+				_focusZ += forwardZ * pan;
+			}
+			if (keyboard.IsKeyDown(GameKey.S))
+			{
+				_focusX -= forwardX * pan;
+				_focusZ -= forwardZ * pan;
+			}
+			if (keyboard.IsKeyDown(GameKey.D))
+			{
+				_focusX += rightX * pan;
+				_focusZ += rightZ * pan;
+			}
+			if (keyboard.IsKeyDown(GameKey.A))
+			{
+				_focusX -= rightX * pan;
+				_focusZ -= rightZ * pan;
+			}
+			if (keyboard.IsKeyDown(GameKey.Space))
+				_focusY += pan;
+			if (keyboard.IsKeyDown(GameKey.LeftControl))
+				_focusY -= pan;
+		}
+
+		private static double[] Parse(string text)
+		{
+			string[] parts = text.Split(',');
+			if (parts.Length != 6)
+				throw new ArgumentException("--camera needs eye x,y,z and target x,y,z.");
+			double[] values = new double[6];
+			for (int index = 0; index < values.Length; index++)
+				values[index] = double.Parse(parts[index], NumberStyles.Float, CultureInfo.InvariantCulture);
+			return values;
 		}
 	}
 
