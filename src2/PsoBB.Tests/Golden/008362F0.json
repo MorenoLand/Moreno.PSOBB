@@ -1,0 +1,221 @@
+[
+	{
+		"initial": 0,
+		"mode": 0,
+		"renderStates": [],
+		"stageStates": [],
+		"modeOut": 0
+	},
+	{
+		"initial": 0,
+		"mode": 1,
+		"renderStates": [
+			[
+				27,
+				1
+			]
+		],
+		"stageStates": [
+			[
+				1,
+				4,
+				4
+			]
+		],
+		"modeOut": 1
+	},
+	{
+		"initial": 0,
+		"mode": 2,
+		"renderStates": [
+			[
+				27,
+				1
+			],
+			[
+				14,
+				0
+			],
+			[
+				24,
+				0
+			]
+		],
+		"stageStates": [
+			[
+				1,
+				4,
+				4
+			]
+		],
+		"modeOut": 2
+	},
+	{
+		"initial": 1,
+		"mode": 0,
+		"renderStates": [
+			[
+				27,
+				0
+			]
+		],
+		"stageStates": [
+			[
+				1,
+				4,
+				3
+			]
+		],
+		"modeOut": 0
+	},
+	{
+		"initial": 1,
+		"mode": 1,
+		"renderStates": [],
+		"stageStates": [],
+		"modeOut": 1
+	},
+	{
+		"initial": 1,
+		"mode": 2,
+		"renderStates": [
+			[
+				14,
+				0
+			],
+			[
+				24,
+				0
+			]
+		],
+		"stageStates": [],
+		"modeOut": 2
+	},
+	{
+		"initial": 2,
+		"mode": 0,
+		"renderStates": [
+			[
+				27,
+				0
+			],
+			[
+				14,
+				1
+			],
+			[
+				24,
+				9
+			]
+		],
+		"stageStates": [
+			[
+				1,
+				4,
+				3
+			]
+		],
+		"modeOut": 0
+	},
+	{
+		"initial": 2,
+		"mode": 1,
+		"renderStates": [
+			[
+				14,
+				1
+			],
+			[
+				24,
+				9
+			]
+		],
+		"stageStates": [],
+		"modeOut": 1
+	},
+	{
+		"initial": 2,
+		"mode": 2,
+		"renderStates": [],
+		"stageStates": [],
+		"modeOut": 2
+	},
+	{
+		"initial": 3,
+		"mode": 0,
+		"renderStates": [
+			[
+				27,
+				0
+			],
+			[
+				14,
+				1
+			],
+			[
+				24,
+				9
+			]
+		],
+		"stageStates": [
+			[
+				1,
+				4,
+				3
+			]
+		],
+		"modeOut": 0
+	},
+	{
+		"initial": 3,
+		"mode": 1,
+		"renderStates": [
+			[
+				27,
+				1
+			],
+			[
+				14,
+				1
+			],
+			[
+				24,
+				9
+			]
+		],
+		"stageStates": [
+			[
+				1,
+				4,
+				4
+			]
+		],
+		"modeOut": 1
+	},
+	{
+		"initial": 3,
+		"mode": 2,
+		"renderStates": [
+			[
+				27,
+				1
+			],
+			[
+				14,
+				0
+			],
+			[
+				24,
+				0
+			]
+		],
+		"stageStates": [
+			[
+				1,
+				4,
+				4
+			]
+		],
+		"modeOut": 2
+	}
+]

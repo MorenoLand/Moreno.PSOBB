@@ -1,3 +1,4 @@
+using PsoBB.Mathematics;
 namespace PsoBB.Rendering;
 
 /// <summary>
@@ -33,10 +34,10 @@ public static class NinjaStageStreamState
 	/// <param name="submitStageState">Receives each texture stage state update as (stage, type, value).</param>
 	/// <param name="submitTransform">Receives each transform update as (state, matrix).</param>
 	[Original(0x00835DB4)]
-	public static void SetStageStreamMatrix(int stage, Action<int, int, int>? submitStageState, Action<int, ReadOnlySpan<float>>? submitTransform)
+	public static void SetStageStreamMatrix(int stage, Action<int, int, int>? submitStageState, Action<int, Matrix4x4>? submitTransform)
 	{
 		submitStageState?.Invoke(stage, 24, 2);
-		submitTransform?.Invoke(TransformStates[stage], StreamMatrix);
+		submitTransform?.Invoke(TransformStates[stage], ToMatrix(StreamMatrix));
 	}
 
 	/// <summary>
@@ -46,11 +47,22 @@ public static class NinjaStageStreamState
 	/// <param name="submitStageState">Receives each texture stage state update as (stage, type, value).</param>
 	/// <param name="submitTransform">Receives each transform update as (state, matrix).</param>
 	[Original(0x00835DE8)]
-	public static void ClearStageStreamMatrix(int stage, Action<int, int, int>? submitStageState, Action<int, ReadOnlySpan<float>>? submitTransform)
+	public static void ClearStageStreamMatrix(int stage, Action<int, int, int>? submitStageState, Action<int, Matrix4x4>? submitTransform)
 	{
 		submitStageState?.Invoke(stage, 24, 0);
-		submitTransform?.Invoke(TransformStates[stage], ClearMatrix);
+		submitTransform?.Invoke(TransformStates[stage], ToMatrix(ClearMatrix));
 	}
+
+	/// <summary>
+	/// Reads a sixteen-float block into a matrix in row-major order.
+	/// </summary>
+	/// <param name="block">The sixteen floats.</param>
+	/// <returns>The matrix.</returns>
+	private static Matrix4x4 ToMatrix(ReadOnlySpan<float> block) => new(
+		block[0], block[1], block[2], block[3],
+		block[4], block[5], block[6], block[7],
+		block[8], block[9], block[10], block[11],
+		block[12], block[13], block[14], block[15]);
 
 	/// <summary>
 	/// Writes texture stage state eleven for a stage, merging the value with the stream flag bits of an index.
@@ -63,5 +75,45 @@ public static class NinjaStageStreamState
 	public static void SetStageStreamFlags(int stage, int index, int value, Action<int, int, int>? submitStageState)
 	{
 		submitStageState?.Invoke(stage, 11, value | (int)StageFlags[index]);
+	}
+
+	/// <summary>
+	/// Selects texture stage state twenty-four mode 259 for a stage and binds a matrix to its transform state.
+	/// </summary>
+	/// <param name="stage">The stream stage index.</param>
+	/// <param name="matrix">The matrix bound to the stage transform state.</param>
+	/// <param name="submitStageState">Receives each texture stage state update as (stage, type, value).</param>
+	/// <param name="submitTransform">Receives each transform update as (state, matrix).</param>
+	[Original(0x00835CFC)]
+	public static void SetStageStreamMatrixAlternate(
+		int stage,
+		Matrix4x4 matrix,
+		Action<int, int, int>? submitStageState,
+		Action<int, Matrix4x4>? submitTransform)
+	{
+		submitStageState?.Invoke(stage, 24, 259);
+		submitTransform?.Invoke(TransformStates[stage], matrix);
+	}
+
+	/// <summary>
+	/// Combines a matrix with the stage's current transform and rebinds the stage stream matrix.
+	/// </summary>
+	/// <param name="stage">The stream stage index.</param>
+	/// <param name="matrix">The matrix combined with the stage's current transform.</param>
+	/// <param name="getTransform">Returns the stage's current transform; the machine reads it through device vtable slot 152.</param>
+	/// <param name="submitStageState">Receives each texture stage state update as (stage, type, value).</param>
+	/// <param name="submitTransform">Receives each transform update as (state, matrix).</param>
+	[Original(0x00835D6C)]
+	public static void CombineStageStreamMatrix(
+		int stage,
+		Matrix4x4 matrix,
+		Func<int, Matrix4x4>? getTransform,
+		Action<int, int, int>? submitStageState,
+		Action<int, Matrix4x4>? submitTransform)
+	{
+		Matrix4x4 current = getTransform?.Invoke(TransformStates[stage]) ?? default;
+		Matrix4x4 combined = Matrix4x4.Multiply(matrix, current);
+		submitStageState?.Invoke(stage, 24, 2);
+		submitTransform?.Invoke(TransformStates[stage], combined);
 	}
 }

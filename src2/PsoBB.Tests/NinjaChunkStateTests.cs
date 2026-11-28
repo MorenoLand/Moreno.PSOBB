@@ -18,6 +18,8 @@ public sealed class NinjaChunkStateTests : IDisposable
 		NinjaMaterialState.ResetGlobals();
 		NinjaChunkState.ResetGlobals();
 		NinjaStageStreamState.ResetGlobals();
+		NinjaStreamBindState.ResetGlobals();
+		NinjaStreamBindState.GetTransform = null;
 	}
 
 	public void Dispose()
@@ -26,7 +28,23 @@ public sealed class NinjaChunkStateTests : IDisposable
 		NinjaMaterialState.ResetGlobals();
 		NinjaChunkState.ResetGlobals();
 		NinjaStageStreamState.ResetGlobals();
+		NinjaStreamBindState.ResetGlobals();
+		NinjaStreamBindState.GetTransform = null;
 	}
+
+	private static Matrix4x4 ToMatrix(float[] values) => new(
+		values[0], values[1], values[2], values[3],
+		values[4], values[5], values[6], values[7],
+		values[8], values[9], values[10], values[11],
+		values[12], values[13], values[14], values[15]);
+
+	private static float[] ToArray(Matrix4x4 m) =>
+	[
+		m.M11, m.M12, m.M13, m.M14,
+		m.M21, m.M22, m.M23, m.M24,
+		m.M31, m.M32, m.M33, m.M34,
+		m.M41, m.M42, m.M43, m.M44,
+	];
 
 	public static IEnumerable<object[]> BuilderVectors()
 	{
@@ -124,13 +142,13 @@ public sealed class NinjaChunkStateTests : IDisposable
 				NinjaStageStreamState.SetStageStreamMatrix(
 					stage,
 					(s, t, v) => stageCalls.Add([s, t, v]),
-					(state, matrix) => transformCalls.Add((state, matrix.ToArray())));
+					(state, matrix) => transformCalls.Add((state, new float[] { matrix.M11, matrix.M12, matrix.M13, matrix.M14, matrix.M21, matrix.M22, matrix.M23, matrix.M24, matrix.M31, matrix.M32, matrix.M33, matrix.M34, matrix.M41, matrix.M42, matrix.M43, matrix.M44 })));
 				break;
 			case "00835DE8.json":
 				NinjaStageStreamState.ClearStageStreamMatrix(
 					stage,
 					(s, t, v) => stageCalls.Add([s, t, v]),
-					(state, matrix) => transformCalls.Add((state, matrix.ToArray())));
+					(state, matrix) => transformCalls.Add((state, new float[] { matrix.M11, matrix.M12, matrix.M13, matrix.M14, matrix.M21, matrix.M22, matrix.M23, matrix.M24, matrix.M31, matrix.M32, matrix.M33, matrix.M34, matrix.M41, matrix.M42, matrix.M43, matrix.M44 })));
 				break;
 			default:
 				int index = vector.GetProperty("index").GetInt32();
@@ -346,7 +364,7 @@ public sealed class NinjaChunkStateTests : IDisposable
 		NinjaChunkState.BindChunkStreams(
 			record,
 			(stage, type, value) => stageCalls.Add([stage, type, value]),
-			(state, matrix) => transformCalls.Add((state, matrix.ToArray())));
+			(state, matrix) => transformCalls.Add((state, new float[] { matrix.M11, matrix.M12, matrix.M13, matrix.M14, matrix.M21, matrix.M22, matrix.M23, matrix.M24, matrix.M31, matrix.M32, matrix.M33, matrix.M34, matrix.M41, matrix.M42, matrix.M43, matrix.M44 })));
 
 		Assert.Equal(streamFlagsOut, NinjaColorState.StreamStateFlags);
 		Assert.Equal(drawPhaseOut, NinjaMaterialState.DrawPhase);
@@ -363,5 +381,310 @@ public sealed class NinjaChunkStateTests : IDisposable
 		float[] expectedMatrix = matrixSource == "A21800" ? NinjaStageStreamState.StreamMatrix : NinjaStageStreamState.ClearMatrix;
 		for (int i = 0; i < expectedMatrix.Length; i++)
 			Assert.Equal(expectedMatrix[i], transformCalls[0].Matrix[i]);
+	}
+
+	public static IEnumerable<object[]> SetStageStreamMatrixAlternateVectors() => GoldenVectors.Load("00835CFC.json")
+		.Select(vector => new object[]
+		{
+			vector.GetProperty("stage").GetInt32(),
+			vector.GetProperty("matrix").EnumerateArray().Select(static e => e.GetSingle()).ToArray(),
+			vector.GetProperty("stageStates").EnumerateArray()
+				.Select(static row => row.EnumerateArray().Select(static e => e.GetInt32()).ToArray()).ToArray(),
+			vector.GetProperty("transformState").GetInt32(),
+			vector.GetProperty("transformMatrix").EnumerateArray().Select(static e => e.GetSingle()).ToArray(),
+		});
+
+	[Theory]
+	[MemberData(nameof(SetStageStreamMatrixAlternateVectors))]
+	public void SetStageStreamMatrixAlternateMatchesTheMachineCode(
+		int stage,
+		float[] matrix,
+		int[][] stageStates,
+		int transformState,
+		float[] transformMatrix)
+	{
+		List<int[]> stageCalls = new();
+		List<(int State, float[] Matrix)> transformCalls = new();
+
+		NinjaStageStreamState.SetStageStreamMatrixAlternate(
+			stage,
+			ToMatrix(matrix),
+			(s, t, v) => stageCalls.Add([s, t, v]),
+			(s, m) => transformCalls.Add((s, ToArray(m))));
+
+		Assert.Equal(stageStates.Length, stageCalls.Count);
+		for (int i = 0; i < stageStates.Length; i++)
+			Assert.Equal(stageStates[i], stageCalls[i]);
+		Assert.Single(transformCalls);
+		Assert.Equal(transformState, transformCalls[0].State);
+		for (int i = 0; i < transformMatrix.Length; i++)
+			Assert.Equal(transformMatrix[i], transformCalls[0].Matrix[i], 4);
+	}
+
+	public static IEnumerable<object[]> CombineStageStreamMatrixVectors() => GoldenVectors.Load("00835D6C.json")
+		.Select(vector => new object[]
+		{
+			vector.GetProperty("stage").GetInt32(),
+			vector.GetProperty("matrix").EnumerateArray().Select(static e => e.GetSingle()).ToArray(),
+			vector.GetProperty("currentMatrix").EnumerateArray().Select(static e => e.GetSingle()).ToArray(),
+			vector.GetProperty("stageStates").EnumerateArray()
+				.Select(static row => row.EnumerateArray().Select(static e => e.GetInt32()).ToArray()).ToArray(),
+			vector.GetProperty("transformState").GetInt32(),
+			vector.GetProperty("transformMatrix").EnumerateArray().Select(static e => e.GetSingle()).ToArray(),
+		});
+
+	[Theory]
+	[MemberData(nameof(CombineStageStreamMatrixVectors))]
+	public void CombineStageStreamMatrixMatchesTheMachineCode(
+		int stage,
+		float[] matrix,
+		float[] currentMatrix,
+		int[][] stageStates,
+		int transformState,
+		float[] transformMatrix)
+	{
+		List<int> queriedStates = new();
+		List<int[]> stageCalls = new();
+		List<(int State, float[] Matrix)> transformCalls = new();
+
+		NinjaStageStreamState.CombineStageStreamMatrix(
+			stage,
+			ToMatrix(matrix),
+			state =>
+			{
+				queriedStates.Add(state);
+				return ToMatrix(currentMatrix);
+			},
+			(s, t, v) => stageCalls.Add([s, t, v]),
+			(s, m) => transformCalls.Add((s, ToArray(m))));
+
+		Assert.Equal([transformState], queriedStates);
+		Assert.Equal(stageStates.Length, stageCalls.Count);
+		for (int i = 0; i < stageStates.Length; i++)
+			Assert.Equal(stageStates[i], stageCalls[i]);
+		Assert.Single(transformCalls);
+		Assert.Equal(transformState, transformCalls[0].State);
+		for (int i = 0; i < transformMatrix.Length; i++)
+			Assert.Equal(transformMatrix[i], transformCalls[0].Matrix[i], 4);
+	}
+
+	public static IEnumerable<object[]> BindVertexStreamVectors() => GoldenVectors.Load("00839934.json")
+		.Select(vector => new object[]
+		{
+			vector.GetProperty("stage").GetInt32(),
+			vector.GetProperty("cached").GetInt32(),
+			vector.GetProperty("streamCalls").GetInt32(),
+			vector.GetProperty("streamArgs").EnumerateArray().Select(static e => e.GetInt32()).ToArray(),
+			vector.GetProperty("indexCalls").GetInt32(),
+			vector.GetProperty("indexHandle").GetInt32(),
+			vector.GetProperty("bindingsOut").EnumerateArray().Select(static e => e.GetInt32()).ToArray(),
+			vector.GetProperty("handleSet").EnumerateArray().Select(static e => e.GetBoolean()).ToArray(),
+			vector.GetProperty("indexBufferIdOut").GetInt32(),
+		});
+
+	[Theory]
+	[MemberData(nameof(BindVertexStreamVectors))]
+	public void BindVertexStreamMatchesTheMachineCode(
+		int stage,
+		int cached,
+		int streamCalls,
+		int[] streamArgs,
+		int indexCalls,
+		int indexHandle,
+		int[] bindingsOut,
+		bool[] handleSet,
+		int indexBufferIdOut)
+	{
+		NinjaColorState.CachedStreamBindings[0] = cached;
+		NinjaColorState.CachedStreamBindings[1] = cached;
+		NinjaColorState.CachedStreamBindings[2] = 0;
+		NinjaColorState.CachedStreamBindings[3] = 0;
+		NinjaStreamBindState.IndexBufferTable[0] = 0x456;
+		NinjaStreamBindState.IndexBufferTable[1] = 0x789;
+		NinjaStreamRecord record = new() { Id = 0x123, IndexBufferId = 0x456, Stride = 32, Width = 128, Height = 64 };
+		NinjaStreamBindState.Register(1, record);
+
+		List<int[]> streams = new();
+		List<int> indices = new();
+		NinjaStreamBindState.BindVertexStream(stage, record, 1, (s, stride) => streams.Add([s, stride]), h => indices.Add(h));
+
+		Assert.Equal(streamCalls, streams.Count);
+		if (streamCalls > 0)
+			Assert.Equal(streamArgs, streams[0]);
+		Assert.Equal(indexCalls, indices.Count);
+		if (indexCalls > 0)
+			Assert.Equal(indexHandle, indices[0]);
+		Assert.Equal(bindingsOut, NinjaColorState.CachedStreamBindings);
+		Assert.Equal(handleSet, NinjaColorState.CachedStreamHandles.Select(static h => h != 0).ToArray());
+		Assert.Equal(indexBufferIdOut, NinjaStreamBindState.IndexBufferId);
+	}
+
+	public static IEnumerable<object[]> SetIndexBufferVectors() => GoldenVectors.Load("0083997C.json")
+		.Select(vector => new object[]
+		{
+			vector.GetProperty("indexBufferId").GetInt32(),
+			vector.GetProperty("indexCalls").GetInt32(),
+			vector.GetProperty("indexHandle").GetInt32(),
+			vector.GetProperty("indexBufferIdOut").GetInt32(),
+		});
+
+	[Theory]
+	[MemberData(nameof(SetIndexBufferVectors))]
+	public void SetIndexBufferMatchesTheMachineCode(int indexBufferId, int indexCalls, int indexHandle, int indexBufferIdOut)
+	{
+		NinjaStreamBindState.IndexBufferTable[0] = 0x456;
+		NinjaStreamBindState.IndexBufferTable[1] = 0x789;
+		List<int> indices = new();
+
+		NinjaStreamBindState.SetIndexBuffer(indexBufferId, h => indices.Add(h));
+
+		Assert.Equal(indexCalls, indices.Count);
+		if (indexCalls > 0)
+			Assert.Equal(indexHandle, indices[0]);
+		Assert.Equal(indexBufferIdOut, NinjaStreamBindState.IndexBufferId);
+	}
+
+	public static IEnumerable<object[]> BindChunkStreamTextureVectors() => GoldenVectors.Load("00839838.json")
+		.Select(vector => new object[]
+		{
+			vector.GetProperty("stage").GetInt32(),
+			vector.GetProperty("bindFlags").GetUInt32(),
+			vector.GetProperty("streamFlag").GetUInt32(),
+			vector.GetProperty("returnValue").GetBoolean(),
+			vector.GetProperty("stageStates").EnumerateArray()
+				.Select(static row => row.EnumerateArray().Select(static e => e.GetInt32()).ToArray()).ToArray(),
+			vector.GetProperty("streamArgs").EnumerateArray().Select(static e => e.GetInt32()).ToArray(),
+			vector.GetProperty("indexCalls").GetInt32(),
+			vector.GetProperty("transformState").GetInt32(),
+			vector.GetProperty("transformMatrix").EnumerateArray().Select(static e => e.GetSingle()).ToArray(),
+			vector.GetProperty("transformCalls").GetInt32(),
+			vector.GetProperty("aspectMatrixOut").EnumerateArray().Select(static e => e.GetSingle()).ToArray(),
+		});
+
+	[Theory]
+	[MemberData(nameof(BindChunkStreamTextureVectors))]
+	public void BindChunkStreamTextureMatchesTheMachineCode(
+		int stage,
+		uint bindFlags,
+		uint streamFlag,
+		bool returnValue,
+		int[][] stageStates,
+		int[] streamArgs,
+		int indexCalls,
+		int transformState,
+		float[] transformMatrix,
+		int transformCalls,
+		float[] aspectMatrixOut)
+	{
+		NinjaStreamRecord rec0 = new() { Id = 0x123, IndexBufferId = 0x456, Stride = 32, Flags = 0, Width = 128, Height = 64 };
+		NinjaStreamRecord rec1 = new() { Id = 0x111, IndexBufferId = 0x222, Stride = 32, Flags = 0x10000, Width = 64, Height = 32 };
+		NinjaStreamBindState.Register(0x123, rec0);
+		NinjaStreamBindState.Register(0x111, rec1);
+		NinjaColorState.CachedStreamHandles[0] = 0x123;
+		NinjaStreamBindState.TextureRecords[0] = rec0;
+		NinjaStreamBindState.TextureRecords[1] = rec1;
+		NinjaStreamBindState.BindFlags = bindFlags;
+		NinjaStreamBindState.TextureStreamFlags[0] = streamFlag;
+		NinjaStreamBindState.TextureStreamFlags[1] = streamFlag;
+		float[] texMatrix = [0.5f, 0f, 0f, 0f, 0f, 0.5f, 0f, 0f, 0f, 0f, 1.0f, 0f, 0.25f, 0.25f, 0f, 1.0f];
+		Array.Copy(texMatrix, 0, NinjaStreamBindState.TextureMatrices, 0, 16);
+		Array.Copy(texMatrix, 0, NinjaStreamBindState.TextureMatrices, 16, 16);
+		NinjaStreamBindState.IndexBufferTable[0] = 0x456;
+		NinjaStreamBindState.IndexBufferTable[1] = 0x789;
+		NinjaStreamBindState.AspectMatrix = new(1.0f, 0f, 0f, 0f, 0f, 1.0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+		float[] current = [1.0f, 0f, 0f, 0f, 0f, 1.0f, 0f, 0f, 0f, 0f, 1.0f, 0f, 0.5f, 0.5f, 0f, 1.0f];
+		NinjaStreamBindState.GetTransform = _ => ToMatrix(current);
+
+		List<int[]> streams = new();
+		List<int> indices = new();
+		List<int[]> stageCalls = new();
+		List<(int State, float[] Matrix)> transformList = new();
+		bool result = NinjaStreamBindState.BindChunkTexture(
+			stage,
+			stage,
+			(s, stride) => streams.Add([s, stride]),
+			h => indices.Add(h),
+			(s, t, v) => stageCalls.Add([s, t, v]),
+			(s, m) => transformList.Add((s, ToArray(m))));
+
+		Assert.Equal(returnValue, result);
+		Assert.Single(streams);
+		Assert.Equal(streamArgs, streams[0]);
+		Assert.Equal(indexCalls, indices.Count);
+		Assert.Equal(stageStates.Length, stageCalls.Count);
+		for (int i = 0; i < stageStates.Length; i++)
+			Assert.Equal(stageStates[i], stageCalls[i]);
+		Assert.Equal(transformCalls, transformList.Count);
+		if (transformCalls > 0)
+		{
+			Assert.Equal(transformState, transformList[0].State);
+			for (int i = 0; i < transformMatrix.Length; i++)
+				Assert.Equal(transformMatrix[i], transformList[0].Matrix[i], 4);
+		}
+		float[] actualAspect = ToArray(NinjaStreamBindState.AspectMatrix);
+		for (int i = 0; i < aspectMatrixOut.Length; i++)
+			Assert.Equal(aspectMatrixOut[i], actualAspect[i], 4);
+	}
+
+	public static IEnumerable<object[]> SetRenderPathModeStateVectors() => GoldenVectors.Load("008363EC.json")
+		.Select(vector => new object[]
+		{
+			vector.GetProperty("mode").GetInt32(),
+			vector.GetProperty("renderStates").EnumerateArray()
+				.Select(static row => row.EnumerateArray().Select(static e => e.GetInt32()).ToArray()).ToArray(),
+			vector.GetProperty("stageStates").EnumerateArray()
+				.Select(static row => row.EnumerateArray().Select(static e => e.GetInt32()).ToArray()).ToArray(),
+		});
+
+	[Theory]
+	[MemberData(nameof(SetRenderPathModeStateVectors))]
+	public void SetRenderPathModeStateMatchesTheMachineCode(int mode, int[][] renderStates, int[][] stageStates)
+	{
+		NinjaChunkState.StageSelector = 1;
+		NinjaChunkState.StateValue = 9;
+		List<int[]> stateCalls = new();
+		List<int[]> stageCalls = new();
+
+		NinjaChunkState.SetRenderPathModeState(mode, (s, v) => stateCalls.Add([s, v]), (s, t, v) => stageCalls.Add([s, t, v]));
+
+		Assert.Equal(renderStates.Length, stateCalls.Count);
+		for (int i = 0; i < renderStates.Length; i++)
+			Assert.Equal(renderStates[i], stateCalls[i]);
+		Assert.Equal(stageStates.Length, stageCalls.Count);
+		for (int i = 0; i < stageStates.Length; i++)
+			Assert.Equal(stageStates[i], stageCalls[i]);
+	}
+
+	public static IEnumerable<object[]> TransitionRenderPathModeVectors() => GoldenVectors.Load("008362F0.json")
+		.Select(vector => new object[]
+		{
+			vector.GetProperty("initial").GetInt32(),
+			vector.GetProperty("mode").GetInt32(),
+			vector.GetProperty("renderStates").EnumerateArray()
+				.Select(static row => row.EnumerateArray().Select(static e => e.GetInt32()).ToArray()).ToArray(),
+			vector.GetProperty("stageStates").EnumerateArray()
+				.Select(static row => row.EnumerateArray().Select(static e => e.GetInt32()).ToArray()).ToArray(),
+			vector.GetProperty("modeOut").GetInt32(),
+		});
+
+	[Theory]
+	[MemberData(nameof(TransitionRenderPathModeVectors))]
+	public void TransitionRenderPathModeMatchesTheMachineCode(int initial, int mode, int[][] renderStates, int[][] stageStates, int modeOut)
+	{
+		NinjaChunkState.StageSelector = 1;
+		NinjaChunkState.StateValue = 9;
+		NinjaChunkState.RenderPathMode = initial;
+		List<int[]> stateCalls = new();
+		List<int[]> stageCalls = new();
+
+		NinjaChunkState.TransitionRenderPathMode(mode, (s, v) => stateCalls.Add([s, v]), (s, t, v) => stageCalls.Add([s, t, v]));
+
+		Assert.Equal(renderStates.Length, stateCalls.Count);
+		for (int i = 0; i < renderStates.Length; i++)
+			Assert.Equal(renderStates[i], stateCalls[i]);
+		Assert.Equal(stageStates.Length, stageCalls.Count);
+		for (int i = 0; i < stageStates.Length; i++)
+			Assert.Equal(stageStates[i], stageCalls[i]);
+		Assert.Equal(modeOut, NinjaChunkState.RenderPathMode);
 	}
 }

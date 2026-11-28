@@ -50,9 +50,9 @@ public static class NinjaColorState
 	[OriginalGlobal(0x00ACD540)]
 	public static int[] CachedStreamBindings { get; } = [-1, -1, -1, -1];
 
-	/// <summary>Gets the cached vertex-stream strides at <c>0x00ACD550</c>.</summary>
+	/// <summary>Gets the cached vertex-stream handles at <c>0x00ACD550</c>: the machine stores stream record pointers here; the port keeps the record handle.</summary>
 	[OriginalGlobal(0x00ACD550)]
-	public static int[] CachedStreamStrides { get; } = new int[4];
+	public static int[] CachedStreamHandles { get; } = new int[4];
 
 	/// <summary>
 	/// Resets all Ninja color state globals to zero.
@@ -69,7 +69,7 @@ public static class NinjaColorState
 		RenderFlags = 0;
 		StreamStateFlags = 0;
 		Array.Fill(CachedStreamBindings, -1);
-		Array.Clear(CachedStreamStrides);
+		Array.Clear(CachedStreamHandles);
 	}
 
 	/// <summary>
@@ -82,7 +82,7 @@ public static class NinjaColorState
 		if (CachedStreamBindings[slot] == -1)
 			return;
 		CachedStreamBindings[slot] = -1;
-		CachedStreamStrides[slot] = 0;
+		CachedStreamHandles[slot] = 0;
 	}
 
 	/// <summary>

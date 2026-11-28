@@ -36,6 +36,100 @@ public static class NinjaChunkState
 	public static uint[] ChunkTextureTable { get; } = [1, 2, 3, 4, 5, 6, 7, 8];
 
 	/// <summary>
+	/// Writes the render states of a render path mode: mode one keeps lighting with the saved render
+	/// value, mode two disables lighting, and mode zero restores lighting with the saved value.
+	/// </summary>
+	/// <param name="mode">The render path mode to apply (zero through two).</param>
+	/// <param name="submitRenderState">Receives each device render state update as (state, value).</param>
+	/// <param name="submitStageState">Receives each texture stage state update as (stage, type, value).</param>
+	[Original(0x008363EC)]
+	public static void SetRenderPathModeState(
+		int mode,
+		Action<int, int>? submitRenderState,
+		Action<int, int, int>? submitStageState)
+	{
+		if (mode == 1)
+		{
+			submitRenderState?.Invoke(27, 1);
+			submitStageState?.Invoke(StageSelector, 4, 4);
+			submitRenderState?.Invoke(14, 1);
+			submitRenderState?.Invoke(24, StateValue);
+		}
+		else if (mode == 2)
+		{
+			submitRenderState?.Invoke(27, 1);
+			submitStageState?.Invoke(StageSelector, 4, 4);
+			submitRenderState?.Invoke(14, 0);
+			submitRenderState?.Invoke(24, 0);
+		}
+		else if (mode == 0)
+		{
+			submitRenderState?.Invoke(27, 0);
+			submitStageState?.Invoke(StageSelector, 4, 3);
+			submitRenderState?.Invoke(14, 1);
+			submitRenderState?.Invoke(24, StateValue);
+		}
+	}
+
+	/// <summary>
+	/// Transitions between render path modes, applying the leaving mode's teardown states and the
+	/// entering mode's setup states, and records the new mode.
+	/// </summary>
+	/// <param name="mode">The render path mode to transition to (zero through two).</param>
+	/// <param name="submitRenderState">Receives each device render state update as (state, value).</param>
+	/// <param name="submitStageState">Receives each texture stage state update as (stage, type, value).</param>
+	[Original(0x008362F0)]
+	public static void TransitionRenderPathMode(
+		int mode,
+		Action<int, int>? submitRenderState,
+		Action<int, int, int>? submitStageState)
+	{
+		if (RenderPathMode == mode)
+			return;
+		if (RenderPathMode != 0)
+		{
+			if (RenderPathMode == 1)
+			{
+				if (mode != 0)
+				{
+					submitRenderState?.Invoke(14, 0);
+					submitRenderState?.Invoke(24, 0);
+				}
+				else
+				{
+					submitRenderState?.Invoke(27, 0);
+					submitStageState?.Invoke(StageSelector, 4, 3);
+				}
+				RenderPathMode = mode;
+				return;
+			}
+			if (RenderPathMode == 2)
+			{
+				if (mode != 0)
+				{
+					submitRenderState?.Invoke(14, 1);
+					submitRenderState?.Invoke(24, StateValue);
+				}
+				else
+				{
+					SetRenderPathModeState(0, submitRenderState, submitStageState);
+				}
+				RenderPathMode = mode;
+				return;
+			}
+		}
+		else if (mode == 1)
+		{
+			submitRenderState?.Invoke(27, 1);
+			submitStageState?.Invoke(StageSelector, 4, 4);
+			RenderPathMode = mode;
+			return;
+		}
+		SetRenderPathModeState(mode, submitRenderState, submitStageState);
+		RenderPathMode = mode;
+	}
+
+	/// <summary>
 	/// Resets the chunk draw state globals to their shipped values.
 	/// </summary>
 	public static void ResetGlobals()
@@ -153,7 +247,7 @@ public static class NinjaChunkState
 	/// <param name="submitStageState">Receives each texture stage state update as (stage, type, value).</param>
 	/// <param name="submitTransform">Receives each transform update as (state, matrix).</param>
 	[Original(0x00832FB4)]
-	public static void BindChunkStreams(ReadOnlySpan<uint> record, Action<int, int, int>? submitStageState, Action<int, ReadOnlySpan<float>>? submitTransform)
+	public static void BindChunkStreams(ReadOnlySpan<uint> record, Action<int, int, int>? submitStageState, Action<int, Matrix4x4>? submitTransform)
 	{
 		if (record[1] != 0u)
 		{

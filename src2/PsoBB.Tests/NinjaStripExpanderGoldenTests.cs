@@ -208,10 +208,10 @@ public class NinjaStripExpanderGoldenTests
 		try
 		{
 			NinjaColorState.CachedStreamBindings[slot] = initialBinding;
-			NinjaColorState.CachedStreamStrides[slot] = initialStride;
+			NinjaColorState.CachedStreamHandles[slot] = initialStride;
 			NinjaColorState.ClearStreamBinding(slot);
 			Assert.Equal(expectedBinding, NinjaColorState.CachedStreamBindings[slot]);
-			Assert.Equal(expectedStride, NinjaColorState.CachedStreamStrides[slot]);
+			Assert.Equal(expectedStride, NinjaColorState.CachedStreamHandles[slot]);
 		}
 		finally
 		{

@@ -1,0 +1,92 @@
+[
+	{
+		"stage": 0,
+		"cached": 0,
+		"streamCalls": 1,
+		"streamArgs": [
+			0,
+			32
+		],
+		"indexCalls": 1,
+		"indexHandle": 1929,
+		"bindingsOut": [
+			291,
+			0,
+			0,
+			0
+		],
+		"handleSet": [
+			true,
+			false,
+			false,
+			false
+		],
+		"indexBufferIdOut": 1110
+	},
+	{
+		"stage": 0,
+		"cached": 291,
+		"streamCalls": 0,
+		"streamArgs": [],
+		"indexCalls": 0,
+		"indexHandle": 0,
+		"bindingsOut": [
+			291,
+			291,
+			0,
+			0
+		],
+		"handleSet": [
+			false,
+			false,
+			false,
+			false
+		],
+		"indexBufferIdOut": 0
+	},
+	{
+		"stage": 1,
+		"cached": 0,
+		"streamCalls": 1,
+		"streamArgs": [
+			1,
+			32
+		],
+		"indexCalls": 1,
+		"indexHandle": 1929,
+		"bindingsOut": [
+			0,
+			291,
+			0,
+			0
+		],
+		"handleSet": [
+			false,
+			true,
+			false,
+			false
+		],
+		"indexBufferIdOut": 1110
+	},
+	{
+		"stage": 1,
+		"cached": 291,
+		"streamCalls": 0,
+		"streamArgs": [],
+		"indexCalls": 0,
+		"indexHandle": 0,
+		"bindingsOut": [
+			291,
+			291,
+			0,
+			0
+		],
+		"handleSet": [
+			false,
+			false,
+			false,
+			false
+		],
+		"indexBufferIdOut": 0
+	}
+]
