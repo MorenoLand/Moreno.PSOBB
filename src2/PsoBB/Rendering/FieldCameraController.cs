@@ -287,6 +287,8 @@ public sealed class FieldCameraController
 		ActiveModeIndex = 0;
 		PreviousModeIndex = 0;
 		Array.Clear(Modes);
+		Array.Clear(FieldCameraCutsceneMode.CutsceneMetadataBanks);
+		Array.Clear(FieldCameraCutsceneMode.CutsceneMotionBanks);
 		GlobalEye = default;
 		GlobalForward = default;
 		GlobalInverseViewMatrix = default;

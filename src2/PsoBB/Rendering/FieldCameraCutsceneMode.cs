@@ -1,3 +1,4 @@
+using PsoBB.Audio;
 using PsoBB.Mathematics;
 
 namespace PsoBB.Rendering;
@@ -7,6 +8,14 @@ namespace PsoBB.Rendering;
 /// </summary>
 public sealed class FieldCameraCutsceneMode : FieldCameraMode
 {
+	/// <summary>Gets the per-operation-mode metadata table base pointers at <c>0x009ACC20</c>.</summary>
+	[OriginalGlobal(0x009ACC20)]
+	public static object?[] CutsceneMetadataBanks { get; } = new object?[8];
+
+	/// <summary>Gets the per-bank cutscene motion data tables at <c>0x00A48AE0</c>.</summary>
+	[OriginalGlobal(0x00A48AE0)]
+	public static object?[]?[] CutsceneMotionBanks { get; } = new object?[4][];
+
 	/// <summary>
 	/// Initializes cutscene camera mode five and zeroes its origin, roll, and playback frame state.
 	/// </summary>
@@ -18,6 +27,10 @@ public sealed class FieldCameraCutsceneMode : FieldCameraMode
 		FieldCameraController.StoredMode5FieldOfView = 0;
 		IsPlaybackActive = false;
 		IsRollEnabled = false;
+		ClipBankIndex = 0;
+		ClipIndex = 0;
+		CutsceneMetadata = null;
+		CameraMotionData = null;
 		CutsceneFlags = 0;
 		CurrentFrame = 0.0f;
 		FrameStep = 0.0f;
@@ -26,6 +39,18 @@ public sealed class FieldCameraCutsceneMode : FieldCameraMode
 		MotionYawAngle = 0;
 		RollAngle = 0;
 	}
+
+	/// <summary>Gets or sets the active cutscene motion pointer (<c>+0x94</c>).</summary>
+	public object? CameraMotionData { get; set; }
+
+	/// <summary>Gets or sets the resolved cutscene metadata entry (<c>+0x98</c>).</summary>
+	public object? CutsceneMetadata { get; set; }
+
+	/// <summary>Gets or sets the active clip bank selector byte (<c>+0x9C</c>).</summary>
+	public byte ClipBankIndex { get; set; }
+
+	/// <summary>Gets or sets the active clip index byte (<c>+0x9D</c>).</summary>
+	public byte ClipIndex { get; set; }
 
 	/// <summary>Gets or sets the base origin offset added when transforming world-relative cutscene motion.</summary>
 	public Vector3 CameraOrigin { get; set; }
@@ -191,6 +216,74 @@ public sealed class FieldCameraCutsceneMode : FieldCameraMode
 		cutscene.CameraOrigin = cameraOrigin;
 		cutscene.MotionOrigin = motionOrigin;
 		cutscene.MotionYawAngle = motionYawAngle;
+	}
+
+	/// <summary>
+	/// Loads cutscene metadata and camera motion clip references onto camera mode five.
+	/// </summary>
+	/// <param name="clipBankIndex">The bank selector byte (<c>+0x9C</c>).</param>
+	/// <param name="clipIndex">The clip index byte (<c>+0x9D</c>).</param>
+	/// <param name="cutsceneFlags">Initial cutscene completion flags (<c>+0x9E</c>).</param>
+	/// <param name="startFrame">Initial playback frame (<c>+0xA0</c>).</param>
+	/// <param name="frameStep">Frame increment per update (<c>+0xA4</c>).</param>
+	/// <returns>The active mode five instance, or <see langword="null"/> when mode five is not installed.</returns>
+	[Original(0x004D67A0)]
+	public static FieldCameraCutsceneMode? LoadCutsceneClip(
+		byte clipBankIndex,
+		byte clipIndex,
+		ushort cutsceneFlags = 0,
+		float startFrame = 0.0f,
+		float frameStep = 1.0f)
+	{
+		if (FieldCameraController.Modes[5] is not FieldCameraCutsceneMode cutscene)
+			return null;
+
+		cutscene.ClipIndex = clipIndex;
+		cutscene.ClipBankIndex = clipBankIndex;
+		cutscene.CutsceneFlags = cutsceneFlags;
+		cutscene.CurrentFrame = startFrame;
+		cutscene.FrameStep = frameStep;
+
+		int mode = SoundSelection.CurrentMode();
+		if ((uint)mode < (uint)CutsceneMetadataBanks.Length)
+		{
+			if (CutsceneMetadataBanks[mode] is object?[] modeEntries && (uint)cutscene.ClipBankIndex < (uint)modeEntries.Length)
+				cutscene.CutsceneMetadata = modeEntries[cutscene.ClipBankIndex];
+			else
+				cutscene.CutsceneMetadata = CutsceneMetadataBanks[mode];
+		}
+
+		object?[]? bank = (uint)clipBankIndex < (uint)CutsceneMotionBanks.Length ? CutsceneMotionBanks[clipBankIndex] : null;
+		cutscene.CameraMotionData = bank is not null && (uint)cutscene.ClipIndex < (uint)bank.Length ? bank[cutscene.ClipIndex] : null;
+		return cutscene;
+	}
+
+	/// <summary>
+	/// Captures the current camera field of view into <see cref="FieldCameraController.StoredMode5FieldOfView"/>,
+	/// sets <see cref="FieldCameraController.CutsceneOverrideFieldOfView"/>, and loads the requested cutscene clip.
+	/// </summary>
+	/// <param name="clipBankIndex">The bank selector byte.</param>
+	/// <param name="clipIndex">The clip index byte.</param>
+	/// <param name="cutsceneFlags">Initial cutscene flags.</param>
+	/// <param name="startFrame">Initial playback frame.</param>
+	/// <param name="frameStep">Frame increment per update.</param>
+	/// <param name="overrideFieldOfView">Override field-of-view value applied during cutscene playback.</param>
+	/// <returns>The updated mode five instance, or <see langword="null"/> when mode five is not installed.</returns>
+	[Original(0x004D6770)]
+	public static FieldCameraCutsceneMode? PrepareCutsceneClip(
+		byte clipBankIndex,
+		byte clipIndex,
+		ushort cutsceneFlags = 0,
+		float startFrame = 0.0f,
+		float frameStep = 1.0f,
+		int overrideFieldOfView = 0)
+	{
+		if (FieldCameraController.Current is FieldCameraController controller)
+		{
+			FieldCameraController.StoredMode5FieldOfView = controller.FieldOfView;
+			FieldCameraController.CutsceneOverrideFieldOfView = overrideFieldOfView;
+		}
+		return LoadCutsceneClip(clipBankIndex, clipIndex, cutsceneFlags, startFrame, frameStep);
 	}
 
 	/// <summary>

@@ -447,3 +447,5 @@
 0x005CABA4	Allocation wrapper; the CLR allocator replaces the original heap allocation call.
 0x007A8A38	Free-list heap allocator; managed object allocation replaces the original block split.
 0x008193CC	Render-list link constructor; EffectSpawn.Create models the intrusive list with managed references.
+0x007BA898	Stack-argument prologue falling through to AllocateObjectId (0x007BA89D); C# exposes one managed signature.
+0x007BA8D0	Stack-argument prologue falling through to AllocateEnemyId (0x007BA8D5); C# exposes one managed signature.

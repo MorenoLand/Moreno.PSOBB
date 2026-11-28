@@ -10,10 +10,12 @@ public sealed class FieldEntityEntry
 	/// </summary>
 	/// <param name="entityId">The unique 16-bit entity identifier (<c>+0x1C</c>).</param>
 	/// <param name="target">Optional backing object for caller-side association.</param>
-	public FieldEntityEntry(ushort entityId, object? target = null)
+	/// <param name="flags">Optional entity descriptor flags (<c>+0x30</c>).</param>
+	public FieldEntityEntry(ushort entityId, object? target = null, uint flags = 0)
 	{
 		EntityId = entityId;
 		Target = target;
+		Flags = flags;
 	}
 
 	/// <summary>Gets or sets the 16-bit entity identifier.</summary>
@@ -21,6 +23,9 @@ public sealed class FieldEntityEntry
 
 	/// <summary>Gets or sets the associated entity instance.</summary>
 	public object? Target { get; set; }
+
+	/// <summary>Gets or sets the entity descriptor flags (<c>+0x30</c>).</summary>
+	public uint Flags { get; set; }
 }
 
 /// <summary>
@@ -31,10 +36,37 @@ public static class FieldEntityRegistry
 	/// <summary>Maximum number of non-player field entity slots in <c>0x00AAD720</c>.</summary>
 	public const int MaximumEntities = 659;
 
+	/// <summary>Number of slots in the transient entity hit buffer at <c>0x00AAD6E0</c>.</summary>
+	public const int HitBufferCapacity = 16;
+
 	private const ushort InvalidEntityId = 0xFFFF;
 	private const ushort FirstEnemyEntityId = 0x1000;
 	private const ushort FirstObjectEntityId = 0x4000;
 	private const ushort KindMask = 0x5000;
+
+	/// <summary>Gets the fixed 16-slot entity hit buffer cleared between sweeps (<c>0x00AAD6E0</c>).</summary>
+	[OriginalGlobal(0x00AAD6E0)]
+	public static FieldEntityEntry?[] HitEntities { get; } = new FieldEntityEntry?[HitBufferCapacity];
+
+	/// <summary>Gets or sets the wrap-around base identifier for enemy entities (<c>0x00AAE18C</c>).</summary>
+	[OriginalGlobal(0x00AAE18C)]
+	public static ushort EnemyIdBase { get; set; } = FirstEnemyEntityId;
+
+	/// <summary>Gets or sets the wrap-around base identifier for world object entities (<c>0x00AAE190</c>).</summary>
+	[OriginalGlobal(0x00AAE190)]
+	public static ushort ObjectIdBase { get; set; } = FirstObjectEntityId;
+
+	/// <summary>Gets or sets the next auto-assigned world object entity identifier (<c>0x00AAE194</c>).</summary>
+	[OriginalGlobal(0x00AAE194)]
+	public static ushort NextObjectId { get; set; } = FirstObjectEntityId;
+
+	/// <summary>Gets or sets the next auto-assigned enemy entity identifier (<c>0x00AAE198</c>).</summary>
+	[OriginalGlobal(0x00AAE198)]
+	public static ushort NextEnemyId { get; set; } = FirstEnemyEntityId;
+
+	/// <summary>Gets or sets the next auto-assigned NPC entity identifier (<c>0x00AAE19C</c>).</summary>
+	[OriginalGlobal(0x00AAE19C)]
+	public static ushort NextNpcId { get; set; }
 
 	/// <summary>Gets the sorted table of non-player field entities searched by <c>0x007B4D18</c>.</summary>
 	[OriginalGlobal(0x00AAD720)]
@@ -190,6 +222,105 @@ public static class FieldEntityRegistry
 	[Original(0x007BA9EC)]
 	public static ushort ClassifyEntityKind(ushort entityId) =>
 		entityId == InvalidEntityId ? InvalidEntityId : (ushort)(entityId & KindMask);
+
+	/// <summary>
+	/// Clears the 16-slot transient entity hit buffer at <c>0x00AAD6E0</c> and returns zero.
+	/// </summary>
+	/// <returns>Zero.</returns>
+	[Original(0x007B51C4)]
+	public static int ClearHitBuffer()
+	{
+		Array.Clear(HitEntities);
+		return 0;
+	}
+
+	/// <summary>
+	/// Allocates a sequential object entity identifier from <see cref="NextObjectId"/>, wrapping back to <see cref="ObjectIdBase"/> before <c>0xFFFF</c>.
+	/// </summary>
+	/// <param name="reservationCount">Additional consecutive identifiers reserved beyond one.</param>
+	/// <returns>The allocated starting identifier.</returns>
+	[Original(0x007BA89D)]
+	public static ushort AllocateObjectId(ushort reservationCount = 0)
+	{
+		ushort current = NextObjectId;
+		int next = reservationCount + current + 1;
+		if (next >= InvalidEntityId)
+		{
+			current = ObjectIdBase;
+			next = reservationCount + current + 1;
+		}
+		NextObjectId = unchecked((ushort)next);
+		return current;
+	}
+
+	/// <summary>
+	/// Allocates a sequential enemy entity identifier from <see cref="NextEnemyId"/>, wrapping back to <see cref="EnemyIdBase"/> at <c>0x4000</c>.
+	/// </summary>
+	/// <param name="reservationCount">Additional consecutive identifiers reserved beyond one.</param>
+	/// <returns>The allocated starting identifier.</returns>
+	[Original(0x007BA8D5)]
+	public static ushort AllocateEnemyId(ushort reservationCount = 0)
+	{
+		ushort current = NextEnemyId;
+		int next = reservationCount + current + 1;
+		if (next >= FirstObjectEntityId)
+		{
+			current = EnemyIdBase;
+			next = reservationCount + current + 1;
+		}
+		NextEnemyId = unchecked((ushort)next);
+		return current;
+	}
+
+	/// <summary>
+	/// Allocates a sequential NPC entity identifier from <see cref="NextNpcId"/>.
+	/// </summary>
+	/// <param name="reservationCount">Additional consecutive identifiers reserved beyond one.</param>
+	/// <returns>The allocated starting identifier.</returns>
+	[Original(0x007BA90D)]
+	public static ushort AllocateNpcId(ushort reservationCount = 0)
+	{
+		ushort current = NextNpcId;
+		NextNpcId = unchecked((ushort)(current + reservationCount + 1));
+		return current;
+	}
+
+	/// <summary>
+	/// Assigns an auto-generated entity identifier on <paramref name="entry"/> when its
+	/// <see cref="FieldEntityEntry.EntityId"/> is <c>0xFFFF</c>, using <see cref="FieldEntityEntry.Flags"/>
+	/// category bits (<c>0x70000000</c>) to pick NPC, enemy, or object ranges.
+	/// </summary>
+	/// <param name="entry">The target entity entry.</param>
+	/// <param name="reservationCount">Additional consecutive identifiers reserved beyond one.</param>
+	/// <returns>The resulting entity identifier.</returns>
+	[Original(0x007BA834)]
+	public static ushort AssignEntityId(FieldEntityEntry entry, ushort reservationCount = 0)
+	{
+		if (entry.EntityId != InvalidEntityId)
+			return entry.EntityId;
+
+		ushort allocated = (entry.Flags & 0x70000000u) switch
+		{
+			0x10000000u => AllocateNpcId(reservationCount),
+			0x20000000u => AllocateEnemyId(reservationCount),
+			_ => AllocateObjectId(reservationCount),
+		};
+		entry.EntityId = allocated;
+		return allocated;
+	}
+
+	/// <summary>
+	/// Assigns a default category entity identifier when unset (<c>0xFFFF</c>) and inserts
+	/// <paramref name="entry"/> into <see cref="Entities"/> in sorted identifier order.
+	/// </summary>
+	/// <param name="entry">The field entity entry to auto-assign and register.</param>
+	/// <returns>The entity identifier of <paramref name="entry"/>.</returns>
+	[Original(0x007B4F54)]
+	public static ushort RegisterWithAutoId(FieldEntityEntry entry)
+	{
+		AssignEntityId(entry, 0);
+		return Register(entry);
+	}
 
 	private static int LowerBoundIndex(ushort entityId, int high)
 	{

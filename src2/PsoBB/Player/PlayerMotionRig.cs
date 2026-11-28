@@ -15,12 +15,21 @@ public struct RootMotionKeyframe
 }
 
 /// <summary>
-/// Maps an action-table entry index (<c>16 * entry + 4</c>) to a slot in the player's motion bank.
+/// Maps an action-table entry index (<c>16 * entry</c>) to a motion bank slot and preset blend parameters.
 /// </summary>
 public struct PlayerMotionMapping
 {
-	/// <summary>Index into <see cref="PlayerMotionRig.MotionBank"/>.</summary>
+	/// <summary>Active motion entry handle stored at offset <c>+0x00</c>.</summary>
+	public ushort Handle { get; set; }
+
+	/// <summary>Index into <see cref="PlayerMotionRig.MotionBank"/> at offset <c>+0x04</c>.</summary>
 	public int MotionSlotIndex { get; set; }
+
+	/// <summary>Preset blend scalar Z copied to <see cref="PlayerMotionRig.BlendScalar2"/> (<c>+0x08</c>).</summary>
+	public float BlendWeightZ { get; set; }
+
+	/// <summary>Motion command flags copied to <see cref="PlayerMotionRig.PoseTimerB"/> (<c>+0x0C</c>).</summary>
+	public uint Flags { get; set; }
 }
 
 /// <summary>
@@ -91,6 +100,12 @@ public sealed class PlayerMotionRig
 	/// <summary>Gets or sets active slot flags B (<c>+0xE8</c>).</summary>
 	public uint StateWordE8 { get; set; }
 
+	/// <summary>Gets or sets the primary blend slot reference stored at <c>+0xE4</c>.</summary>
+	public PlayerMotionSlot? BlendSlotE4 { get; set; }
+
+	/// <summary>Gets or sets the secondary blend slot reference stored at <c>+0xE8</c>.</summary>
+	public PlayerMotionSlot? BlendSlotE8 { get; set; }
+
 	/// <summary>Gets or sets active blend alpha (<c>+0xEC</c>).</summary>
 	public float BlendAlpha { get; set; }
 
@@ -122,10 +137,51 @@ public sealed class PlayerMotionRig
 		BlendAux1 = 0.0f;
 		StateWordE4 = 0;
 		StateWordE8 = 0;
+		BlendSlotE4 = null;
+		BlendSlotE8 = null;
 		BlendAlpha = 0.0f;
 		BlendSpeed = 0.0f;
 		ActiveHandleF6 = 0;
 		ActiveHandleF4 = 0;
+	}
+
+	/// <summary>
+	/// Returns a reference to the 16-byte <see cref="PlayerMotionMapping"/> entry at <paramref name="entryIndex"/>.
+	/// </summary>
+	/// <param name="entryIndex">Zero-based index into <see cref="Mappings"/>.</param>
+	/// <returns>A reference to the mapping entry.</returns>
+	[Original(0x007A99B4)]
+	public ref PlayerMotionMapping GetMappingEntry(int entryIndex) => ref Mappings[entryIndex];
+
+	/// <summary>
+	/// Binds the motion slot for <paramref name="entryIndex"/>, initializes blend weights, handles,
+	/// and pose timers from the mapping entry, and enables the bound motion's active bit when
+	/// <c>0x20000000</c> is set in <see cref="PlayerMotionMapping.Flags"/>.
+	/// </summary>
+	/// <param name="entryIndex">Signed 16-bit mapping table index.</param>
+	/// <returns>The copied <see cref="PlayerMotionMapping.Flags"/> value stored in <see cref="PoseTimerB"/>.</returns>
+	[Original(0x007AA4C8)]
+	public uint ApplyMotionPreset(short entryIndex)
+	{
+		PoseWordB8 = unchecked((ushort)entryIndex);
+		PoseWordBA = PoseWordB8;
+		int signedIndex = unchecked((short)PoseWordB8);
+		PlayerMotionSlot slot = BindMotionByEntry(signedIndex);
+		ref PlayerMotionMapping mapping = ref GetMappingEntry(signedIndex);
+		BlendScalar2 = mapping.BlendWeightZ;
+		ActiveHandleF4 = mapping.Handle;
+		BlendScalar1 = (float)slot.FrameCount;
+		BlendScalar0 = 0.0f;
+		PoseTimerA &= ~4u;
+		PoseTimerB = mapping.Flags;
+		BlendSlotE4 = BoundMotion;
+		BlendAlpha = 0.0f;
+		BlendSlotE8 = BoundMotion;
+		BlendSpeed = 0.0f;
+		PoseWordBC = PoseWordB8;
+		if ((PoseTimerB & 0x20000000u) != 0)
+			return EnableBoundMotionFlag();
+		return PoseTimerB;
 	}
 
 	/// <summary>

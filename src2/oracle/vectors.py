@@ -11263,6 +11263,225 @@ def photon_blast_vectors(read):
         "emitters": emitter_cases,
     }])
 
+    # Batch 46: FieldEntityRegistry (0x007B51C4, 0x007BA834, 0x007B4F54),
+    # PlayerMotionRig (0x007A99B4, 0x007AA4C8), FieldCameraCutsceneMode (0x004D6770, 0x004D67A0),
+    # and PhotonBlastCutsceneTrigger (0x0067C75C).
+    _, _, cap_hits = run(
+        read, 0x007B51C4, 0, [],
+        registers={"fpcw": 0x027F},
+        memory=[(0x00AAD6E0, struct.pack("<16I", *range(1, 17)))],
+        capture=[(0x00AAD6E0, 64)],
+    )
+    cleared_hits = list(struct.unpack("<16I", cap_hits[0x00AAD6E0]))
+
+    ID_ENT = 0x4011C200
+    assign_cases = []
+    for cname, init_id, flags, res_cnt, next_npc, next_enm, next_obj in [
+        ("npc_auto", 0xFFFF, 0x10000000, 2, 42, 0x1000, 0x4000),
+        ("enemy_normal", 0xFFFF, 0x20000000, 3, 0, 0x1050, 0x4000),
+        ("enemy_wrap", 0xFFFF, 0x20000000, 2, 0, 0x3FFD, 0x4000),
+        ("obj_wrap", 0xFFFF, 0x00000000, 0, 0, 0x1000, 0xFFFE),
+        ("already_set", 0x2345, 0x10000000, 2, 10, 0x1000, 0x4000),
+    ]:
+        ebuf = bytearray(0x40)
+        struct.pack_into("<H", ebuf, 0x1C, init_id)
+        struct.pack_into("<I", ebuf, 0x30, flags)
+        regs_id, _, cap_id = run(
+            read, 0x007BA834, 0, [res_cnt],
+            registers={"ecx": ID_ENT, "fpcw": 0x027F},
+            memory=[
+                (ID_ENT, bytes(ebuf)),
+                (0x00AAE18C, struct.pack("<H", 0x1000)),
+                (0x00AAE190, struct.pack("<H", 0x4000)),
+                (0x00AAE194, struct.pack("<H", next_obj)),
+                (0x00AAE198, struct.pack("<H", next_enm)),
+                (0x00AAE19C, struct.pack("<H", next_npc)),
+            ],
+            capture=[
+                (ID_ENT + 0x1C, 2),
+                (0x00AAE194, 2),
+                (0x00AAE198, 2),
+                (0x00AAE19C, 2),
+            ],
+        )
+        assign_cases.append({
+            "name": cname,
+            "returnId": regs_id & 0xFFFF,
+            "entryId": struct.unpack("<H", cap_id[ID_ENT + 0x1C])[0],
+            "nextObjectId": struct.unpack("<H", cap_id[0x00AAE194])[0],
+            "nextEnemyId": struct.unpack("<H", cap_id[0x00AAE198])[0],
+            "nextNpcId": struct.unpack("<H", cap_id[0x00AAE19C])[0],
+        })
+
+    reg_ebuf = bytearray(0x40)
+    struct.pack_into("<H", reg_ebuf, 0x1C, 0xFFFF)
+    struct.pack_into("<I", reg_ebuf, 0x30, 0)
+    regs_reg, _, cap_reg = run(
+        read, 0x007B4F54, 0, [],
+        registers={"ecx": ID_ENT, "fpcw": 0x027F},
+        memory=[
+            (ID_ENT, bytes(reg_ebuf)),
+            (0x00AAE160, struct.pack("<i", 0)),
+            (0x00AAE164, struct.pack("<i", 0)),
+            (0x00AAE168, struct.pack("<i", 0)),
+            (0x00AAE16C, struct.pack("<i", 0)),
+            (0x00AAD720, bytes(32)),
+            (0x00AAE190, struct.pack("<H", 0x4000)),
+            (0x00AAE194, struct.pack("<H", 0x4200)),
+        ],
+        capture=[
+            (ID_ENT + 0x1C, 2),
+            (0x00AAE16C, 4),
+            (0x00AAE160, 4),
+            (0x00AAD720, 4),
+        ],
+    )
+    reg_auto_result = {
+        "returnId": regs_reg & 0xFFFF,
+        "entryId": struct.unpack("<H", cap_reg[ID_ENT + 0x1C])[0],
+        "entityCount": struct.unpack("<i", cap_reg[0x00AAE16C])[0],
+        "objectCount": struct.unpack("<i", cap_reg[0x00AAE160])[0],
+        "slot0Matched": struct.unpack("<I", cap_reg[0x00AAD720])[0] == ID_ENT,
+    }
+
+    RIG = 0x4011C400
+    MAPS = 0x4011C600
+    BANK = 0x4011C700
+    SLOT0 = 0x4011C800
+    SLOT1 = 0x4011C840
+    rig_maps = bytearray(4 * 16)
+    struct.pack_into("<HxxifI", rig_maps, 2 * 16, 0x0321, 1, 2.75, 0x20000040)
+    struct.pack_into("<HxxifI", rig_maps, 3 * 16, 0x0456, 0, -1.5, 0x00000010)
+    rig_cases = []
+    for entry_idx in (2, 3):
+        s0 = bytearray(16)
+        struct.pack_into("<IIhH", s0, 0, 0, 45, 0, 0x0002)
+        s1 = bytearray(16)
+        struct.pack_into("<IIhH", s1, 0, 0, 0x80000005, 0, 0x0005)
+        rig_buf = bytearray(0x100)
+        struct.pack_into("<I", rig_buf, 0xB0, 0x15)
+        struct.pack_into("<I", rig_buf, 0xD8, MAPS)
+        struct.pack_into("<I", rig_buf, 0xDC, BANK)
+        regs_m, _, cap_m = run(
+            read, 0x007AA4C8, 0, [entry_idx],
+            registers={"ecx": RIG, "fpcw": 0x027F},
+            memory=[
+                (RIG, bytes(rig_buf)),
+                (MAPS, bytes(rig_maps)),
+                (BANK, struct.pack("<IIII", 0, SLOT0, 0, SLOT1)),
+                (SLOT0, bytes(s0)),
+                (SLOT1, bytes(s1)),
+            ],
+            capture=[(RIG, 0x100), (SLOT0, 16), (SLOT1, 16)],
+        )
+        mb = cap_m[RIG]
+        rig_cases.append({
+            "entryIndex": entry_idx,
+            "returnFlags": regs_m,
+            "poseWordB8": struct.unpack_from("<H", mb, 0xB8)[0],
+            "poseWordBA": struct.unpack_from("<H", mb, 0xBA)[0],
+            "poseWordBC": struct.unpack_from("<H", mb, 0xBC)[0],
+            "poseTimerA": struct.unpack_from("<I", mb, 0xB0)[0],
+            "poseTimerB": struct.unpack_from("<I", mb, 0xB4)[0],
+            "blendScalar0": struct.unpack_from("<f", mb, 0xC0)[0],
+            "blendScalar1": struct.unpack_from("<f", mb, 0xC4)[0],
+            "blendScalar2": struct.unpack_from("<f", mb, 0xC8)[0],
+            "blendAlpha": struct.unpack_from("<f", mb, 0xEC)[0],
+            "blendSpeed": struct.unpack_from("<f", mb, 0xF0)[0],
+            "activeHandleF4": struct.unpack_from("<H", mb, 0xF4)[0],
+            "boundIsSlot1": struct.unpack_from("<I", mb, 0xF8)[0] == SLOT1,
+            "e4MatchesBound": struct.unpack_from("<I", mb, 0xE4)[0] == struct.unpack_from("<I", mb, 0xF8)[0],
+            "e8MatchesBound": struct.unpack_from("<I", mb, 0xE8)[0] == struct.unpack_from("<I", mb, 0xF8)[0],
+            "slot0Flags": struct.unpack_from("<H", cap_m[SLOT0], 0x0A)[0],
+            "slot1Flags": struct.unpack_from("<H", cap_m[SLOT1], 0x0A)[0],
+        })
+
+    CTRL_CAM = 0x4011CA00
+    MODE5 = 0x4011CC00
+    V5 = 0x4011CD80
+    STUB_RET = 0x4011CDF0
+    META0 = 0x4011CE00
+    META14 = 0x4011CE40
+    BANK0_HDR = 0x4011CF00
+    BANK0_ARR = 0x4011CF40
+    BANK1_HDR = 0x4011D000
+    BANK1_ARR = 0x4011D040
+    BLAST_ENT = 0x4011D100
+    cam_trigger_cases = []
+    for op_mode, cam_flags, clip_idx in [(0, 0x4, 7), (14, 0x0, 9)]:
+        cam_obj = bytearray(0x200)
+        struct.pack_into("<I", cam_obj, 0x19C, 0x3555)
+        v5_buf = bytearray(0x40)
+        struct.pack_into("<I", v5_buf, 0x14, STUB_RET)
+        m5_buf = bytearray(0xC0)
+        struct.pack_into("<I", m5_buf, 0, V5)
+        modes_tbl = bytearray(13 * 4)
+        struct.pack_into("<I", modes_tbl, 5 * 4, MODE5)
+        meta_tbl = bytearray(16 * 8)
+        struct.pack_into("<I", meta_tbl, 0, META0)
+        struct.pack_into("<I", meta_tbl, 14 * 8, META14)
+        b_ent = bytearray(0x110)
+        struct.pack_into("<3f", b_ent, 0x38, 12.5, -4.0, 25.25)
+        struct.pack_into("<i", b_ent, 0x60, 12345)
+        _, _, cap_cam = run(
+            read, 0x0067C75C, 0, [clip_idx],
+            registers={"ecx": BLAST_ENT, "fpcw": 0x027F},
+            memory=[
+                (0x00AAFC9C, struct.pack("<i", op_mode)),
+                (0x00A489FC, struct.pack("<I", cam_flags)),
+                (0x00A489F4, struct.pack("<B", 2)),
+                (0x00A48A54, struct.pack("<I", CTRL_CAM)),
+                (CTRL_CAM, bytes(cam_obj)),
+                (0x00A48A00, bytes(modes_tbl)),
+                (MODE5, bytes(m5_buf)),
+                (V5, bytes(v5_buf)),
+                (STUB_RET, b"\xC3"),
+                (0x009ACC20, bytes(meta_tbl)),
+                (META0, bytes(32)),
+                (META14, bytes(32)),
+                (0x00A48AE0, struct.pack("<IIII", BANK0_HDR, 0, BANK1_HDR, 0)),
+                (BANK0_HDR, struct.pack("<I", BANK0_ARR)),
+                (BANK0_ARR, struct.pack("<16I", *[0x55000000 + k for k in range(16)])),
+                (BANK1_HDR, struct.pack("<I", BANK1_ARR)),
+                (BANK1_ARR, struct.pack("<16I", *[0x66000000 + k for k in range(16)])),
+                (BLAST_ENT, bytes(b_ent)),
+            ],
+            capture=[
+                (0x00A489F4, 1),
+                (0x00A48B20, 4),
+                (0x00A48B24, 4),
+                (MODE5, 0xB0),
+                (BLAST_ENT + 0xFC, 4),
+            ],
+        )
+        m5_out = cap_cam[MODE5]
+        cam_trigger_cases.append({
+            "opMode": op_mode,
+            "camFlags": cam_flags,
+            "clipIndex": clip_idx,
+            "activeModeIndex": cap_cam[0x00A489F4][0],
+            "overrideFov": struct.unpack("<i", cap_cam[0x00A48B20])[0],
+            "storedFov": struct.unpack("<i", cap_cam[0x00A48B24])[0],
+            "clipBankIndex": m5_out[0x9C],
+            "modeClipIndex": m5_out[0x9D],
+            "cutsceneFlags": struct.unpack_from("<H", m5_out, 0x9E)[0],
+            "currentFrame": struct.unpack_from("<f", m5_out, 0xA0)[0],
+            "frameStep": struct.unpack_from("<f", m5_out, 0xA4)[0],
+            "cameraOrigin": list(struct.unpack_from("<3f", m5_out, 108)),
+            "motionOrigin": list(struct.unpack_from("<3f", m5_out, 120)),
+            "motionYawAngle": struct.unpack_from("<i", m5_out, 136)[0],
+            "motionTag": struct.unpack_from("<I", m5_out, 0x94)[0],
+            "triggered": struct.unpack("<i", cap_cam[BLAST_ENT + 0xFC])[0],
+        })
+
+    write("0067C75C.json", [{
+        "clearedHits": cleared_hits,
+        "assignIdCases": assign_cases,
+        "registerWithAutoId": reg_auto_result,
+        "motionPresetCases": rig_cases,
+        "cutsceneTriggerCases": cam_trigger_cases,
+    }])
+
 
 if __name__ == "__main__":
     main()
