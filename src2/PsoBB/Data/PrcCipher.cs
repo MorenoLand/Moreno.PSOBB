@@ -75,6 +75,23 @@ public sealed class PrcCipher
 	}
 
 	/// <summary>
+	/// Transforms 32-bit words in place by subtracting each word from the next key stream word (<c>0x00763958</c>).
+	/// </summary>
+	/// <param name="data">The buffer to transform in place.</param>
+	[Original(0x00763958)]
+	public void TransformSubtractive(Span<byte> data)
+	{
+		int wordCount = (data.Length + 3) / 4;
+		for (int word = 0; word < wordCount; word++)
+		{
+			int offset = word * 4;
+			uint value = BitConverter.ToUInt32(data.Slice(offset, 4));
+			uint transformed = unchecked(NextWord() - value);
+			BitConverter.TryWriteBytes(data.Slice(offset, 4), transformed);
+		}
+	}
+
+	/// <summary>
 	/// Advances the subtractive state by one full cycle.
 	/// </summary>
 	private void Advance()

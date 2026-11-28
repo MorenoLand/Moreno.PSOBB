@@ -110,12 +110,14 @@ public sealed class SphereSweepResult
 }
 
 /// <summary>
-/// Traces downward vertical floor probes and multi-ray sphere sweeps against stage collision sectors (<c>0x00780284</c>, <c>0x00780630</c>, <c>0x007806DC</c>, <c>0x00780874</c>, <c>0x00780FC0</c>).
+/// Traces downward vertical floor probes, segment rays, and multi-ray sphere sweeps against stage collision sectors
+/// (<c>0x0077FFFC</c>, <c>0x00780284</c>, <c>0x00780630</c>, <c>0x007806DC</c>, <c>0x00780874</c>, <c>0x00780D3C</c>, <c>0x00780FC0</c>).
 /// </summary>
 public static class GroundCollisionTracer
 {
 	private const float EdgeEpsilon = -1e-4f;
 	private const float MinUpwardNormalY = 1e-5f;
+	private const float MinSegmentLengthSq = 1e-5f;
 	private const float SweepDeltaY = -10000.0f;
 	private const float SentinelBestT = 2.0f;
 	private const float RayMinT = 0.0f;
@@ -124,6 +126,7 @@ public static class GroundCollisionTracer
 	private const float RayMinNegativeDot = -1e-5f;
 	private const uint PrimaryMaskFilter = 0xFFFFFFE1u;
 	private const uint ExcludedSectorFlag = 0x40000000u;
+	private const ushort WallLayerMask = 0x8000;
 	private const int MaxAllQuerySectors = 255;
 	private const int MaxCachedQuerySectors = 14;
 	private const int MaxRayCollectHits = 32;
@@ -325,6 +328,132 @@ public static class GroundCollisionTracer
 
 		CollectMatchingSectors(position, layerMask, ExcludedSectorFlag, cachedSectors, MaxCachedQuerySectors, radiusPadding: 0.0f);
 		return cachedSectors.Count > 0 && TraceGround(position, layerMask, cachedSectors) != 0 ? HitResults : null;
+	}
+
+	/// <summary>
+	/// Traces a 3D line segment from <paramref name="start"/> to <paramref name="end"/> against all matching stage
+	/// sectors using <see cref="RayHitMode.Closest"/> (<c>0x0077FFFC</c>).
+	/// </summary>
+	/// <param name="start">Segment start position.</param>
+	/// <param name="end">Segment end position.</param>
+	/// <param name="layerMask">Sector and triangle collision layer bitmask.</param>
+	/// <returns>The updated <see cref="HitResults"/> array if an intersection occurred; otherwise <see langword="null"/>.</returns>
+	[Original(0x0077FFFC)]
+	public static GroundHitSlot[]? TraceSegment(Vector3 start, Vector3 end, uint layerMask) =>
+		TraceSegmentCore(start, end, layerMask, wallOnly: false);
+
+	/// <summary>
+	/// Traces a 3D line segment from <paramref name="start"/> to <paramref name="end"/> against wall-flagged
+	/// (<c>0x8000</c>) stage sectors, stopping on the first hit (<c>0x00780D3C</c>).
+	/// </summary>
+	/// <param name="start">Segment start position.</param>
+	/// <param name="end">Segment end position.</param>
+	/// <returns>The updated <see cref="HitResults"/> array if a wall blocked the segment; otherwise <see langword="null"/>.</returns>
+	[Original(0x00780D3C)]
+	public static GroundHitSlot[]? TraceWallSegment(Vector3 start, Vector3 end) =>
+		TraceSegmentCore(start, end, WallLayerMask, wallOnly: true);
+
+	private static GroundHitSlot[]? TraceSegmentCore(Vector3 start, Vector3 end, uint layerMask, bool wallOnly)
+	{
+		Vector3 delta = Vector3.Subtract(end, start);
+		float len3d = delta.Length();
+		float xzLenSq = (float)((double)delta.X * delta.X + (double)delta.Z * delta.Z);
+		if (xzLenSq == 0.0f)
+			xzLenSq = MinSegmentLengthSq;
+
+		float invXzLenSq = (float)(1.0f / xzLenSq);
+		float prefilterLength = wallOnly ? (float)Math.Sqrt(xzLenSq) : len3d;
+
+		ScratchSectors.Clear();
+		IReadOnlyList<CollisionSector?>? all = StageSectors;
+		if (all is not null)
+		{
+			for (int i = 0; i < all.Count; i++)
+			{
+				CollisionSector? sector = all[i];
+				if (sector is null)
+					break;
+				if ((sector.Flags & layerMask) == 0)
+					continue;
+
+				double dx = (double)sector.Center.X - start.X;
+				double dz = (double)sector.Center.Z - start.Z;
+				double prefilterDistSq = wallOnly
+					? Vector3.Subtract(sector.Center, start).LengthSquared()
+					: dx * dx + dz * dz;
+				double prefilterRadius = (double)prefilterLength + sector.Radius;
+				if (prefilterRadius * prefilterRadius < prefilterDistSq)
+					continue;
+
+				double segDistSq = ComputeSegmentDistanceSq2D(start, end, delta, xzLenSq, invXzLenSq, sector.Center, dx, dz);
+				if ((double)sector.Radius * sector.Radius < segDistSq)
+					continue;
+
+				if (ScratchSectors.Count >= MaxAllQuerySectors)
+					break;
+				ScratchSectors.Add(sector);
+			}
+		}
+
+		if (ScratchSectors.Count == 0)
+			return null;
+
+		HitMask = 0;
+		RayHitFlag = false;
+		RayHitCursor = 0;
+		if (!wallOnly)
+			ClosestRayT = SentinelBestT;
+
+		Vector3 segDelta = Vector3.Subtract(end, start);
+		RayHitMode mode = wallOnly ? RayHitMode.First : RayHitMode.Closest;
+		for (int s = 0; s < ScratchSectors.Count; s++)
+		{
+			CollisionSector sector = ScratchSectors[s];
+			CollisionTriangle[] tris = sector.Triangles;
+			for (int t = 0; t < tris.Length; t++)
+			{
+				if (RayTestTriangle(start, segDelta, (ushort)layerMask, in tris[t], sector.Vertices, mode) && wallOnly)
+				{
+					HitMask = 1u;
+					HitResults[0] = RayHitResults[0];
+					return HitResults;
+				}
+			}
+		}
+
+		if (wallOnly || !RayHitFlag)
+			return null;
+
+		HitMask = 1u;
+		HitResults[0] = RayHitResults[0];
+		return HitResults;
+	}
+
+	private static double ComputeSegmentDistanceSq2D(
+		Vector3 start,
+		Vector3 end,
+		Vector3 delta,
+		float xzLenSq,
+		float invXzLenSq,
+		Vector3 center,
+		double dx,
+		double dz)
+	{
+		double dot = delta.X * dx + delta.Z * dz;
+		if (dot <= 0.0f)
+			return dx * dx + dz * dz;
+
+		if (dot < xzLenSq)
+		{
+			double t = dot * invXzLenSq;
+			double px = dx + (double)(-delta.X) * t;
+			double pz = dz + t * (double)(-delta.Z);
+			return px * px + pz * pz;
+		}
+
+		double ex = (double)end.X - center.X;
+		double ez = (double)end.Z - center.Z;
+		return ex * ex + ez * ez;
 	}
 
 	/// <summary>

@@ -1634,6 +1634,7 @@ def main():
     gameplay_batch35_vectors(read)
     gameplay_batch36_vectors(read)
     gameplay_batch37_vectors(read)
+    gameplay_batch38_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -10098,6 +10099,184 @@ def gameplay_batch37_vectors(read):
         "ringCreateHex": cap_ringc[RING_C].hex(),
         "summary1": sum1,
         "summary2": sum2,
+    }])
+
+
+def gameplay_batch38_vectors(read):
+    """Generate golden vectors for Batch 38 (0077FFFC, 00780D3C, 00503B98, 00763958, 00763400, 007637F0, 007638A4)."""
+    # 1. GroundCollisionTracer: 0x0077FFFC (TraceSegment) and 0x00780D3C (TraceWallSegment)
+    STAGE = 0x400D0000
+    SEC0 = 0x400D0200
+    MESH0 = 0x400D0280
+    VERTS = 0x400D0300
+    TRIS = 0x400D0400
+    START = 0x400D0500
+    END = 0x400D0520
+    HIT_RES = 0x400D0600
+
+    # 9 vertices:
+    # Tri 0: floor at Y=5 (0,1,2) flags=0x0024
+    # Tri 1: upper floor at Y=12 (3,4,5) flags=0x0002
+    # Tri 2: vertical wall at Z=0 facing -Z (6,7,8), normal=(0,0,-1), flags=0x8000
+    verts_b = struct.pack(
+        "<27f",
+        0.0, 5.0, 10.0, 10.0, 5.0, -10.0, -10.0, 5.0, -10.0,
+        0.0, 12.0, 10.0, 10.0, 12.0, -10.0, -10.0, 12.0, -10.0,
+        0.0, 10.0, 0.0, 10.0, 0.0, 0.0, -10.0, 0.0, 0.0,
+    )
+    tris_b = (
+        struct.pack("<4H7f", 0, 1, 2, 0x0024, 0.0, 1.0, 0.0, 0.0, 5.0, 0.0, 20.0)
+        + struct.pack("<4H7f", 3, 4, 5, 0x0002, 0.0, 1.0, 0.0, 0.0, 12.0, 0.0, 20.0)
+        + struct.pack("<4H7f", 6, 7, 8, 0x8000, 0.0, 0.0, -1.0, 0.0, 5.0, 0.0, 20.0)
+    )
+    mesh_b = struct.pack("<IIII", 0, VERTS, 3, TRIS)
+    sec0_b = struct.pack("<I4fI", MESH0, 0.0, 5.0, 0.0, 25.0, 0x8026)
+    stage_b = bytearray(0x40)
+    struct.pack_into("<II", stage_b, 0x1C, SEC0, 0)
+
+    col_mem = [
+        (0x00A9B500, bytes(0x780)),
+        (0x00AAB3F0, struct.pack("<I", STAGE)),
+        (0x00AAB4C0, bytes(16)),
+        (0x00AAB4F0, bytes(16)),
+        (0x00A9BC88, struct.pack("<I", HIT_RES)),
+        (STAGE, bytes(stage_b)),
+        (SEC0, sec0_b),
+        (MESH0, mesh_b),
+        (VERTS, verts_b),
+        (TRIS, tris_b),
+        (HIT_RES, bytes(160)),
+    ]
+
+    seg_hit, _, cap_seg_hit = run(
+        read, 0x0077FFFC, 0, [START, END, 0x0026],
+        registers={"fpcw": 0x027F},
+        memory=col_mem + [(START, struct.pack("<3f", 1.0, 20.0, 1.0)), (END, struct.pack("<3f", 1.0, 0.0, 1.0))],
+        capture=[(0x00A9BC84, 4), (HIT_RES, 28)],
+    )
+    seg_miss, _, _ = run(
+        read, 0x0077FFFC, 0, [START, END, 0x0026],
+        registers={"fpcw": 0x027F},
+        memory=col_mem + [(START, struct.pack("<3f", 500.0, 20.0, 500.0)), (END, struct.pack("<3f", 500.0, 0.0, 500.0))],
+    )
+    wall_hit, _, cap_wall_hit = run(
+        read, 0x00780D3C, 0, [START, END],
+        registers={"fpcw": 0x027F},
+        memory=col_mem + [(START, struct.pack("<3f", 1.0, 5.0, -5.0)), (END, struct.pack("<3f", 1.0, 5.0, 5.0))],
+        capture=[(0x00A9BC84, 4), (HIT_RES, 28)],
+    )
+    wall_miss, _, _ = run(
+        read, 0x00780D3C, 0, [START, END],
+        registers={"fpcw": 0x027F},
+        memory=col_mem + [(START, struct.pack("<3f", 1.0, 5.0, -5.0)), (END, struct.pack("<3f", 1.0, 5.0, -1.0))],
+    )
+
+    # 2. CausticWaterGrid.ScrollAndStepUv (0x00503B98)
+    SIN_LUT = 0x400D2000
+    IDX_LUT = 0x400D3000
+    GRID = 0x400D6000
+    patch_alloc = bytes.fromhex("B8") + struct.pack("<I", SIN_LUT) + bytes.fromhex("C3")
+    _, _, cap_lut = run(
+        read, 0x00504CF8, 0, [],
+        registers={"fpcw": 0x027F},
+        memory=[(0x0082E940, patch_alloc), (SIN_LUT, bytes(360 * 4)), (0x00A72B28, bytes(4))],
+        capture=[(SIN_LUT, 360 * 4)],
+    )
+    sin_bytes = bytes(cap_lut[SIN_LUT])
+    idx_lut = bytearray(64 * 64 * 2)
+    for r in range(64):
+        for c in range(64):
+            struct.pack_into("<H", idx_lut, (r * 64 + c) * 2, r * 64 + c)
+    grid_init = bytearray(4096 * 2)
+    for i in range(4096):
+        struct.pack_into("<H", grid_init, i * 2, ((i * 7 + 11) & 0xFF) | (((i * 13 + 3) & 0xFF) << 8))
+
+    m_sc1, _ = execute(
+        read, PIECES, 0x00503B98, 0, [0, 0, 0, 90, 75],
+        registers={"eax": GRID, "edx": 5, "ecx": 3, "fpcw": 0x027F},
+        memory=[
+            (0x00A72B28, struct.pack("<I", SIN_LUT)), (SIN_LUT, sin_bytes),
+            (0x00A72B2C, struct.pack("<I", IDX_LUT)), (IDX_LUT, bytes(idx_lut)),
+            (GRID, bytes(grid_init)),
+        ],
+    )
+    scroll_ret1 = m_sc1.reg_read(UC_X86_REG_EAX)
+    scroll_grid1 = bytes(m_sc1.mem_read(GRID, 4096 * 2))
+
+    m_sc2, _ = execute(
+        read, PIECES, 0x00503B98, 0, [0, 0, 0, 120, 45],
+        registers={"eax": GRID, "edx": 0, "ecx": 0, "fpcw": 0x027F},
+        memory=[
+            (0x00A72B28, struct.pack("<I", SIN_LUT)), (SIN_LUT, sin_bytes),
+            (0x00A72B2C, struct.pack("<I", IDX_LUT)), (IDX_LUT, bytes(idx_lut)),
+            (GRID, bytes(grid_init)),
+        ],
+    )
+    scroll_ret2 = m_sc2.reg_read(UC_X86_REG_EAX)
+    scroll_grid2 = bytes(m_sc2.mem_read(GRID, 4096 * 2))
+
+    # 3. PrcCipher.TransformSubtractive (0x00763958) + SavePermutationCipher (0x00763400, 0x007637F0, 0x007638A4)
+    CIPHER = 0x400DA000
+    DATA = 0x400DA200
+    ENC = 0x400DA600
+    DEC = 0x400DAA00
+
+    plain = bytes((i * 37 + 19) & 0xFF for i in range(520))
+    m_ciph, _ = execute(
+        read, PIECES, 0x0084C390, 0, [0x13572468],
+        registers={"ecx": CIPHER},
+        memory=[(CIPHER, bytes(57 * 4))],
+    )
+    m_ciph.mem_write(DATA, plain[:64])
+    m_ciph.mem_write(STACK - 0x40, struct.pack("<III", 0xFFFFFFFF, DATA, 64))
+    m_ciph.reg_write(UC_X86_REG_ECX, CIPHER)
+    m_ciph.reg_write(UC_X86_REG_ESP, STACK - 0x40)
+    m_ciph.emu_start(0x00763958, 0xFFFFFFFF)
+    sub_cipher_out = bytes(m_ciph.mem_read(DATA, 64))
+
+    m_sbox, _ = execute(
+        read, PIECES, 0x0084C390, 0, [0x9ABCDEF0],
+        registers={"ecx": CIPHER},
+        memory=[(CIPHER, bytes(57 * 4)), (0x00A9ADC0, bytes(256)), (0x00A9AEC0, bytes(256))],
+    )
+    m_sbox.mem_write(STACK - 0x40, struct.pack("<I", 0xFFFFFFFF))
+    m_sbox.reg_write(UC_X86_REG_ECX, CIPHER)
+    m_sbox.reg_write(UC_X86_REG_ESP, STACK - 0x40)
+    m_sbox.emu_start(0x00763400, 0xFFFFFFFF)
+    fwd_box = bytes(m_sbox.mem_read(0x00A9ADC0, 256))
+    inv_box = bytes(m_sbox.mem_read(0x00A9AEC0, 256))
+
+    _, _, cap_enc = run(
+        read, 0x007637F0, 0, [DATA, ENC, 520],
+        memory=[(0x00AE7F00, struct.pack("<I", 1)), (0x00A9ADC0, fwd_box), (DATA, plain), (ENC, bytes(520))],
+        capture=[(ENC, 520)],
+    )
+    enc_bytes = bytes(cap_enc[ENC])
+    _, _, cap_dec = run(
+        read, 0x007638A4, 0, [ENC, DEC, 520],
+        memory=[(0x00AE7F00, struct.pack("<I", 1)), (0x00A9AEC0, inv_box), (ENC, enc_bytes), (DEC, bytes(520))],
+        capture=[(DEC, 520)],
+    )
+
+    write("0077FFFC.json", [{
+        "segHitFound": seg_hit != 0,
+        "segHitMask": struct.unpack("<I", cap_seg_hit[0x00A9BC84])[0],
+        "segHitSlotHex": cap_seg_hit[HIT_RES].hex(),
+        "segMissFound": seg_miss != 0,
+        "wallHitFound": wall_hit != 0,
+        "wallHitMask": struct.unpack("<I", cap_wall_hit[0x00A9BC84])[0],
+        "wallHitSlotHex": cap_wall_hit[HIT_RES].hex(),
+        "wallMissFound": wall_miss != 0,
+        "scrollRet1": scroll_ret1,
+        "scrollGrid1Hex": scroll_grid1.hex(),
+        "scrollRet2": scroll_ret2,
+        "scrollGrid2Hex": scroll_grid2.hex(),
+        "subCipherHex": sub_cipher_out.hex(),
+        "fwdBoxHex": fwd_box.hex(),
+        "invBoxHex": inv_box.hex(),
+        "permPlainHex": plain.hex(),
+        "permEncHex": enc_bytes.hex(),
+        "permDecHex": cap_dec[DEC].hex(),
     }])
 
 

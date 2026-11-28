@@ -4,7 +4,7 @@ namespace PsoBB.Game;
 
 /// <summary>
 /// Updates the 32x32 caustic/water UV displacement buffer and shared 360-degree sine lookup table
-/// (<c>0x00503750</c>, <c>0x005041F0</c>, <c>0x0050431A</c>, <c>0x00504776</c>, <c>0x00504CF8</c>).
+/// (<c>0x00503750</c>, <c>0x00503B98</c>, <c>0x005041F0</c>, <c>0x0050431A</c>, <c>0x00504776</c>, <c>0x00504CF8</c>).
 /// </summary>
 public static class CausticWaterGrid
 {
@@ -118,6 +118,82 @@ public static class CausticWaterGrid
 		byte phaseStep) =>
 		StepGridCore(grid, amplitudeU, amplitudeV, phaseU, phaseV, phaseStep, useIndexedTarget: false);
 
+	/// <summary>
+	/// Scrolls the 32x32 caustic UV quadrant along <paramref name="scrollU"/> and/or <paramref name="scrollV"/>,
+	/// applies a global sine-modulated delta from <paramref name="degrees"/> and <paramref name="amplitude"/>,
+	/// and mirrors the quadrant into the full 64x64 grid when scrolling (<c>0x00503B98</c>).
+	/// </summary>
+	/// <param name="grid">The packed UV buffer (<c>u | (v &lt;&lt; 8)</c>).</param>
+	/// <param name="scrollU">Horizontal texel shift applied modulo 32 (non-zero enables U pass).</param>
+	/// <param name="scrollV">Vertical texel shift applied modulo 32 (non-zero enables V pass).</param>
+	/// <param name="amplitude">Global modulation amplitude byte.</param>
+	/// <param name="degrees">Phase angle in degrees passed to <see cref="LookupSine"/>.</param>
+	/// <returns>The loop completion value (<c>64</c> when scrolled, or the halved modulation delta otherwise).</returns>
+	[Original(0x00503B98)]
+	public static int ScrollAndStepUv(Span<ushort> grid, int scrollU, int scrollV, byte amplitude, int degrees)
+	{
+		double sinValue = LookupSine((double)unchecked((uint)degrees));
+		int scaled = Math.Clamp((int)unchecked((short)(int)(sinValue * amplitude)), 0, 255);
+		int halfDelta = scaled / 2;
+
+		uint axisFlags = 0;
+		int passCount = 0;
+		if (scrollU != 0)
+		{
+			axisFlags = 1u;
+			passCount = 1;
+		}
+		if (scrollV != 0)
+		{
+			axisFlags |= 2u;
+			passCount++;
+		}
+
+		if (axisFlags == 0)
+		{
+			for (int i = 0; i < GridSide * GridSide; i++)
+				grid[i] = PackClampedUv(grid[i], halfDelta);
+			return halfDelta;
+		}
+
+		int stepU = scrollU & (GridSide - 1);
+		int stepV = scrollV & (GridSide - 1);
+		ushort[]? indexLut = IndexLut;
+		Span<ushort> scratch = stackalloc ushort[GridSide * 2];
+
+		for (int pass = 0; pass < passCount; pass++)
+		{
+			bool horizontal = (axisFlags & 1u) != 0;
+			int initialStep = horizontal ? stepU : stepV;
+
+			for (int row = 0; row < GridSide; row++)
+			{
+				uint dstCol = unchecked((uint)initialStep);
+				for (int col = 0; col < GridSide; col++)
+				{
+					int srcIndex = horizontal
+						? LookupGridIndex(indexLut, row, unchecked((byte)dstCol))
+						: LookupGridIndex(indexLut, unchecked((byte)dstCol), row);
+
+					scratch[2 * (col + 1) - 1] = PackClampedUv(grid[srcIndex], halfDelta);
+					scratch[2 * unchecked((int)dstCol)] = unchecked((ushort)srcIndex);
+
+					dstCol++;
+					if (dstCol >= GridSide)
+						dstCol -= GridSide;
+				}
+
+				for (int k = 0; k < GridSide; k++)
+					grid[scratch[2 * k]] = scratch[2 * k + 1];
+			}
+
+			axisFlags &= horizontal ? ~1u : ~2u;
+		}
+
+		MirrorQuadrant(grid, indexLut);
+		return GridSide * 2;
+	}
+
 	private static ushort StepGridCore(
 		Span<ushort> grid,
 		byte amplitudeU,
@@ -150,17 +226,25 @@ public static class CausticWaterGrid
 					? LookupGridIndex(indexLut, row, col)
 					: linearIndex++;
 
-				ushort prev = grid[dst];
-				int hi = Math.Clamp((prev >> 8) + delta, 0, 255);
-				int lo = Math.Clamp((prev & 0xFF) + delta, 0, 255);
-				grid[dst] = unchecked((ushort)(lo | (hi << 8)));
-
+				grid[dst] = PackClampedUv(grid[dst], delta);
 				curUPhase = unchecked(curUPhase + phaseStep);
 			}
 
 			phaseV = unchecked(phaseV + phaseStep);
 		}
 
+		return MirrorQuadrant(grid, indexLut);
+	}
+
+	private static ushort PackClampedUv(ushort packed, int delta)
+	{
+		int hi = Math.Clamp((int)unchecked((ushort)((ushort)delta + ((packed & 0xFF00) >> 8))), 0, 255);
+		int lo = Math.Clamp((int)unchecked((ushort)((ushort)delta + (packed & 0xFF))), 0, 255);
+		return unchecked((ushort)(lo | (hi << 8)));
+	}
+
+	private static ushort MirrorQuadrant(Span<ushort> grid, ushort[]? indexLut)
+	{
 		ushort last = 0;
 		for (int row = 0; row < GridSide; row++)
 		{
