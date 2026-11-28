@@ -1630,6 +1630,7 @@ def main():
     gameplay_batch31_vectors(read)
     gameplay_batch32_vectors(read)
     gameplay_batch33_vectors(read)
+    gameplay_batch34_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -9524,6 +9525,190 @@ def gameplay_batch33_vectors(read):
         "clampCases": clamp_cases,
         "growth2Hex": growth2_hex,
         "combinedStatsHex": cap_comb[OUT_C].hex(),
+    }])
+
+
+def gameplay_batch34_vectors(read):
+    # 1. 0x00780FC0: GroundCollisionTracer.TraceSphereSweep
+    STAGE = 0x400B0000
+    SEC0 = 0x400B0200
+    SEC1 = 0x400B0240
+    MESH0 = 0x400B0300
+    MESH1 = 0x400B0340
+    VERTS0 = 0x400B0400
+    TRIS0 = 0x400B0600
+    QUERY = 0x400B0800
+    OFFSETS = 0x400B0840
+    TRI_SCRATCH = 0x400B1000
+    HIT_BUF = 0x400B8000
+
+    # Vertical slanted wall at x=3, facing -X (normal = (-0.8, 0, -0.6)) and gentler wall at z=6 (normal=(0, 0, -1))
+    verts0 = struct.pack(
+        "<18f",
+        3.0, -5.0, -5.0,
+        3.0, 5.0, 5.0,
+        3.0, -5.0, 5.0,
+        -5.0, -5.0, 6.0,
+        5.0, 5.0, 6.0,
+        5.0, -5.0, 6.0,
+    )
+    # Tri0: normal (-1,0,0), center (3,0,0), rad=10; Tri1: normal (0,0,-1), center (0,0,6), rad=10
+    tris0 = (
+        struct.pack("<4H7f", 0, 1, 2, 0x01, -1.0, 0.0, 0.0, 3.0, 0.0, 0.0, 10.0) +
+        struct.pack("<4H7f", 3, 4, 5, 0x01, 0.0, 0.0, -1.0, 0.0, 0.0, 6.0, 10.0)
+    )
+    mesh0 = struct.pack("<4I", 0, VERTS0, 2, TRIS0)
+    sec0 = struct.pack("<I4fI", MESH0, 0.0, 0.0, 0.0, 20.0, 0x01)
+    sec1 = struct.pack("<I4fI", MESH1, 500.0, 0.0, 0.0, 5.0, 0x01)
+    stage_tbl = bytearray(256)
+    struct.pack_into("<2I", stage_tbl, 0x1C, SEC0, 0)
+    offsets = struct.pack("<6f", 0.0, 0.0, 8.0, 5.0, 0.0, 0.0)
+    query = struct.pack("<IfI3fI", 2, 2.0, 0x01, 0.0, 0.0, 0.0, OFFSETS)
+
+    sweep_mem = [
+        (0x00AAB3F0, struct.pack("<I", STAGE)),
+        (STAGE, bytes(stage_tbl)),
+        (SEC0, sec0), (SEC1, sec1),
+        (MESH0, mesh0), (VERTS0, verts0), (TRIS0, tris0),
+        (QUERY, query), (OFFSETS, offsets),
+        (0x00A9B500, bytes(1024)),
+        (0x00A9BC80, struct.pack("<I", TRI_SCRATCH)), (TRI_SCRATCH, bytes(0x6000)),
+        (0x00A9BC9C, struct.pack("<2Ii f", 0, HIT_BUF, -1, -1.0)), (HIT_BUF, bytes(64 * 4)),
+        (0x00A9BC90, bytes(4)), (0x00A9BC94, struct.pack("<f", 1.0)),
+        (0x00AAB4C0, bytes(16)),
+    ]
+    res_ptr, _, cap_sw = run(
+        read, 0x00780FC0, 0, [QUERY],
+        registers={"fpcw": 0x027F},
+        memory=sweep_mem,
+        capture=[(0x00A9BC9C, 16), (HIT_BUF, 2 * 28)],
+    )
+    hit_flag, _, best_idx, best_proj = struct.unpack("<iIif", cap_sw[0x00A9BC9C])
+
+    # Miss case (layer mask mismatch)
+    query_miss = struct.pack("<IfI3fI", 2, 2.0, 0x80, 0.0, 0.0, 0.0, OFFSETS)
+    miss_ptr, _, _ = run(
+        read, 0x00780FC0, 0, [QUERY],
+        registers={"fpcw": 0x027F},
+        memory=[(k, query_miss) if k == QUERY else (k, v) for k, v in sweep_mem],
+    )
+
+    # 2. 0x005C7598: FieldItemPool.Reset
+    POOL = 0x400C0000
+    SLICES = 0x400DF000
+    CURSORS = 0x400DF080
+    COUNTS = 0x400DF100
+    pool_mem = [
+        (0x00A8D8A4, struct.pack("<I", POOL)), (POOL, b"\xAA" * 124416),
+        (0x00A8D8A0, struct.pack("<I", SLICES)), (SLICES, bytes(18 * 4)),
+        (0x00A8D89C, struct.pack("<I", CURSORS)), (CURSORS, b"\x11" * (18 * 4)),
+        (0x00A8D890, struct.pack("<I", COUNTS)), (COUNTS, b"\x22" * (18 * 2)),
+        (0x00A8D894, struct.pack("<I", 99)),
+    ]
+    m_pool, _ = execute(
+        read, PIECES, 0x005C7598, 0, [], memory=pool_mem
+    )
+    m_pool.reg_write(UC_X86_REG_ESP, STACK - 0x20)
+    m_pool.mem_write(STACK - 0x20, struct.pack("<I", 0xFFFFFFFF))
+    try:
+        m_pool.emu_start(0x005C7598, 0xFFFFFFFF, count=5000000)
+    except UcError:
+        if m_pool.reg_read(UC_X86_REG_EIP) != 0xFFFFFFFF:
+            raise
+    slot0_hex = bytes(m_pool.mem_read(POOL, 36)).hex()
+    slot_last_hex = bytes(m_pool.mem_read(POOL + 3455 * 36, 36)).hex()
+    room_offsets = [p - POOL for p in struct.unpack("<18I", m_pool.mem_read(SLICES, 18 * 4))]
+    pool_cursors = list(struct.unpack("<18i", m_pool.mem_read(CURSORS, 18 * 4)))
+    pool_counts = list(struct.unpack("<18h", m_pool.mem_read(COUNTS, 18 * 2)))
+    active_after = struct.unpack("<i", m_pool.mem_read(0x00A8D894, 4))[0]
+
+    # 3. 0x00770DA4: CombatActionState.ConfigureWindow
+    ACT = 0x400B9000
+    TMPL = 0x400B9400
+    SRC = 0x400B9440
+    TGT = 0x400B9480
+    act_buf = bytearray(900)
+    struct.pack_into("<ff", act_buf, 632, 0.5, 0.25)
+    struct.pack_into("<f", act_buf, 644, 0.25)
+    struct.pack_into("<2h", act_buf, 704, 12, -8)
+    tmpl_bytes = bytearray(28)
+    struct.pack_into("<7h", tmpl_bytes, 0, 100, 20, -15, 35, 10, 45, 7)
+    struct.pack_into("<i", tmpl_bytes, 24, 200)
+    src_bytes = struct.pack("<3h", 30, 85, 15)
+    tgt_bytes = struct.pack("<15h", 50, 11, 12, 13, 14, 15, 0, 0, 0, 0, 0, 0, 0, 0, -5)
+    ok1, _, cap_a1 = run(
+        read, 0x00770DA4, 0, [TMPL, SRC, TGT, struct.unpack("<I", struct.pack("<f", 0.5))[0], struct.unpack("<I", struct.pack("<f", 1.5))[0]],
+        registers={"ecx": ACT, "fpcw": 0x027F},
+        memory=[(ACT, bytes(act_buf)), (TMPL, bytes(tmpl_bytes)), (SRC, src_bytes), (TGT, tgt_bytes)],
+        capture=[(ACT, 840)],
+    )
+    a1_slice1 = cap_a1[ACT][700:728].hex()
+    a1_slice2 = cap_a1[ACT][758:768].hex() + cap_a1[ACT][820:824].hex()
+
+    # Reuse template with Flags |= 4
+    act_buf2 = bytearray(cap_a1[ACT])
+    struct.pack_into("<I", act_buf2, 744, 4)
+    ok2, _, cap_a2 = run(
+        read, 0x00770DA4, 0, [0, 0, 0, struct.unpack("<I", struct.pack("<f", 0.75))[0], struct.unpack("<I", struct.pack("<f", 2.0))[0]],
+        registers={"ecx": ACT, "fpcw": 0x027F},
+        memory=[(ACT, bytes(act_buf2)), (TMPL, bytes(tmpl_bytes)), (SRC, src_bytes), (TGT, tgt_bytes)],
+        capture=[(ACT, 840)],
+    )
+    a2_slice1 = cap_a2[ACT][700:728].hex() + cap_a2[ACT][820:824].hex()
+
+    # 4. 0x0067B9EC: HexOverlayWalker.Step (patched rand() -> 0)
+    WALK = 0x400B9800
+    rand_patch = (0x008587A5, bytes.fromhex("31C0C3"))
+    # Case A: sub-interval accumulation
+    wk_a = bytearray(164)
+    struct.pack_into("<4h", wk_a, 28, 3, 2, 2, 2)
+    struct.pack_into("<f", wk_a, 156, 0.25)
+    _, _, cap_wa = run(
+        read, 0x0067B9EC, 0, [],
+        registers={"ecx": WALK, "fpcw": 0x027F},
+        memory=[rand_patch, (0x00A90050, struct.pack("<f", 0.5)), (WALK, bytes(wk_a))],
+        capture=[(WALK, 160)],
+    )
+    # Case B: step from (3, 2) prev=(2, 2) -> group 0 backtrack=(-1, 0), rand()=0 tries 0->1 -> (3, 1)
+    _, _, cap_wb = run(
+        read, 0x0067B9EC, 0, [],
+        registers={"ecx": WALK, "fpcw": 0x027F},
+        memory=[rand_patch, (0x00A90050, struct.pack("<f", 0.9)), (WALK, bytes(cap_wa[WALK]))],
+        capture=[(WALK, 160)],
+    )
+    # Case C: corner (0, 0) prev=(0, 1) -> blockedCount=2 -> only neighbor is (0, 1) (backtrack allowed under blockedCount==2)
+    wk_c = bytearray(164)
+    struct.pack_into("<4h", wk_c, 28, 0, 0, 1, 0)
+    struct.pack_into("<f", wk_c, 156, 1.0)
+    _, _, cap_wc = run(
+        read, 0x0067B9EC, 0, [],
+        registers={"ecx": WALK, "fpcw": 0x027F},
+        memory=[rand_patch, (0x00A90050, struct.pack("<f", 0.2)), (WALK, bytes(wk_c))],
+        capture=[(WALK, 160)],
+    )
+
+    write("00780FC0.json", [{
+        "sweepNonNull": res_ptr != 0,
+        "sweepMissNull": miss_ptr == 0,
+        "hitFlag": hit_flag != 0,
+        "bestIndex": best_idx,
+        "bestNormalProjection": best_proj,
+        "hitsHex": cap_sw[HIT_BUF].hex(),
+        "poolSlot0Hex": slot0_hex,
+        "poolSlotLastHex": slot_last_hex,
+        "poolRoomOffsets": room_offsets,
+        "poolCursors": pool_cursors,
+        "poolCounts": pool_counts,
+        "poolActiveAfter": active_after,
+        "actionOk1": ok1 != 0,
+        "action1Slice1Hex": a1_slice1,
+        "action1Slice2Hex": a1_slice2,
+        "actionOk2": ok2 != 0,
+        "action2SliceHex": a2_slice1,
+        "walkAAccum": struct.unpack_from("<f", cap_wa[WALK], 156)[0],
+        "walkBTrailHeadHex": cap_wb[WALK][28:44].hex(),
+        "walkBAccum": struct.unpack_from("<f", cap_wb[WALK], 156)[0],
+        "walkCTrailHeadHex": cap_wc[WALK][28:40].hex(),
     }])
 
 

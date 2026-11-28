@@ -69,7 +69,48 @@ public enum RayHitMode
 }
 
 /// <summary>
-/// Traces downward vertical floor probes against stage collision sectors (<c>0x00780284</c>, <c>0x00780630</c>, <c>0x007806DC</c>, <c>0x00780874</c>).
+/// Input descriptor for <see cref="GroundCollisionTracer.TraceSphereSweep"/> (<c>0x1C</c> bytes).
+/// </summary>
+public sealed class SphereSweepQuery
+{
+	/// <summary>Gets or sets the world-space probe origin (<c>+0x0C..+0x14</c>).</summary>
+	public Vector3 Center { get; set; }
+
+	/// <summary>Gets or sets the horizontal sphere padding radius added to sector/triangle radii (<c>+0x04</c>).</summary>
+	public float Radius { get; set; }
+
+	/// <summary>Gets or sets the sector and triangle layer mask (<c>+0x08</c>).</summary>
+	public uint LayerMask { get; set; }
+
+	/// <summary>Gets or sets the per-ray offset vectors relative to <see cref="Center"/> (<c>+0x00</c> count, <c>+0x18</c> pointer).</summary>
+	public Vector3[] Offsets { get; set; } = [];
+}
+
+/// <summary>
+/// Stores one triangle gathered into <see cref="GroundCollisionTracer.ScratchTriangles"/> along with its owning vertices.
+/// </summary>
+public readonly record struct CollectedCollisionTriangle(CollisionTriangle Triangle, Vector3[] Vertices);
+
+/// <summary>
+/// Result returned by <see cref="GroundCollisionTracer.TraceSphereSweep"/> (<c>0x00A9BC9C</c>, <c>16</c> bytes).
+/// </summary>
+public sealed class SphereSweepResult
+{
+	/// <summary>Gets or sets whether any probe intersected a candidate triangle (<c>+0x00</c>).</summary>
+	public bool Hit { get; set; }
+
+	/// <summary>Gets or sets the per-probe hit record buffer (<c>+0x04</c>).</summary>
+	public GroundHitSlot[] Hits { get; set; } = [];
+
+	/// <summary>Gets or sets the index of the probe with maximum planar normal projection (<c>+0x08</c>).</summary>
+	public int BestIndex { get; set; } = -1;
+
+	/// <summary>Gets or sets the maximum planar normal projection <c>|(probe - hit) · normal|</c> (<c>+0x0C</c>).</summary>
+	public float BestNormalProjection { get; set; } = -1.0f;
+}
+
+/// <summary>
+/// Traces downward vertical floor probes and multi-ray sphere sweeps against stage collision sectors (<c>0x00780284</c>, <c>0x00780630</c>, <c>0x007806DC</c>, <c>0x00780874</c>, <c>0x00780FC0</c>).
 /// </summary>
 public static class GroundCollisionTracer
 {
@@ -86,6 +127,7 @@ public static class GroundCollisionTracer
 	private const int MaxAllQuerySectors = 255;
 	private const int MaxCachedQuerySectors = 14;
 	private const int MaxRayCollectHits = 32;
+	private const int MaxCollectedTriangles = 511;
 
 	/// <summary>Gets or sets the active stage sector table (<c>0x00AAB3F0</c>).</summary>
 	[OriginalGlobal(0x00AAB3F0)]
@@ -121,6 +163,14 @@ public static class GroundCollisionTracer
 	/// <summary>Gets the 32-slot hit buffer populated by <see cref="RayTestTriangle"/>.</summary>
 	public static GroundHitSlot[] RayHitResults { get; } = new GroundHitSlot[MaxRayCollectHits];
 
+	/// <summary>Gets the scratch collected triangle list populated by <see cref="TraceSphereSweep"/> (<c>0x00A9BC80</c>).</summary>
+	[OriginalGlobal(0x00A9BC80)]
+	public static List<CollectedCollisionTriangle> ScratchTriangles { get; } = [];
+
+	/// <summary>Gets the sphere sweep output state updated by <see cref="TraceSphereSweep"/> (<c>0x00A9BC9C</c>).</summary>
+	[OriginalGlobal(0x00A9BC9C)]
+	public static SphereSweepResult SphereSweepOutput { get; } = new() { Hits = RayHitResults };
+
 	/// <summary>Gets the scratch sector list filled by <see cref="QueryAllSectors"/> (<c>0x00A9B500</c>).</summary>
 	[OriginalGlobal(0x00A9B500)]
 	public static List<CollisionSector> ScratchSectors { get; } = [];
@@ -142,6 +192,11 @@ public static class GroundCollisionTracer
 		ClosestRayT = 1.0f;
 		RayHitCount = 0;
 		Array.Clear(RayHitResults);
+		ScratchTriangles.Clear();
+		SphereSweepOutput.Hit = false;
+		SphereSweepOutput.Hits = RayHitResults;
+		SphereSweepOutput.BestIndex = -1;
+		SphereSweepOutput.BestNormalProjection = -1.0f;
 		ScratchSectors.Clear();
 		SweepEnd = default;
 	}
@@ -250,7 +305,7 @@ public static class GroundCollisionTracer
 	[Original(0x00780630)]
 	public static GroundHitSlot[]? QueryAllSectors(Vector3 position, uint layerMask)
 	{
-		CollectMatchingSectors(position, layerMask, excludedFlags: 0u, ScratchSectors, MaxAllQuerySectors);
+		CollectMatchingSectors(position, layerMask, excludedFlags: 0u, ScratchSectors, MaxAllQuerySectors, radiusPadding: 0.0f);
 		return ScratchSectors.Count > 0 && TraceGround(position, layerMask, ScratchSectors) != 0 ? HitResults : null;
 	}
 
@@ -268,8 +323,85 @@ public static class GroundCollisionTracer
 		if (cachedSectors.Count > 0 && TraceGround(position, layerMask, cachedSectors) != 0)
 			return HitResults;
 
-		CollectMatchingSectors(position, layerMask, ExcludedSectorFlag, cachedSectors, MaxCachedQuerySectors);
+		CollectMatchingSectors(position, layerMask, ExcludedSectorFlag, cachedSectors, MaxCachedQuerySectors, radiusPadding: 0.0f);
 		return cachedSectors.Count > 0 && TraceGround(position, layerMask, cachedSectors) != 0 ? HitResults : null;
+	}
+
+	/// <summary>
+	/// Gathers matching sectors and triangles within horizontal range of <paramref name="query"/>, sweeps every probe
+	/// offset via <see cref="RayTestTriangle"/> in <see cref="RayHitMode.ClosestSilent"/>, and selects the hit with
+	/// the highest planar normal projection (<c>0x00780FC0</c>).
+	/// </summary>
+	/// <param name="query">Sphere center, padding radius, layer mask, and per-probe delta offsets.</param>
+	/// <returns>The shared <see cref="SphereSweepOutput"/> when any probe hits; otherwise <see langword="null"/>.</returns>
+	[Original(0x00780FC0)]
+	public static SphereSweepResult? TraceSphereSweep(SphereSweepQuery query)
+	{
+		ArgumentNullException.ThrowIfNull(query);
+		CollectMatchingSectors(query.Center, query.LayerMask, excludedFlags: 0u, ScratchSectors, MaxAllQuerySectors, query.Radius);
+
+		ScratchTriangles.Clear();
+		for (int s = 0; s < ScratchSectors.Count && ScratchTriangles.Count < MaxCollectedTriangles; s++)
+		{
+			CollisionSector sector = ScratchSectors[s];
+			CollisionTriangle[] tris = sector.Triangles;
+			for (int tIdx = 0; tIdx < tris.Length; tIdx++)
+			{
+				ref readonly CollisionTriangle tri = ref tris[tIdx];
+				float dx = tri.Center.X - query.Center.X;
+				float dz = tri.Center.Z - query.Center.Z;
+				float combinedRadius = tri.Radius + query.Radius;
+				if (combinedRadius * combinedRadius < dx * dx + dz * dz)
+					continue;
+
+				if (ScratchTriangles.Count >= MaxCollectedTriangles)
+					break;
+				ScratchTriangles.Add(new CollectedCollisionTriangle(tri, sector.Vertices));
+			}
+		}
+
+		if (ScratchTriangles.Count == 0)
+			return null;
+
+		SphereSweepOutput.Hit = false;
+		SphereSweepOutput.BestIndex = -1;
+		SphereSweepOutput.BestNormalProjection = -1.0f;
+
+		Vector3[] offsets = query.Offsets;
+		for (int i = 0; i < offsets.Length; i++)
+		{
+			Vector3 off = offsets[i];
+			Vector3 probe = new(query.Center.X + off.X, query.Center.Y + off.Y, query.Center.Z + off.Z);
+			Vector3 delta = Vector3.Subtract(probe, query.Center);
+
+			RayHitCursor = i;
+			ClosestRayT = SentinelBestT;
+			bool anyHit = false;
+
+			for (int tIdx = 0; tIdx < ScratchTriangles.Count; tIdx++)
+			{
+				CollectedCollisionTriangle candidate = ScratchTriangles[tIdx];
+				CollisionTriangle tri = candidate.Triangle;
+				if (RayTestTriangle(query.Center, delta, (ushort)query.LayerMask, in tri, candidate.Vertices, RayHitMode.ClosestSilent))
+					anyHit = true;
+			}
+
+			if (anyHit)
+			{
+				GroundHitSlot slot = SphereSweepOutput.Hits[i];
+				float projection = FloatingPointMath.Absolute(
+					(probe.X - slot.Position.X) * slot.Normal.X +
+					(probe.Z - slot.Position.Z) * slot.Normal.Z);
+				if (projection > SphereSweepOutput.BestNormalProjection)
+				{
+					SphereSweepOutput.BestNormalProjection = projection;
+					SphereSweepOutput.BestIndex = i;
+					SphereSweepOutput.Hit = true;
+				}
+			}
+		}
+
+		return SphereSweepOutput.Hit ? SphereSweepOutput : null;
 	}
 
 	/// <summary>
@@ -365,7 +497,13 @@ public static class GroundCollisionTracer
 		}
 	}
 
-	private static void CollectMatchingSectors(Vector3 position, uint layerMask, uint excludedFlags, List<CollisionSector> output, int maxCount)
+	private static void CollectMatchingSectors(
+		Vector3 position,
+		uint layerMask,
+		uint excludedFlags,
+		List<CollisionSector> output,
+		int maxCount,
+		float radiusPadding)
 	{
 		output.Clear();
 		IReadOnlyList<CollisionSector?>? all = StageSectors;
@@ -383,7 +521,8 @@ public static class GroundCollisionTracer
 
 			float dx = sector.Center.X - position.X;
 			float dz = sector.Center.Z - position.Z;
-			if (dx * dx + dz * dz <= sector.Radius * sector.Radius)
+			float paddedRadius = sector.Radius + radiusPadding;
+			if (dx * dx + dz * dz <= paddedRadius * paddedRadius)
 			{
 				output.Add(sector);
 				if (output.Count >= maxCount)
