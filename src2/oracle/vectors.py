@@ -1611,6 +1611,8 @@ def main():
     ninja_translucent_alpha_scan_vectors(read)
     ninja_stream_reset_vectors(read)
     ninja_indexed_lit_strip_vectors(read)
+    ninja_indexed_strip_builder_vectors(read)
+    ninja_material_state_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -6279,6 +6281,321 @@ def ninja_indexed_lit_strip_vectors(read):
                 "expectedWords": list(struct.unpack(f"<{out_bytes // 4}I", captured[DRAWBUF])),
             })
         write(f"{ea:08X}.json", vectors)
+
+
+def ninja_indexed_strip_builder_vectors(read):
+    """0x00833018 and the indexed NJC strip builders 0x00833064..0x00833FA8."""
+    DEV = 0x50000100
+    VTBL = 0x50000200
+    STUB_STREAM = 0x50000400
+    STUB_DRAW = 0x50000410
+    STUB_STATE = 0x50000440
+    STUB_MATERIAL = 0x50000480
+    IDXBUF = 0x50001000
+    SRCBUF = 0x50002000
+    DRAWBUF = 0x50003000
+    MATBUF = 0x50005000
+    CAP_COUNT = 0x50006000
+    CAP_STRIDE = 0x50006004
+    CAP_STATE = 0x50006008
+    CAP_VALUE = 0x5000600C
+    CAP_STATE_CALLS = 0x50006010
+    CAP_MATERIAL_PTR = 0x50006014
+    CAP_FIRST_STATE = 0x50006018
+    CAP_FIRST_VALUE = 0x5000601C
+
+    def mov_eax_esp_disp(disp):
+        return bytes([0x8B, 0x44, 0x24, disp])
+
+    def mov_addr(addr):
+        return bytes([0xA3]) + struct.pack("<I", addr)
+
+    stub_draw = (
+        mov_eax_esp_disp(0xC) + mov_addr(CAP_COUNT)
+        + mov_eax_esp_disp(0x14) + mov_addr(CAP_STRIDE)
+        + b"\xC2\x14\x00"
+    )
+    stub_state = (
+        mov_eax_esp_disp(8) + mov_addr(CAP_STATE)
+        + mov_eax_esp_disp(0xC) + mov_addr(CAP_VALUE)
+        + bytes([0x8B, 0x0D]) + struct.pack("<I", CAP_STATE_CALLS)
+        + bytes([0x85, 0xC9])
+        + bytes([0x75, 0x12])
+        + mov_eax_esp_disp(8) + mov_addr(CAP_FIRST_STATE)
+        + mov_eax_esp_disp(0xC) + mov_addr(CAP_FIRST_VALUE)
+        + b"\xFF\x05" + struct.pack("<I", CAP_STATE_CALLS)
+        + b"\xC2\x0C\x00"
+    )
+    stub_material = mov_eax_esp_disp(8) + mov_addr(CAP_MATERIAL_PTR) + b"\xC2\x08\x00"
+
+    vtbl_bytes = bytearray(0x130)
+    struct.pack_into("<I", vtbl_bytes, 0xA8, STUB_MATERIAL)
+    struct.pack_into("<I", vtbl_bytes, 0xC8, STUB_STATE)
+    struct.pack_into("<I", vtbl_bytes, 0xF4, STUB_STREAM)
+    struct.pack_into("<I", vtbl_bytes, 0x120, STUB_DRAW)
+    base_mem = [
+        (DEV, struct.pack("<I", VTBL)),
+        (VTBL, bytes(vtbl_bytes)),
+        (STUB_STREAM, b"\xC2\x0C\x00"),
+        (STUB_DRAW, stub_draw),
+        (STUB_STATE, stub_state),
+        (STUB_MATERIAL, stub_material),
+        (0x00ACD528, struct.pack("<I", DEV)),
+        (0x00ACD52C, struct.pack("<I", DRAWBUF)),
+        (CAP_STATE_CALLS, struct.pack("<I", 0)),
+    ]
+
+    # Each builder: source stride in bytes, output dword map (-1 stamps the constant color),
+    # stream-cache flag check, primitive count expression and the stride argument.
+    specs = [
+        (0x00833064, 12, [0, 1, 2, -1], True, "count - 2", 16),
+        (0x00833168, 20, [0, 1, 2, -1, 4, 5], False, "4 * ((24 * count) >> 2) // 20 - 2", 20),
+        (0x00833284, 24, [0, 1, 2, 3, 4, 5, -1], True, "count - 2", 28),
+        (0x008333CC, 32, [0, 1, 2, 3, 4, 5, -1, 7, 8], False, "count - 2", 36),
+        (0x00833528, 16, [0, 1, 2, 3], True, "count - 2", 16),
+        (0x00833610, 24, [0, 1, 2, 3, 4, 5], False, "count - 2", 24),
+        (0x0083372C, 28, [0, 1, 2, 3, 4, 5, 6], True, "count - 2", 28),
+        (0x00833880, 36, [0, 1, 2, 3, 4, 5, 6, 7, 8], False, "count - 2", 36),
+        (0x008339D8, 12, [0, 1, 2, -1], True, "count - 2", 16),
+        (0x00833A70, 20, [0, 1, 2, -1, 4, 5], False, "count - 2", 24),
+        (0x00833B0C, 24, [0, 1, 2, 3, 4, 5, -1], True, "count - 2", 28),
+        (0x00833BC4, 32, [0, 1, 2, 3, 4, 5, -1, 7, 8], False, "count - 2", 36),
+        (0x00833C70, 16, [0, 1, 2, -1], True, "count - 2", 16),
+        (0x00833D00, 24, [0, 1, 2, -1, 4, 5], False, "count - 2", 24),
+        (0x00833DA0, 28, [0, 1, 2, 3, 4, 5, -1], True, "count - 2", 28),
+        (0x00833E60, 36, [0, 1, 2, 3, 4, 5, -1, 7, 8], False, "count - 2", 36),
+        (0x00833F10, 12, [0, 1, 2, -1], True, "count - 2", 16),
+        (0x00833FA8, 20, [0, 1, 2, -1, 4, 5], False, "count - 2", 24),
+    ]
+
+    index_sets = [
+        [2, 0, 1, 3],
+        [3, 1, 4, 1, 5],
+    ]
+    for ea, src_stride, out_map, check_stream, prim_expr, stride_arg in specs:
+        out_stride = len(out_map) * 4
+        vectors = []
+        for indices in index_sets:
+            for stream_flags in ([0, 2] if check_stream else [2]):
+                count = len(indices)
+                src_words = []
+                for vertex in range(8):
+                    base = []
+                    for dword in range(src_stride // 4):
+                        if dword < 3:
+                            base.append(struct.unpack("<I", struct.pack("<f", vertex * 1.5 + dword * 0.25))[0])
+                        elif dword == src_stride // 4 - 1:
+                            base.append(0x80000000 | (vertex << 8) | (dword << 16) | 0x200000)
+                        else:
+                            base.append(0x40000000 | (vertex << 20) | dword)
+                    src_words.extend(base)
+                src_bytes = struct.pack(f"<{len(src_words)}I", *src_words)
+                constant = 0x11AA33CC if ea not in (0x00833F10, 0x00833FA8) else 0x55667788
+                mem = base_mem + [
+                    (IDXBUF, struct.pack(f"<{count}H", *indices)),
+                    (SRCBUF, src_bytes),
+                    (DRAWBUF, b"\x77" * (count * out_stride)),
+                    (0x00ACC16C, struct.pack("<I", 0x11AA33CC)),
+                    (0x00ACC180, struct.pack("<I", 0x55667788)),
+                    (0x00ACC18C, struct.pack("<I", stream_flags)),
+                    (0x00ACD540, struct.pack("<I", 0xFFFFFFFF)),
+                ]
+                out_bytes = count * out_stride
+                _, _, captured = run(
+                    read,
+                    ea,
+                    0,
+                    [IDXBUF, count, SRCBUF],
+                    registers={"fpcw": 0x027F},
+                    memory=mem,
+                    capture=[(DRAWBUF, out_bytes), (CAP_COUNT, 4), (CAP_STRIDE, 4)],
+                )
+                vectors.append({
+                    "indices": indices,
+                    "sourceStride": src_stride,
+                    "outMap": out_map,
+                    "constantColor": constant,
+                    "streamFlags": stream_flags,
+                    "sourceWords": src_words,
+                    "expectedWords": list(struct.unpack(f"<{out_bytes // 4}I", captured[DRAWBUF])),
+                    "expectedTriangleCount": eval(prim_expr, {"count": count}),
+                    "expectedStride": stride_arg,
+                })
+        write(f"{ea:08X}.json", vectors)
+
+    # 0x00833018: binds the Ninja texture through two render-state calls.
+    vectors = []
+    for stream_flags in (0, 4):
+        mem = base_mem + [
+            (0x00A2193C, struct.pack("<16I", 0, 1, 3, 2, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0)),
+            (0x00ACC18C, struct.pack("<I", stream_flags)),
+            (MATBUF, struct.pack("<II", 0, 3)),
+        ]
+        _, _, captured = run(
+            read,
+            0x00833018,
+            0,
+            [MATBUF],
+            registers={"fpcw": 0x027F},
+            memory=mem,
+            capture=[(CAP_STATE, 4), (CAP_VALUE, 4), (CAP_STATE_CALLS, 4), (CAP_FIRST_STATE, 4), (CAP_FIRST_VALUE, 4)],
+        )
+        vectors.append({
+            "streamFlags": stream_flags,
+            "textureSlot": 3,
+            "expectedState": struct.unpack("<I", captured[CAP_STATE])[0],
+            "expectedValue": struct.unpack("<I", captured[CAP_VALUE])[0],
+            "expectedCalls": struct.unpack("<I", captured[CAP_STATE_CALLS])[0],
+            "firstState": struct.unpack("<I", captured[CAP_FIRST_STATE])[0],
+            "firstValue": struct.unpack("<I", captured[CAP_FIRST_VALUE])[0],
+        })
+    write("00833018.json", vectors)
+
+
+def ninja_material_state_vectors(read):
+    """0x00832C94, 0x00831E2C, 0x00831DF4: Ninja constant-color and material state."""
+    DEV = 0x50000100
+    VTBL = 0x50000200
+    STUB_STATE = 0x50000440
+    STUB_MATERIAL = 0x50000480
+    MATBUF = 0x50005000
+    CAP_STATE = 0x50006008
+    CAP_VALUE = 0x5000600C
+    CAP_STATE_CALLS = 0x50006010
+    CAP_MATERIAL_PTR = 0x50006014
+    CAP_FIRST_STATE = 0x50006018
+    CAP_FIRST_VALUE = 0x5000601C
+
+    def mov_eax_esp_disp(disp):
+        return bytes([0x8B, 0x44, 0x24, disp])
+
+    def mov_addr(addr):
+        return bytes([0xA3]) + struct.pack("<I", addr)
+
+    stub_state = (
+        mov_eax_esp_disp(8) + mov_addr(CAP_STATE)
+        + mov_eax_esp_disp(0xC) + mov_addr(CAP_VALUE)
+        + bytes([0x8B, 0x0D]) + struct.pack("<I", CAP_STATE_CALLS)
+        + bytes([0x85, 0xC9])
+        + bytes([0x75, 0x12])
+        + mov_eax_esp_disp(8) + mov_addr(CAP_FIRST_STATE)
+        + mov_eax_esp_disp(0xC) + mov_addr(CAP_FIRST_VALUE)
+        + b"\xFF\x05" + struct.pack("<I", CAP_STATE_CALLS)
+        + b"\xC2\x0C\x00"
+    )
+    stub_material = mov_eax_esp_disp(8) + mov_addr(CAP_MATERIAL_PTR) + b"\xC2\x08\x00"
+
+    vtbl_bytes = bytearray(0x130)
+    struct.pack_into("<I", vtbl_bytes, 0xA8, STUB_MATERIAL)
+    struct.pack_into("<I", vtbl_bytes, 0xC8, STUB_STATE)
+    base_mem = [
+        (DEV, struct.pack("<I", VTBL)),
+        (VTBL, bytes(vtbl_bytes)),
+        (STUB_STATE, stub_state),
+        (STUB_MATERIAL, stub_material),
+        (0x00ACD528, struct.pack("<I", DEV)),
+        (CAP_STATE_CALLS, struct.pack("<I", 0)),
+    ]
+
+    # 0x00832C94: material float upload plus the constant color selection.
+    vectors = []
+    material_sets = [(0x40302010, 0x80706050), (0x10203040, 0x50607080)]
+    for stream_flags in (0, 8):
+        for lighting_flags in (0, 0x10, 0x20):
+            for ambient_dword, diffuse_dword in material_sets:
+                for ambient in [(0.25, -0.2, 0.35, 0.5), (-0.5, 0.5, -1.0, 1.0)]:
+                    mem = base_mem + [
+                        (MATBUF, struct.pack("<8I", 0, ambient_dword, diffuse_dword, 0, 0, 0, 0, 0)),
+                        (0x00ACC18C, struct.pack("<I", stream_flags)),
+                        (0x00AF034C, struct.pack("<I", lighting_flags)),
+                        (0x00AF0370, struct.pack("<4f", *ambient)),
+                    ]
+                    _, _, captured = run(
+                        read,
+                        0x00832C94,
+                        0,
+                        [MATBUF],
+                        registers={"fpcw": 0x027F},
+                        memory=mem,
+                        capture=[
+                            (0x00ACC16C, 4), (0x00ACC180, 4), (0x00ACC120, 32),
+                            (CAP_MATERIAL_PTR, 4), (CAP_STATE_CALLS, 4),
+                        ],
+                    )
+                    vectors.append({
+                        "streamFlags": stream_flags,
+                        "lightingFlags": lighting_flags,
+                        "ambientColor": ambient_dword,
+                        "diffuseColor": diffuse_dword,
+                        "ambient": [float_bits(v) for v in ambient],
+                        "constantColorOut": struct.unpack("<I", captured[0x00ACC16C])[0],
+                        "ambientColorOut": struct.unpack("<I", captured[0x00ACC180])[0],
+                        "materialFloats": list(struct.unpack("<8f", captured[0x00ACC120])),
+                        "materialPointer": struct.unpack("<I", captured[CAP_MATERIAL_PTR])[0],
+                    })
+    write("00832C94.json", vectors)
+
+    # 0x00831E2C: begin constant-color strips.
+    vectors = []
+    for lighting_flags in (0, 0x10, 0x20):
+        for ambient in [(0.25, -0.2, 0.35, 0.5), (-0.5, 0.5, -1.0, 1.0), (2.0, 0.5, 0.25, 1.0)]:
+            mem = base_mem + [
+                (0x00ACC16C, struct.pack("<I", 0xDEADBEEF)),
+                (0x00ACC18C, struct.pack("<I", 0)),
+                (0x00ACC168, struct.pack("<I", 0)),
+                (0x00AF034C, struct.pack("<I", lighting_flags)),
+                (0x00AF0370, struct.pack("<4f", *ambient)),
+            ]
+            _, _, captured = run(
+                read,
+                0x00831E2C,
+                0,
+                [],
+                registers={"fpcw": 0x027F},
+                memory=mem,
+                capture=[(0x00ACC16C, 4), (0x00ACC18C, 4), (0x00ACC168, 4), (CAP_STATE, 4), (CAP_VALUE, 4), (CAP_FIRST_STATE, 4), (CAP_FIRST_VALUE, 4)],
+            )
+            vectors.append({
+                "lightingFlags": lighting_flags,
+                "ambient": [float_bits(v) for v in ambient],
+                "constantColorOut": struct.unpack("<I", captured[0x00ACC16C])[0],
+                "streamFlagsOut": struct.unpack("<I", captured[0x00ACC18C])[0],
+                "vertexColorModeOut": struct.unpack("<I", captured[0x00ACC168])[0],
+                "expectedState": struct.unpack("<I", captured[CAP_STATE])[0],
+                "expectedValue": struct.unpack("<I", captured[CAP_VALUE])[0],
+                "firstState": struct.unpack("<I", captured[CAP_FIRST_STATE])[0],
+                "firstValue": struct.unpack("<I", captured[CAP_FIRST_VALUE])[0],
+            })
+    write("00831E2C.json", vectors)
+
+    # 0x00831DF4: reset the constant-color pipeline state.
+    vectors = []
+    for lighting_flags in (0, 0x8000):
+        mem = base_mem + [
+            (0x00ACC16C, struct.pack("<I", 0x12345678)),
+            (0x00ACC184, struct.pack("<i", 7)),
+            (0x00ACC188, struct.pack("<I", 2)),
+            (0x00ACC168, struct.pack("<I", 16)),
+            (0x00ACC18C, struct.pack("<I", 0x40)),
+            (0x00AF034C, struct.pack("<I", lighting_flags)),
+        ]
+        _, _, captured = run(
+            read,
+            0x00831DF4,
+            0,
+            [],
+            registers={"fpcw": 0x027F},
+            memory=mem,
+            capture=[(0x00ACC184, 4), (0x00ACC188, 4), (0x00ACC168, 4), (0x00ACC18C, 4)],
+        )
+        vectors.append({
+            "lightingFlags": lighting_flags,
+            "shadeIndexOut": struct.unpack("<i", captured[0x00ACC184])[0],
+            "drawPhaseOut": struct.unpack("<I", captured[0x00ACC188])[0],
+            "vertexColorModeOut": struct.unpack("<I", captured[0x00ACC168])[0],
+            "streamFlagsOut": struct.unpack("<I", captured[0x00ACC18C])[0],
+        })
+    write("00831DF4.json", vectors)
 
 
 if __name__ == "__main__":
