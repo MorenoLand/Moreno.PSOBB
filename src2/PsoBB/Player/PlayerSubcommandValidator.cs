@@ -134,6 +134,24 @@ public static class PlayerSubcommandValidator
 		CanApplyToTarget(payload) && IsInRange(ReadInt32(payload, 4), 0, 18);
 
 	/// <summary>
+	/// Validates an animation seek subcommand against the player slot, technique/action entry limit, and mapped motion duration.
+	/// </summary>
+	/// <param name="payload">The subcommand record bytes.</param>
+	/// <returns><see langword="true"/> when valid.</returns>
+	[Original(0x006A98E8)]
+	public static bool ValidateAnimationSeek(ReadOnlySpan<byte> payload)
+	{
+		ushort entityId = ReadUInt16(payload, 2);
+		if (PlayerCharacter.GetSlot(entityId) is not { } player || IsBlockedLocalEntity(entityId))
+			return false;
+		short entryIndex = ReadInt16(payload, 4);
+		if (entryIndex < -1 || entryIndex >= GetTechniqueTableLimit())
+			return false;
+		float time = ReadSingle(payload, 12);
+		return time >= 0.0f && time < player.MotionRig.GetMotionDuration(entryIndex);
+	}
+
+	/// <summary>
 	/// Validates target eligibility and a signed 32-bit value at offset 8 in <c>[0, 12]</c>.
 	/// </summary>
 	/// <param name="payload">The subcommand record bytes.</param>

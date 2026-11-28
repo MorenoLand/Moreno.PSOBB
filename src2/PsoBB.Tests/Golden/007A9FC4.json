@@ -1,0 +1,57 @@
+[
+	{
+		"resetPoseStep": 0.20000000298023224,
+		"resetPoseTimerA": 0,
+		"boundMatchedPtr": true,
+		"enabledFlags": 131,
+		"slotPosFound": true,
+		"slotNegNull": true,
+		"motionDuration": 120.0,
+		"seekCases": [
+			{
+				"entityId": 2,
+				"entryIndex": 3,
+				"time": 50.0,
+				"valid": true
+			},
+			{
+				"entityId": 2,
+				"entryIndex": 3,
+				"time": 120.0,
+				"valid": false
+			},
+			{
+				"entityId": 2,
+				"entryIndex": 3,
+				"time": -0.5,
+				"valid": false
+			},
+			{
+				"entityId": 0,
+				"entryIndex": 3,
+				"time": 10.0,
+				"valid": false
+			},
+			{
+				"entityId": 2,
+				"entryIndex": 56,
+				"time": 10.0,
+				"valid": false
+			}
+		],
+		"comboResetReturn": 65535,
+		"comboSlot9Id": -1,
+		"fullResetTimerLimit": 20.0,
+		"fullResetWeightA": 1.0,
+		"configuredScalar": 2.1875,
+		"configuredFlags": 224,
+		"configuredType": 6,
+		"clearCombatReturn": 65535,
+		"clearCombatStatus": 2,
+		"clearCombatEffect": 513,
+		"clearInteractionEffect": 4194305,
+		"clearInteractionPoseB0": 1,
+		"resetHeaderedPrimary": -1,
+		"resetHeaderedSecondary": -1
+	}
+]

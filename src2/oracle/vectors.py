@@ -1623,6 +1623,7 @@ def main():
     player_status_vectors(read)
     controller_button_vectors(read)
     challenge_mode_vectors(read)
+    player_motion_and_color_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -8613,6 +8614,129 @@ def challenge_mode_vectors(read):
         "rank1Time": struct.unpack_from("<i", cap_r1[0x00A48F88], 28)[0],
         "rank1Mask": struct.unpack_from("<I", cap_r1[0x00A48F88], 32)[0],
     }])
+
+
+def player_motion_and_color_vectors(read):
+    """Generate golden vectors for Batch 27 ColorMath, PlayerMotionRig, ValidateAnimationSeek, and PlayerActionCommand."""
+    # 1. 0x007A919C: ColorMath.PulseToWhite.
+    color_cases = []
+    for r, g, b, frame, period, start, peak, end in [
+        (0, 88, 115, 100, 300, 150, 165, 180),
+        (0, 88, 115, 157, 300, 150, 165, 180),
+        (0, 88, 115, 165, 300, 150, 165, 180),
+        (0, 88, 115, 173, 300, 150, 165, 180),
+        (20, 40, 200, 25, 100, 10, 20, 40),
+    ]:
+        eax, _, _ = run(read, 0x007A919C, 0, [r, g, b, frame, period, start, peak, end], registers={"fpcw": 0x027F})
+        color_cases.append({"r": r, "g": g, "b": b, "frame": frame, "period": period, "start": start, "peak": peak, "end": end, "argb": eax})
+    write("007A919C.json", color_cases)
+
+    # 2. PlayerMotionRig (007A9FC4, 007A9E24, 007A98FC, 007AAB94, 007AAC0C) & 006A98E8 (ValidateAnimationSeek).
+    RIG_OBJ = 0x40080000
+    MAP_TBL = 0x40081000
+    BANK_TBL = 0x40082000
+    MOT_A = 0x40083000
+    MOT_B = 0x40083100
+    CMD_BUF = 0x40084000
+
+    mappings = bytearray(16 * 8)
+    struct.pack_into("<I", mappings, 16 * 3 + 4, 1)  # entry 3 -> slot 1
+    bank = bytearray(8 * 4)
+    struct.pack_into("<I", bank, 8 * 1 + 4, MOT_B)   # slot 1 -> MOT_B
+    mot_b = bytearray(0x20)
+    struct.pack_into("<I", mot_b, 4, 120)            # FrameCount = 120
+    struct.pack_into("<H", mot_b, 10, 0x0003)        # RuntimeFlags = 3
+
+    rig = bytearray(0x120)
+    struct.pack_into("<I", rig, 0xD8, MAP_TBL)
+    struct.pack_into("<I", rig, 0xDC, BANK_TBL)
+    struct.pack_into("<I", rig, 0xB0, 99)
+    struct.pack_into("<I", rig, 0xC0, 0x3F800000)
+
+    rig_mem = [
+        (RIG_OBJ, bytes(rig)),
+        (MAP_TBL, bytes(mappings)),
+        (BANK_TBL, bytes(bank)),
+        (MOT_B, bytes(mot_b)),
+        (0x00A94254, struct.pack("<12I", 0, 0, RIG_OBJ, *([0] * 9))),
+        (0x00AAECF0, struct.pack("<i", 0)),
+        (0x00A9C4F4, struct.pack("<I", 0)),
+        (0x00A943CC, struct.pack("<i", 0)),
+    ]
+    _, _, c_rst = run(read, 0x007A9FC4, 0, [], registers={"ecx": RIG_OBJ, "fpcw": 0x027F}, memory=rig_mem, capture=[(RIG_OBJ, 0xF8)])
+    bound_eax, _, c_bind = run(read, 0x007A9E24, 0, [3], registers={"ecx": RIG_OBJ}, memory=rig_mem, capture=[(RIG_OBJ, 0x100)])
+    rig_bound = bytearray(rig)
+    struct.pack_into("<I", rig_bound, 0xF8, MOT_B)
+    flag_eax, _, c_flg = run(read, 0x007A98FC, 0, [], registers={"ecx": RIG_OBJ}, memory=rig_mem + [(RIG_OBJ, bytes(rig_bound))], capture=[(MOT_B, 0x10)])
+    slot_pos, _, _ = run(read, 0x007AAB94, 0, [3], registers={"ecx": RIG_OBJ}, memory=rig_mem)
+    slot_neg, _, _ = run(read, 0x007AAB94, 0, [-1], registers={"ecx": RIG_OBJ}, memory=rig_mem)
+    m = execute(read, PIECES, 0x007AAC0C, 0, [3], registers={"ecx": RIG_OBJ, "fpcw": 0x027F}, memory=rig_mem)[0]
+    dur_val = read_extended(extension_read(m, UC_X86_REG_ST0))
+
+    seek_cases = []
+    for eid, entry, time_val in [(2, 3, 50.0), (2, 3, 120.0), (2, 3, -0.5), (0, 3, 10.0), (2, 56, 10.0)]:
+        pkt = struct.pack("<HhHIf", 0, eid, entry, 0, time_val)  # Wait: +2 eid(H), +4 entry(h), +6 pad(H), +8 pad(I), +12 time(f)
+        # Re-pack explicit offsets: +0 u16, +2 u16 eid, +4 s16 entry, +6..11 zero, +12 f32 time
+        pkt_buf = bytearray(20)
+        struct.pack_into("<Hh", pkt_buf, 2, eid, entry)
+        struct.pack_into("<f", pkt_buf, 12, time_val)
+        ok_eax, _, _ = run(read, 0x006A98E8, 0, [], registers={"ecx": CMD_BUF, "fpcw": 0x027F}, memory=rig_mem + [(CMD_BUF, bytes(pkt_buf))])
+        seek_cases.append({"entityId": eid, "entryIndex": entry, "time": time_val, "valid": ok_eax != 0})
+
+    # 3. PlayerActionCommand (006A2E30, 006A2EBC, 006A2F54, 006A29B0, 006A2A90, 006A3754).
+    BONUS_OBJ = 0x40085000
+    SRC_OBJ = 0x40086000
+    b_buf = bytearray(0x20)
+    struct.pack_into("<f", b_buf, 12, 0.75)
+    s_buf = bytearray(0x460)
+    struct.pack_into("<I", s_buf, 0x30, 0x200 | 0x400000 | 1)
+    struct.pack_into("<I", s_buf, 0xB0, 0x40 | 0x1)
+    struct.pack_into("<I", s_buf, 0x324, BONUS_OBJ)
+    struct.pack_into("<I", s_buf, 0x33C, 0x80 | 0x2)
+    struct.pack_into("<I", s_buf, 0x45C, 0x40087000)
+
+    e30_ret, _, c_e30 = run(read, 0x006A2E30, 0, [], registers={"ecx": CMD_BUF}, memory=[(CMD_BUF, b"\xAA" * 64)], capture=[(CMD_BUF, 44)])
+    ebc_ret, _, c_ebc = run(read, 0x006A2EBC, 0, [], registers={"ecx": CMD_BUF}, memory=[(CMD_BUF, b"\xAA" * 96)], capture=[(CMD_BUF, 88)])
+
+    cmd_in = bytearray(64)
+    struct.pack_into("<h", cmd_in, 0, 1)  # PrimaryAction != 0 triggers *1.25
+    struct.pack_into("<I", cmd_in, 8, 0xFF)
+    f54_ret, _, c_f54 = run(read, 0x006A2F54, 0, [SRC_OBJ, 17, 0x1234], registers={"ecx": CMD_BUF, "fpcw": 0x027F},
+                            memory=[(CMD_BUF, bytes(cmd_in)), (SRC_OBJ, bytes(s_buf)), (BONUS_OBJ, bytes(b_buf))], capture=[(CMD_BUF, 32)])
+
+    a90_ret, _, c_a90 = run(read, 0x006A2A90, 0, [], registers={"ecx": SRC_OBJ},
+                            memory=[(SRC_OBJ, bytes(s_buf)), (0x40087000, bytes(0x1100))], capture=[(SRC_OBJ, 0x340), (0x40087000, 0x10A0)])
+    # Also run 006A29B0 separately on fresh s_buf
+    b9b_ret, _, c_b9b = run(read, 0x006A29B0, 0, [], registers={"ecx": SRC_OBJ},
+                            memory=[(SRC_OBJ, bytes(s_buf))], capture=[(SRC_OBJ, 0x700)])
+    h54_ret, _, c_h54 = run(read, 0x006A3754, 0, [], registers={"ecx": CMD_BUF},
+                            memory=[(CMD_BUF, b"\x55" * 64)], capture=[(CMD_BUF, 48)])
+
+    write("007A9FC4.json", [{
+        "resetPoseStep": struct.unpack_from("<f", c_rst[RIG_OBJ], 0xCC)[0],
+        "resetPoseTimerA": struct.unpack_from("<I", c_rst[RIG_OBJ], 0xB0)[0],
+        "boundMatchedPtr": bound_eax == MOT_B,
+        "enabledFlags": struct.unpack_from("<H", c_flg[MOT_B], 10)[0],
+        "slotPosFound": slot_pos == MOT_B,
+        "slotNegNull": slot_neg == 0,
+        "motionDuration": float(dur_val),
+        "seekCases": seek_cases,
+        "comboResetReturn": e30_ret,
+        "comboSlot9Id": struct.unpack_from("<h", c_e30[CMD_BUF], 4 + 9 * 4)[0],
+        "fullResetTimerLimit": struct.unpack_from("<f", c_ebc[CMD_BUF], 0x1C)[0],
+        "fullResetWeightA": struct.unpack_from("<f", c_ebc[CMD_BUF], 0x20)[0],
+        "configuredScalar": struct.unpack_from("<f", c_f54[CMD_BUF], 4)[0],
+        "configuredFlags": struct.unpack_from("<I", c_f54[CMD_BUF], 8)[0],
+        "configuredType": struct.unpack_from("<i", c_f54[CMD_BUF], 24)[0],
+        "clearCombatReturn": a90_ret,
+        "clearCombatStatus": struct.unpack_from("<I", c_a90[SRC_OBJ], 0x33C)[0],
+        "clearCombatEffect": struct.unpack_from("<I", c_a90[SRC_OBJ], 0x30)[0],
+        "clearInteractionEffect": struct.unpack_from("<I", c_b9b[SRC_OBJ], 0x30)[0],
+        "clearInteractionPoseB0": struct.unpack_from("<I", c_b9b[SRC_OBJ], 0xB0)[0],
+        "resetHeaderedPrimary": struct.unpack_from("<h", c_h54[CMD_BUF], 0)[0],
+        "resetHeaderedSecondary": struct.unpack_from("<h", c_h54[CMD_BUF], 2)[0],
+    }])
+
 
 
 

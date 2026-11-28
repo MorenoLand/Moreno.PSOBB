@@ -278,17 +278,8 @@ public sealed class Scene2TitleArt : IDisposable
 	/// </summary>
 	/// <param name="frame">The controller frame counter.</param>
 	/// <returns>The diffuse colour in 0xAARRGGBB form.</returns>
-	public static uint GetEmblemColor(int frame)
-	{
-		int position = frame % 300;
-		if (position < 150 || position > 180)
-			return 0xFF005873u;
-		double fraction = position >= 165 ? (180 - position) / 15.0 : (position - 150) / 15.0;
-		byte red = (byte)(255 * fraction);
-		byte green = (byte)(88 + 167 * fraction);
-		byte blue = (byte)(115 + 140 * fraction);
-		return 0xFF000000u | ((uint)red << 16) | ((uint)green << 8) | blue;
-	}
+	public static uint GetEmblemColor(int frame) =>
+		ColorMath.PulseToWhite(0, 88, 115, frame, 300, 150, 165, 180);
 
 	private void AddEmblemQuad(TitleArtDrawList draw, int frame, Vector2 center, float radius, int angle, float u, float v, float extent, uint color, float depth)
 	{

@@ -137,6 +137,24 @@ public sealed class PlayerCharacter
 	/// <summary>Gets the buff/debuff scalar and stat modifier block updated by <c>0x006900C0</c>.</summary>
 	public PlayerBuffState BuffState { get; } = new();
 
+	/// <summary>Gets the motion mapping and pose blend controller (<c>0x007A98FC..0x007AAC0C</c>).</summary>
+	public PlayerMotionRig MotionRig { get; } = new();
+
+	/// <summary>Gets or sets the secondary pose bitmask (<c>+0xB0</c>).</summary>
+	public uint SecondaryPoseFlags { get; set; }
+
+	/// <summary>Gets or sets the extra duration bonus read from <c>+0x324 + 0x0C</c> by <c>0x006A2F54</c>.</summary>
+	public float? ActionDurationBonus { get; set; }
+
+	/// <summary>Gets or sets auxiliary interaction word <c>+0x378</c>.</summary>
+	public uint InteractionField378 { get; set; }
+
+	/// <summary>Gets or sets auxiliary state array slots <c>+437..+439</c> cleared by <c>0x006A29B0</c>.</summary>
+	public uint[] AuxActionFields { get; } = new uint[3];
+
+	/// <summary>Gets or sets the optional sub-target action header reset by <c>0x006A2A90</c> (<c>+0x45C</c>).</summary>
+	public short? CombatActionTargetId { get; set; }
+
 	/// <summary>Gets or sets the squared distance to the currently locked target, when tracking an active target.</summary>
 	public float? LockedTargetDistanceSquared { get; set; }
 
