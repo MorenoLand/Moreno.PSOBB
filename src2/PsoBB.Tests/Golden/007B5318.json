@@ -1,0 +1,134 @@
+[
+	{
+		"spheres": [
+			{
+				"name": "overlap",
+				"a": [
+					1.0,
+					2.0,
+					3.0,
+					2.5
+				],
+				"b": [
+					2.5,
+					2.0,
+					3.0,
+					1.5
+				],
+				"hit": true
+			},
+			{
+				"name": "tangent",
+				"a": [
+					0.0,
+					0.0,
+					0.0,
+					2.0
+				],
+				"b": [
+					5.0,
+					0.0,
+					0.0,
+					3.0
+				],
+				"hit": false
+			},
+			{
+				"name": "disjoint",
+				"a": [
+					0.0,
+					0.0,
+					0.0,
+					1.0
+				],
+				"b": [
+					4.0,
+					1.0,
+					2.0,
+					1.5
+				],
+				"hit": false
+			}
+		],
+		"transformDirScaled": [
+			{
+				"normalize": false,
+				"outVec": [
+					8.1875,
+					-2.0,
+					2.4375
+				]
+			},
+			{
+				"normalize": true,
+				"outVec": [
+					0.9331942796707153,
+					-0.22795584797859192,
+					0.2778211832046509
+				]
+			}
+		],
+		"sweeps": [
+			{
+				"name": "sph_sph_hit",
+				"hit": true
+			},
+			{
+				"name": "sph_sph_miss",
+				"hit": false
+			},
+			{
+				"name": "box_sph_hit",
+				"hit": true
+			},
+			{
+				"name": "sph_box_hit",
+				"hit": true
+			},
+			{
+				"name": "box_box_hit",
+				"hit": true
+			},
+			{
+				"name": "mask_blocked",
+				"hit": false
+			}
+		],
+		"scan": {
+			"hit0IsEnm1": true,
+			"hit1IsZero": true,
+			"srcColFlags": 1048579,
+			"enm1ColFlags": 67108867
+		},
+		"gollaCases": [
+			{
+				"isBurst": 1,
+				"primaryVtable": 11765280,
+				"secondaryVtable": 11076856,
+				"blastType": 2,
+				"powerLevel": 777,
+				"lockedEnmId": 4112,
+				"secondaryMarkerCount": 1,
+				"secondaryMarkerLastId": 4112,
+				"emitterRecords": 4,
+				"playedBgm": "ogg\\goula.ogg",
+				"entityCount": 4,
+				"objectCount": 1
+			},
+			{
+				"isBurst": 0,
+				"primaryVtable": 11765280,
+				"secondaryVtable": 11076856,
+				"blastType": 2,
+				"powerLevel": 777,
+				"lockedEnmId": 0,
+				"secondaryMarkerCount": 0,
+				"secondaryMarkerLastId": 0,
+				"emitterRecords": 9,
+				"playedBgm": "ogg\\goula2.ogg",
+				"entityCount": 4,
+				"objectCount": 1
+			}
+		]
+	}
+]

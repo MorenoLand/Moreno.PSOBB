@@ -127,6 +127,7 @@ public sealed class Matrix4x4Tests
 			["TransformPositions"] = 0x0082F940,
 			["ScaleRows"] = 0x0082FA0C,
 			["TransformDirection"] = 0x0083A610,
+			["TransformDirectionScaled"] = 0x0082EAB8,
 			["RotateY"] = 0x0082D8BC,
 			["RotateX"] = 0x0082E9E4,
 			["RotateZ"] = 0x00830C04,

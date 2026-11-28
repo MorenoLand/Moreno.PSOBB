@@ -1,5 +1,6 @@
 using PsoBB.Game.Tasks;
 using PsoBB.Mathematics;
+using PsoBB.Player;
 
 namespace PsoBB.Game;
 
@@ -100,6 +101,22 @@ public sealed class EntityColliderState
 /// </summary>
 public static class EntityColliderSet
 {
+	private static readonly (uint Primary, uint Blocked)[] ExclusionMaskPairs =
+	[
+		(0x08u, 0x2000u),
+		(0x10u, 0x4000u),
+		(0x20u, 0x8000u),
+		(0x40u, 0x10000u),
+		(0x80u, 0x40000u),
+	];
+
+	private const float EnemyScanMaxPlanarDistanceSquared = 10000.0f;
+	private const float BoxColliderHalfHeight = 50.0f;
+	private const uint ColliderHitSourceBit = 0x100000u;
+	private const uint ColliderHitTargetBit = 0x4000000u;
+	private const ushort FirstEnemyId = 0x1000;
+	private const ushort FirstObjectId = 0x4000;
+
 	/// <summary>
 	/// Updates the world-space center of every collider entry attached to <paramref name="state"/>
 	/// when the entity is active and unqueued for destruction.
@@ -142,6 +159,181 @@ public static class EntityColliderSet
 			state.RuntimeHandles = new uint[state.EntryCount];
 
 		return state.Entries;
+	}
+
+	/// <summary>
+	/// Tests every collider pair between <paramref name="source"/> and <paramref name="target"/>
+	/// after updating their world centers and filtering by layer/exclusion masks, returning the first
+	/// intersecting target collider entry (<c>0x007B5318</c>).
+	/// </summary>
+	/// <param name="source">Source entity collider state.</param>
+	/// <param name="target">Target entity collider state.</param>
+	/// <returns>The intersecting <see cref="EntityColliderEntry"/> from <paramref name="target"/>, or <see langword="null"/>.</returns>
+	[Original(0x007B5318)]
+	public static EntityColliderEntry? FindIntersectingEntry(EntityColliderState source, EntityColliderState target)
+	{
+		EntityColliderEntry[]? sourceEntries = source.Entries;
+		EntityColliderEntry[]? targetEntries = target.Entries;
+		if (sourceEntries is null || targetEntries is null)
+			return null;
+
+		Matrix4x4 sourceRotation = Matrix4x4.Identity.RotateY(source.RotationY);
+		Matrix4x4 targetRotation = Matrix4x4.Identity.RotateY(target.RotationY);
+		Span<Vector3> boxA = stackalloc Vector3[8];
+		Span<Vector3> boxB = stackalloc Vector3[8];
+
+		for (int i = 0; i < source.EntryCount; i++)
+		{
+			EntityColliderEntry entryA = sourceEntries[i];
+			entryA.WorldCenter = Vector3.Add(sourceRotation.TransformDirection(entryA.LocalCenter), source.Position);
+
+			for (int j = 0; j < target.EntryCount; j++)
+			{
+				EntityColliderEntry entryB = targetEntries[j];
+				if (!MasksAllowIntersection(entryA.Field18, entryB.Field18))
+					continue;
+
+				entryB.WorldCenter = Vector3.Add(targetRotation.TransformDirection(entryB.LocalCenter), target.Position);
+
+				if (entryA.Field14 != 1u)
+				{
+					Vector3 centerA = new(entryA.WorldCenter.X, 0.0f, entryA.WorldCenter.Z);
+					float radiusA = BitConverter.UInt32BitsToSingle(entryA.Field0C);
+					if (entryB.Field14 == 1u)
+					{
+						BuildWorldBoxCorners(entryB, targetRotation, boxB);
+						if (BoundingVolume.HexahedronIntersectsSphere(boxB, centerA, radiusA))
+							return entryB;
+					}
+					else
+					{
+						Vector3 centerB = new(entryB.WorldCenter.X, 0.0f, entryB.WorldCenter.Z);
+						float radiusB = BitConverter.UInt32BitsToSingle(entryB.Field0C);
+						if (BoundingVolume.SpheresIntersect(centerA, radiusA, centerB, radiusB))
+							return entryB;
+					}
+				}
+				else if (entryB.Field14 == 1u)
+				{
+					BuildWorldBoxCorners(entryA, sourceRotation, boxA);
+					BuildWorldBoxCorners(entryB, targetRotation, boxB);
+					if (BoundingVolume.HexahedraIntersect(boxA, boxB))
+						return entryB;
+				}
+				else
+				{
+					BuildWorldBoxCorners(entryA, sourceRotation, boxA);
+					Vector3 centerB = new(entryB.WorldCenter.X, 0.0f, entryB.WorldCenter.Z);
+					float radiusB = BitConverter.UInt32BitsToSingle(entryB.Field0C);
+					if (BoundingVolume.HexahedronIntersectsSphere(boxA, centerB, radiusB))
+						return entryB;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/// <summary>
+	/// Scans active enemy entries (<c>0x1000..0x3FFF</c>) in <see cref="FieldEntityRegistry"/> for collider
+	/// intersections against <paramref name="source"/>, recording hit entries in <see cref="FieldEntityRegistry.HitEntities"/>
+	/// and updating hit flags (<c>0x007B8980</c>).
+	/// </summary>
+	/// <param name="source">Source collider state to test against field enemies.</param>
+	/// <param name="sourceFlags">Entity descriptor flags for <paramref name="source"/> (<c>+0x30</c>).</param>
+	/// <param name="selfEntry">Optional registry entry corresponding to <paramref name="source"/> to skip self-hits.</param>
+	/// <returns>The first entry in <paramref name="source"/> with updated flags when any hit occurred, or <see langword="null"/>.</returns>
+	[Original(0x007B8980)]
+	public static EntityColliderEntry? ScanEnemyCollisions(
+		EntityColliderState source,
+		uint sourceFlags = 0,
+		FieldEntityEntry? selfEntry = null)
+	{
+		EntityColliderEntry[]? sourceEntries = source.Entries;
+		if (sourceEntries is null || source.EntryCount <= 0)
+			return null;
+
+		sourceEntries[0].Field18 &= ~ColliderHitSourceBit;
+		if ((sourceFlags & 0x800u) != 0)
+			return null;
+
+		int entityCount = FieldEntityRegistry.EntityCount;
+		bool anyHit = false;
+		for (int i = 0; i < entityCount; i++)
+		{
+			FieldEntityEntry? candidate = FieldEntityRegistry.Entities[i];
+			if (candidate is null)
+				break;
+
+			if (candidate.EntityId < FirstEnemyId || candidate.EntityId >= FirstObjectId)
+				continue;
+
+			if (ReferenceEquals(candidate, selfEntry) || (candidate.Flags & 0x80000800u) != 0)
+				continue;
+
+			if (source.Position.PlanarDistanceSquared(candidate.Position) > EnemyScanMaxPlanarDistanceSquared)
+				continue;
+
+			if (candidate.ColliderState is null)
+				continue;
+
+			candidate.ColliderState.Position = candidate.Position;
+			candidate.ColliderState.RotationY = candidate.RotationY;
+			EntityColliderEntry? hitEntry = FindIntersectingEntry(source, candidate.ColliderState);
+			if (hitEntry is null)
+				continue;
+
+			RecordHitEntity(candidate);
+			hitEntry.Field18 |= ColliderHitTargetBit;
+			sourceEntries[0].Field18 |= ColliderHitSourceBit;
+			anyHit = true;
+		}
+
+		return anyHit ? sourceEntries[0] : null;
+	}
+
+	private static void RecordHitEntity(FieldEntityEntry candidate)
+	{
+		for (int slot = 0; slot < FieldEntityRegistry.HitBufferCapacity; slot++)
+		{
+			FieldEntityEntry? existing = FieldEntityRegistry.HitEntities[slot];
+			if (existing is null || ReferenceEquals(existing, candidate))
+			{
+				FieldEntityRegistry.HitEntities[slot] = candidate;
+				return;
+			}
+		}
+	}
+
+	private static bool MasksAllowIntersection(uint a, uint b)
+	{
+		if ((a & b & 1u) == 0 || (a & b & 6u) == 0)
+			return false;
+
+		for (int i = 0; i < ExclusionMaskPairs.Length; i++)
+		{
+			(uint primary, uint blocked) = ExclusionMaskPairs[i];
+			if (((a & primary) != 0 && (b & blocked) != 0) || ((b & primary) != 0 && (a & blocked) != 0))
+				return false;
+		}
+
+		return true;
+	}
+
+	private static void BuildWorldBoxCorners(EntityColliderEntry entry, Matrix4x4 rotation, Span<Vector3> destination)
+	{
+		float hx = BitConverter.UInt32BitsToSingle(entry.Field10);
+		float hz = BitConverter.UInt32BitsToSingle(entry.Field0C);
+		Vector3 worldXz = new(entry.WorldCenter.X, 0.0f, entry.WorldCenter.Z);
+
+		destination[0] = Vector3.Add(rotation.TransformDirection(new Vector3(-hx, BoxColliderHalfHeight, hz)), worldXz);
+		destination[1] = Vector3.Add(rotation.TransformDirection(new Vector3(-hx, BoxColliderHalfHeight, -hz)), worldXz);
+		destination[2] = Vector3.Add(rotation.TransformDirection(new Vector3(hx, BoxColliderHalfHeight, -hz)), worldXz);
+		destination[3] = Vector3.Add(rotation.TransformDirection(new Vector3(hx, BoxColliderHalfHeight, hz)), worldXz);
+		destination[4] = Vector3.Add(rotation.TransformDirection(new Vector3(-hx, -BoxColliderHalfHeight, hz)), worldXz);
+		destination[5] = Vector3.Add(rotation.TransformDirection(new Vector3(-hx, -BoxColliderHalfHeight, -hz)), worldXz);
+		destination[6] = Vector3.Add(rotation.TransformDirection(new Vector3(hx, -BoxColliderHalfHeight, -hz)), worldXz);
+		destination[7] = Vector3.Add(rotation.TransformDirection(new Vector3(hx, -BoxColliderHalfHeight, hz)), worldXz);
 	}
 
 	private static void TransformEntriesCore(EntityColliderState state)

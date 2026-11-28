@@ -134,6 +134,37 @@ public readonly record struct Matrix4x4(
 		(float)(((double)M13 * direction.X + (double)M23 * direction.Y) + (double)M33 * direction.Z));
 
 	/// <summary>
+	/// Transforms a direction vector by the upper three basis rows and optionally scales the result
+	/// to unit length when <paramref name="normalize"/> (or <see cref="NormalizeDirections"/>) is true.
+	/// </summary>
+	/// <param name="direction">The direction vector to transform.</param>
+	/// <param name="normalize">Optional override for direction normalization.</param>
+	/// <returns>The transformed direction vector.</returns>
+	[Original(0x0082EAB8)]
+	public Vector3 TransformDirectionScaled(Vector3 direction, bool? normalize = null)
+	{
+		double x = direction.X;
+		double y = direction.Y;
+		double z = direction.Z;
+		float rx = (float)(M11 * x + M21 * y + M31 * z);
+		float ry = (float)(M12 * x + M22 * y + M32 * z);
+		float rz = (float)(M13 * x + M23 * y + M33 * z);
+		if (!(normalize ?? NormalizeDirections))
+			return new Vector3(rx, ry, rz);
+
+		float lenSq = (float)((double)rx * rx + (double)ry * ry + (double)rz * rz);
+		double length = !(lenSq >= 0.0f) ? -Math.Sqrt(-lenSq) : Math.Sqrt(lenSq);
+		double invLength = 1.0f / length;
+		return new Vector3((float)(rx * invLength), (float)(ry * invLength), (float)(rz * invLength));
+	}
+
+	/// <summary>
+	/// Gets or sets whether <see cref="TransformDirectionScaled"/> normalizes its output (<c>0x00AEB494</c>).
+	/// </summary>
+	[OriginalGlobal(0x00AEB494)]
+	public static bool NormalizeDirections { get; set; }
+
+	/// <summary>
 	/// Applies a rotation around the vertical axis before the current matrix.
 	/// </summary>
 	/// <param name="angle">The rotation in 16-bit turn units.</param>

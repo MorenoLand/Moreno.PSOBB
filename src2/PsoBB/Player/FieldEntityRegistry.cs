@@ -32,6 +32,12 @@ public sealed class FieldEntityEntry
 
 	/// <summary>Gets or sets the entity Y-axis facing angle in 16-bit turn units (<c>+0x60</c>).</summary>
 	public int RotationY { get; set; }
+
+	/// <summary>Gets or sets the entity target aim-point vector (<c>+0x300..+0x308</c>).</summary>
+	public PsoBB.Mathematics.Vector3 AimPoint { get; set; }
+
+	/// <summary>Gets or sets the collider volume state attached to this entity (<c>+0xA4/+0xA8</c>).</summary>
+	public PsoBB.Game.EntityColliderState? ColliderState { get; set; }
 }
 
 /// <summary>

@@ -120,6 +120,9 @@ public sealed class PhotonBlastInstance
 	/// <summary>Gets or sets the spawned companion blast instance for Mylla &amp; Youlla (<c>0x00684D10</c>).</summary>
 	public PhotonBlastInstance? Companion { get; set; }
 
+	/// <summary>Gets or sets the locked-on enemy target captured by Golla initialization (<c>+0x19C / +0x1A8</c>).</summary>
+	public FieldEntityEntry? LockedTarget { get; set; }
+
 	/// <summary>
 	/// Resets Golla's four orbit tracking state words (<c>+0x15C..+0x168</c>) to zero (<c>0x00681A9C</c>).
 	/// </summary>
@@ -141,18 +144,26 @@ public sealed class PhotonBlastInstance
 /// </summary>
 public static class PhotonBlastInitializers
 {
+	private enum ViewportClearKind
+	{
+		Primary,
+		Secondary,
+		GollaOrbit,
+	}
+
 	private sealed record BlastInitializerConfig(
 		uint PrimaryVtable,
 		uint SecondaryVtable,
 		int FieldBlastType,
 		int EmitterOrBurstType,
+		int AuraBlastType,
 		int CutsceneClipIndex,
 		int AssetPairOffset,
 		int MotionSlot0,
 		int MotionSlot1,
 		int SubState77,
 		bool StoreOwnerEntity,
-		bool UseSecondaryViewportClear,
+		ViewportClearKind ViewportClear,
 		bool UseModeRange11To14ForRing,
 		bool AuraAtSelfPosition,
 		float AuraYOffset,
@@ -160,6 +171,7 @@ public static class PhotonBlastInitializers
 		float AuraFadeStep,
 		bool SpawnRingAndAura,
 		bool SpawnsCompanion,
+		bool RunsGollaLockOn,
 		string? BurstTrack,
 		string? SoloTrack,
 		EntityColliderEntry[]? ColliderTemplate);
@@ -172,6 +184,17 @@ public static class PhotonBlastInitializers
 			Field0C = BitConverter.SingleToUInt32Bits(170.0f),
 			Field10 = BitConverter.SingleToUInt32Bits(30.0f),
 			Field18 = 8195u,
+		},
+	];
+
+	private static readonly EntityColliderEntry[] GollaColliders =
+	[
+		new()
+		{
+			LocalCenter = new Vector3(0.0f, -30.0f, 0.0f),
+			Field0C = BitConverter.SingleToUInt32Bits(500.0f),
+			Field10 = BitConverter.SingleToUInt32Bits(500.0f),
+			Field18 = 98311u,
 		},
 	];
 
@@ -191,13 +214,14 @@ public static class PhotonBlastInitializers
 		SecondaryVtable: 0x00A904E4u,
 		FieldBlastType: 0,
 		EmitterOrBurstType: 0,
+		AuraBlastType: 0,
 		CutsceneClipIndex: 1,
 		AssetPairOffset: 0x08,
 		MotionSlot0: 0,
 		MotionSlot1: 8,
 		SubState77: 1,
 		StoreOwnerEntity: true,
-		UseSecondaryViewportClear: true,
+		ViewportClear: ViewportClearKind.Secondary,
 		UseModeRange11To14ForRing: false,
 		AuraAtSelfPosition: false,
 		AuraYOffset: 30.0f,
@@ -205,6 +229,7 @@ public static class PhotonBlastInitializers
 		AuraFadeStep: 0.04f,
 		SpawnRingAndAura: true,
 		SpawnsCompanion: false,
+		RunsGollaLockOn: false,
 		BurstTrack: "farla.adx",
 		SoloTrack: "farla2.adx",
 		ColliderTemplate: FarllaColliders);
@@ -214,13 +239,14 @@ public static class PhotonBlastInitializers
 		SecondaryVtable: 0x00A904D0u,
 		FieldBlastType: 1,
 		EmitterOrBurstType: 1,
+		AuraBlastType: 1,
 		CutsceneClipIndex: 0,
 		AssetPairOffset: 0x98,
 		MotionSlot0: 5,
 		MotionSlot1: 12,
 		SubState77: 0,
 		StoreOwnerEntity: false,
-		UseSecondaryViewportClear: false,
+		ViewportClear: ViewportClearKind.Primary,
 		UseModeRange11To14ForRing: false,
 		AuraAtSelfPosition: false,
 		AuraYOffset: 30.0f,
@@ -228,22 +254,49 @@ public static class PhotonBlastInitializers
 		AuraFadeStep: 0.04f,
 		SpawnRingAndAura: true,
 		SpawnsCompanion: false,
+		RunsGollaLockOn: false,
 		BurstTrack: "estra.adx",
 		SoloTrack: "estla2.adx",
 		ColliderTemplate: null);
+
+	private static readonly BlastInitializerConfig GollaConfig = new(
+		PrimaryVtable: 0x00B38620u,
+		SecondaryVtable: 0x00A904F8u,
+		FieldBlastType: 2,
+		EmitterOrBurstType: 2,
+		AuraBlastType: 3,
+		CutsceneClipIndex: 5,
+		AssetPairOffset: 0x48,
+		MotionSlot0: 4,
+		MotionSlot1: 11,
+		SubState77: 5,
+		StoreOwnerEntity: true,
+		ViewportClear: ViewportClearKind.GollaOrbit,
+		UseModeRange11To14ForRing: false,
+		AuraAtSelfPosition: false,
+		AuraYOffset: 30.0f,
+		AuraDuration: 150,
+		AuraFadeStep: 0.5f,
+		SpawnRingAndAura: true,
+		SpawnsCompanion: false,
+		RunsGollaLockOn: true,
+		BurstTrack: "goula.adx",
+		SoloTrack: "goula2.adx",
+		ColliderTemplate: GollaColliders);
 
 	private static readonly BlastInitializerConfig PillaConfig = new(
 		PrimaryVtable: 0x00B38CF0u,
 		SecondaryVtable: 0x00A90570u,
 		FieldBlastType: 3,
 		EmitterOrBurstType: 3,
+		AuraBlastType: 3,
 		CutsceneClipIndex: 4,
 		AssetPairOffset: 0x38,
 		MotionSlot0: 3,
 		MotionSlot1: 10,
 		SubState77: 4,
 		StoreOwnerEntity: true,
-		UseSecondaryViewportClear: false,
+		ViewportClear: ViewportClearKind.Primary,
 		UseModeRange11To14ForRing: true,
 		AuraAtSelfPosition: true,
 		AuraYOffset: 40.0f,
@@ -251,6 +304,7 @@ public static class PhotonBlastInitializers
 		AuraFadeStep: 0.5f,
 		SpawnRingAndAura: true,
 		SpawnsCompanion: false,
+		RunsGollaLockOn: false,
 		BurstTrack: "paila.adx",
 		SoloTrack: "paila2.adx",
 		ColliderTemplate: PillaColliders);
@@ -260,13 +314,14 @@ public static class PhotonBlastInitializers
 		SecondaryVtable: 0x00A9051Cu,
 		FieldBlastType: 4,
 		EmitterOrBurstType: 4,
+		AuraBlastType: 4,
 		CutsceneClipIndex: 2,
 		AssetPairOffset: 0x18,
 		MotionSlot0: 1,
 		MotionSlot1: 9,
 		SubState77: 2,
 		StoreOwnerEntity: false,
-		UseSecondaryViewportClear: false,
+		ViewportClear: ViewportClearKind.Primary,
 		UseModeRange11To14ForRing: true,
 		AuraAtSelfPosition: false,
 		AuraYOffset: 30.0f,
@@ -274,6 +329,7 @@ public static class PhotonBlastInitializers
 		AuraFadeStep: 0.04f,
 		SpawnRingAndAura: true,
 		SpawnsCompanion: false,
+		RunsGollaLockOn: false,
 		BurstTrack: "reila.adx",
 		SoloTrack: "reila2.adx",
 		ColliderTemplate: null);
@@ -283,13 +339,14 @@ public static class PhotonBlastInitializers
 		SecondaryVtable: 0x00A9055Cu,
 		FieldBlastType: 5,
 		EmitterOrBurstType: 5,
+		AuraBlastType: 5,
 		CutsceneClipIndex: 3,
 		AssetPairOffset: 0xA8,
 		MotionSlot0: 6,
 		MotionSlot1: 13,
 		SubState77: 3,
 		StoreOwnerEntity: true,
-		UseSecondaryViewportClear: true,
+		ViewportClear: ViewportClearKind.Secondary,
 		UseModeRange11To14ForRing: false,
 		AuraAtSelfPosition: false,
 		AuraYOffset: 30.0f,
@@ -297,6 +354,7 @@ public static class PhotonBlastInitializers
 		AuraFadeStep: 0.5f,
 		SpawnRingAndAura: true,
 		SpawnsCompanion: true,
+		RunsGollaLockOn: false,
 		BurstTrack: "maila.adx",
 		SoloTrack: "maila2.adx",
 		ColliderTemplate: null);
@@ -306,13 +364,14 @@ public static class PhotonBlastInitializers
 		SecondaryVtable: 0x00A90588u,
 		FieldBlastType: 5,
 		EmitterOrBurstType: 6,
+		AuraBlastType: 6,
 		CutsceneClipIndex: 0,
 		AssetPairOffset: 0xB8,
 		MotionSlot0: 7,
 		MotionSlot1: 14,
 		SubState77: 0,
 		StoreOwnerEntity: true,
-		UseSecondaryViewportClear: true,
+		ViewportClear: ViewportClearKind.Secondary,
 		UseModeRange11To14ForRing: false,
 		AuraAtSelfPosition: false,
 		AuraYOffset: 0.0f,
@@ -320,6 +379,7 @@ public static class PhotonBlastInitializers
 		AuraFadeStep: 0.0f,
 		SpawnRingAndAura: false,
 		SpawnsCompanion: false,
+		RunsGollaLockOn: false,
 		BurstTrack: null,
 		SoloTrack: null,
 		ColliderTemplate: null);
@@ -341,6 +401,15 @@ public static class PhotonBlastInitializers
 		Action? virtualInit = null,
 		Action? linked = null) =>
 		InitializeCore(instance, args, EstllaConfig, virtualInit, linked);
+
+	/// <summary>Initializes the Golla (type 2) Photon Blast sequence with lock-on scan (<c>0x006814DC</c>).</summary>
+	[Original(0x006814DC)]
+	public static PhotonBlastInstance InitializeGolla(
+		PhotonBlastInstance instance,
+		in PhotonBlastLaunchArgs args,
+		Action? virtualInit = null,
+		Action? linked = null) =>
+		InitializeCore(instance, args, GollaConfig, virtualInit, linked);
 
 	/// <summary>Initializes the Pilla (type 3) Photon Blast sequence (<c>0x0068416C</c>).</summary>
 	[Original(0x0068416C)]
@@ -466,10 +535,21 @@ public static class PhotonBlastInitializers
 			instance.RingTask = ringTask;
 		}
 
-		if (cfg.UseSecondaryViewportClear)
-			BlastInitialState.ClearSecondaryViewportState(instance.SubObject);
-		else
-			BlastInitialState.ClearViewportState(instance.SubObject);
+		if (cfg.RunsGollaLockOn)
+			RunGollaLockOn(instance, args.PowerLevel);
+
+		switch (cfg.ViewportClear)
+		{
+			case ViewportClearKind.Secondary:
+				BlastInitialState.ClearSecondaryViewportState(instance.SubObject);
+				break;
+			case ViewportClearKind.GollaOrbit:
+				instance.ResetGollaOrbitState();
+				break;
+			default:
+				BlastInitialState.ClearViewportState(instance.SubObject);
+				break;
+		}
 
 		if (cfg.SpawnRingAndAura)
 		{
@@ -511,9 +591,9 @@ public static class PhotonBlastInitializers
 
 				BlastTaskObject auraTask = new();
 				if (cfg.AuraFadeStep == 0.04f)
-					BlastRenderTasks.InitializeAuraDefault(auraTask, cfg.EmitterOrBurstType, auraPos, cfg.AuraDuration, linked);
+					BlastRenderTasks.InitializeAuraDefault(auraTask, cfg.AuraBlastType, auraPos, cfg.AuraDuration, linked);
 				else
-					BlastRenderTasks.InitializeAura(auraTask, cfg.EmitterOrBurstType, auraPos, cfg.AuraDuration, cfg.AuraFadeStep, linked);
+					BlastRenderTasks.InitializeAura(auraTask, cfg.AuraBlastType, auraPos, cfg.AuraDuration, cfg.AuraFadeStep, linked);
 				instance.AuraTask = auraTask;
 			}
 
@@ -528,6 +608,57 @@ public static class PhotonBlastInitializers
 
 		return instance;
 	}
+
+	private static void RunGollaLockOn(PhotonBlastInstance instance, int powerLevel)
+	{
+		instance.LockedTarget = null;
+		FieldEntityRegistry.ClearHitBuffer();
+		EntityColliderSet.ScanEnemyCollisions(instance.ColliderState, 0u, instance.RegistryEntry);
+
+		if ((instance.ColliderState.Entries is { Length: > 0 } entries && (entries[0].Field18 & 0x100000u) != 0))
+		{
+			FieldEntityEntry? best = null;
+			for (int i = 0; i < FieldEntityRegistry.HitBufferCapacity; i++)
+			{
+				FieldEntityEntry? candidate = FieldEntityRegistry.HitEntities[i];
+				if (candidate is null)
+					continue;
+
+				if (best is null)
+				{
+					best = candidate;
+					continue;
+				}
+
+				Vector3 bestVec = Vector3.Subtract(GetAimPosition(best), instance.Position);
+				Vector3 candVec = Vector3.Subtract(GetAimPosition(candidate), instance.Position);
+				if (candVec.LengthSquared() < bestVec.LengthSquared())
+					best = candidate;
+
+				object? ownerObj = FieldEntityRegistry.FindById(instance.OwnerEntityId);
+				Vector3 forward = GetAimPosition(best);
+				if (TryGetEntityTransform(ownerObj, out Vector3 ownerPos, out int ownerYaw))
+					forward = Vector3.Subtract(forward, ownerPos);
+				else
+					ownerYaw = 0;
+
+				Vector3.TryNormalize(ref forward);
+				Vector3 zUnit = new(0.0f, 0.0f, 1.0f);
+				Vector3 leftCone = Matrix4x4.Identity.RotateY(ownerYaw + 5461).TransformDirectionScaled(zUnit);
+				Vector3 rightCone = Matrix4x4.Identity.RotateY(ownerYaw - 5461).TransformDirectionScaled(zUnit);
+				if (Vector3.Dot(forward, leftCone) <= 0.65f || Vector3.Dot(forward, rightCone) <= 0.65f)
+					best = null;
+			}
+
+			instance.LockedTarget = best;
+		}
+
+		if (instance.LockedTarget is not null)
+			TargetMarkerRegistry.AddSecondaryMarker(instance.LockedTarget.EntityId, 2, powerLevel, allowDuplicate: false);
+	}
+
+	private static Vector3 GetAimPosition(FieldEntityEntry entry) =>
+		entry.AimPoint != default ? entry.AimPoint : entry.Position;
 
 	private static bool TryGetEntityTransform(object? entity, out Vector3 position, out int rotationY)
 	{

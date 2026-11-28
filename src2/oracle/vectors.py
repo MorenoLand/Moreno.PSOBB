@@ -11698,6 +11698,274 @@ def photon_blast_vectors(read):
         "initCases": init_cases,
     }])
 
+    # Batch 48: SpheresIntersect (0x0083DBD4), TransformDirectionScaled (0x0082EAB8),
+    # FindIntersectingEntry (0x007B5318), ScanEnemyCollisions (0x007B8980), InitializeGolla (0x006814DC).
+    SPHA = 0x4011F000
+    SPHB = 0x4011F020
+    sphere_cases = []
+    for name, sa, sb in [
+        ("overlap", (1.0, 2.0, 3.0, 2.5), (2.5, 2.0, 3.0, 1.5)),
+        ("tangent", (0.0, 0.0, 0.0, 2.0), (5.0, 0.0, 0.0, 3.0)),
+        ("disjoint", (0.0, 0.0, 0.0, 1.0), (4.0, 1.0, 2.0, 1.5)),
+    ]:
+        rax, _, _ = run(
+            read, 0x0083DBD4, 0, [SPHA, SPHB],
+            registers={"fpcw": 0x027F},
+            memory=[(SPHA, struct.pack("<4f", *sa)), (SPHB, struct.pack("<4f", *sb))],
+        )
+        sphere_cases.append({"name": name, "a": list(sa), "b": list(sb), "hit": rax != 0})
+
+    MAT_T = 0x4011F100
+    VEC_I = 0x4011F150
+    VEC_O = 0x4011F170
+    mat_vals = (
+        0.5, 1.25, -0.75, 0.0,
+        -2.0, 0.25, 1.5, 0.0,
+        0.75, -1.0, 2.25, 0.0,
+        10.0, 20.0, 30.0, 1.0,
+    )
+    dir_in = (1.5, -2.5, 3.25)
+    td_cases = []
+    for norm in (0, 1):
+        _, _, cap_td = run(
+            read, 0x0082EAB8, 0, [VEC_O],
+            registers={"ecx": MAT_T, "edx": VEC_I, "fpcw": 0x027F},
+            memory=[
+                (MAT_T, struct.pack("<16f", *mat_vals)),
+                (VEC_I, struct.pack("<3f", *dir_in)),
+                (VEC_O, bytes(16)),
+                (0x00AEB494, struct.pack("<i", norm)),
+            ],
+            capture=[(VEC_O, 12)],
+        )
+        td_cases.append({
+            "normalize": norm != 0,
+            "outVec": list(struct.unpack("<3f", cap_td[VEC_O])),
+        })
+
+    def make_col_entry(cx, cy, cz, f0c_f, f10_f, f14_u, f18_u):
+        return struct.pack(
+            "<3fII II 3f I",
+            cx, cy, cz,
+            struct.unpack("<I", struct.pack("<f", f0c_f))[0],
+            struct.unpack("<I", struct.pack("<f", f10_f))[0],
+            f14_u, f18_u,
+            0.0, 0.0, 0.0, 0,
+        )
+
+    COL_A = 0x4011F200
+    COL_B = 0x4011F280
+    sweep_cases = []
+    for cname, e_a, rot_a, pos_a, e_b, rot_b, pos_b in [
+        ("sph_sph_hit", (0.0, 0.0, 0.0, 2.0, 0.0, 0, 3), 0, (1.0, 0.0, 1.0), (0.0, 0.0, 0.0, 2.0, 0.0, 0, 3), 0, (4.0, 0.0, 1.0)),
+        ("sph_sph_miss", (0.0, 0.0, 0.0, 1.0, 0.0, 0, 3), 0, (1.0, 0.0, 1.0), (0.0, 0.0, 0.0, 1.0, 0.0, 0, 3), 0, (4.0, 0.0, 1.0)),
+        ("box_sph_hit", (0.0, 0.0, 0.0, 3.0, 4.0, 1, 3), 4096, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.5, 0.0, 0, 3), 0, (3.0, 0.0, 2.0)),
+        ("sph_box_hit", (0.0, 0.0, 0.0, 1.5, 0.0, 0, 3), 0, (3.0, 0.0, 2.0), (0.0, 0.0, 0.0, 3.0, 4.0, 1, 3), 4096, (0.0, 0.0, 0.0)),
+        ("box_box_hit", (0.0, 0.0, 0.0, 3.0, 3.0, 1, 3), 0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 2.0, 2.0, 1, 3), 8192, (4.0, 0.0, 0.0)),
+        ("mask_blocked", (0.0, 0.0, 0.0, 5.0, 0.0, 0, 3 | 0x08), 0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 5.0, 0.0, 0, 3 | 0x2000), 0, (1.0, 0.0, 0.0)),
+    ]:
+        eax_s, _, _ = run(
+            read, 0x007B5318, 0,
+            [
+                COL_A, 1,
+                struct.unpack("<I", struct.pack("<f", pos_a[0]))[0],
+                struct.unpack("<I", struct.pack("<f", pos_a[1]))[0],
+                struct.unpack("<I", struct.pack("<f", pos_a[2]))[0],
+                rot_a,
+                COL_B, 1,
+                struct.unpack("<I", struct.pack("<f", pos_b[0]))[0],
+                struct.unpack("<I", struct.pack("<f", pos_b[1]))[0],
+                struct.unpack("<I", struct.pack("<f", pos_b[2]))[0],
+                rot_b,
+            ],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (COL_A, make_col_entry(*e_a)),
+                (COL_B, make_col_entry(*e_b)),
+                (0x00AF0328, struct.pack("<I", MAT_STACK)),
+                (0x00AF0380, struct.pack("<II", 128, 0)),
+                (MAT_STACK, bytes(256)),
+            ],
+        )
+        sweep_cases.append({
+            "name": cname,
+            "hit": eax_s == COL_B,
+        })
+
+    # ScanEnemyCollisions (0x007B8980)
+    SCAN_SRC = 0x4011F300
+    SCAN_ENM1 = 0x4011F500
+    SCAN_ENM2 = 0x4011F700
+    SCAN_OBJ = 0x4011F900
+    SC_SRC_C = 0x4011FA00
+    SC_E1_C = 0x4011FA40
+    SC_E2_C = 0x4011FA80
+
+    def make_scan_ent(eid, pos, rot_y, col_ptr, col_cnt, flags=0, aim=None):
+        buf = bytearray(0x320)
+        struct.pack_into("<H", buf, 0x1C, eid)
+        struct.pack_into("<I", buf, 0x30, flags)
+        struct.pack_into("<3f", buf, 0x38, *pos)
+        struct.pack_into("<i", buf, 0x60, rot_y)
+        struct.pack_into("<I", buf, 0xA4, col_ptr)
+        struct.pack_into("<i", buf, 0xA8, col_cnt)
+        struct.pack_into("<3f", buf, 0x300, *(aim if aim else pos))
+        return bytes(buf)
+
+    _, _, cap_scan = run(
+        read, 0x007B8980, 0, [],
+        registers={"ecx": SCAN_SRC, "fpcw": 0x027F},
+        memory=[
+            (SCAN_SRC, make_scan_ent(0x4100, (10.0, 0.0, 10.0), 0, SC_SRC_C, 1)),
+            (SCAN_ENM1, make_scan_ent(0x1010, (12.0, 0.0, 10.0), 0, SC_E1_C, 1)),
+            (SCAN_ENM2, make_scan_ent(0x1011, (200.0, 0.0, 10.0), 0, SC_E2_C, 1)),
+            (SCAN_OBJ, make_scan_ent(0x4200, (10.5, 0.0, 10.0), 0, SC_E2_C, 1)),
+            (SC_SRC_C, make_col_entry(0.0, 0.0, 0.0, 5.0, 0.0, 0, 3)),
+            (SC_E1_C, make_col_entry(0.0, 0.0, 0.0, 2.0, 0.0, 0, 3)),
+            (SC_E2_C, make_col_entry(0.0, 0.0, 0.0, 2.0, 0.0, 0, 3)),
+            (0x00AAD6E0, bytes(64)),
+            (0x00AAD720, struct.pack("<III", SCAN_ENM1, SCAN_ENM2, SCAN_OBJ) + bytes(52)),
+            (0x00AAE16C, struct.pack("<i", 3)),
+            (0x00AF0328, struct.pack("<I", MAT_STACK)),
+            (0x00AF0380, struct.pack("<II", 128, 0)),
+            (MAT_STACK, bytes(256)),
+        ],
+        capture=[(0x00AAD6E0, 16), (SC_SRC_C + 0x18, 4), (SC_E1_C + 0x18, 4)],
+    )
+    scan_res = {
+        "hit0IsEnm1": struct.unpack("<I", cap_scan[0x00AAD6E0][:4])[0] == SCAN_ENM1,
+        "hit1IsZero": struct.unpack("<I", cap_scan[0x00AAD6E0][4:8])[0] == 0,
+        "srcColFlags": struct.unpack("<I", cap_scan[SC_SRC_C + 0x18])[0],
+        "enm1ColFlags": struct.unpack("<I", cap_scan[SC_E1_C + 0x18])[0],
+    }
+
+    # InitializeGolla (0x006814DC): burst (two targets inside +Z cone) & solo (two targets outside cone)
+    golla_cases = []
+    ENM_G1 = 0x4011FB00
+    ENM_G2 = 0x4011FF00
+    ENM_G1_C = 0x4011F400
+    ENM_G2_C = 0x4011F480
+    for is_burst, enm1_aim, enm2_aim in [
+        (1, (2.5, 0.0, 29.75), (2.5, 0.0, 39.75)),
+        (0, (2.5, 0.0, -20.0), (2.5, 0.0, -30.0)),
+    ]:
+        mem = base_mem(0, primary_count=0, sprite_count=600) + bump_mem47
+        mem = [m for m in mem if m[0] not in (0x00AAD720, 0x00AAE16C, 0x00AAFC9C, 0x00A9049C)]
+        meta_tbl = bytearray(16 * 8)
+        struct.pack_into("<I", meta_tbl, 0, META0)
+        struct.pack_into("<I", meta_tbl, 2 * 8, META0)
+        v5_buf = bytearray(0x40)
+        struct.pack_into("<I", v5_buf, 0x14, STUB_RET)
+        m5_buf = bytearray(0xC0)
+        struct.pack_into("<I", m5_buf, 0, V5)
+        modes_tbl = bytearray(13 * 4)
+        struct.pack_into("<I", modes_tbl, 5 * 4, MODE5)
+        own_g = make_scan_ent(0x0101, (2.5, -1.0, 9.75), 0, 0, 0)
+        enm_g1 = make_scan_ent(0x1010, enm1_aim, 0, ENM_G1_C, 1, aim=enm1_aim)
+        enm_g2 = make_scan_ent(0x1011, enm2_aim, 0, ENM_G2_C, 1, aim=enm2_aim)
+        sub_g_init = bytearray(0x200)
+        struct.pack_into("<H", sub_g_init, 0x1C, 0xFFFF)
+        launch = struct.pack("<3fHxxiIIBxxxi", 2.5, -1.0, 9.75, 0x0101, is_burst, 1, 0, 2, 777)
+        mem += [
+            (SUB47, bytes(sub_g_init)),
+            (ARGS47, launch),
+            (0x00A9049C, struct.pack("<I", ASSETS47)),
+            (ASSETS47, bytes(assets47_buf)),
+            (ASSETA47, bytes(a47)),
+            (MBANK47, bytes(mb47)),
+            (SLOTS47, bytes(sl47)),
+            (OWNER47, own_g),
+            (ENM_G1, enm_g1),
+            (ENM_G2, enm_g2),
+            (ENM_G1_C, make_col_entry(0.0, 0.0, 0.0, 5.0, 0.0, 0, 3)),
+            (ENM_G2_C, make_col_entry(0.0, 0.0, 0.0, 5.0, 0.0, 0, 3)),
+            (0x00AAD6E0, bytes(64)),
+            (0x00AAD720, struct.pack("<III", OWNER47, ENM_G1, ENM_G2) + bytes(52)),
+            (0x00AAE16C, struct.pack("<i", 3)),
+            (0x00AAE160, struct.pack("<i", 0)),
+            (0x00AAE164, struct.pack("<i", 2)),
+            (0x00AAE168, struct.pack("<i", 1)),
+            (0x00AAE190, struct.pack("<H", 0x4000)),
+            (0x00AAE194, struct.pack("<H", 0x4500)),
+            (0x00AAFC9C, struct.pack("<i", 2)),
+            (0x00A489FC, struct.pack("<I", 0x4)),
+            (0x00A489F4, struct.pack("<B", 0)),
+            (0x00A48A54, struct.pack("<I", 0)),
+            (0x00A48A00, bytes(modes_tbl)),
+            (MODE5, bytes(m5_buf)),
+            (V5, bytes(v5_buf)),
+            (STUB_RET, b"\xC3"),
+            (0x009ACC20, bytes(meta_tbl)),
+            (META0, bytes(32)),
+            (0x00A48AE0, struct.pack("<IIII", BANK0_HDR, 0, BANK1_HDR, 0)),
+            (BANK0_HDR, struct.pack("<I", BANK0_ARR)),
+            (BANK0_ARR, struct.pack("<16I", *[0x55000000 + k for k in range(16)])),
+            (BANK1_HDR, struct.pack("<I", BANK1_ARR)),
+            (BANK1_ARR, struct.pack("<16I", *[0x66000000 + k for k in range(16)])),
+            (0x00A46C90, struct.pack("<I", 1)),
+            (0x00AC9CA8, struct.pack("<I", PLAY_INST)),
+            (0x00AF0700, bytes(0x200)),
+            (0x00AB5A60, bytes(0x200)),
+            (0x00AEB494, struct.pack("<i", 0)),
+            (0x00AF0328, struct.pack("<I", MAT_STACK)),
+            (0x00AF0380, struct.pack("<II", 128, 0)),
+            (MAT_STACK, bytes(256)),
+            (STUB_PLAY, stub_play),
+            (PLAY_LEN, struct.pack("<I", 0)),
+            (PLAY_PATH_BUF, bytes(64)),
+            (0x0086DF38, b"\xE9" + struct.pack("<i", STUB_PLAY - (0x0086DF38 + 5))),
+        ]
+        _, _, cap_g = run(
+            read, 0x006814DC, 0, [ARGS47],
+            registers={"ecx": SUB47, "fpcw": 0x027F},
+            memory=mem,
+            capture=[
+                (SUB47, 0x1D0),
+                (0x00A903B4, 8),
+                (0x00AAE16C, 4),
+                (0x00AAE160, 4),
+                (PLAY_LEN, 4),
+                (PLAY_PATH_BUF, 32),
+                (OWNER_DEF + 24, 4),
+                (BUMP_BASE, 0x6000),
+            ],
+            fs_base=FS_BASE,
+        )
+        sb = cap_g[SUB47]
+        head = struct.unpack("<I", cap_g[OWNER_DEF + 24])[0]
+        em_cnt = 0
+        bump_mem = cap_g[BUMP_BASE]
+        while head >= BUMP_BASE and head < BUMP_BASE + 0x6000:
+            vt = struct.unpack_from("<I", bump_mem, head - BUMP_BASE)[0]
+            if vt not in (0x00B38D50, 0x00B38B10):
+                em_cnt += 1
+            head = struct.unpack_from("<I", bump_mem, head - BUMP_BASE + 0x10)[0]
+        played = struct.unpack("<I", cap_g[PLAY_LEN])[0] != 0
+        bgm_path = cap_g[PLAY_PATH_BUF].split(b"\0", 1)[0].decode("ascii") if played else None
+        locked_ptr = struct.unpack_from("<I", sb, 0x1A8)[0]
+        golla_cases.append({
+            "isBurst": is_burst,
+            "primaryVtable": struct.unpack_from("<I", sb, 0x00)[0],
+            "secondaryVtable": struct.unpack_from("<I", sb, 0x04)[0],
+            "blastType": struct.unpack_from("<i", sb, 0x138)[0],
+            "powerLevel": struct.unpack_from("<i", sb, 0x150)[0],
+            "lockedEnmId": 0x1010 if locked_ptr == ENM_G1 else (0x1011 if locked_ptr == ENM_G2 else 0),
+            "secondaryMarkerCount": struct.unpack_from("<i", cap_g[0x00A903B4], 4)[0],
+            "secondaryMarkerLastId": struct.unpack_from("<I", cap_g[0x00A903B4], 0)[0],
+            "emitterRecords": em_cnt,
+            "playedBgm": bgm_path,
+            "entityCount": struct.unpack("<i", cap_g[0x00AAE16C])[0],
+            "objectCount": struct.unpack("<i", cap_g[0x00AAE160])[0],
+        })
+
+    write("007B5318.json", [{
+        "spheres": sphere_cases,
+        "transformDirScaled": td_cases,
+        "sweeps": sweep_cases,
+        "scan": scan_res,
+        "gollaCases": golla_cases,
+    }])
+
 
 if __name__ == "__main__":
     main()

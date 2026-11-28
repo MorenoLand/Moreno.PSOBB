@@ -383,6 +383,25 @@ public static class BoundingVolume
 		return false;
 	}
 
+	/// <summary>
+	/// Tests whether two spheres strictly intersect by comparing the sum of their radii against the
+	/// client's signed square root of the squared center distance.
+	/// </summary>
+	/// <param name="centerA">Center of the first sphere.</param>
+	/// <param name="radiusA">Radius of the first sphere.</param>
+	/// <param name="centerB">Center of the second sphere.</param>
+	/// <param name="radiusB">Radius of the second sphere.</param>
+	/// <returns><see langword="true"/> when <c>radiusA + radiusB &gt; distance</c>.</returns>
+	[Original(0x0083DBD4)]
+	public static bool SpheresIntersect(Vector3 centerA, float radiusA, Vector3 centerB, float radiusB)
+	{
+		double dx = (double)centerA.X - centerB.X;
+		double dy = (double)centerA.Y - centerB.Y;
+		double dz = (double)centerA.Z - centerB.Z;
+		float distanceSquared = (float)(dx * dx + dy * dy + dz * dz);
+		return (double)radiusA + radiusB > SignedSquareRootDouble(distanceSquared);
+	}
+
 	private static double ComputeTriangleArea2DDouble(float ax, float ay, float bx, float by, float cx, float cy)
 	{
 		float ny;
