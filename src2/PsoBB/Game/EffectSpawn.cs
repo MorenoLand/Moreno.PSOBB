@@ -1,0 +1,174 @@
+namespace PsoBB.Game;
+
+/// <summary>
+/// One 208-byte effect spawn record created by <see cref="EffectSpawn.Create"/> and linked into a
+/// render list by the constructor inlined from <c>0x008193CC</c>. The original intrusive ring links
+/// at <c>+0x0C</c>/<c>+0x10</c> hold managed object references; the packable state is modeled below.
+/// </summary>
+public sealed class EffectSpawnRecord
+{
+	/// <summary>Record vtable tag written at <c>+0x00</c> (address of <c>off_AFF308</c>).</summary>
+	public const uint RecordVtableTag = 0x00AFF308u;
+
+	/// <summary>Gets or sets the owning render list object pointer stored at <c>+0x14</c> and <c>+0x5C</c> by the <c>0x008193CC</c> link step.</summary>
+	public uint ListOwner { get; set; }
+
+	/// <summary>Gets or sets the value at <c>+0x34</c> (<c>1</c> from <c>0x0050B7A4</c>, <c>0</c> from <c>0x0050AC1C</c>).</summary>
+	public int Field34 { get; set; }
+
+	/// <summary>Gets or sets the value at <c>+0x38</c> (<c>a3</c> of <c>0x0050AC1C</c>; zero from <c>0x0050B7A4</c>).</summary>
+	public int Param38 { get; set; }
+
+	/// <summary>Gets or sets the value at <c>+0x3C</c> (<c>a4</c> of <c>0x0050AC1C</c>; zero from <c>0x0050B7A4</c>).</summary>
+	public int Param3C { get; set; }
+
+	/// <summary>Gets or sets the scale written as <c>1.0</c> at <c>+0x24</c>.</summary>
+	public float Scale24 { get; set; } = 1f;
+
+	/// <summary>Gets or sets the sprite definition base pointer stored at <c>+0x28</c>.</summary>
+	public uint DefinitionBase { get; set; }
+
+	/// <summary>Gets or sets the caller flags stored at <c>+0x2C</c>.</summary>
+	public short Flags { get; set; }
+
+	/// <summary>Gets or sets the entity tag word at <c>+0x30</c>; starts at <c>-1</c> until <see cref="EffectSpawn.SetEntityTag"/>.</summary>
+	public short Tag { get; set; } = -1;
+
+	/// <summary>Gets or sets the scale written as <c>1.0</c> at <c>+0x44</c>.</summary>
+	public float Scale44 { get; set; } = 1f;
+
+	/// <summary>Gets or sets the scale written as <c>1.0</c> at <c>+0x48</c>.</summary>
+	public float Scale48 { get; set; } = 1f;
+
+	/// <summary>Gets or sets the scale written as <c>1.0</c> at <c>+0x64</c>.</summary>
+	public float Scale64 { get; set; } = 1f;
+
+	/// <summary>Gets or sets the scale written as <c>1.0</c> at <c>+0x68</c>.</summary>
+	public float Scale68 { get; set; } = 1f;
+
+	/// <summary>Gets or sets the copied caller vector dword at <c>+0x6C</c>.</summary>
+	public uint Vector6C { get; set; }
+
+	/// <summary>Gets or sets the copied caller vector dword at <c>+0x70</c>.</summary>
+	public uint Vector70 { get; set; }
+
+	/// <summary>Gets or sets the copied caller vector dword at <c>+0x74</c>.</summary>
+	public uint Vector74 { get; set; }
+}
+
+/// <summary>
+/// Creates effect spawn records from the sprite definition tables and tags them with entity ids
+/// (<c>0x0050B7A4</c>, <c>0x0050AC1C</c>, <c>0x00508F14</c>). The original heap allocator
+/// (<c>0x005CABA4</c>, <c>0x007A8A38</c>) and list-link constructor (<c>0x008193CC</c>) are replaced
+/// by managed allocation.
+/// </summary>
+public static class EffectSpawn
+{
+	/// <summary>Gets or sets the sprite table entry count (<c>0x009BB1C8</c>).</summary>
+	[OriginalGlobal(0x009BB1C8)]
+	public static int SpriteCount { get; set; } = 1;
+
+	/// <summary>Gets or sets the standard sprite definition table base (<c>0x00A72CD0</c>; entries are 152 bytes).</summary>
+	[OriginalGlobal(0x00A72CD0)]
+	public static uint StandardTableBase { get; set; }
+
+	/// <summary>Gets or sets the extended sprite definition table base (<c>0x00A72CCC</c>).</summary>
+	[OriginalGlobal(0x00A72CCC)]
+	public static uint ExtendedTableBase { get; set; }
+
+	/// <summary>Gets or sets the default render list object pointer (<c>0x00ACA344</c>).</summary>
+	[OriginalGlobal(0x00ACA344)]
+	public static uint DefaultListOwner { get; set; }
+
+	/// <summary>Gets or sets the alternate render list object pointer selected by flags <c>0x800</c> and <c>0x4000</c> (<c>0x00ACA328</c>).</summary>
+	[OriginalGlobal(0x00ACA328)]
+	public static uint AlternateListOwner { get; set; }
+
+	/// <summary>Gets or sets the node vtable value read from <c>0x009BA90C</c> and stored at <c>+0x04</c>.</summary>
+	public static uint NodeVtableValue { get; set; } = 0x00A72C18u;
+
+	/// <summary>Number of ids accepted beyond <see cref="SpriteCount"/> by the extended table path.</summary>
+	public const int ExtendedSpan = 64;
+
+	/// <summary>Byte size of one standard sprite table entry.</summary>
+	public const int StandardEntrySize = 152;
+
+	/// <summary>Byte size of one spawn record.</summary>
+	public const int RecordSize = 208;
+
+	/// <summary>
+	/// Creates a spawn record from the standard or extended sprite table (<c>0x0050B7A4</c>).
+	/// </summary>
+	/// <param name="callerVector">The three-dword caller vector copied into the record.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <param name="flags">The caller flags; bits <c>0x800</c> and <c>0x4000</c> select the render list owner.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050B7A4)]
+	public static EffectSpawnRecord? Create(ReadOnlySpan<uint> callerVector, int spriteId, short flags)
+	{
+		if (SpriteCount > spriteId)
+			return Build(callerVector, flags, StandardTableBase + (uint)(StandardEntrySize * spriteId), 1, 0, 0);
+		if (SpriteCount + ExtendedSpan <= spriteId)
+			return null;
+		uint extendedBase = ExtendedTableBase + (uint)(8 * (4 * (5 * spriteId - 2560) - (spriteId - 512)));
+		return Build(callerVector, flags, extendedBase, 1, 0, 0);
+	}
+
+	/// <summary>
+	/// Creates a spawn record carrying two extra caller parameters (<c>0x0050AC1C</c>).
+	/// </summary>
+	/// <param name="callerVector">The three-dword caller vector copied into the record.</param>
+	/// <param name="spriteId">The sprite table id.</param>
+	/// <param name="param38">Value stored at <c>+0x38</c>.</param>
+	/// <param name="param3C">Value stored at <c>+0x3C</c>.</param>
+	/// <param name="flags">The caller flags; bits <c>0x800</c> and <c>0x4000</c> select the render list owner.</param>
+	/// <returns>The new record, or <see langword="null"/> when <paramref name="spriteId"/> is out of range.</returns>
+	[Original(0x0050AC1C)]
+	public static EffectSpawnRecord? CreateWithViewport(ReadOnlySpan<uint> callerVector, int spriteId, int param38, int param3C, short flags)
+	{
+		if (SpriteCount > spriteId)
+			return Build(callerVector, flags, StandardTableBase + (uint)(StandardEntrySize * spriteId), 0, param38, param3C);
+		if (SpriteCount + ExtendedSpan <= spriteId)
+			return null;
+		uint extendedBase = ExtendedTableBase + (uint)(8 * (4 * (5 * spriteId - 2560) - (spriteId - 512)));
+		return Build(callerVector, flags, extendedBase, 0, param38, param3C);
+	}
+
+	/// <summary>
+	/// Writes <paramref name="entityId"/> into the record tag unless it is the empty sentinel <c>0xFFFF</c> (<c>0x00508F14</c>).
+	/// </summary>
+	/// <param name="record">The record to tag.</param>
+	/// <param name="entityId">The entity id word.</param>
+	/// <returns>The <paramref name="entityId"/> passed in.</returns>
+	[Original(0x00508F14)]
+	public static short SetEntityTag(EffectSpawnRecord record, short entityId)
+	{
+		ArgumentNullException.ThrowIfNull(record);
+		if (entityId != -1)
+			record.Tag = entityId;
+		return entityId;
+	}
+
+	private static EffectSpawnRecord Build(ReadOnlySpan<uint> callerVector, short flags, uint definitionBase, int field34, int param38, int param3C)
+	{
+		uint owner = (flags & 0x800) != 0 && (flags & 0x4000) != 0 ? AlternateListOwner : DefaultListOwner;
+		return new EffectSpawnRecord
+		{
+			ListOwner = owner,
+			Field34 = field34,
+			Param38 = param38,
+			Param3C = param3C,
+			Scale24 = 1f,
+			DefinitionBase = definitionBase,
+			Flags = flags,
+			Tag = -1,
+			Scale44 = 1f,
+			Scale48 = 1f,
+			Scale64 = 1f,
+			Scale68 = 1f,
+			Vector6C = callerVector[0],
+			Vector70 = callerVector[1],
+			Vector74 = callerVector[2],
+		};
+	}
+}

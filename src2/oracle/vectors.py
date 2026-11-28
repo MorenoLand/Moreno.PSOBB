@@ -11,7 +11,8 @@ from unicorn import UC_ARCH_X86, UC_MODE_32, Uc, UcError
 from unicorn import UC_HOOK_MEM_FETCH_UNMAPPED, UC_HOOK_MEM_READ_UNMAPPED, UC_HOOK_MEM_WRITE_UNMAPPED, UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX
 from unicorn.x86_const import UC_X86_REG_EBP, UC_X86_REG_EDI, UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_ESP
-from unicorn.x86_const import UC_X86_REG_FPCW, UC_X86_REG_ST0, UC_X86_REG_XMM0
+from unicorn.x86_const import UC_X86_REG_FPCW, UC_X86_REG_ST0, UC_X86_REG_XMM0, UC_X86_REG_FS_BASE
+from unicorn.x86_const import UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS, UC_X86_REG_FS, UC_X86_REG_GDTR
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = ROOT / "src" / "image.bin"
@@ -107,7 +108,7 @@ def extended_from_double(value):
     return mantissa.to_bytes(8, "little") + ((sign << 15) | encoded).to_bytes(2, "little")
 
 
-def execute(read, pieces, address, size, stack=(), registers=None, memory=(), capture=()):
+def execute(read, pieces, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None):
     """Run one function with stack and memory inputs and return the machine."""
     machine = Uc(UC_ARCH_X86, UC_MODE_32)
     mapped = set()
@@ -158,6 +159,15 @@ def execute(read, pieces, address, size, stack=(), registers=None, memory=(), ca
                            ("edx", UC_X86_REG_EDX), ("ebp", UC_X86_REG_EBP), ("esi", UC_X86_REG_ESI), ("edi", UC_X86_REG_EDI)):
         machine.reg_write(register, (registers or {}).get(name, 0))
     machine.reg_write(UC_X86_REG_ESP, esp)
+    if fs_base is not None:
+        flat = bytes([0xFF, 0xFF, 0, 0, 0, 0x93, 0xCF, 0])
+        fs_descriptor = bytes([0xFF, 0x0F, fs_base & 0xFF, (fs_base >> 8) & 0xFF, (fs_base >> 16) & 0xFF, 0x93, 0x4F, (fs_base >> 24) & 0xFF])
+        gdt_base = fs_base + 0x100
+        for index, entry in ((2, flat), (3, flat), (4, flat), (10, fs_descriptor)):
+            machine.mem_write(gdt_base + index * 8, entry)
+        machine.reg_write(UC_X86_REG_GDTR, (0, gdt_base, 0x1FFF, 0))
+        for segment, selector in ((UC_X86_REG_DS, 0x10), (UC_X86_REG_ES, 0x18), (UC_X86_REG_SS, 0x20), (UC_X86_REG_FS, 0x50)):
+            machine.reg_write(segment, selector)
     extended = (registers or {}).get("st0")
     if extended is not None:
         extension_write(machine, UC_X86_REG_ST0, extended)
@@ -175,17 +185,17 @@ def execute(read, pieces, address, size, stack=(), registers=None, memory=(), ca
     return machine, captured
 
 
-def run(read, address, size, stack=(), registers=None, memory=(), capture=()):
+def run(read, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None):
     """Run one function with stack and memory inputs and return eax, edx and captured memory."""
-    machine, captured = execute(read, PIECES, address, size, stack, registers, memory, capture)
+    machine, captured = execute(read, PIECES, address, size, stack, registers, memory, capture, fs_base)
     eax = machine.reg_read(UC_X86_REG_EAX) & 0xFFFFFFFF
     edx = machine.reg_read(UC_X86_REG_EDX) & 0xFFFFFFFF
     return eax, edx, captured
 
 
-def run_extended(read, address, size, stack=(), registers=None, memory=(), capture=()):
+def run_extended(read, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None):
     """Run one function and return its x87 result, eax, edx and captured memory."""
-    machine, captured = execute(read, PIECES, address, size, stack, registers, memory, capture)
+    machine, captured = execute(read, PIECES, address, size, stack, registers, memory, capture, fs_base)
     eax = machine.reg_read(UC_X86_REG_EAX) & 0xFFFFFFFF
     edx = machine.reg_read(UC_X86_REG_EDX) & 0xFFFFFFFF
     value = read_extended(extension_read(machine, UC_X86_REG_ST0))
@@ -10397,6 +10407,344 @@ def gameplay_batch39_vectors(read):
         "lzssOutHex": cap_lz[LZ_OUT].hex(),
         "turnCases": turn_cases,
     }])
+
+
+def photon_blast_vectors(read):
+    """Generate golden vectors for Batch 40 (0050B7A4, 0050AC1C, 00508F14, 0067EF10, 0067FA2C, 0067EE70)."""
+    HEAP = 0x40100000
+    SENTINEL = 0x40100040
+    BLOCK0 = 0x40110000
+    OWNER_DEF = 0x40101000
+    OWNER_ALT = 0x40101100
+    TBL_STD = 0x40101200
+    TBL_EXT = 0x40101400
+    ENT0 = 0x40102000
+    ENT1 = 0x40103000
+    EVTBL = 0x40104000
+    STUB_TRIGGER = 0x40104100
+    TRIG_LOG = 0x40104200
+    TRIG_CTR = 0x40104380
+    SND_LOG = 0x40104400
+    SND_CTR = 0x40104440
+    CTRL = 0x40104500
+    ARMOR = 0x40105000
+    PTR796 = 0x40105500
+    VEC56 = 0x40105520
+    FS_BASE = 0x40106000
+    RECORD_STEP = 216
+    RECORD_SIZE = 208
+    MAX_RECORDS = 40
+
+    def mov_eax_addr(addr):
+        return b"\xA1" + struct.pack("<I", addr)
+
+    def inc_addr(addr):
+        return b"\xFF\x05" + struct.pack("<I", addr)
+
+    stub_trigger = (
+        b"\x51"
+        + mov_eax_addr(TRIG_CTR)
+        + b"\x6B\xC0\x0C"
+        + b"\x05" + struct.pack("<I", TRIG_LOG)
+        + b"\x59"
+        + b"\x89\x08"
+        + b"\x8B\x4C\x24\x08"
+        + b"\x89\x48\x04"
+        + b"\x8B\x4C\x24\x0C"
+        + b"\x89\x48\x08"
+        + inc_addr(TRIG_CTR)
+        + b"\xC2\x18\x00"
+    )
+    stub_sound = (
+        mov_eax_addr(SND_CTR)
+        + b"\x8B\x54\x24\x04"
+        + b"\x89\x14\x85" + struct.pack("<I", SND_LOG)
+        + inc_addr(SND_CTR)
+        + b"\xC3"
+    )
+    patch_alt = b"\xB8\x2A\x00\x00\x00\xC3"
+
+    vtbl = bytearray(0x70)
+    struct.pack_into("<I", vtbl, 0x60, STUB_TRIGGER)
+
+    def entity_blob(base, entity_id, flags, stats):
+        buf = bytearray(0xE00 if stats else 0x310)
+        struct.pack_into("<I", buf, 0x00, EVTBL)
+        struct.pack_into("<H", buf, 0x1C, entity_id)
+        struct.pack_into("<I", buf, 0x30, flags)
+        struct.pack_into("<3I", buf, 0x38, 0x11111111, 0x22222222, 0x33333333)
+        struct.pack_into("<3I", buf, 0xC0, 0x44444444, 0x55555555, 0x66666666)
+        struct.pack_into("<3I", buf, 0x300, 0x77777777, 0x88888888, 0x99999999)
+        if stats:
+            struct.pack_into("<h", buf, 0x2CC, 100)
+            struct.pack_into("<h", buf, 0x2D0, 200)
+            struct.pack_into("<h", buf, 0x2D4, 300)
+            struct.pack_into("<I", buf, 0x31C, PTR796)
+            struct.pack_into("<I", buf, 0xDF8, 0)
+            struct.pack_into("<I", buf, 0xDFC, ARMOR)
+        return (base, bytes(buf))
+
+    def heap_state():
+        return [
+            (HEAP, struct.pack("<III", SENTINEL, 0, 8)),
+            (SENTINEL, struct.pack("<II", BLOCK0, 0)),
+            (BLOCK0, struct.pack("<II", 0, 0x8000)),
+        ]
+
+    def base_mem(target_type, entity_id=0x1010, ent0_flags=0, ent0_stats=True, armor444=40,
+                 display_id=0x1010, primary_count=1, secondary_count=0, sprite_count=600):
+        ent0 = entity_blob(ENT0, 0x1010, ent0_flags, ent0_stats)
+        armor = bytearray(0x460)
+        struct.pack_into("<hh", armor, 0x1BC, armor444, 8)
+        primary = bytearray(32 * 12)
+        if primary_count:
+            struct.pack_into("<Ifi", primary, 0, entity_id, 1.5, target_type or 0)
+        secondary = bytearray(32 * 12)
+        if secondary_count:
+            struct.pack_into("<Ifi", secondary, 0, entity_id, 1.5, target_type or 0)
+        return [
+            (EVTBL, bytes(vtbl)),
+            (STUB_TRIGGER, stub_trigger),
+            (0x00814298, stub_sound),
+            ent0,
+            entity_blob(ENT1, 0x1011, 0, False),
+            (ARMOR, bytes(armor)),
+            (PTR796, struct.pack("<h", 50)),
+            (VEC56, struct.pack("<3I", 0xAAAA0001, 0xAAAA0002, 0xAAAA0003)),
+            (0x00A94254, struct.pack("<12I", ENT0, ENT1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+            (0x00A900A0, bytes(primary)),
+            (0x00A90220, bytes(secondary)),
+            (0x00A903B0, struct.pack("<i", primary_count)),
+            (0x00A903B8, struct.pack("<i", secondary_count)),
+            (0x00A904A0, struct.pack("<4i", 0x7B7B7B7B, 0x7B7B7B7B, 0x7B7B7B7B, 0x7B7B7B7B)),
+            (0x00A9C4F4, struct.pack("<I", display_id)),
+            (0x00AAD720, struct.pack("<8I", ENT0, ENT1, 0, 0, 0, 0, 0, 0)),
+            (0x00AAE16C, struct.pack("<i", 2)),
+            (0x00A72CD0, struct.pack("<I", TBL_STD)),
+            (0x00A72CCC, struct.pack("<I", TBL_EXT)),
+            (0x00ACA344, struct.pack("<I", OWNER_DEF)),
+            (0x00ACA328, struct.pack("<I", OWNER_ALT)),
+            (0x00AAB404, struct.pack("<I", HEAP)),
+            (0x009BB1C8, struct.pack("<i", sprite_count)),
+            (TRIG_CTR, struct.pack("<I", 0)),
+            (SND_CTR, struct.pack("<I", 0)),
+            (FS_BASE, struct.pack("<II", 0, 0)),
+        ] + heap_state() + [
+            (OWNER_DEF, bytes(64)),
+            (OWNER_ALT, bytes(64)),
+            (TBL_STD, bytes(32)),
+            (TBL_EXT, bytes(32)),
+            (CTRL, bytes(0x200)),
+        ]
+
+    walker_capture = [
+        (TRIG_LOG, 32 * 12),
+        (TRIG_CTR, 4),
+        (SND_LOG, 16 * 4),
+        (SND_CTR, 4),
+        (BLOCK0 + 8, MAX_RECORDS * RECORD_STEP),
+        (SENTINEL, 4),
+        (OWNER_DEF + 24, 4),
+        (0x00A904A0, 16),
+    ]
+
+    def emit_records(captured):
+        allocated = (struct.unpack("<I", captured[SENTINEL])[0] - BLOCK0) // RECORD_STEP
+        records = []
+        raw = captured[BLOCK0 + 8]
+        for k in range(allocated):
+            base = k * RECORD_STEP
+            rec = bytearray(raw[base:base + RECORD_SIZE])
+            struct.pack_into("<II", rec, 0x0C, 0, 0)
+            records.append(bytes(rec).hex())
+        return records
+
+    def emit_triggers(captured):
+        calls = struct.unpack("<I", captured[TRIG_CTR])[0]
+        raw = captured[TRIG_LOG]
+        return [
+            {"entityPtr": entity, "kind": kind, "scaledBits": bits}
+            for entity, kind, bits in (struct.unpack_from("<IIf", raw, k * 12) for k in range(calls))
+        ]
+
+    def emit_sounds(captured):
+        calls = struct.unpack("<I", captured[SND_CTR])[0]
+        return list(struct.unpack_from("<16i", captured[SND_LOG]))[:calls]
+
+    def run_walker(entry, controller_fields, extra, target_type, entity_id=0x1010):
+        mem = base_mem(target_type, entity_id=entity_id, **extra)
+        buf = bytearray(0x200)
+        for offset, fmt, *value in controller_fields:
+            struct.pack_into(fmt, buf, offset, *value)
+        mem.append((CTRL, bytes(buf)))
+        _, _, captured = run(
+            read, entry, 0, [],
+            registers={"ecx": CTRL, "fpcw": 0x027F},
+            memory=mem,
+            capture=walker_capture,
+            fs_base=FS_BASE,
+        )
+        return {
+            "triggers": emit_triggers(captured),
+            "sounds": emit_sounds(captured),
+            "recordHexes": emit_records(captured),
+            "scratch": list(struct.unpack("<4i", captured[0x00A904A0])),
+            "ownerHead": struct.unpack("<I", captured[OWNER_DEF + 24])[0],
+        }
+
+    def walker_vector(name, target_type, entity_id=0x1010, controller_overrides=(), **extra):
+        fields = [(0x28, "<i", 3), (0x40, "<i", 5), (0x38, "<I", ENT0), (0x80, "<4i", 0, 1, 2, 3)]
+        fields.extend(controller_overrides)
+        payload = run_walker(0x0067EF10, fields, extra, target_type, entity_id)
+        payload.update({"name": name, "targetType": target_type, "entityId": entity_id})
+        return payload
+
+    write("0067EF10.json", [
+        walker_vector("count0", 0, primary_count=0),
+        walker_vector("type0", 0),
+        walker_vector("type1", 1),
+        walker_vector("type2", 2),
+        walker_vector("type3", 3),
+        walker_vector("type4Match", 4),
+        walker_vector("type4Miss", 4, display_id=0x2A2A),
+        walker_vector("type5Flagged", 5, ent0_flags=0x800),
+        walker_vector("type5Unflagged", 5),
+        walker_vector("type5Cap", 5, armor444=400),
+        walker_vector("noStats", 0, controller_overrides=[(0x38, "<I", 0)]),
+        walker_vector("armorNull", 0, ent0_stats=False),
+        walker_vector("typeDefault", 6),
+        walker_vector("entityMiss", 0, entity_id=0x1030),
+    ])
+
+    secondary_vectors = []
+    for name, target_type, extra in [
+        ("count0", 0, {"secondary_count": 0, "primary_count": 0}),
+        ("type0", 0, {"secondary_count": 1, "primary_count": 0}),
+        ("type4Match", 4, {"secondary_count": 1, "primary_count": 0}),
+        ("type5Flagged", 5, {"secondary_count": 1, "primary_count": 0, "ent0_flags": 0x800}),
+    ]:
+        fields = [(0x28, "<i", 3), (0x40, "<i", 5), (0x38, "<I", ENT0), (0x80, "<4i", 0, 1, 2, 3)]
+        payload = run_walker(0x0067FA2C, fields, extra, target_type)
+        payload.update({"name": name, "targetType": target_type})
+        secondary_vectors.append(payload)
+    write("0067FA2C.json", secondary_vectors)
+
+    # 0x0067EE70: trigger update.
+    update_capture = [
+        (CTRL + 0x08, 2),
+        (CTRL + 0x38, 4),
+        (CTRL + 0x44, 8),
+        (0x00A903AC, 4),
+        (0x00A903B0, 4),
+        (0x00A900A0, 32 * 12),
+    ] + walker_capture
+    update_vectors = []
+    for name, fields, patch in [
+        ("early", [(0x3C, "<H", 0), (0x44, "<i", 2), (0x48, "<i", 5), (0x38, "<I", ENT0)], False),
+        ("full", [(0x3C, "<H", 0), (0x44, "<i", 5), (0x48, "<i", 5), (0x08, "<H", 0x8000), (0x38, "<I", ENT0),
+                  (0x50, "<3i", 4, 5, 0), (0x60, "<4i", 0, 1, 3, 7), (0x28, "<i", 3), (0x40, "<i", 5),
+                  (0x80, "<4i", 0, 1, 2, 3)], False),
+        ("gate", [(0x3C, "<H", 0), (0x44, "<i", 2), (0x48, "<i", 5), (0x4C, "<i", 1), (0x38, "<I", ENT0)], True),
+    ]:
+        mem = base_mem(0)
+        buf = bytearray(0x200)
+        for offset, fmt, *value in fields:
+            struct.pack_into(fmt, buf, offset, *value)
+        mem.append((CTRL, bytes(buf)))
+        if patch:
+            mem.append((0x0067F5B4, patch_alt))
+        ret, _, captured = run(
+            read, 0x0067EE70, 0, [],
+            registers={"ecx": CTRL, "fpcw": 0x027F},
+            memory=mem,
+            capture=update_capture,
+            fs_base=FS_BASE,
+        )
+        update_vectors.append({
+            "name": name,
+            "ret": ret,
+            "flagsWord": struct.unpack("<H", captured[CTRL + 0x08])[0],
+            "playerEntityPtr": struct.unpack("<I", captured[CTRL + 0x38])[0],
+            "counter": struct.unpack("<i", captured[CTRL + 0x44][:4])[0],
+            "primaryCount": struct.unpack("<i", captured[0x00A903B0])[0],
+            "lastPrimary": struct.unpack("<I", captured[0x00A903AC])[0],
+            "primarySlotsHex": bytes(captured[0x00A900A0]).hex(),
+            "triggers": emit_triggers(captured),
+            "sounds": emit_sounds(captured),
+            "recordHexes": emit_records(captured),
+            "scratch": list(struct.unpack("<4i", captured[0x00A904A0])),
+        })
+    write("0067EE70.json", update_vectors)
+
+    # 0x0050B7A4 / 0x0050AC1C / 0x00508F14.
+    spawn_capture = [(BLOCK0 + 8, 2 * RECORD_STEP), (SENTINEL, 4), (OWNER_DEF + 24, 4), (OWNER_ALT + 24, 4)]
+
+    def emit_spawn(captured):
+        allocated = (struct.unpack("<I", captured[SENTINEL])[0] - BLOCK0) // RECORD_STEP
+        record_hex = None
+        if allocated > 0:
+            rec = bytearray(captured[BLOCK0 + 8][:RECORD_SIZE])
+            struct.pack_into("<II", rec, 0x0C, 0, 0)
+            record_hex = bytes(rec).hex()
+        return {
+            "record": record_hex,
+            "ownerHead": struct.unpack("<I", captured[OWNER_DEF + 24])[0],
+            "altOwnerHead": struct.unpack("<I", captured[OWNER_ALT + 24])[0],
+            "heapHead": struct.unpack("<I", captured[SENTINEL])[0],
+        }
+
+    spawn_vectors = []
+    for name, sprite_id, flags, empty_heap in [
+        ("standard", 0, 0x0000, False),
+        ("standardAlt", 0, 0x8000, False),
+        ("ownerAlt", 0, 0x8400, False),
+        ("extended", 1, 0x0000, False),
+        ("overflow", 65, 0x0000, False),
+        ("emptyHeap", 0, 0x0000, True),
+    ]:
+        sprite_count = 600
+        if name in ("extended", "overflow", "emptyHeap"):
+            sprite_count = 1
+        mem = base_mem(0, primary_count=0, sprite_count=sprite_count)
+        if empty_heap:
+            mem = [m for m in mem if m[0] != SENTINEL]
+            mem.append((SENTINEL, struct.pack("<II", 0, 0)))
+        _, _, captured = run(
+            read, 0x0050B7A4, 0,
+            [VEC56, sprite_id, flags],
+            registers={"fpcw": 0x027F},
+            memory=mem,
+            capture=spawn_capture,
+            fs_base=FS_BASE,
+        )
+        spawn_vectors.append({"name": name, "spriteId": sprite_id, "flags": flags, **emit_spawn(captured)})
+    write("0050B7A4.json", spawn_vectors)
+
+    viewport_vectors = []
+    for name, sprite_id, flags in [("standard", 0, 0x8000), ("extended", 1, 0x0000)]:
+        _, _, captured = run(
+            read, 0x0050AC1C, 0,
+            [VEC56, sprite_id, 7, 15, flags],
+            registers={"fpcw": 0x027F},
+            memory=base_mem(0, primary_count=0, sprite_count=1),
+            capture=spawn_capture,
+            fs_base=FS_BASE,
+        )
+        viewport_vectors.append({"name": name, "spriteId": sprite_id, "flags": flags, **emit_spawn(captured)})
+    write("0050AC1C.json", viewport_vectors)
+
+    tag_vectors = []
+    TAGBUF = 0x40105800
+    for name, tag in [("set", 0x123), ("empty", 0xFFFF)]:
+        _, _, captured = run(
+            read, 0x00508F14, 0,
+            [tag],
+            registers={"ecx": TAGBUF, "fpcw": 0x027F},
+            memory=[(TAGBUF, bytes(48) + struct.pack("<H", 0xABCD) + bytes(2))],
+            capture=[(TAGBUF, 52)],
+        )
+        tag_vectors.append({"name": name, "tag": tag, "buffer": captured[TAGBUF].hex()})
+    write("00508F14.json", tag_vectors)
 
 
 if __name__ == "__main__":

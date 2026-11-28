@@ -444,3 +444,6 @@
 0x0068D5AC	Register-entry tail of GetSlot (0x0068D5A8); the stack wrapper calls the ported C# method directly.
 0x006A9F0C	Stack-argument prologue falling through to IsStandingActionReady (0x006A9F11); C# exposes only one managed signature.
 0x006ACF48	Stack-argument prologue falling through to IsValidActionSlot (0x006ACF4D); C# exposes only one managed signature.
+0x005CABA4	Allocation wrapper; the CLR allocator replaces the original heap allocation call.
+0x007A8A38	Free-list heap allocator; managed object allocation replaces the original block split.
+0x008193CC	Render-list link constructor; EffectSpawn.Create models the intrusive list with managed references.

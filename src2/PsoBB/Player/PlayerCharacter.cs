@@ -11,7 +11,7 @@ namespace PsoBB.Player;
 /// palette, party, quest and network state stay with their own subsystems, and the animation-table
 /// lookup is supplied by <see cref="PlayerAnimationSet"/>.
 /// </remarks>
-public sealed class PlayerCharacter
+public sealed class PlayerCharacter : IPhotonBlastStats
 {
 	private readonly PlayerAnimationSet _animations;
 
@@ -23,6 +23,26 @@ public sealed class PlayerCharacter
 	/// </summary>
 	[OriginalGlobal(0x00A94254)]
 	public static PlayerCharacter?[] Slots { get; } = new PlayerCharacter?[MaximumSlots];
+
+	private readonly PhotonBlastArmor?[] _equipment = new PhotonBlastArmor?[13];
+
+	/// <summary>Gets the 13-slot equipment table stored at <c>+0xDF8</c> and read by <c>0x0069792C</c>.</summary>
+	public IReadOnlyList<PhotonBlastArmor?> Equipment => _equipment;
+
+	/// <summary>Writes one entry of the <c>+0xDF8</c> equipment table.</summary>
+	public void SetArmor(int index, PhotonBlastArmor? armor) => _equipment[index] = armor;
+
+	/// <summary>Gets or sets the word at <c>+0x2CC</c> consumed by the blast power formulas.</summary>
+	public short Word716 { get; set; }
+
+	/// <summary>Gets or sets the word at <c>+0x2D0</c> consumed by the blast power formulas.</summary>
+	public short Word720 { get; set; }
+
+	/// <summary>Gets or sets the word at <c>+0x2D4</c> consumed by the blast power formulas.</summary>
+	public short Word724 { get; set; }
+
+	/// <summary>Gets or sets the word read through the pointer at <c>+0x31C</c>.</summary>
+	public short Pointer796Target { get; set; }
 
 	/// <summary>
 	/// Clears all registered player slots to their startup empty state for test isolation.
