@@ -1622,6 +1622,7 @@ def main():
     player_subcommand_vectors(read)
     player_status_vectors(read)
     controller_button_vectors(read)
+    challenge_mode_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -8405,6 +8406,142 @@ def controller_button_vectors(read):
         "clearedButtons": struct.unpack_from("<I", clr_out, 0x4C)[0],
         "clearedCounters": list(struct.unpack_from("<14h", clr_out, 0x2C)),
     }])
+
+
+def challenge_mode_vectors(read):
+    """Generate golden vectors for Batch 25 ChallengeModeManager."""
+    SLOTS_BASE = 0x00A94254
+    EP_FLAG = 0x00AAFDB8
+    ENABLED = 0x00A49510
+    STAGE_IDX = 0x00A48BE0
+    HAS_COLOR = 0x00A48C00
+    COLOR_VAL = 0x00A48C04
+    TMR_START = 0x00A48C08
+    TOTAL_ELAPSED = 0x00A48C14
+    STAGE_ELAPSED = 0x00A48C18
+    TM_COUNT = 0x00A48BFC
+    TM_TABLE = 0x00A48C48
+    BUF_IN = 0x40070000
+    BUF_OUT = 0x40071000
+    BUF_DEC = 0x40072000
+
+    # 1. Time codec (004DA2E8, 004D953C, 004D9580 fallback + key path, 004D9554, 004D9634, 004D9664, 004D9604).
+    pop_cases = [{"value": v, "bits": run(read, 0x004DA2E8, 0, [v])[0]} for v in (0, 1, 0x3938, 0xFFFF, 0x80000001)]
+    bounds_cases = [{"seconds": s, "outOfBounds": run(read, 0x004D953C, 0, [], registers={"eax": s})[0] != 0} for s in (0, 59, 60, 1234, 35999, 36000)]
+
+    # Test 0x004D9580 fallback when rand returns 0 repeatedly -> key = 0x3938.
+    patch_rand_zero = [(0x008587A5, bytes.fromhex("31C0C3"))]  # xor eax, eax; ret
+    encoded_fallback, _, _ = run(read, 0x004D957C, 0, [1845], memory=patch_rand_zero)
+    encoded_zero_arg, _, _ = run(read, 0x004D9554, 0, [59], memory=patch_rand_zero)
+    encoded_valid_arg, _, _ = run(read, 0x004D9554, 0, [3600], memory=patch_rand_zero)
+
+    decode_cases = []
+    for enc in (0, encoded_fallback, encoded_valid_arg, (0x0001 << 16) | 100, (0x3938 << 16) | (10 ^ 0x3938)):
+        raw_dec, _, _ = run(read, 0x004D9634, 0, [], registers={"eax": enc})
+        clamped_dec, _, _ = run(read, 0x004D9664, 0, [enc])
+        valid_dec, _, _ = run(read, 0x004D9604, 0, [enc])
+        decode_cases.append({
+            "encoded": enc,
+            "raw": struct.unpack("<i", struct.pack("<I", raw_dec))[0],
+            "orZero": clamped_dec,
+            "validated": valid_dec,
+        })
+
+    # 2. Obfuscated UTF-16 delta-XOR codec (004D9EEC, 004D9F78) & PlayTime split (004DA01C).
+    text = "PSO_TEAM1"
+    u16_in = [ord(c) for c in text] + [0]
+    in_bytes = struct.pack(f"<{len(u16_in)}H", *u16_in)
+    _, _, cap_enc = run(read, 0x004D9EEC, 0, [BUF_OUT, BUF_IN, 12], memory=[(BUF_IN, in_bytes), (BUF_OUT, bytes(32))], capture=[(BUF_OUT, 24)])
+    _, _, cap_dec = run(read, 0x004D9F78, 0, [BUF_DEC, BUF_OUT, 12], memory=[(BUF_OUT, bytes(cap_enc[BUF_OUT])), (BUF_DEC, bytes(32))], capture=[(BUF_DEC, 24)])
+
+    time_splits = []
+    for total in (0, 59, 3661, 359999, 500000):
+        _, _, cap_t = run(read, 0x004DA01C, 0, [total, BUF_OUT, BUF_OUT + 4, BUF_OUT + 8], memory=[(BUF_OUT, bytes(16))], capture=[(BUF_OUT, 12)])
+        h, m, s = struct.unpack("<3i", cap_t[BUF_OUT])
+        time_splits.append({"totalSeconds": total, "hours": h, "minutes": m, "seconds": s})
+
+    # 3. Episode tables (004D91F8, 004DA114..004DA1AC) & Color pack/unpack (004DA664, 004DA6C8).
+    ep_cases = []
+    for ep_flag, ep_arg in ((0, -1), (1, -1), (0, 2)):
+        mem = [(EP_FLAG, struct.pack("<i", ep_flag))]
+        res_ep, _, _ = run(read, 0x004D91F4, 0, [ep_arg], memory=mem)
+        flg_off, _, _ = run(read, 0x004DA114, 0, [1000, ep_arg], memory=mem)
+        tms_off, _, _ = run(read, 0x004DA138, 0, [1000, ep_arg], memory=mem)
+        stg_cnt, _, _ = run(read, 0x004DA158, 0, [ep_arg], memory=mem)
+        min_sec, _, _ = run(read, 0x004DA16C, 0, [ep_arg], memory=mem)
+        max_sec, _, _ = run(read, 0x004DA194, 0, [ep_arg], memory=mem)
+        ep_cases.append({
+            "epFlag": ep_flag, "epArg": ep_arg, "resolved": res_ep,
+            "flagsOffset": flg_off, "timesOffset": tms_off,
+            "stageCount": stg_cnt, "minSeconds": min_sec, "maxSeconds": max_sec,
+        })
+
+    col_cases = []
+    for rgb555 in (0x0000, 0x7FFF, 0x4215, 0x7C1F):
+        mem = [(BUF_IN, struct.pack("<H", rgb555))]
+        argb, _, _ = run(read, 0x004DA664, 0, [BUF_IN], memory=mem)
+        repacked, _, _ = run(read, 0x004DA6C8, 0, [argb])
+        col_cases.append({"rgb555": rgb555, "argb": argb, "repacked": repacked})
+    null_argb, _, _ = run(read, 0x004DA664, 0, [0])
+
+    # 4. Teammate table append (004DA7F8), state helpers (004DA0A0, 004DA0C8/E8/FC/1AC/6F0).
+    p_name = [ord(c) for c in "HUmar01"] + [0]
+    p_bytes = struct.pack(f"<{len(p_name)}H", *p_name)
+    mem_tm = [
+        (ENABLED, struct.pack("<i", 1)),
+        (TM_COUNT, struct.pack("<i", 2)),
+        (TM_TABLE, bytes(52 * 16)),
+        (BUF_IN, in_bytes),
+        (BUF_OUT, p_bytes),
+    ]
+    tm_ok, _, cap_tm = run(read, 0x004DA7F8, 0, [BUF_IN, BUF_OUT, 12345], memory=mem_tm,
+                           capture=[(TM_COUNT, 4), (TM_TABLE + 2 * 52, 52)])
+    tm_row = cap_tm[TM_TABLE + 2 * 52]
+
+    slots_mem = [(SLOTS_BASE, struct.pack("<12I", 0x40080000, 0, 0x40080000, 0x40080000, *([0] * 8)))]
+    party_cnt, _, _ = run(read, 0x004DA0A0, 0, [], memory=slots_mem)
+
+    state_mem = [
+        (ENABLED, struct.pack("<i", 1)),
+        (STAGE_IDX, struct.pack("<i", 4)),
+        (TMR_START, struct.pack("<i", 0)),
+        (TOTAL_ELAPSED, struct.pack("<i", 777)),
+        (STAGE_ELAPSED, struct.pack("<4i", 10, 20, 30, 40)),
+        (HAS_COLOR, struct.pack("<i", 1)),
+        (COLOR_VAL, struct.pack("<i", 0x11223344)),
+    ]
+    _, _, cap_tmr = run(read, 0x004DA0C8, 0, [], memory=state_mem, capture=[(TMR_START, 4)])
+    tot_eax, _, _ = run(read, 0x004DA0E8, 0, [], memory=state_mem)
+    stg_eax, _, _ = run(read, 0x004DA0FC, 0, [2], memory=state_mem)
+    act_eax, _, _ = run(read, 0x004DA1AC, 0, [], memory=state_mem)
+    col_eax, _, _ = run(read, 0x004DA6F0, 0, [], memory=state_mem)
+
+    write("004D9558.json", [{
+        "popCases": pop_cases,
+        "boundsCases": bounds_cases,
+        "encodedFallback": encoded_fallback,
+        "encodedZeroArg": encoded_zero_arg,
+        "encodedValidArg": encoded_valid_arg,
+        "decodeCases": decode_cases,
+        "encodedName": list(struct.unpack("<12H", cap_enc[BUF_OUT])),
+        "decodedName": list(struct.unpack("<12H", cap_dec[BUF_DEC])),
+        "timeSplits": time_splits,
+        "episodeCases": ep_cases,
+        "colorCases": col_cases,
+        "nullColor": null_argb,
+        "teammateAdded": tm_ok != 0,
+        "teammateNewCount": struct.unpack("<i", cap_tm[TM_COUNT])[0],
+        "teammateEncodedTeam": list(struct.unpack_from("<12H", tm_row, 0)),
+        "teammateEncodedPlayer": list(struct.unpack_from("<12H", tm_row, 24)),
+        "teammateScore": struct.unpack_from("<i", tm_row, 48)[0],
+        "partyCount": party_cnt,
+        "timerStartedAfterBegin": struct.unpack("<i", cap_tmr[TMR_START])[0],
+        "totalElapsed": tot_eax,
+        "stage2Elapsed": stg_eax,
+        "activeStage": act_eax,
+        "rankColorFlag": col_eax,
+    }])
+
 
 
 

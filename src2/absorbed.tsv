@@ -434,6 +434,11 @@
 0x008CB35E	String and memory primitives: .NET span and string operations replace the original routine; the port's text is UTF-16.
 0x008CB410	String and memory primitives: .NET span and string operations replace the original routine; the port's text is UTF-16.
 0x004D2610	The CLR garbage collector replaces the camera controller destructor: it only clears the camera global, destroys the 13 mode objects and frees the object.
+0x004D91F4	Stack-argument prologue falling through to ResolveEpisodeIndex (0x004D91F8); C# exposes one managed signature.
+0x004D9554	Register-argument prologue falling through to TryEncodeChallengeTime (0x004D9558); C# exposes one managed signature.
+0x004D9ECC	Stack-argument prologue falling through to SetTeamNameRaw (0x004D9ED0); C# exposes one managed signature.
+0x004DA614	Stack-argument prologue falling through to DecodeChallengeTitle (0x004DA618); C# exposes one managed signature.
+0x004DA664	Stack-argument prologue falling through to UnpackRgb555ToArgb8888 (0x004DA668); C# exposes one managed signature.
 0x004E68CC	Jump thunk: the port calls the target directly, so the thunk has no counterpart.
 0x004EA84C	Jump thunk: the port calls the target directly, so the thunk has no counterpart.
 0x0068D5AC	Register-entry tail of GetSlot (0x0068D5A8); the stack wrapper calls the ported C# method directly.
