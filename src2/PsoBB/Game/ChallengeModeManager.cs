@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using PsoBB.Mathematics;
 using PsoBB.Net;
 using PsoBB.Player;
+using PsoBB.Save;
 using PsoBB.Scenes;
 
 namespace PsoBB.Game;
@@ -110,6 +112,30 @@ public static class ChallengeModeManager
 	[OriginalGlobal(0x00A48C48)]
 	public static ChallengeTeammateEntry[] TeammateRecords { get; } = CreateEmptyTeammateTable();
 
+	/// <summary>Gets the 12-unit encoded active team title buffer (<c>0x00A48C30</c>).</summary>
+	[OriginalGlobal(0x00A48C30)]
+	public static ushort[] EncodedTeamTitleBuffer { get; } = new ushort[12];
+
+	/// <summary>Gets or sets the active team title ARGB color (<c>0x00A48BF8</c>).</summary>
+	[OriginalGlobal(0x00A48BF8)]
+	public static uint TeamTitleColor { get; set; }
+
+	/// <summary>Gets the 12-unit decoded local-player Challenge title buffer (<c>0x00A49540</c>).</summary>
+	[OriginalGlobal(0x00A49540)]
+	public static ushort[] DecodedLocalTitleBuffer { get; } = new ushort[12];
+
+	/// <summary>Gets the three rank threshold clear-time values in seconds (<c>0x00A48F88</c>).</summary>
+	[OriginalGlobal(0x00A48F88)]
+	public static int[] RankThresholdTimes { get; } = new int[3];
+
+	/// <summary>Gets the three rank threshold reward masks (<c>0x00A48F8C</c>).</summary>
+	[OriginalGlobal(0x00A48F8C)]
+	public static uint[] RankRewardMasks { get; } = new uint[3];
+
+	/// <summary>Gets or sets the base estimated start seconds (<c>0x00A48BEC</c>).</summary>
+	[OriginalGlobal(0x00A48BEC)]
+	public static int EstimatedStartSeconds { get; set; }
+
 	/// <summary>
 	/// Resets all Challenge Mode globals to clean defaults.
 	/// </summary>
@@ -128,6 +154,12 @@ public static class ChallengeModeManager
 		RankTitleColorValue = 0;
 		TeamName = string.Empty;
 		Array.Clear(DecodedTitleBuffer);
+		Array.Clear(EncodedTeamTitleBuffer);
+		TeamTitleColor = 0;
+		Array.Clear(DecodedLocalTitleBuffer);
+		Array.Clear(RankThresholdTimes);
+		Array.Clear(RankRewardMasks);
+		EstimatedStartSeconds = 0;
 		TeammateRecordCount = 0;
 		for (int i = 0; i < TeammateRecords.Length; i++)
 			TeammateRecords[i] = new ChallengeTeammateEntry();
@@ -475,16 +507,236 @@ public static class ChallengeModeManager
 		if (stageIndex < 0 || stageIndex >= stageCount)
 			stageIndex = 0;
 		ActiveStageIndex = stageIndex;
-		if (Scene2TransitionOverlay.DisplayId == LeaderClientId && HasNetworkSession && PacketHandlers is not null)
+		if (IsHostSessionReady())
 		{
 			byte[] packet = new byte[12];
 			BinaryPrimitives.WriteUInt16LittleEndian(packet, 12);
 			packet[2] = 0xDF;
 			packet[3] = 0x01;
 			BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(8, 4), stageIndex);
-			GamePacketSenders.SendLengthPrefixed(PacketHandlers, packet);
+			GamePacketSenders.SendLengthPrefixed(PacketHandlers!, packet);
 		}
 	}
+
+	/// <summary>
+	/// Returns the decoded clear duration in seconds for a single recorded Challenge stage.
+	/// </summary>
+	/// <param name="stageIndex">Zero-based stage index.</param>
+	/// <param name="slotId">Save slot identifier forwarded to <see cref="CharacterSaveLoad.GetSystemRecord"/>.</param>
+	/// <param name="episodeOrAuto">Explicit episode index or <c>-1</c> for auto.</param>
+	/// <returns>The decoded duration in seconds, or <c>0</c> if missing or invalid.</returns>
+	[Original(0x004DA42C)]
+	public static int GetRecordedStageSeconds(int stageIndex, ushort slotId, int episodeOrAuto)
+	{
+		_ = slotId;
+		byte[]? systemRecord = CharacterSaveLoad.GetSystemRecord();
+		int stageCount = GetStageCount(episodeOrAuto);
+		if (stageIndex < 0 || stageIndex >= stageCount || systemRecord is null)
+			return 0;
+		int offset = GetRecordTimesByteOffset(10204, episodeOrAuto) + 4 * stageIndex;
+		uint encoded = BinaryPrimitives.ReadUInt32LittleEndian(systemRecord.AsSpan(offset, 4));
+		return DecodeValidatedChallengeTime(encoded);
+	}
+
+	/// <summary>
+	/// Sums all recorded stage clear durations for an episode, returning <c>0</c> if any stage is incomplete or invalid.
+	/// </summary>
+	/// <param name="slotId">Save slot identifier.</param>
+	/// <param name="episodeOrAuto">Explicit episode index or <c>-1</c> for auto.</param>
+	/// <returns>Total recorded seconds across all stages, or <c>0</c> if incomplete.</returns>
+	[Original(0x004DA47C)]
+	public static int GetTotalRecordedTimeSeconds(ushort slotId, int episodeOrAuto)
+	{
+		_ = slotId;
+		byte[]? systemRecord = CharacterSaveLoad.GetSystemRecord();
+		if (systemRecord is null)
+			return 0;
+		int timesBase = GetRecordTimesByteOffset(10204, episodeOrAuto);
+		int stageCount = GetStageCount(episodeOrAuto);
+		int total = 0;
+		for (int i = 0; i < stageCount; i++)
+		{
+			uint encoded = BinaryPrimitives.ReadUInt32LittleEndian(systemRecord.AsSpan(timesBase + 4 * i, 4));
+			int decoded = DecodeValidatedChallengeTime(encoded);
+			if (decoded == 0)
+				return 0;
+			total += decoded;
+		}
+		return total;
+	}
+
+	/// <summary>
+	/// Computes the estimated total episode clear time from completed prior stages plus <see cref="EstimatedStartSeconds"/>.
+	/// </summary>
+	/// <returns>The estimated total seconds, or <see cref="GetMaximumClearTimeSeconds"/> when unavailable.</returns>
+	[Original(0x004DA4E8)]
+	public static int GetEstimatedCompletionSeconds()
+	{
+		int fallback = GetMaximumClearTimeSeconds(-1);
+		byte[]? systemRecord = CharacterSaveLoad.GetSystemRecord();
+		if (IsEnabled == 0 || systemRecord is null)
+			return fallback;
+		int priorStages = GetStageCount(-1) - 1;
+		int timesBase = GetRecordTimesByteOffset(10204, -1);
+		int sum = 0;
+		for (int i = 0; i < priorStages; i++)
+		{
+			uint encoded = BinaryPrimitives.ReadUInt32LittleEndian(systemRecord.AsSpan(timesBase + 4 * i, 4));
+			int decoded = DecodeValidatedChallengeTime(encoded);
+			if (decoded == 0)
+				return fallback;
+			sum += decoded;
+		}
+		return EstimatedStartSeconds + sum;
+	}
+
+	/// <summary>
+	/// Decodes the character's recorded best episode rank duration, clamping key failures to zero.
+	/// </summary>
+	/// <param name="slotId">Save slot identifier.</param>
+	/// <returns>Best clear time in seconds, or <c>0</c>.</returns>
+	[Original(0x004DA5BC)]
+	public static int GetBestEpisodeRankTime(ushort slotId)
+	{
+		_ = slotId;
+		byte[]? systemRecord = CharacterSaveLoad.GetSystemRecord();
+		if (systemRecord is null)
+			return 0;
+		int ep = ResolveEpisodeIndex(-1);
+		uint encoded = BinaryPrimitives.ReadUInt32LittleEndian(systemRecord.AsSpan(10452 + 8 * ep, 4));
+		return DecodeChallengeTimeOrZero(encoded);
+	}
+
+	/// <summary>
+	/// Reads and unpacks the player's XRGB1555 challenge rank color to ARGB8888.
+	/// </summary>
+	/// <param name="slotId">Save slot identifier.</param>
+	/// <returns>The unpacked 32-bit ARGB color, or <c>0xFFFFFFFF</c> when unavailable.</returns>
+	[Original(0x004DA640)]
+	public static uint GetPlayerChallengeColorArgb(ushort slotId)
+	{
+		_ = slotId;
+		byte[]? systemRecord = CharacterSaveLoad.GetSystemRecord();
+		if (systemRecord is null)
+			return 0xFFFFFFFFu;
+		ushort rgb555 = BinaryPrimitives.ReadUInt16LittleEndian(systemRecord.AsSpan(0x27DC, 2));
+		return UnpackRgb555ToArgb8888(rgb555);
+	}
+
+	/// <summary>
+	/// Reads the local player's signed 16-bit Challenge rank points from the system record, or <c>999</c> when missing.
+	/// </summary>
+	/// <returns>The rank points value.</returns>
+	[Original(0x004DA6A0)]
+	public static int GetChallengeRankPoints() =>
+		CharacterSaveLoad.GetSystemRecord() is { } systemRecord
+			? BinaryPrimitives.ReadInt16LittleEndian(systemRecord.AsSpan(0x2840, 2))
+			: 999;
+
+	/// <summary>
+	/// Encodes a team title string into <see cref="EncodedTeamTitleBuffer"/>, stores <see cref="TeamTitleColor"/>, and broadcasts <c>0xDF</c> subcommand <c>0x05</c> when hosting.
+	/// </summary>
+	/// <param name="teamTitle">Null-terminated UTF-16 source characters (up to 11 chars).</param>
+	/// <param name="colorBits">RGB24 or ARGB color value (alpha forced to <c>0xFF</c>).</param>
+	/// <returns>The stored opaque color word (<see cref="TeamTitleColor"/>).</returns>
+	[Original(0x004DA768)]
+	public static uint SetAndBroadcastTeamTitle(ReadOnlySpan<ushort> teamTitle, uint colorBits)
+	{
+		EncodeObfuscatedName(EncodedTeamTitleBuffer, teamTitle, 12);
+		TeamTitleColor = colorBits | 0xFF000000u;
+		if (IsHostSessionReady())
+		{
+			byte[] packet = new byte[36];
+			BinaryPrimitives.WriteUInt16LittleEndian(packet, 36);
+			packet[2] = 0xDF;
+			packet[3] = 0x05;
+			BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(8, 4), TeamTitleColor);
+			for (int i = 0; i < 12; i++)
+				BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(12 + i * 2, 2), EncodedTeamTitleBuffer[i]);
+			GamePacketSenders.SendLengthPrefixed(PacketHandlers!, packet);
+		}
+		return TeamTitleColor;
+	}
+
+	/// <summary>
+	/// Decodes the local player's custom Challenge title from <c>+0x28E8</c> in the system record into <see cref="DecodedLocalTitleBuffer"/>.
+	/// </summary>
+	/// <returns>A read-only span over <see cref="DecodedLocalTitleBuffer"/>.</returns>
+	[Original(0x004DA868)]
+	public static ReadOnlySpan<ushort> DecodeLocalPlayerChallengeTitle()
+	{
+		byte[]? systemRecord = CharacterSaveLoad.GetSystemRecord();
+		ReadOnlySpan<ushort> encoded = systemRecord is not null
+			? MemoryMarshal.Cast<byte, ushort>(systemRecord.AsSpan(0x28E8, 24))
+			: ReadOnlySpan<ushort>.Empty;
+		if (encoded.IsEmpty)
+			return ReadOnlySpan<ushort>.Empty;
+		DecodeObfuscatedName(DecodedLocalTitleBuffer, encoded, 12);
+		return DecodedLocalTitleBuffer;
+	}
+
+	/// <summary>
+	/// Registers a rank threshold clear time and reward mask, verifies strict decreasing ordering across ranks 0..2, and broadcasts <c>0xDF</c> subcommand <c>0x06</c> when hosting.
+	/// </summary>
+	/// <param name="rankTier">Rank slot index (<c>0..2</c>).</param>
+	/// <param name="timeSeconds">Required clear-time ceiling in seconds.</param>
+	/// <param name="rewardMask">Bitmask reward awarded for this rank.</param>
+	/// <returns><see langword="true"/> when accepted and strictly ordered; otherwise <see langword="false"/>.</returns>
+	[Original(0x004DA890)]
+	public static bool RegisterRankThreshold(uint rankTier, int timeSeconds, uint rewardMask)
+	{
+		if (rankTier > 2 || timeSeconds < GetMinimumClearTimeSeconds(-1))
+			return false;
+		if (rankTier == 0)
+			timeSeconds = GetMaximumClearTimeSeconds(-1);
+		if (RankThresholdTimes[rankTier] != 0)
+			return false;
+
+		RankThresholdTimes[rankTier] = timeSeconds;
+		RankRewardMasks[rankTier] = rewardMask;
+
+		int ceiling = int.MaxValue;
+		for (int i = 0; i < RankThresholdTimes.Length; i++)
+		{
+			int entryTime = RankThresholdTimes[i];
+			if (entryTime != 0)
+			{
+				if (ceiling <= entryTime)
+					return false;
+				ceiling = entryTime;
+			}
+		}
+
+		if (IsHostSessionReady())
+		{
+			byte[] packet = new byte[20];
+			BinaryPrimitives.WriteUInt16LittleEndian(packet, 20);
+			packet[2] = 0xDF;
+			packet[3] = 0x06;
+			BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(8, 4), rankTier);
+			BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(12, 4), timeSeconds);
+			BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(16, 4), rewardMask);
+			GamePacketSenders.SendLengthPrefixed(PacketHandlers!, packet);
+		}
+		return true;
+	}
+
+	/// <summary>
+	/// Returns the remaining free slots out of the 30-item inventory capacity based on the first byte of <see cref="CharacterSaveLoad.PlayerRecord"/>.
+	/// </summary>
+	/// <returns>Remaining inventory item capacity (<c>0..30</c>).</returns>
+	[Original(0x004DAA7C)]
+	public static int GetRemainingInventorySlots()
+	{
+		byte[]? playerRecord = CharacterSaveLoad.GetPlayerRecord();
+		if (playerRecord is null)
+			return 0;
+		int remaining = 30 - playerRecord[0];
+		return remaining < 0 ? 0 : remaining;
+	}
+
+	private static bool IsHostSessionReady() =>
+		Scene2TransitionOverlay.DisplayId == LeaderClientId && HasNetworkSession && PacketHandlers is not null;
 
 	/// <summary>
 	/// Encodes and records one teammate rank entry when Challenge Mode is enabled and fewer than 16 entries exist.

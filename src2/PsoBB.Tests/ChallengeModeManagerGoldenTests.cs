@@ -3,6 +3,7 @@ using System.Text.Json;
 using PsoBB.Game;
 using PsoBB.Net;
 using PsoBB.Player;
+using PsoBB.Save;
 using PsoBB.Scenes;
 using Xunit;
 
@@ -150,5 +151,72 @@ public sealed class ChallengeModeManagerGoldenTests : IDisposable
 		Assert.Equal(0xDF, sent[0][2]);
 		Assert.Equal(0x01, sent[0][3]);
 		Assert.Equal(3, BinaryPrimitives.ReadInt32LittleEndian(sent[0].AsSpan(8, 4)));
+	}
+
+	[Fact]
+	public void RecordQueriesAndRankBroadcastsMatchTheMachineCode()
+	{
+		JsonElement root = GoldenVectors.Load("004DA42C.json").Single();
+		CharacterSaveLoad.Reset();
+
+		byte[] systemRecord = new byte[CharacterSaveLoad.SystemChunkLength];
+		int[] stageSecs = [100, 110, 120, 130, 140, 150, 160, 170, 200];
+		for (int i = 0; i < stageSecs.Length; i++)
+			BinaryPrimitives.WriteUInt32LittleEndian(systemRecord.AsSpan(10208 + 4 * i, 4), (0x3938u << 16) | (uint)(stageSecs[i] ^ 0x3938));
+		BinaryPrimitives.WriteUInt32LittleEndian(systemRecord.AsSpan(10452, 4), (0x3938u << 16) | (uint)(1280 ^ 0x3938));
+		BinaryPrimitives.WriteUInt16LittleEndian(systemRecord.AsSpan(0x27DC, 2), 0x4215);
+		BinaryPrimitives.WriteInt16LittleEndian(systemRecord.AsSpan(0x2840, 2), -15);
+		ushort[] localTitle = new ushort[12];
+		ChallengeModeManager.EncodeObfuscatedName(localTitle, ToNullTerminatedUInt16("CHAL_RANK"), 12);
+		for (int i = 0; i < 12; i++)
+			BinaryPrimitives.WriteUInt16LittleEndian(systemRecord.AsSpan(0x28E8 + i * 2, 2), localTitle[i]);
+
+		byte[] playerRecord = new byte[CharacterSaveLoad.PlayerChunkLength];
+		playerRecord[0] = 23;
+		CharacterSaveLoad.PlayerRecord = playerRecord;
+		CharacterSaveLoad.SystemRecord = systemRecord;
+
+		ChallengeModeManager.EpisodeModeFlag = 0;
+		ChallengeModeManager.IsEnabled = 1;
+		ChallengeModeManager.EstimatedStartSeconds = 450;
+
+		Assert.Equal(root.GetProperty("stage2Seconds").GetInt32(), ChallengeModeManager.GetRecordedStageSeconds(2, 0xFFFF, -1));
+		Assert.Equal(root.GetProperty("totalRecordedSeconds").GetInt32(), ChallengeModeManager.GetTotalRecordedTimeSeconds(0xFFFF, -1));
+		Assert.Equal(root.GetProperty("estimatedSeconds").GetInt32(), ChallengeModeManager.GetEstimatedCompletionSeconds());
+		Assert.Equal(root.GetProperty("bestEpisodeRankTime").GetInt32(), ChallengeModeManager.GetBestEpisodeRankTime(0xFFFF));
+		Assert.Equal(root.GetProperty("playerColorArgb").GetUInt32(), ChallengeModeManager.GetPlayerChallengeColorArgb(0xFFFF));
+		Assert.Equal(root.GetProperty("rankPoints").GetInt32(), ChallengeModeManager.GetChallengeRankPoints());
+		Assert.Equal(root.GetProperty("remainingSlots").GetInt32(), ChallengeModeManager.GetRemainingInventorySlots());
+
+		ChallengeModeManager.DecodeLocalPlayerChallengeTitle();
+		ushort[] expectedLocal = [.. root.GetProperty("decodedLocalTitle").EnumerateArray().Select(e => (ushort)e.GetInt32())];
+		Assert.Equal(expectedLocal, ChallengeModeManager.DecodedLocalTitleBuffer);
+
+		List<byte[]> sent = [];
+		ChallengeModeManager.LeaderClientId = 0;
+		ChallengeModeManager.HasNetworkSession = true;
+		ChallengeModeManager.PacketHandlers = new GamePacketHandlers { SendPacket = sent.Add };
+
+		uint color = ChallengeModeManager.SetAndBroadcastTeamTitle(ToNullTerminatedUInt16("PSO_TEAM1"), 0x00123456u);
+		Assert.Equal(root.GetProperty("teamTitleColor").GetUInt32(), color);
+		ushort[] expectedTeam = [.. root.GetProperty("encodedTeamTitle").EnumerateArray().Select(e => (ushort)e.GetInt32())];
+		Assert.Equal(expectedTeam, ChallengeModeManager.EncodedTeamTitleBuffer);
+		Assert.Single(sent);
+		Assert.Equal(36, BinaryPrimitives.ReadUInt16LittleEndian(sent[0]));
+		Assert.Equal(0xDF, sent[0][2]);
+		Assert.Equal(0x05, sent[0][3]);
+
+		Assert.Equal(root.GetProperty("rank0Accepted").GetBoolean(), ChallengeModeManager.RegisterRankThreshold(0, 3000, 0x10u));
+		Assert.Equal(root.GetProperty("rank1Accepted").GetBoolean(), ChallengeModeManager.RegisterRankThreshold(1, 10000, 0x20u));
+		Assert.Equal(root.GetProperty("rank2Rejected").GetBoolean(), !ChallengeModeManager.RegisterRankThreshold(2, 20000, 0x40u));
+		Assert.Equal(root.GetProperty("rank0Time").GetInt32(), ChallengeModeManager.RankThresholdTimes[0]);
+		Assert.Equal(root.GetProperty("rank1Time").GetInt32(), ChallengeModeManager.RankThresholdTimes[1]);
+		Assert.Equal(root.GetProperty("rank1Mask").GetUInt32(), ChallengeModeManager.RankRewardMasks[1]);
+		Assert.Equal(3, sent.Count);
+		Assert.Equal(20, BinaryPrimitives.ReadUInt16LittleEndian(sent[2]));
+		Assert.Equal(0xDF, sent[2][2]);
+		Assert.Equal(0x06, sent[2][3]);
+
+		CharacterSaveLoad.Reset();
 	}
 }

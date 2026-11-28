@@ -1,0 +1,46 @@
+[
+	{
+		"stage2Seconds": 120,
+		"totalRecordedSeconds": 1280,
+		"estimatedSeconds": 1530,
+		"bestEpisodeRankTime": 1280,
+		"playerColorArgb": 4286611624,
+		"rankPoints": -15,
+		"remainingSlots": 7,
+		"decodedLocalTitle": [
+			67,
+			72,
+			65,
+			76,
+			95,
+			82,
+			65,
+			78,
+			75,
+			0,
+			0,
+			0
+		],
+		"encodedTeamTitle": [
+			47,
+			124,
+			65411,
+			111,
+			65418,
+			65422,
+			65411,
+			115,
+			65435,
+			0,
+			0,
+			0
+		],
+		"teamTitleColor": 4279383126,
+		"rank0Accepted": true,
+		"rank1Accepted": true,
+		"rank2Rejected": true,
+		"rank0Time": 323991,
+		"rank1Time": 10000,
+		"rank1Mask": 32
+	}
+]

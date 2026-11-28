@@ -8542,6 +8542,79 @@ def challenge_mode_vectors(read):
         "rankColorFlag": col_eax,
     }])
 
+    # 5. Batch 26 Challenge record queries & rank/title broadcasts (004DA42C..004DAA7C).
+    SYS_REC = 0x40074000
+    PLY_REC = 0x40077000
+    sys_buf = bytearray(0x29C8)
+    # Episode 0 has 9 stages -> times at 10204 + 4 + 4*i (offset 10208..10240).
+    # Write 8 valid prior stage times (60..130s using key=0x3938) + 9th stage time (200s).
+    def enc_time(sec):
+        return (0x3938 << 16) | (sec ^ 0x3938)
+    stage_secs = [100, 110, 120, 130, 140, 150, 160, 170, 200]
+    for idx, sec in enumerate(stage_secs):
+        struct.pack_into("<I", sys_buf, 10208 + 4 * idx, enc_time(sec))
+    struct.pack_into("<I", sys_buf, 10452, enc_time(1280))  # best rank time ep 0
+    struct.pack_into("<H", sys_buf, 0x27DC, 0x4215)          # challenge title rgb555
+    struct.pack_into("<h", sys_buf, 0x2840, -15)             # rank points
+    local_enc_title = [((ord(ch) ^ 0x7F) if idx == 0 else ((ord(ch) - ord("CHAL_RANK"[idx - 1])) ^ 0x7F)) & 0xFFFF for idx, ch in enumerate("CHAL_RANK")] + [0]
+    struct.pack_into(f"<{len(local_enc_title)}H", sys_buf, 0x28E8, *local_enc_title)
+
+    ply_buf = bytearray(0x4DC)
+    ply_buf[0] = 23  # 23 used items -> 7 remaining
+
+    rec_mem = [
+        (0x00A95DF8, struct.pack("<I", SYS_REC)),
+        (0x00A95DFC, struct.pack("<I", PLY_REC)),
+        (SYS_REC, bytes(sys_buf)),
+        (PLY_REC, bytes(ply_buf)),
+        (EP_FLAG, struct.pack("<i", 0)),
+        (ENABLED, struct.pack("<i", 1)),
+        (0x00A48BEC, struct.pack("<i", 450)),
+    ]
+    st2_eax, _, _ = run(read, 0x004DA42C, 0, [2, 0xFFFF, -1], memory=rec_mem)
+    tot_rec_eax, _, _ = run(read, 0x004DA47C, 0, [0xFFFF, -1], memory=rec_mem)
+    est_eax, _, _ = run(read, 0x004DA4E8, 0, [], memory=rec_mem)
+    best_eax, _, _ = run(read, 0x004DA5BC, 0, [0xFFFF], memory=rec_mem)
+    pcol_eax, _, _ = run(read, 0x004DA640, 0, [0xFFFF], memory=rec_mem)
+    pts_eax, _, _ = run(read, 0x004DA6A0, 0, [], memory=rec_mem)
+    loc_title_ptr, _, _ = run(read, 0x004DA868, 0, [], memory=rec_mem)
+    rem_eax, _, _ = run(read, 0x004DAA7C, 0, [], memory=rec_mem)
+
+    # Test 0x004DA868 decoded bytes & 0x004DA768 encoded team title & 0x004DA890 rank registration.
+    _, _, cap_lt = run(read, 0x004DA868, 0, [], memory=rec_mem, capture=[(0x00A49540, 24)])
+    _, _, cap_tt = run(read, 0x004DA768, 0, [BUF_IN, 0x00123456], memory=[(BUF_IN, in_bytes), (0x00A9C4F4, struct.pack("<I", 0)), (0x00A9C4DC, struct.pack("<I", 1)), (0x00AAB284, struct.pack("<I", 0))], capture=[(0x00A48C30, 24), (0x00A48BF8, 4)])
+
+    # Rank thresholds: rank 0 overridden to Ep0 max (9*35999=323991), rank 1 = 10000, rank 2 = 20000 (fails ordering > rank 1).
+    base_rank_mem = [
+        (EP_FLAG, struct.pack("<i", 0)),
+        (0x00A9C4F4, struct.pack("<I", 0)),
+        (0x00A9C4DC, struct.pack("<I", 1)),
+        (0x00AAB284, struct.pack("<I", 0)),
+    ]
+    r0_ok, _, cap_r0 = run(read, 0x004DA890, 0, [0, 3000, 0x10], memory=base_rank_mem + [(0x00A48F88, bytes(84))], capture=[(0x00A48F88, 84)])
+    r1_ok, _, cap_r1 = run(read, 0x004DA890, 0, [1, 10000, 0x20], memory=base_rank_mem + [(0x00A48F88, bytes(cap_r0[0x00A48F88]))], capture=[(0x00A48F88, 84)])
+    r2_fail, _, _ = run(read, 0x004DA890, 0, [2, 20000, 0x40], memory=base_rank_mem + [(0x00A48F88, bytes(cap_r1[0x00A48F88]))])
+
+    write("004DA42C.json", [{
+        "stage2Seconds": st2_eax,
+        "totalRecordedSeconds": tot_rec_eax,
+        "estimatedSeconds": est_eax,
+        "bestEpisodeRankTime": best_eax,
+        "playerColorArgb": pcol_eax,
+        "rankPoints": struct.unpack("<i", struct.pack("<I", pts_eax))[0],
+        "remainingSlots": rem_eax,
+        "decodedLocalTitle": list(struct.unpack("<12H", cap_lt[0x00A49540])),
+        "encodedTeamTitle": list(struct.unpack("<12H", cap_tt[0x00A48C30])),
+        "teamTitleColor": struct.unpack("<I", cap_tt[0x00A48BF8])[0],
+        "rank0Accepted": r0_ok != 0,
+        "rank1Accepted": r1_ok != 0,
+        "rank2Rejected": r2_fail == 0,
+        "rank0Time": struct.unpack_from("<i", cap_r1[0x00A48F88], 0)[0],
+        "rank1Time": struct.unpack_from("<i", cap_r1[0x00A48F88], 28)[0],
+        "rank1Mask": struct.unpack_from("<I", cap_r1[0x00A48F88], 32)[0],
+    }])
+
+
 
 
 

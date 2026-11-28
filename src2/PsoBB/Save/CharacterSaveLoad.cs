@@ -47,6 +47,20 @@ public static class CharacterSaveLoad
 	[OriginalGlobal(0x00A95DF8)]
 	public static byte[]? SystemRecord { get; set; }
 
+	/// <summary>
+	/// Returns the active player record buffer (<c>0x00A95DFC</c>).
+	/// </summary>
+	/// <returns>The player record byte array, or <see langword="null"/> when unattached.</returns>
+	[Original(0x006C1BCC)]
+	public static byte[]? GetPlayerRecord() => PlayerRecord;
+
+	/// <summary>
+	/// Returns the active system record buffer (<c>0x00A95DF8</c>).
+	/// </summary>
+	/// <returns>The system record byte array, or <see langword="null"/> when unattached.</returns>
+	[Original(0x006C1BD4)]
+	public static byte[]? GetSystemRecord() => SystemRecord;
+
 	/// <summary>The character load buffer at <c>0x00A95E44</c>.</summary>
 	[OriginalGlobal(0x00A95E44)]
 	public static byte[]? LoadBuffer { get; set; }
