@@ -1616,6 +1616,8 @@ def main():
     ninja_material_state_vectors(read)
     ninja_chunk_state_vectors(read)
     ninja_stream_bind_vectors(read)
+    word_filter_vectors(read)
+    game_packet_handler_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -7336,6 +7338,384 @@ def ninja_stream_bind_vectors(read):
                 "modeOut": struct.unpack("<i", captured[0x00ACCAA0])[0],
             })
     write("008362F0.json", vectors)
+
+
+def _utf16z(text):
+    return text.encode("utf-16-le") + b"\x00\x00"
+
+
+def _read_utf16z(raw):
+    chars = []
+    for i in range(0, len(raw) - 1, 2):
+        code = struct.unpack_from("<H", raw, i)[0]
+        if code == 0:
+            break
+        chars.append(chr(code))
+    return "".join(chars)
+
+
+def word_filter_vectors(read):
+    """0x00813B18, 0x00813A78, 0x00813E08."""
+    HEAP_PTR = 0x50008000
+    HEAP_BASE = 0x50010000
+    SRC = 0x50009000
+    DST = 0x50009400
+    PAT0 = 0x50009800
+    PAT1 = 0x50009840
+    PATEND = 0x50009880
+    PATARRAY = 0x50009900
+    GRPTABLE = 0x50009A00
+
+    # Bump allocator at 0x008581C5, no-op free at 0x00857FED, and CRT string helpers.
+    stub_new = (
+        b"\xA1" + struct.pack("<I", HEAP_PTR)
+        + b"\x8B\x4C\x24\x04\x83\xC1\x0F\x83\xE1\xF0\x01\xC1"
+        + b"\x89\x0D" + struct.pack("<I", HEAP_PTR)
+        + b"\xC3"
+    )
+    stub_free = b"\xC3"
+    stub_wcslen = b"\x8B\x4C\x24\x04\x31\xC0\x66\x83\x3C\x41\x00\x74\x03\x40\xEB\xF6\xC3"
+    stub_wcscpy = b"\x56\x57\x8B\x7C\x24\x0C\x8B\x74\x24\x10\x89\xF8\x66\x8B\x16\x66\x89\x17\x83\xC6\x02\x83\xC7\x02\x66\x85\xD2\x75\xEF\x5F\x5E\xC3"
+    stub_wcsncpy = (
+        b"\x56\x57\x8B\x7C\x24\x0C\x8B\x74\x24\x10\x8B\x4C\x24\x14\x89\xF8"
+        b"\x85\xC9\x74\x22"
+        b"\x66\x8B\x16\x66\x89\x17\x83\xC7\x02\x49\x74\x16\x66\x85\xD2\x74\x05\x83\xC6\x02\xEB\xEA"
+        b"\x66\x31\xD2\x66\x89\x17\x83\xC7\x02\x49\x75\xF7"
+        b"\x5F\x5E\xC3"
+    )
+    stub_memset = b"\x57\x8B\x7C\x24\x08\x8A\x44\x24\x0C\x8B\x4C\x24\x10\x89\xFA\xF3\xAA\x89\xD0\x5F\xC3"
+
+    def jmp_to(src_addr, dst_addr):
+        return b"\xE9" + struct.pack("<i", dst_addr - (src_addr + 5))
+
+    base_mem = [
+        (0x50000700, stub_new),
+        (0x50000740, stub_free),
+        (0x50000780, stub_wcslen),
+        (0x500007C0, stub_wcscpy),
+        (0x50000800, stub_wcsncpy),
+        (0x50000880, stub_memset),
+        (0x008581C5, jmp_to(0x008581C5, 0x50000700)),
+        (0x00857E98, jmp_to(0x00857E98, 0x50000740)),
+        (0x00858009, jmp_to(0x00858009, 0x50000780)),
+        (0x00857FED, jmp_to(0x00857FED, 0x500007C0)),
+        (0x00857DEC, jmp_to(0x00857DEC, 0x50000800)),
+        (0x0086B688, jmp_to(0x0086B688, 0x50000880)),
+        (HEAP_PTR, struct.pack("<I", HEAP_BASE)),
+        (HEAP_BASE, bytes(0x4000)),
+    ]
+
+    # 0x00813B18: single pattern group apply.
+    patterns = [" bad ", "\u30AB\u30BF"]
+    pat_mem = [
+        (PAT0, _utf16z(patterns[0])),
+        (PAT1, _utf16z(patterns[1])),
+        (PATEND, b"\x00\x00"),
+        (PATARRAY, struct.pack("<3I", PAT0, PAT1, PATEND)),
+    ]
+    cases = [
+        "hello bad world",
+        "BAD B!A@D",
+        "no\tbad hit",
+        "hi \uff76\uff80 there",
+        "",
+    ]
+    vectors = []
+    for text in cases:
+        _, _, captured = run(
+            read,
+            0x00813B18,
+            0,
+            [],
+            registers={"eax": SRC, "edx": DST, "ecx": PATARRAY},
+            memory=base_mem + pat_mem + [(SRC, _utf16z(text)), (DST, bytes(520))],
+            capture=[(DST, 520)],
+        )
+        vectors.append({
+            "source": text,
+            "patterns": patterns,
+            "filtered": _read_utf16z(captured[DST]),
+        })
+    write("00813B18.json", vectors)
+
+    # 0x00813A78 and 0x00813E08: multi-group full and bounded filtering.
+    vectors_full = []
+    vectors_bounded = []
+    for enabled in (0, 1):
+        grp_mem = pat_mem + [
+            (GRPTABLE, struct.pack("<I", PATARRAY)),
+            (0x00A97F60, struct.pack("<I", 1)),
+            (0x00A97F64, struct.pack("<I", GRPTABLE)),
+            (0x00A97F68, struct.pack("<I", enabled)),
+        ]
+        for text in ("say bad twice bad", "skip\tbad ok", "\uff22\uff21\uff24! word"):
+            _, _, cap_full = run(
+                read,
+                0x00813A78,
+                0,
+                [SRC, DST],
+                memory=base_mem + grp_mem + [(SRC, _utf16z(text)), (DST, bytes(520))],
+                capture=[(DST, 520)],
+            )
+            vectors_full.append({
+                "enabled": enabled != 0,
+                "source": text,
+                "patterns": patterns,
+                "filtered": _read_utf16z(cap_full[DST]),
+            })
+            _, _, cap_bnd = run(
+                read,
+                0x00813E08,
+                0,
+                [SRC, DST, 10],
+                memory=base_mem + grp_mem + [(SRC, _utf16z(text)), (DST, bytes(520))],
+                capture=[(DST, 520)],
+            )
+            vectors_bounded.append({
+                "enabled": enabled != 0,
+                "source": text,
+                "maxLength": 10,
+                "patterns": patterns,
+                "filtered": _read_utf16z(cap_bnd[DST]),
+            })
+    write("00813A78.json", vectors_full)
+    write("00813E08.json", vectors_bounded)
+
+
+def game_packet_handler_vectors(read):
+    """0x0074EEF0, 0x007C8380, 0x007C848C, 0x007C85C8, 0x007C8700, 0x007C89EC, 0x007C8BFC, 0x007C8E94, 0x007C8F94, 0x007C93E4."""
+    THIS = 0x51000000
+    PKT = 0x51030000
+    STUB_SEND = 0x50000600
+    STUB_CB = 0x50000640
+    CAP_SEND_LEN = 0x50006500
+    CAP_SEND_CALLS = 0x50006504
+    CAP_SEND_BUF = 0x50006510
+    CAP_CB_CALLS = 0x50006550
+    CAP_CB_ARG0 = 0x50006554
+    CAP_CB_ARG1 = 0x50006558
+
+    # __thiscall 0x0077FD10(buf, len) capture stub at 0x0077FD10.
+    stub_send = (
+        b"\x56\x57"
+        + b"\x8B\x74\x24\x0C\x8B\x4C\x24\x10"
+        + b"\x89\x0D" + struct.pack("<I", CAP_SEND_LEN)
+        + b"\xBF" + struct.pack("<I", CAP_SEND_BUF)
+        + b"\xF3\xA4\x5F\x5E"
+        + b"\xFF\x05" + struct.pack("<I", CAP_SEND_CALLS)
+        + b"\x31\xC0\xC2\x08\x00"
+    )
+    stub_cb = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", CAP_CB_ARG0)
+        + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", CAP_CB_ARG1)
+        + b"\xFF\x05" + struct.pack("<I", CAP_CB_CALLS)
+        + b"\x31\xC0\xC3"
+    )
+    this_buf = bytearray(0x1E200)
+    for slot in (30753, 30754, 30758, 30759, 30760, 30776, 30782, 30783, 30784, 30789):
+        struct.pack_into("<I", this_buf, slot * 4, STUB_CB)
+
+    base_mem = [
+        (0x0077FD10, stub_send),
+        (STUB_SEND, stub_send),
+        (STUB_CB, stub_cb),
+        (THIS, bytes(this_buf)),
+        (CAP_SEND_LEN, struct.pack("<I", 0)),
+        (CAP_SEND_CALLS, struct.pack("<I", 0)),
+        (CAP_SEND_BUF, bytes(64)),
+        (CAP_CB_CALLS, struct.pack("<I", 0)),
+        (CAP_CB_ARG0, struct.pack("<I", 0)),
+        (CAP_CB_ARG1, struct.pack("<I", 0)),
+    ]
+
+    # 0x0074EEF0: stage guild card entry (jumps to __thiscall 0x0074EF0C using caller ecx).
+    card = bytes((i * 7 + 3) & 0xFF for i in range(0x130))
+    vectors = []
+    for active in (0, 1):
+        mem = base_mem + [
+            (0x00A9ABC4, struct.pack("<I", THIS if active else 0)),
+            (PKT, card),
+        ]
+        eax, _, captured = run(
+            read,
+            0x0074EEF0,
+            0,
+            [PKT],
+            memory=mem,
+            capture=[(THIS + 148, 4), (THIS + 156, 0x130)],
+        )
+        vectors.append({
+            "active": active != 0,
+            "result": eax != 0,
+            "entryHex": card.hex(),
+            "flagsOut": captured[THIS + 148][0],
+            "stagedHex": captured[THIS + 156].hex(),
+        })
+    write("0074EEF0.json", vectors)
+
+    # 0x007C8380 and 0x007C92E4: 11-dword menu entry list copies.
+    menu_pkt = bytearray(0xB34)
+    struct.pack_into("<I", menu_pkt, 4, 2)
+    for w in range(11):
+        struct.pack_into("<I", menu_pkt, 8 + w * 4, 0x1000 + w)
+        struct.pack_into("<I", menu_pkt, 52 + w * 4, 0x2000 + w)
+        struct.pack_into("<I", menu_pkt, 96 + w * 4, 0x3000 + w)
+    for addr, fname in ((0x007C8380, "007C8380.json"), (0x007C92E4, "007C92E4.json")):
+        _, _, captured = run(
+            read,
+            addr,
+            0,
+            [PKT],
+            registers={"ecx": THIS},
+            memory=base_mem + [(PKT, bytes(menu_pkt))],
+            capture=[(THIS + 18508 * 4, 4), (THIS + 18512 * 4, 4), (THIS + 75448, 88), (CAP_CB_CALLS, 4)],
+        )
+        write(fname, [{
+            "packetHex": bytes(menu_pkt).hex(),
+            "hasShipList": struct.unpack("<i", captured[THIS + 18508 * 4])[0] != 0,
+            "count": struct.unpack("<i", captured[THIS + 18512 * 4])[0],
+            "entriesHex": captured[THIS + 75448].hex(),
+            "callbackCalls": struct.unpack("<i", captured[CAP_CB_CALLS])[0],
+        }])
+
+    # 0x007C85C8: game-join sync copying 32 dwords to 0x00AAEBA0.
+    sync_pkt = bytearray(0x1A8)
+    for i in range(32):
+        struct.pack_into("<I", sync_pkt, 8 + i * 4, 0x40000000 + i * 17)
+    _, _, captured = run(
+        read,
+        0x007C85C8,
+        0,
+        [PKT],
+        registers={"ecx": THIS},
+        memory=base_mem + [(PKT, bytes(sync_pkt)), (0x00AAEBA0, bytes(128))],
+        capture=[(THIS + 18509 * 4, 4), (0x00AAEBA0, 128), (CAP_CB_CALLS, 4)],
+    )
+    write("007C85C8.json", [{
+        "packetHex": bytes(sync_pkt).hex(),
+        "hasJoinSync": struct.unpack("<i", captured[THIS + 18509 * 4])[0] != 0,
+        "joinSyncData": list(struct.unpack("<32I", captured[0x00AAEBA0])),
+        "callbackCalls": struct.unpack("<i", captured[CAP_CB_CALLS])[0],
+    }])
+
+    # 0x007C8700 and 0x007C8E94: 24-byte ack sends.
+    chat_pkt = bytearray(0x41C)
+    struct.pack_into("<I", chat_pkt, 0, 0x00EE041C)
+    struct.pack_into("<I", chat_pkt, 4, 0x12345678)
+    chat_pkt[8:14] = b"Player"
+    _, _, cap_chat = run(
+        read,
+        0x007C8700,
+        0,
+        [PKT],
+        registers={"ecx": THIS},
+        memory=base_mem + [(PKT, bytes(chat_pkt))],
+        capture=[(CAP_SEND_CALLS, 4), (CAP_SEND_LEN, 4), (CAP_SEND_BUF, 24), (CAP_CB_CALLS, 4)],
+    )
+    write("007C8700.json", [{
+        "packetHex": bytes(chat_pkt).hex(),
+        "sendCalls": struct.unpack("<i", cap_chat[CAP_SEND_CALLS])[0],
+        "sendHeaderAndTag": list(struct.unpack("<2I", cap_chat[CAP_SEND_BUF][:8])),
+        "sendName": cap_chat[CAP_SEND_BUF][8:14].decode("ascii"),
+        "callbackCalls": struct.unpack("<i", cap_chat[CAP_CB_CALLS])[0],
+    }])
+
+    team_pkt = bytearray(0x58)
+    struct.pack_into("<I", team_pkt, 0, 0x00EA0058)
+    struct.pack_into("<I", team_pkt, 4, 0xCAFEBABE)
+    team_pkt[44:53] = b"TeamAlpha"
+    _, _, cap_team = run(
+        read,
+        0x007C8E94,
+        0,
+        [PKT],
+        registers={"ecx": THIS},
+        memory=base_mem + [(PKT, bytes(team_pkt))],
+        capture=[(CAP_SEND_CALLS, 4), (CAP_SEND_LEN, 4), (CAP_SEND_BUF, 24), (CAP_CB_CALLS, 4)],
+    )
+    write("007C8E94.json", [{
+        "packetHex": bytes(team_pkt).hex(),
+        "sendCalls": struct.unpack("<i", cap_team[CAP_SEND_CALLS])[0],
+        "sendHeaderAndTag": list(struct.unpack("<2I", cap_team[CAP_SEND_BUF][:8])),
+        "sendName": cap_team[CAP_SEND_BUF][8:17].decode("ascii"),
+        "callbackCalls": struct.unpack("<i", cap_team[CAP_CB_CALLS])[0],
+    }])
+
+    # 0x007C89EC: lobby menu records.
+    lobby_pkt = bytearray(0xC8)
+    struct.pack_into("<I", lobby_pkt, 4, 3)
+    for i in range(3):
+        struct.pack_into("<3I", lobby_pkt, 8 + i * 12, 100 + i, 200 + i, 300 + i)
+    _, _, cap_lob = run(
+        read,
+        0x007C89EC,
+        0,
+        [PKT],
+        registers={"ecx": THIS},
+        memory=base_mem + [(PKT, bytes(lobby_pkt))],
+        capture=[(THIS + 18514 * 4, 4), (THIS + 81080, 36)],
+    )
+    write("007C89EC.json", [{
+        "packetHex": bytes(lobby_pkt).hex(),
+        "count": struct.unpack("<i", cap_lob[THIS + 18514 * 4])[0],
+        "records": list(struct.unpack("<9I", cap_lob[THIS + 81080])),
+    }])
+
+    # 0x007C8BFC: fixed 8-byte 0x1D ack.
+    _, _, cap_1d = run(
+        read,
+        0x007C8BFC,
+        0,
+        [0],
+        registers={"ecx": THIS},
+        memory=base_mem,
+        capture=[(CAP_SEND_CALLS, 4), (CAP_SEND_LEN, 4), (CAP_SEND_BUF, 8)],
+    )
+    write("007C8BFC.json", [{
+        "sendCalls": struct.unpack("<i", cap_1d[CAP_SEND_CALLS])[0],
+        "sendLen": struct.unpack("<i", cap_1d[CAP_SEND_LEN])[0],
+        "packetHex": cap_1d[CAP_SEND_BUF].hex(),
+    }])
+
+    # 0x007C8F94: 316-byte member records.
+    mem_pkt = bytearray(0x2510)
+    struct.pack_into("<I", mem_pkt, 4, 2)
+    struct.pack_into("<I", mem_pkt, 8, 0xAAAA0001)
+    struct.pack_into("<I", mem_pkt, 8 + 312, 0xBBBB0002)
+    struct.pack_into("<I", mem_pkt, 8 + 316, 0xCCCC0003)
+    _, _, cap_mem = run(
+        read,
+        0x007C8F94,
+        0,
+        [PKT],
+        registers={"ecx": THIS},
+        memory=base_mem + [(PKT, bytes(mem_pkt))],
+        capture=[(THIS + 18512 * 4, 4), (THIS + 81272, 632), (CAP_CB_CALLS, 4)],
+    )
+    write("007C8F94.json", [{
+        "packetHex": bytes(mem_pkt).hex(),
+        "count": struct.unpack("<i", cap_mem[THIS + 18512 * 4])[0],
+        "recordsHex": cap_mem[THIS + 81272].hex(),
+        "callbackCalls": struct.unpack("<i", cap_mem[CAP_CB_CALLS])[0],
+    }])
+
+    # 0x007C93E4: 24-bit status timestamp value to 0x00AAECBC.
+    ts_pkt = bytearray(36)
+    struct.pack_into("<9I", ts_pkt, 0, 0x00010024, 2, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0xAB1234CD)
+    _, _, cap_ts = run(
+        read,
+        0x007C93E4,
+        0,
+        [PKT],
+        registers={"ecx": THIS},
+        memory=base_mem + [(PKT, bytes(ts_pkt)), (0x00AAECBC, struct.pack("<I", 0))],
+        capture=[(0x00AAECBC, 4), (CAP_CB_CALLS, 4)],
+    )
+    write("007C93E4.json", [{
+        "packetHex": bytes(ts_pkt).hex(),
+        "statusTimestampValue": struct.unpack("<I", cap_ts[0x00AAECBC])[0],
+        "callbackCalls": struct.unpack("<i", cap_ts[CAP_CB_CALLS])[0],
+    }])
 
 
 if __name__ == "__main__":

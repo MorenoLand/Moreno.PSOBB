@@ -1,0 +1,62 @@
+[
+	{
+		"enabled": false,
+		"source": "say bad twice bad",
+		"maxLength": 10,
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "say bad tw"
+	},
+	{
+		"enabled": false,
+		"source": "skip\tbad ok",
+		"maxLength": 10,
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "skip\tbad o"
+	},
+	{
+		"enabled": false,
+		"source": "\uff22\uff21\uff24! word",
+		"maxLength": 10,
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "\uff22\uff21\uff24! word"
+	},
+	{
+		"enabled": true,
+		"source": "say bad twice bad",
+		"maxLength": 10,
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "say !@% tw"
+	},
+	{
+		"enabled": true,
+		"source": "skip\tbad ok",
+		"maxLength": 10,
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "skip\tbad o"
+	},
+	{
+		"enabled": true,
+		"source": "\uff22\uff21\uff24! word",
+		"maxLength": 10,
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "\uff22@%! word"
+	}
+]

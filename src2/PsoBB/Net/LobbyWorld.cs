@@ -426,7 +426,7 @@ public sealed class LobbyWorld
 	}
 
 	[Original(0x00800860, "ProcessSubcommandPayload")]
-	private void ApplySubcommandPayload(ReadOnlySpan<byte> payload)
+	internal void ApplySubcommandPayload(ReadOnlySpan<byte> payload)
 	{
 		ReadOnlySpan<byte> remaining = payload;
 		while (remaining.Length > 0)
