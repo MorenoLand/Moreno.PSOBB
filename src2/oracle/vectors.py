@@ -1631,6 +1631,7 @@ def main():
     gameplay_batch32_vectors(read)
     gameplay_batch33_vectors(read)
     gameplay_batch34_vectors(read)
+    gameplay_batch35_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -9709,6 +9710,135 @@ def gameplay_batch34_vectors(read):
         "walkBTrailHeadHex": cap_wb[WALK][28:44].hex(),
         "walkBAccum": struct.unpack_from("<f", cap_wb[WALK], 156)[0],
         "walkCTrailHeadHex": cap_wc[WALK][28:40].hex(),
+    }])
+
+
+def gameplay_batch35_vectors(read):
+    # 1. 0x00779868: CombatActionState.ClearEffectsByStage
+    ACT = 0x400C0000
+    act1 = bytearray(900)
+    struct.pack_into("<i", act1, 48, 0x403F)
+    struct.pack_into("<ifi", act1, 604, 15, 1.5, 9)
+    struct.pack_into("<ifi", act1, 616, 3, 0.25, 8)
+    struct.pack_into("<ifi", act1, 628, 11, 0.5, 7)
+    struct.pack_into("<ifi", act1, 640, 12, 0.2, 6)
+    struct.pack_into("<ifi", act1, 652, 5, 3.0, 4)
+    struct.pack_into("<8h", act1, 708, 100, 40, 80, 50, 150, 60, 100, 60)
+    r1, _, cap_a1 = run(
+        read, 0x00779868, 0, [6],
+        registers={"ecx": ACT, "fpcw": 0x027F},
+        memory=[(ACT, bytes(act1))],
+        capture=[(ACT, 840)],
+    )
+    a1 = cap_a1[ACT]
+
+    act2 = bytearray(900)
+    struct.pack_into("<i", act2, 48, 0x403F)
+    struct.pack_into("<ifi", act2, 604, 16, 0.25, 5)
+    struct.pack_into("<ifi", act2, 616, 18, 1.0, 4)
+    struct.pack_into("<8h", act2, 708, 10, 20, 80, 30, 10, 20, 100, 30)
+    r2, _, cap_a2 = run(
+        read, 0x00779868, 0, [2],
+        registers={"ecx": ACT, "fpcw": 0x027F},
+        memory=[(ACT, bytes(act2))],
+        capture=[(ACT, 840)],
+    )
+    a2 = cap_a2[ACT]
+
+    # 2. 0x004F3B9C: MenuNavigationInput.Poll across held frames 0..8
+    pad_bytes = bytearray(80)
+    struct.pack_into("<2h", pad_bytes, 20, -200, 0)  # AnalogX = -200 (< -115 -> LeftMask = 0x40000)
+    nav_mem = [
+        (0x00AAE75C, bytes(pad_bytes)),
+        (0x00A725D8, bytes(0x50)),
+    ]
+    nav_frames = []
+    cur_nav = {addr: data for addr, data in nav_mem}
+    for step in range(9):
+        if step == 8:
+            # Release stick, verify repeat resets
+            pb = bytearray(pad_bytes)
+            struct.pack_into("<2h", pb, 20, 0, 0)
+            cur_nav[0x00AAE75C] = bytes(pb)
+        ret, _, cap_nav = run(
+            read, 0x004F3B9C, 0, [],
+            memory=list(cur_nav.items()),
+            capture=[(0x00A725D8, 0x50)],
+        )
+        cur_nav[0x00A725D8] = bytes(cap_nav[0x00A725D8])
+        rep_dir, rep_tmr, held, pressed, rep_btn = struct.unpack_from("<IiIII", cur_nav[0x00A725D8], 0x34)
+        nav_frames.append({
+            "ret": struct.unpack("<i", struct.pack("<I", ret))[0],
+            "repeatDir": rep_dir,
+            "repeatTimer": rep_tmr,
+            "held": held,
+            "pressed": pressed,
+            "repeatButtons": rep_btn,
+        })
+
+    # 3. 0x0040F3AC: PaletteSlotAnimator.Update
+    OWN = 0x400C2000
+    own_b = bytearray(256)
+    struct.pack_into("<i", own_b, 236, 1)    # CurrentPage = 1
+    struct.pack_into("<I", own_b, 188, 10)   # 172 + 16*1 = 188 -> BasePages[2] = 10
+    slots_in = bytearray(4 * 44)
+    for idx, (tpage, alpha, fl) in enumerate([(10, 0.5, 1), (11, 0.98, 1), (12, 0.25, 0), (13, 0.4, 1)]):
+        off = idx * 44
+        struct.pack_into("<fII", slots_in, off + 0x20, alpha, tpage, fl)
+    _, _, cap_pal = run(
+        read, 0x0040F3AC, 0, [],
+        registers={"fpcw": 0x027F},
+        memory=[(0x00A3B050, struct.pack("<I", OWN)), (OWN, bytes(own_b)), (0x00A3AE80, bytes(slots_in))],
+        capture=[(0x00A3AE80, 176)],
+    )
+
+    # 4. 0x0065A5F0: AmbientFlockController.Step
+    FLOCK = 0x400C3000
+    BOIDS = 0x400C3400
+    PLY = 0x400C3800
+    ply_b = bytearray(128)
+    struct.pack_into("<3f", ply_b, 56, 5.0, 0.0, 5.0)
+    boid0 = bytearray(68)
+    struct.pack_into("<3f", boid0, 0, 0.0, 0.0, 0.0)
+    struct.pack_into("<3f", boid0, 12, 0.0, 0.0, 0.0)
+    struct.pack_into("<3f", boid0, 24, 0.1, 0.0, 0.2)
+    struct.pack_into("<if2h", boid0, 36, 100, 19.8, 256, 512)
+    struct.pack_into("<2hi", boid0, 48, 1, 0, 77)
+    flock_b = bytearray(172)
+    struct.pack_into("<3f", flock_b, 56, 0.0, 0.0, 0.0)
+    struct.pack_into("<h", flock_b, 96, 128)
+    struct.pack_into("<3f", flock_b, 104, 20.0, 20.0, 20.0)
+    struct.pack_into("<4I", flock_b, 148, 1, 0, 0, BOIDS)
+    # Also test rand() returning 0x4000 via mov eax, 0x4000; ret
+    rand_4000 = bytes.fromhex("B800400000C3")
+    _, _, cap_fl = run(
+        read, 0x0065A5F0, 0, [],
+        registers={"ecx": FLOCK, "fpcw": 0x027F},
+        memory=[
+            (0x008587A5, rand_4000),
+            (0x00A8F87C, struct.pack("<i", 1)),
+            (0x00A9C4F4, struct.pack("<I", 0)),
+            (0x00A94254, struct.pack("<I", PLY)),
+            (PLY, bytes(ply_b)),
+            (FLOCK, bytes(flock_b)),
+            (BOIDS, bytes(boid0)),
+        ],
+        capture=[(FLOCK, 168), (BOIDS, 68)],
+    )
+
+    write("0065A5F0.json", [{
+        "clearRet1": r1,
+        "clear1Flags48": struct.unpack_from("<i", a1, 48)[0],
+        "clear1Mask824": struct.unpack_from("<i", a1, 824)[0],
+        "clear1ShortsHex": a1[708:724].hex(),
+        "clearRet2": r2,
+        "clear2Flags48": struct.unpack_from("<i", a2, 48)[0],
+        "clear2KindB": struct.unpack_from("<i", a2, 616)[0],
+        "clear2ShortsHex": a2[708:724].hex(),
+        "navFrames": nav_frames,
+        "paletteSlotsHex": cap_pal[0x00A3AE80].hex(),
+        "flockFrameAfter": struct.unpack_from("<i", cap_fl[FLOCK], 152)[0],
+        "flockBoid0Hex": cap_fl[BOIDS].hex(),
     }])
 
 

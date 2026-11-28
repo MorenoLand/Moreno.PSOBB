@@ -78,7 +78,6 @@ public sealed class MapSceneSurfaceBuilder : IDisposable
 		_requests.Clear();
 	}
 
-	[Original(0x00831D40, "model_node_walk")]
 	private static void WalkNode(TransformationStack stack, MapMeshNode node, Action<MapMesh> draw)
 	{
 		uint flags = node.EvaluationFlags;

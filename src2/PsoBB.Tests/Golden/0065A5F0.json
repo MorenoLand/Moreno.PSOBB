@@ -1,0 +1,89 @@
+[
+	{
+		"clearRet1": 0,
+		"clear1Flags48": 0,
+		"clear1Mask824": 0,
+		"clear1ShortsHex": "64002800500032006400280050003200",
+		"clearRet2": 60,
+		"clear2Flags48": 60,
+		"clear2KindB": 18,
+		"clear2ShortsHex": "0a00140050001e000a00140050001e00",
+		"navFrames": [
+			{
+				"ret": 0,
+				"repeatDir": 262144,
+				"repeatTimer": 0,
+				"held": 262144,
+				"pressed": 262144,
+				"repeatButtons": 262144
+			},
+			{
+				"ret": 1,
+				"repeatDir": 262144,
+				"repeatTimer": 1,
+				"held": 262144,
+				"pressed": 0,
+				"repeatButtons": 0
+			},
+			{
+				"ret": 2,
+				"repeatDir": 262144,
+				"repeatTimer": 2,
+				"held": 262144,
+				"pressed": 0,
+				"repeatButtons": 0
+			},
+			{
+				"ret": 3,
+				"repeatDir": 262144,
+				"repeatTimer": 3,
+				"held": 262144,
+				"pressed": 0,
+				"repeatButtons": 0
+			},
+			{
+				"ret": 4,
+				"repeatDir": 262144,
+				"repeatTimer": 4,
+				"held": 262144,
+				"pressed": 0,
+				"repeatButtons": 0
+			},
+			{
+				"ret": 5,
+				"repeatDir": 262144,
+				"repeatTimer": 5,
+				"held": 262144,
+				"pressed": 0,
+				"repeatButtons": 0
+			},
+			{
+				"ret": 6,
+				"repeatDir": 262144,
+				"repeatTimer": 6,
+				"held": 262144,
+				"pressed": 0,
+				"repeatButtons": 0
+			},
+			{
+				"ret": 7,
+				"repeatDir": 262144,
+				"repeatTimer": 7,
+				"held": 262144,
+				"pressed": 0,
+				"repeatButtons": 262144
+			},
+			{
+				"ret": 0,
+				"repeatDir": 0,
+				"repeatTimer": 0,
+				"held": 0,
+				"pressed": 0,
+				"repeatButtons": 0
+			}
+		],
+		"paletteSlotsHex": "0000c8410000654300004d4300808543000000000000000000000000000000001111113f0a000000010000000000c8410000884300004d4300009b43000000000000000000000000000000000000803f0b000000010000000000c84100809d4300004d430080b043000000000000000000000000000000000000803e0c00000000000000000096c3000096c30000f0c2000083c300000000000000000000000000000000efeeee3e0d00000001000000",
+		"flockFrameAfter": 1,
+		"flockBoid0Hex": "cdcccc3d00000000cdcc4c3e000000000000000000000000959624bf00000000b23a21bf65a8ffff9acc4c3e6af56ca00100320000000000000000000000000000000000"
+	}
+]

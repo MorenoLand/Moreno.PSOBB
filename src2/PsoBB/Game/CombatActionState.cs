@@ -136,6 +136,145 @@ public sealed class CombatActionState
 	/// <summary>Gets or sets initial vertical value saved when a new template is bound or cleared by <see cref="SuppressVerticalBit"/> (<c>+822</c>).</summary>
 	public short InitialVerticalValue { get; set; }
 
+	/// <summary>Gets or sets the status/effect flag word (<c>+48</c>).</summary>
+	public int Flags48 { get; set; }
+
+	/// <summary>Gets or sets timed effect slot A kind (<c>+604</c>).</summary>
+	public int EffectKindA { get; set; }
+
+	/// <summary>Gets or sets timed effect slot A scalar (<c>+608</c>).</summary>
+	public float EffectValueA { get; set; }
+
+	/// <summary>Gets or sets timed effect slot A timer (<c>+612</c>).</summary>
+	public int EffectTimerA { get; set; }
+
+	/// <summary>Gets or sets timed effect slot B kind (<c>+616</c>).</summary>
+	public int EffectKindB { get; set; }
+
+	/// <summary>Gets or sets timed effect slot B scalar (<c>+620</c>).</summary>
+	public float EffectValueB { get; set; }
+
+	/// <summary>Gets or sets timed effect slot B timer (<c>+624</c>).</summary>
+	public int EffectTimerB { get; set; }
+
+	/// <summary>Gets or sets timed effect slot C kind (<c>+628</c>).</summary>
+	public int EffectKindC { get; set; }
+
+	/// <summary>Gets or sets timed effect slot C timer (<c>+636</c>).</summary>
+	public int EffectTimerC { get; set; }
+
+	/// <summary>Gets or sets timed effect slot D kind (<c>+640</c>).</summary>
+	public int EffectKindD { get; set; }
+
+	/// <summary>Gets or sets timed effect slot D timer (<c>+648</c>).</summary>
+	public int EffectTimerD { get; set; }
+
+	/// <summary>Gets or sets auxiliary integer state cleared at end of <see cref="ClearEffectsByStage"/> (<c>+652</c>).</summary>
+	public int Auxiliary652 { get; set; }
+
+	/// <summary>Gets or sets auxiliary scalar state cleared at end of <see cref="ClearEffectsByStage"/> (<c>+656</c>).</summary>
+	public float Auxiliary656 { get; set; }
+
+	/// <summary>Gets or sets auxiliary integer state cleared at end of <see cref="ClearEffectsByStage"/> (<c>+660</c>).</summary>
+	public int Auxiliary660 { get; set; }
+
+	/// <summary>Gets or sets the masked low 6 status bits cached by <see cref="ClearEffectsByStage"/> (<c>+824</c>).</summary>
+	public int ActiveMask824 { get; set; }
+
+	/// <summary>
+	/// Cleanses timed combat buff/debuff slots up through <paramref name="stage"/>, reverting associated stat
+	/// adjustments and updating <see cref="ActiveMask824"/> and <see cref="Flags48"/> (<c>0x00779868</c>).
+	/// </summary>
+	/// <param name="stage">Progressive clear stage (<c>&lt; 0</c> only updates masks; <c>0..6</c> clears increasingly higher effect slots).</param>
+	/// <returns>The masked low 6 bits written to <see cref="ActiveMask824"/>.</returns>
+	[Original(0x00779868)]
+	public int ClearEffectsByStage(int stage)
+	{
+		int flags = Flags48;
+		if (stage >= 0)
+		{
+			if (EffectKindA == 15)
+			{
+				EffectValueA = 0.0f;
+				flags &= ~0x03;
+				EffectKindA = 0;
+				EffectTimerA = 0;
+			}
+
+			if (stage > 0)
+			{
+				if (EffectKindB == 3)
+					ClearSlotB(ref flags, revertStatA: true);
+
+				if (stage >= 2)
+				{
+					if (EffectKindA == 16)
+					{
+						MirroredStatA = unchecked((short)(MirroredStatA + (int)((double)BaseStatA * -EffectValueA)));
+						EffectValueA = 0.0f;
+						flags &= ~0x03;
+						EffectKindA = 0;
+						EffectTimerA = 0;
+					}
+
+					if (stage >= 3)
+					{
+						if (EffectKindB == 18)
+							ClearSlotB(ref flags, revertStatA: false);
+
+						if (stage >= 4)
+						{
+							if (EffectKindB == 17)
+								ClearSlotB(ref flags, revertStatA: false);
+
+							if (stage >= 5)
+							{
+								if (EffectKindC == 11)
+								{
+									double negScale = -PrimaryScale;
+									PrimaryScale = 0.0f;
+									ScaledValue0 = unchecked((short)(ScaledValue0 + (int)((double)BaseValue0 * negScale)));
+									ScaledSpan = unchecked((short)(ScaledSpan + (int)(negScale * BaseSpan)));
+									EffectKindC = 0;
+									EffectTimerC = 0;
+								}
+
+								if (EffectKindD == 12)
+								{
+									ScaledStatC = unchecked((short)(ScaledStatC + (int)((double)BaseStatC * -SecondaryScale)));
+									SecondaryScale = 0.0f;
+									EffectKindD = 0;
+									EffectTimerD = 0;
+								}
+
+								if (stage >= 6 && EffectKindB == 2)
+									ClearSlotB(ref flags, revertStatA: true);
+							}
+						}
+					}
+				}
+			}
+		}
+
+		Auxiliary656 = 0.0f;
+		int masked = flags & 0x3F;
+		ActiveMask824 = masked;
+		Flags48 = flags & ~0x4000;
+		Auxiliary652 = 0;
+		Auxiliary660 = 0;
+		return masked;
+	}
+
+	private void ClearSlotB(ref int flags, bool revertStatA)
+	{
+		if (revertStatA)
+			MirroredStatA = unchecked((short)(MirroredStatA + (int)((double)BaseStatA * -EffectValueB)));
+		EffectValueB = 0.0f;
+		flags &= ~0x3C;
+		EffectKindB = 0;
+		EffectTimerB = 0;
+	}
+
 	/// <summary>
 	/// Binds optional template/source/target records and computes scaled timing and range metrics (<c>0x00770DA4</c>).
 	/// </summary>
