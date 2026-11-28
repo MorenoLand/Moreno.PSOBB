@@ -1632,6 +1632,7 @@ def main():
     gameplay_batch33_vectors(read)
     gameplay_batch34_vectors(read)
     gameplay_batch35_vectors(read)
+    gameplay_batch36_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -9839,6 +9840,119 @@ def gameplay_batch35_vectors(read):
         "paletteSlotsHex": cap_pal[0x00A3AE80].hex(),
         "flockFrameAfter": struct.unpack_from("<i", cap_fl[FLOCK], 152)[0],
         "flockBoid0Hex": cap_fl[BOIDS].hex(),
+    }])
+
+
+def gameplay_batch36_vectors(read):
+    # 1. CausticWaterGrid: 0x00504CF8, 0x005041F0, 0x0050431A, 0x00504776
+    SIN_LUT = 0x400C4000
+    IDX_LUT = 0x400C5000
+    GRID = 0x400C8000
+
+    # Patch sub_82E940 to return SIN_LUT so 0x00504CF8 populates 360 floats directly.
+    patch_alloc = bytes.fromhex("B8") + struct.pack("<I", SIN_LUT) + bytes.fromhex("C3")
+    _, _, cap_lut = run(
+        read, 0x00504CF8, 0, [],
+        registers={"fpcw": 0x027F},
+        memory=[(0x0082E940, patch_alloc), (SIN_LUT, bytes(360 * 4)), (0x00A72B28, bytes(4))],
+        capture=[(SIN_LUT, 360 * 4)],
+    )
+    sin_bytes = bytes(cap_lut[SIN_LUT])
+
+    # Build a bijective 64x64 permutation index LUT (fits inside 4096-entry ushort grid).
+    idx_lut = bytearray(64 * 64 * 2)
+    for row in range(64):
+        for col in range(64):
+            struct.pack_into("<H", idx_lut, (row * 64 + col) * 2, row * 64 + col)
+
+    grid_init = bytearray(4096 * 2)
+    for i in range(4096):
+        struct.pack_into("<H", grid_init, i * 2, ((i * 3) & 0xFF) | (((i * 5) & 0xFF) << 8))
+
+    # 0x0050431A (eax=GRID, dl=80, cl=40, stack=[0, 0, 0, phaseU=15, phaseV=42, step=3])
+    m_off, _ = execute(
+        read, PIECES, 0x0050431A, 0, [0, 0, 0, 15, 42, 3],
+        registers={"eax": GRID, "edx": 80, "ecx": 40, "fpcw": 0x027F},
+        memory=[
+            (0x00A72B28, struct.pack("<I", SIN_LUT)), (SIN_LUT, sin_bytes),
+            (0x00A72B2C, struct.pack("<I", IDX_LUT)), (IDX_LUT, bytes(idx_lut)),
+            (GRID, bytes(grid_init)),
+        ],
+    )
+    ret_off = m_off.reg_read(UC_X86_REG_EAX) & 0xFFFF
+    cap_off_grid = bytes(m_off.mem_read(GRID, 4096 * 2))
+
+    # 0x00504776 (eax=GRID, dl=60, cl=30, stack=[0, 0, 0, phaseU=10, phaseV=25, step=5])
+    m_lin, _ = execute(
+        read, PIECES, 0x00504776, 0, [0, 0, 0, 10, 25, 5],
+        registers={"eax": GRID, "edx": 60, "ecx": 30, "fpcw": 0x027F},
+        memory=[
+            (0x00A72B28, struct.pack("<I", SIN_LUT)), (SIN_LUT, sin_bytes),
+            (0x00A72B2C, struct.pack("<I", IDX_LUT)), (IDX_LUT, bytes(idx_lut)),
+            (GRID, bytes(grid_init)),
+        ],
+    )
+    ret_lin = m_lin.reg_read(UC_X86_REG_EAX) & 0xFFFF
+    cap_lin_grid = bytes(m_lin.mem_read(GRID, 4096 * 2))
+
+    # 2. RadialShockwaveEffect: 0x0053DF30 and 0x0053D704
+    _, _, cap_tbl = run(
+        read, 0x0053DF30, 0, [],
+        registers={"fpcw": 0x027F},
+        memory=[(0x008587A5, bytes.fromhex("B800400000C3")), (0x00A73660, bytes(72)), (0x00A736A8, bytes(48))],
+        capture=[(0x00A73660, 72), (0x00A736A8, 48)],
+    )
+    dirs_b = bytes(cap_tbl[0x00A73660])
+    pal_b = bytes(cap_tbl[0x00A736A8])
+
+    RING = 0x400CA000
+    ring_in = bytearray(260)
+    struct.pack_into("<H", ring_in, 8, 0)          # Flags = 0
+    struct.pack_into("<I", ring_in, 28, 0)         # Stage = 0
+    struct.pack_into("<f", ring_in, 44, 0.8)       # Alpha = 0.8
+    struct.pack_into("<i", ring_in, 48, 2)         # ColorPhase = 2
+    struct.pack_into("<i", ring_in, 52, 1024)      # SpinAngle = 1024
+    struct.pack_into("<ff", ring_in, 56, 5.0, 10.0) # Radius=5, MaxRadius=10 (triggers Stage->1 on next step)
+    r_step1, _, cap_r1 = run(
+        read, 0x0053D704, 0, [],
+        registers={"ecx": RING, "fpcw": 0x027F},
+        memory=[(0x00A73660, dirs_b), (0x00A736A8, pal_b), (RING, bytes(ring_in))],
+        capture=[(RING, 256)],
+    )
+    r_step2, _, cap_r2 = run(
+        read, 0x0053D704, 0, [],
+        registers={"ecx": RING, "fpcw": 0x027F},
+        memory=[(0x00A73660, dirs_b), (0x00A736A8, pal_b), (RING, bytes(cap_r1[RING]))],
+        capture=[(RING, 256)],
+    )
+
+    # 3. ChatBannerText: 0x00616650
+    BAN = 0x400CB000
+    SRC_W = 0x400CB200
+    wtext = "Hello PSO\nWorld_12345678901234567890!".encode("utf-16-le") + b"\x00\x00"
+    ban_in = b"\xEE" * 240
+    _, _, cap_ban = run(
+        read, 0x00616650, 0, [SRC_W],
+        registers={"ecx": BAN},
+        memory=[(BAN, ban_in), (SRC_W, wtext)],
+        capture=[(BAN, 232)],
+    )
+
+    write("0050431A.json", [{
+        "sinLutHex": sin_bytes[:64].hex(),
+        "retOff": ret_off,
+        "offGridSliceHex": cap_off_grid[:256].hex(),
+        "offGridCornerHex": cap_off_grid[4096 * 2 - 16:].hex(),
+        "retLin": ret_lin,
+        "linGridSliceHex": cap_lin_grid[:256].hex(),
+        "linGridCornerHex": cap_lin_grid[4096 * 2 - 16:].hex(),
+        "dirsHex": dirs_b.hex(),
+        "paletteHex": pal_b.hex(),
+        "ringRet1": r_step1,
+        "ringState1Hex": cap_r1[RING].hex(),
+        "ringRet2": r_step2,
+        "ringState2Hex": cap_r2[RING].hex(),
+        "bannerSliceHex": cap_ban[BAN][164:230].hex(),
     }])
 
 
