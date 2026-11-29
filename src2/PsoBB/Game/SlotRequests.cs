@@ -416,6 +416,30 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Copies three raw table dwords at <paramref name="index"/>, truncates the angle float and
+	/// calls <paramref name="createObject"/> with (block, arg, 0, truncated) (<c>0x006B2E34</c>);
+	/// when the created object is non-null it is destroyed through <paramref name="destroyObject"/>
+	/// with the 0x40 size tag.
+	/// </summary>
+	[Original(0x006B2E34)]
+	public static void DestroySlotObjectFromGlobals(int index, int[] table, float angle, int arg, Func<int[], int, int, int, object?> createObject, Action<object, int> destroyObject)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(createObject);
+		ArgumentNullException.ThrowIfNull(destroyObject);
+		int[] block =
+		[
+			table[index],
+			table[index + 1],
+			table[index + 2],
+		];
+		int truncated = (int)angle;
+		object? created = createObject(block, arg, 0, truncated);
+		if (created is not null)
+			destroyObject(created, 0x40);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

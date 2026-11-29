@@ -17605,6 +17605,61 @@ def slot_request_vectors(read):
         })
     write("006B2DB8.json", state_vectors)
 
+    OBJ = 0x4011E000
+    MARK4 = 0x40119000
+    MARK5 = 0x40119600
+    stub_50a984 = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
+                   + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", MARK4 + 4)
+                   + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", MARK4 + 8)
+                   + b"\x8B\x44\x24\x10\xA3" + struct.pack("<I", MARK4 + 12)
+                   + b"\xB8" + struct.pack("<I", OBJ) + b"\xC3")
+    stub_50a984_null = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
+                        + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", MARK4 + 4)
+                        + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", MARK4 + 8)
+                        + b"\x8B\x44\x24\x10\xA3" + struct.pack("<I", MARK4 + 12)
+                        + b"\x31\xC0\xC3")
+    stub_508efc = (b"\xA3" + struct.pack("<I", MARK5)
+                   + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK5 + 4)
+                   + b"\x31\xC0\xC2\x04\x00")
+
+    destroy_vectors = []
+    table_bytes = bytearray(16)
+    struct.pack_into("<4i", table_bytes, 0, 7, 8, 9, 0)
+    for angle, arg, create_stub in (
+        (16384.5, 0x0BBB, stub_50a984),
+        (1281.0, 0x0BBB, stub_50a984_null),
+        (32768.25, 0x1234, stub_50a984),
+    ):
+        _, _, cap = run(
+            read, 0x006B2E34, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", 1)),
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (0x00A954D4, struct.pack("<f", angle)),
+                (0x00A954D0, struct.pack("<I", arg)),
+                (0x0050A984, create_stub),
+                (0x00508EFC, stub_508efc),
+                (TABLE, bytes(table_bytes)),
+                (OBJ, bytes(4)),
+                (MARK4, bytes(16)),
+                (MARK5, bytes(8)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(ESP - 0x24, 12), (ESP - 8, 4), (MARK4, 16), (MARK5, 8)],
+            fs_base=FS_BASE,
+        )
+        destroy_vectors.append({
+            "angle": angle,
+            "arg": arg,
+            "created": create_stub is stub_50a984,
+            "blockHex": bytes(cap[ESP - 0x24]).hex(),
+            "truncated": struct.unpack("<i", cap[ESP - 8])[0],
+            "createHex": bytes(cap[MARK4]).hex(),
+            "destroyHex": bytes(cap[MARK5]).hex(),
+        })
+    write("006B2E34.json", destroy_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),

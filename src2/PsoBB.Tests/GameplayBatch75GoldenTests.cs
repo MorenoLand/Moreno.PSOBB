@@ -431,6 +431,45 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void DestroySlotObjectFromGlobals_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B2E34.json");
+		int[] table = [7, 8, 9, 0];
+		foreach (JsonElement vector in vectors)
+		{
+			float angle = (float)vector.GetProperty("angle").GetDouble();
+			int arg = vector.GetProperty("arg").GetInt32();
+			bool created = vector.GetProperty("created").GetBoolean();
+			byte[] context = new byte[4];
+			(int[] blockSeen, int argSeen, int zeroSeen, int truncatedSeen)? createSeen = null;
+			(object? objSeen, int sizeSeen)? destroySeen = null;
+			SlotRequests.DestroySlotObjectFromGlobals(
+				1,
+				table,
+				angle,
+				arg,
+				(blockSeen, argSeen, zeroSeen, truncatedSeen) => { createSeen = (blockSeen, argSeen, zeroSeen, truncatedSeen); return created ? context : null; },
+				(objSeen, sizeSeen) => destroySeen = (objSeen, sizeSeen));
+
+			Assert.NotNull(createSeen);
+			Assert.Equal(new[] { 8, 9, 0 }, createSeen.Value.blockSeen);
+			Assert.Equal(arg, createSeen.Value.argSeen);
+			Assert.Equal(0, createSeen.Value.zeroSeen);
+			Assert.Equal(vector.GetProperty("truncated").GetInt32(), createSeen.Value.truncatedSeen);
+			if (created)
+			{
+				Assert.NotNull(destroySeen);
+				Assert.Same(context, destroySeen.Value.objSeen);
+				Assert.Equal(0x40, destroySeen.Value.sizeSeen);
+			}
+			else
+			{
+				Assert.Null(destroySeen);
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotReleaseRequest_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("007B3790.json");
