@@ -340,6 +340,21 @@ public sealed class CombatDamageActor
 
 	/// <summary>Gets or sets auxiliary countdown timer cleared when bit <c>0x4000</c> expires (<c>+0x294</c> = 660).</summary>
 	public int AuxStatusTimer { get; set; }
+
+	/// <summary>Gets or sets locomotion destination target coordinates (<c>+0x2A4..+0x2AC</c> = 676..684).</summary>
+	public Vector3 TargetPosition { get; set; }
+
+	/// <summary>Gets or sets pending integration velocity vector (<c>+0x30C..+0x314</c> = 780..788).</summary>
+	public Vector3 Velocity { get; set; }
+
+	/// <summary>Gets or sets floor collision mask word (<c>+0x250</c> = 592) passed to floor probes.</summary>
+	public uint FloorSearchMask { get; set; }
+
+	/// <summary>Gets or sets template knockback resistance subtracted from <c>20.0f</c> (<c>[+0x2B4] + 20</c>).</summary>
+	public float KnockbackResist { get; set; }
+
+	/// <summary>Gets or sets whether a template block (<c>+0x2B4</c>) is attached for knockback calculation.</summary>
+	public bool HasKnockbackTemplate { get; set; } = true;
 }
 
 /// <summary>

@@ -1661,6 +1661,7 @@ def main():
     physical_damage_vectors(read)
     physical_attack_and_status_vectors(read)
     combat_targeting_and_poison_vectors(read)
+    locomotion_and_hud_queue_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -13228,6 +13229,146 @@ def combat_targeting_and_poison_vectors(read):
         })
 
     write("007730EC.json", cases)
+
+
+def locomotion_and_hud_queue_vectors(read):
+    # Batch 56: CombatHudQueue (0x0077A6EC, 0x0077A70C, 0x0077A9C4) + CombatActorLocomotion (0x00772358, 0x00772B44, 0x007774A0, 0x007776D0..0x0077776C, 0x00782868)
+    TARGET = 0x40120000
+    ATTACKER = 0x40122000
+    TGT_TBL = 0x40126600
+    FLOOR_STUB = 0x40127000
+    FLOOR_OUT = 0x40127100
+    WEIGHTS = 0x40127200
+    HUD_BUF = 0x40127400
+    HUD_EXT = 0x40128000
+    HUD_CMP = 0x4012A000
+    HEAP56 = 0x4012B000
+    BUMP56 = 0x40140000
+    FS_BASE_56 = 0x4012F000
+
+    # Floor probe stub (sub_7B4C58 __thiscall (outPos, mask)): writes Y = 2.0f into [arg1+4] if [FLOOR_OUT] == 1, ret 8
+    floor_stub = (
+        b"\x8B\x4C\x24\x04" +
+        b"\xA1" + struct.pack("<I", FLOOR_OUT) +
+        b"\x85\xC0\x74\x07" +
+        b"\xC7\x41\x04" + struct.pack("<f", 2.0) +
+        b"\xC2\x08\x00"
+    )
+
+    cases = []
+
+    # 1) TurnTowardDestination (0x00772358)
+    for label, yaw0, pos, dst, step in [
+        ("turn_left_limited", 0, (0.0, 0.0, 0.0), (10.0, 0.0, 10.0), 2048),
+        ("turn_snap_exact", 0x2000, (0.0, 0.0, 0.0), (0.0, 0.0, 10.0), 0x4000),
+    ]:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<3f", tbuf, 56, *pos)
+        struct.pack_into("<i", tbuf, 96, yaw0)
+        struct.pack_into("<3f", tbuf, 676, *dst)
+        res, _, cap = run(read, 0x00772358, 0, [step], registers={"ecx": TARGET, "fpcw": 0x027F},
+                          memory=[(TARGET, bytes(tbuf)), (FS_BASE_56, bytes(0x20))],
+                          capture=[(TARGET + 96, 4)], fs_base=FS_BASE_56)
+        cases.append({
+            "kind": "turn", "label": label, "yawStart": yaw0, "pos": list(pos), "dst": list(dst), "step": step,
+            "result": res, "yawEnd": struct.unpack("<i", cap[TARGET + 96])[0],
+        })
+
+    # 2) UpdateGravityAndGroundClamp (0x00772B44)
+    for label, pos, vy, hover, has_floor in [
+        ("gravity_falling_air", (1.0, 10.0, 3.0), -0.5, 0.5, 1),
+        ("gravity_land_clamp", (1.0, 2.3, 3.0), -0.5, 0.5, 1),
+        ("gravity_no_floor", (1.0, 5.0, 3.0), -0.5, 0.5, 0),
+    ]:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<I", tbuf, 0x30, 0x800000 if has_floor == 0 else 0)
+        struct.pack_into("<3f", tbuf, 56, *pos)
+        struct.pack_into("<f", tbuf, 784, vy)
+        mem = [
+            (TARGET, bytes(tbuf)), (FLOOR_STUB, floor_stub), (FLOOR_OUT, struct.pack("<i", has_floor)),
+            (0x007B4C58, b"\xE9" + struct.pack("<i", FLOOR_STUB - (0x007B4C58 + 5))),
+            (FS_BASE_56, bytes(0x20)),
+        ]
+        res, _, cap = run(read, 0x00772B44, 0, [struct.unpack("<I", struct.pack("<f", hover))[0], 0],
+                          registers={"ecx": TARGET, "fpcw": 0x027F}, memory=mem,
+                          capture=[(TARGET + 0x30, 4), (TARGET + 60, 4), (TARGET + 784, 4)], fs_base=FS_BASE_56)
+        cases.append({
+            "kind": "gravity", "label": label, "pos": list(pos), "vyStart": vy, "hover": hover, "hasFloor": has_floor,
+            "result": res, "flagsEnd": struct.unpack("<I", cap[TARGET + 0x30])[0],
+            "yEnd": struct.unpack("<f", cap[TARGET + 60])[0],
+            "vyEnd": struct.unpack("<f", cap[TARGET + 784])[0],
+        })
+
+    # 3) ApplyKnockbackImpulse (0x007774A0) & NormalizeSafe (0x00782868)
+    for label, tpos, apos, kres in [
+        ("knockback_standard", (0.0, 0.0, 0.0), (3.0, 0.0, 4.0), 5.0),
+        ("knockback_high_resist", (0.0, 0.0, 0.0), (0.0, 0.0, 10.0), 25.0),
+    ]:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<3f", tbuf, 56, *tpos)
+        struct.pack_into("<I", tbuf, 692, TGT_TBL)
+        abuf = bytearray(0x940)
+        struct.pack_into("<3f", abuf, 56, *apos)
+        tgt_tbl = bytearray(0x40)
+        struct.pack_into("<f", tgt_tbl, 20, kres)
+        _, _, cap = run(read, 0x007774A0, 0, [ATTACKER, 0], registers={"ecx": TARGET, "fpcw": 0x027F},
+                        memory=[(TARGET, bytes(tbuf)), (ATTACKER, bytes(abuf)), (TGT_TBL, bytes(tgt_tbl)), (FS_BASE_56, bytes(0x20))],
+                        capture=[(TARGET + 780, 12)], fs_base=FS_BASE_56)
+        vx, vy, vz = struct.unpack("<3f", cap[TARGET + 780])
+        cases.append({
+            "kind": "knockback", "label": label, "tPos": list(tpos), "aPos": list(apos), "kRes": kres,
+            "vx": vx, "vz": vz,
+        })
+
+    # 4) SelectWeightedRandomIndex (0x0077776C)
+    for label, weights, rand_w in [
+        ("weighted_pick_mid", [10, 30, 60, -1], 0x40000000),
+        ("weighted_pick_last", [10, 30, 60, -1], 0xE0000000),
+    ]:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<i", tbuf, 0x168, 1)
+        struct.pack_into("<I", tbuf, 0x168 + 12, rand_w)
+        NEW_STUB = 0x40127300
+        FREE_STUB = 0x40127320
+        mem = [
+            (TARGET, bytes(tbuf)),
+            (WEIGHTS, struct.pack(f"<{len(weights)}i", *weights)),
+            (0x4012B200, bytes(0x200)),
+            (NEW_STUB, b"\xB8" + struct.pack("<I", 0x4012B200) + b"\xC3"),
+            (FREE_STUB, b"\xC3"),
+            (0x008581C5, b"\xE9" + struct.pack("<i", NEW_STUB - (0x008581C5 + 5))),
+            (0x00857E98, b"\xE9" + struct.pack("<i", FREE_STUB - (0x00857E98 + 5))),
+            (FS_BASE_56, bytes(0x20)),
+        ]
+        res, _, _ = run(read, 0x0077776C, 0, [WEIGHTS], registers={"ecx": TARGET, "fpcw": 0x027F}, memory=mem, fs_base=FS_BASE_56)
+        cases.append({"kind": "weighted", "label": label, "weights": weights, "randW": rand_w, "result": res})
+
+    # 5) CombatHudQueue (0x0077A70C & 0x0077A9C4)
+    for label, fn_addr, slot in [
+        ("hud_compact_ok", 0x0077A70C, 3),
+        ("hud_extended_ok", 0x0077A9C4, 5),
+        ("hud_full_reject", 0x0077A70C, 96),
+    ]:
+        payload = bytearray(48)
+        struct.pack_into("<HHHHHHHHIIII", payload, 0, 10, 20, 30, 40, 50, 60, 70, 80, 0x11223344, 0x55667788, 0x99AABBCC, 0xDDEEFF00)
+        mem = [
+            (HUD_BUF, bytes(payload)), (HUD_EXT, bytes(96 * 48)), (HUD_CMP, bytes(96 * 36)),
+            (0x00A9B1BC, struct.pack("<i", slot)),
+            (0x00A9B1C0, struct.pack("<i", 0)),
+            (0x00A9B1D8, struct.pack("<I", HUD_EXT)),
+            (0x00A9B1DC, struct.pack("<I", HUD_CMP)),
+            (FS_BASE_56, bytes(0x20)),
+        ]
+        res, _, cap = run(read, fn_addr, 0, [HUD_BUF], registers={"fpcw": 0x027F}, memory=mem,
+                          capture=[(0x00A9B1C0, 4), (HUD_CMP + 36 * min(slot, 95), 36), (HUD_EXT + 48 * min(slot, 95), 48)],
+                          fs_base=FS_BASE_56)
+        cases.append({
+            "kind": "hud", "label": label, "fn": fn_addr, "slot": slot,
+            "result": 1 if res != 0 else 0,
+            "pendingFlag": struct.unpack("<i", cap[0x00A9B1C0])[0],
+        })
+
+    write("0077776C.json", cases)
 
 
 if __name__ == "__main__":
