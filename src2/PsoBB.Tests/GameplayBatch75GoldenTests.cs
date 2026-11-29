@@ -129,6 +129,35 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSlotReleaseFromGlobals_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B2768.json");
+		foreach (JsonElement vector in vectors)
+		{
+			ushort id = (ushort)vector.GetProperty("id").GetUInt16();
+			ushort arg = (ushort)vector.GetProperty("arg").GetUInt16();
+			bool ctxPresent = vector.GetProperty("ctxPresent").GetBoolean();
+			ushort initWord = (ushort)vector.GetProperty("initWord").GetUInt16();
+			int expectedEax = vector.GetProperty("eax").GetInt32();
+			byte[] context = new byte[0x100];
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), initWord);
+			byte[]? submitted = null;
+			SlotRequests.SubmitSlotReleaseFromGlobals(
+				id,
+				arg,
+				ctxPresent ? context : null,
+				findSlot => null,
+				state => { },
+				record => { submitted = record; return expectedEax; });
+
+			Assert.Equal(expectedEax, vector.GetProperty("eax").GetInt32());
+			Assert.NotNull(submitted);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), submitted);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("finalWordHex").GetString()!), context.AsSpan(8, 2).ToArray());
+		}
+	}
+
+	[Fact]
 	public void CloseSlotSelection_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("007B3984.json");

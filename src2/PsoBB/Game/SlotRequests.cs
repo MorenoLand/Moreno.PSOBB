@@ -210,6 +210,30 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Sets bit 2 of the context word at <c>+8</c>, submits the release request as
+	/// <see cref="SubmitSlotReleaseRequest"/> with param 1 (<c>0x006B2768</c>) and clears bit 2
+	/// again; a null context skips only the flag toggles.
+	/// </summary>
+	[Original(0x006B2768)]
+	public static void SubmitSlotReleaseFromGlobals(ushort id, ushort arg, byte[]? context, Func<ushort, byte[]?> findSlot, Action<byte[]> releaseSlot, Func<byte[], int> submit)
+	{
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(releaseSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		if (context is not null)
+		{
+			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags | 0x0004));
+		}
+		SubmitSlotReleaseRequest(id, 1, arg, findSlot, releaseSlot, submit);
+		if (context is not null)
+		{
+			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags & 0xFFFB));
+		}
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

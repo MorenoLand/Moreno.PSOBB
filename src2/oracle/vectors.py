@@ -17404,6 +17404,49 @@ def slot_request_vectors(read):
         })
     write("007B39C8.json", close_all_vectors)
 
+    CTX = 0x4011C000
+
+    wrapper_vectors = []
+    for ident, arg, init_word, ctx_present in (
+        (0x2222, 0x3333, 0x0000, True),
+        (0x4444, 0x5555, 0x0004, True),
+        (0x6666, 0x7777, 0xFFFB, True),
+        (0x8888, 0x9999, 0x0000, False),
+    ):
+        ctx = bytearray(0x100)
+        struct.pack_into("<H", ctx, 8, init_word)
+        mem_list = [
+            (0x00A954CC, struct.pack("<I", ident)),
+            (0x00A954D0, struct.pack("<I", arg)),
+            (0x00A95AA8, struct.pack("<I", CTX if ctx_present else 0)),
+            (0x0068D5A8, stub_all_free),
+            (0x00690534, stub_release),
+            (0x008003E0, stub_submit),
+            (RET_CELL, bytes(4)),
+            (MARK, bytes(4)),
+            (CTX, bytes(ctx)),
+            (FS_BASE, bytes(8)),
+        ]
+        captures = [(RET_CELL, 4), (MARK, 4), (CTX + 8, 2), (ESP - 0x24, 12)]
+        _, _, cap = run(
+            read, 0x006B2768, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=mem_list,
+            capture=captures,
+            fs_base=FS_BASE,
+        )
+        wrapper_vectors.append({
+            "id": ident,
+            "arg": arg,
+            "ctxPresent": ctx_present,
+            "initWord": init_word,
+            "eax": struct.unpack("<I", cap[RET_CELL])[0],
+            "recordHex": bytes(cap[ESP - 0x24]).hex(),
+            "releaseHex": bytes(cap[MARK]).hex(),
+            "finalWordHex": bytes(cap[CTX + 8]).hex(),
+        })
+    write("006B2768.json", wrapper_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),
