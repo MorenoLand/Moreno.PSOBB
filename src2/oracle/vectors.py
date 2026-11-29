@@ -1669,6 +1669,7 @@ def main():
     stage_visibility_vectors(read)
     target_lock_commit_vectors(read)
     keyboard_action_vectors(read)
+    swatch_beat_and_sound_test_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -14748,6 +14749,229 @@ def keyboard_action_vectors(read):
         })
 
     write("00708BD4.json", cases)
+
+
+def swatch_beat_and_sound_test_vectors(read):
+    """Batch 64: 0x0077B950..0x0077BC80 (SwatchBeatClock) & 0x0077BC98..0x0077BF30 (SoundTestRegistry)."""
+    cases = []
+    f32 = u32_from_float
+
+    def make_localtime_hook(year, month, day, hour, minute, second, dow=6):
+        def hook(uc, address, size, user_data):
+            if address == 0x0083ACE8:
+                esp = uc.reg_read(UC_X86_REG_ESP)
+                ret_addr, out_ptr = struct.unpack("<II", uc.mem_read(esp, 8))
+                rec = struct.pack("<HBBBBBH", year, month, day, hour, minute, second, dow)
+                uc.mem_write(out_ptr, rec + b"\x00" * (12 - len(rec)))
+                uc.reg_write(UC_X86_REG_ESP, esp + 4)
+                uc.reg_write(UC_X86_REG_EIP, ret_addr)
+        return hook
+
+    # 1. ResetBeatClock (0x0077BC80)
+    _, _, cap_rst = run(
+        read, 0x0077BC80, 0, [],
+        memory=[(0x00A9B1E8, struct.pack("<i", 12345)), (0x00A9B1EC, struct.pack("<I", f32(3.5)))],
+        capture=[(0x00A9B1E8, 4), (0x00A9B1EC, 4)],
+    )
+    cases.append({
+        "mode": "beat_reset",
+        "label": "reset_defaults",
+        "offsetTicks": struct.unpack("<i", cap_rst[0x00A9B1E8])[0],
+        "timerBits": struct.unpack("<I", cap_rst[0x00A9B1EC])[0],
+    })
+
+    # 2. ParseTwoDigitAscii (0x0077BC60) via register eax (wrapper 0x0077BC5C via stack)
+    DIG_PTR = 0x50001000
+    for label, pair_bytes in [
+        ("digits_00", b"00"),
+        ("digits_09", b"09"),
+        ("digits_23", b"23"),
+        ("digits_59", b"59"),
+        ("digits_signed_high", b"\xFF\x80"),
+    ]:
+        eax, _, _ = run(read, 0x0077BC60, 0, [], registers={"eax": DIG_PTR}, memory=[(DIG_PTR, pair_bytes + b"\x00\x00")])
+        cases.append({
+            "mode": "parse_digits",
+            "label": label,
+            "bytes": list(pair_bytes),
+            "result": ctypes.c_int32(eax).value,
+        })
+
+    # 3. ParseServerTimestampTicks (0x0077BBFC)
+    STR_PTR = 0x50001100
+    for label, text in [
+        ("ts_midnight", b"2026:11:28: 00:00:00\x00"),
+        ("ts_midday", b"2026:11:28: 12:34:56\x00"),
+        ("ts_endday", b"2026:11:28: 23:59:59\x00"),
+    ]:
+        eax, _, _ = run(read, 0x0077BBFC, 0, [], registers={"eax": STR_PTR}, memory=[(STR_PTR, text)])
+        cases.append({
+            "mode": "parse_timestamp",
+            "label": label,
+            "recordHex": text[:20].hex(),
+            "ticks": ctypes.c_int32(eax).value,
+        })
+
+    # 4. SyncFromServerTimestamp (0x0077BB68) -> BeatTicks (0x0077B950) & GetSwatchBeat (0x0077BAB4)
+    for label, loc_hms, srv_text, q_hms in [
+        ("sync_utc_to_bmt", (0, 0, 0), b"2026:11:28: 00:00:00\x00", (0, 0, 0)),
+        ("sync_wrap_midnight", (23, 50, 0), b"2026:11:28: 00:05:00\x00", (23, 59, 59)),
+        ("sync_midday_diff", (18, 15, 30), b"2026:11:28: 06:15:30\x00", (18, 15, 30)),
+        ("sync_sub_negative_step", (23, 0, 0), b"2026:11:28: 00:00:00\x00", (5, 30, 0)),
+    ]:
+        sync_hook = make_localtime_hook(2026, 11, 28, *loc_hms)
+        _, _, cap_sync = run(
+            read, 0x0077BB68, 0, [STR_PTR],
+            memory=[(STR_PTR, srv_text), (0x00A9B1E8, struct.pack("<i", 0))],
+            capture=[(0x00A9B1E8, 4)],
+            code_hook=sync_hook,
+        )
+        synced_offset = struct.unpack("<i", cap_sync[0x00A9B1E8])[0]
+        q_hook = make_localtime_hook(2026, 11, 28, *q_hms)
+        ticks_eax, _, _ = run(read, 0x0077B950, 0, [], memory=[(0x00A9B1E8, struct.pack("<i", synced_offset))], code_hook=q_hook)
+        beat_eax, _, _ = run(read, 0x0077BAB4, 0, [], memory=[(0x00A9B1E8, struct.pack("<i", synced_offset))], code_hook=q_hook)
+        cases.append({
+            "mode": "sync_and_beat",
+            "label": label,
+            "localTime": list(loc_hms),
+            "recordHex": srv_text[:20].hex(),
+            "queryTime": list(q_hms),
+            "offsetTicks": synced_offset,
+            "beatTicks": ctypes.c_int32(ticks_eax).value,
+            "swatchBeat": ctypes.c_int32(beat_eax).value,
+        })
+
+    # 5. Direct BeatTicks/SwatchBeat on seeded offsets (including negative ticks)
+    for label, offset_val, q_hms in [
+        ("beat_neg_small", -5184, (0, 0, 0)),
+        ("beat_neg_large", -3000000, (0, 0, 0)),
+        ("beat_max_day", 0, (23, 59, 59)),
+    ]:
+        q_hook = make_localtime_hook(2026, 11, 28, *q_hms)
+        ticks_eax, _, _ = run(read, 0x0077B950, 0, [], memory=[(0x00A9B1E8, struct.pack("<i", offset_val))], code_hook=q_hook)
+        beat_eax, _, _ = run(read, 0x0077BAB4, 0, [], memory=[(0x00A9B1E8, struct.pack("<i", offset_val))], code_hook=q_hook)
+        cases.append({
+            "mode": "seeded_beat",
+            "label": label,
+            "offsetTicks": offset_val,
+            "queryTime": list(q_hms),
+            "beatTicks": ctypes.c_int32(ticks_eax).value,
+            "swatchBeat": ctypes.c_int32(beat_eax).value,
+        })
+
+    # 6. PackAlphaColorBits (0x0077B9A8 stack entry -> 0x0077B9AC)
+    for label, alpha in [
+        ("alpha_zero", 0.0),
+        ("alpha_quarter", 0.25),
+        ("alpha_half", 0.5),
+        ("alpha_one", 1.0),
+        ("alpha_neg", -0.5),
+    ]:
+        eax, _, _ = run(read, 0x0077B9A8, 0, [f32(alpha)], registers={"fpcw": 0x027F})
+        cases.append({"mode": "pack_alpha", "label": label, "alpha": alpha, "result": eax})
+
+    # 7. GetBeatHudOffsetY (0x0077BAF8)
+    for label, scene_id in [("hud_scene_lobby", 0x0B), ("hud_scene_city", 0x03), ("hud_scene_zero", 0x00)]:
+        val, _, _, _ = run_extended(read, 0x0077BAF8, 0, [], registers={"fpcw": 0x027F}, memory=[(0x00AAB384, struct.pack("<I", scene_id))])
+        cases.append({"mode": "hud_y", "label": label, "scene": scene_id, "result": val})
+
+    # 8. SoundTestRegistry (0x0077BC98..0x0077BF30)
+    CHAR_BUF = 0x50020000
+    OUT_MASK = 0x50001200
+
+    def run_sound_op(kind, arg_val, init_flags_qword, char_attached=True):
+        buf = bytearray(0xBAA4)
+        struct.pack_into("<Q", buf, 0xBA94, init_flags_qword)
+        mem = [(0x00A95E44, struct.pack("<I", CHAR_BUF if char_attached else 0)), (OUT_MASK, struct.pack("<I", 0))]
+        if char_attached:
+            mem.append((CHAR_BUF, bytes(buf)))
+        cap_targets = [(CHAR_BUF + 0xBA94, 8)] if char_attached else []
+        if kind == "location":
+            eax, _, cap = run(read, 0x0077BE50, 0, [arg_val, OUT_MASK], memory=mem, capture=cap_targets + [(OUT_MASK, 4)])
+            return eax, struct.unpack("<I", cap[OUT_MASK])[0], init_flags_qword
+        if kind == "is_unlocked":
+            eax, _, _ = run(read, 0x0077BF30, 0, [arg_val], memory=mem)
+            return eax, 0, init_flags_qword
+        if kind == "query_playable":
+            eax, _, _ = run(read, 0x0077BCC8, 0, [arg_val], memory=mem)
+            return eax, 0, init_flags_qword
+        if kind == "unlock_track":
+            _, _, cap = run(read, 0x0077BDD8, 0, [arg_val], memory=mem, capture=cap_targets)
+            return 0, 0, struct.unpack("<Q", cap[CHAR_BUF + 0xBA94])[0]
+        if kind == "unlock_area":
+            _, _, cap = run(read, 0x0077BE98, 0, [arg_val], memory=mem, capture=cap_targets)
+            return 0, 0, struct.unpack("<Q", cap[CHAR_BUF + 0xBA94])[0]
+        if kind == "unlock_filename":
+            fname_bytes = arg_val.encode("ascii") + b"\x00"
+            mem.append((STR_PTR, fname_bytes))
+            _, _, cap = run(read, 0x0077BCDC, 0, [STR_PTR], memory=mem, capture=cap_targets)
+            return 0, 0, struct.unpack("<Q", cap[CHAR_BUF + 0xBA94])[0]
+        raise ValueError(kind)
+
+    for label, tid in [("loc_neg1", -1), ("loc_0", 0), ("loc_31", 31), ("loc_32", 32), ("loc_48", 48), ("loc_49", 49)]:
+        ptr_val, mask_val, _ = run_sound_op("location", tid, 0)
+        expected_off = (ptr_val - CHAR_BUF) if ptr_val != 0 else 0
+        cases.append({"mode": "sound_loc", "label": label, "trackId": tid, "valid": ptr_val != 0, "offset": expected_off, "mask": mask_val})
+
+    for label, tid in [("name_neg1", -1), ("name_0", 0), ("name_10", 10), ("name_48", 48), ("name_49", 49)]:
+        t_ptr, _, _ = run(read, 0x0077BC98, 0, [tid])
+        f_ptr, _, _ = run(read, 0x0077BCB0, 0, [tid])
+        title = None
+        if t_ptr != 0:
+            raw = bytearray()
+            for i in range(128):
+                ch = read(t_ptr + i * 2, 2)
+                if ch == b"\x00\x00":
+                    break
+                raw.extend(ch)
+            title = raw.decode("utf-16-le")
+        fname = None
+        if f_ptr != 0:
+            raw = bytearray()
+            for i in range(64):
+                c = read(f_ptr + i, 1)[0]
+                if c == 0:
+                    break
+                raw.append(c)
+            fname = raw.decode("ascii")
+        cases.append({"mode": "sound_names", "label": label, "trackId": tid, "title": title, "filename": fname})
+
+    for label, op, arg, init_q in [
+        ("unlock_track_11_chain", "unlock_track", 11, 0),
+        ("unlock_track_2_multi", "unlock_track", 2, 0),
+        ("unlock_track_36_highword", "unlock_track", 36, 0),
+        ("unlock_track_48_crossword", "unlock_track", 48, 0),
+        ("unlock_track_already_set", "unlock_track", 11, 1 << 11),
+        ("unlock_track_oob_neg", "unlock_track", -1, 0),
+        ("unlock_track_oob_49", "unlock_track", 49, 0),
+        ("unlock_area_0", "unlock_area", 0, 0),
+        ("unlock_area_4", "unlock_area", 4, 0),
+        ("unlock_area_7_high", "unlock_area", 7, 0),
+        ("unlock_area_11_zero", "unlock_area", 11, 0),
+        ("unlock_area_oob_12", "unlock_area", 12, 0),
+        ("unlock_file_forest_b", "unlock_filename", "forest_b.adx", 0),
+        ("unlock_file_ending", "unlock_filename", "ending.adx", 0),
+        ("unlock_file_advr", "unlock_filename", "advr.adx", 0),
+        ("unlock_file_missing", "unlock_filename", "missing.adx", 0),
+        ("is_unlocked_hit_48", "is_unlocked", 48, 1 << 48),
+        ("is_unlocked_miss_48", "is_unlocked", 48, 1 << 47),
+        ("is_unlocked_oob", "is_unlocked", 49, (1 << 49) - 1),
+        ("query_playable_locked", "query_playable", 5, 0),
+        ("query_playable_oob", "query_playable", 99, 0),
+    ]:
+        eax, _, out_q = run_sound_op(op, arg, init_q)
+        cases.append({
+            "mode": "sound_op",
+            "label": label,
+            "op": op,
+            "argInt": arg if isinstance(arg, int) else 0,
+            "argStr": arg if isinstance(arg, str) else "",
+            "initFlags": init_q,
+            "returnVal": eax,
+            "outFlags": out_q,
+        })
+
+    write("0077BB68.json", cases)
 
 
 if __name__ == "__main__":
