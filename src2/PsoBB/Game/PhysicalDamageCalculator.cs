@@ -551,6 +551,171 @@ public static class PhysicalDamageCalculator
 	}
 
 	/// <summary>
+	/// Finds the index of the first visible hitbox on <paramref name="target"/> inside <paramref name="attacker"/>'s melee reach and cone (<c>0x00772C08</c>).
+	/// </summary>
+	/// <param name="target">Defending combat actor.</param>
+	/// <param name="unusedParam">Unused <c>EDX</c> fastcall register slot.</param>
+	/// <param name="attacker">Attacking actor supplying world position, yaw, weapon range, and cone half-angle.</param>
+	/// <returns>Zero-based hitbox index, or <c>-1</c> if none intersect.</returns>
+	[Original(0x00772C08)]
+	public static int FindHitboxInMeleeCone(CombatDamageActor target, int unusedParam, CombatDamageActor? attacker) =>
+		FindHitboxIndexInCone(target, attacker);
+
+	/// <summary>
+	/// Evaluates whether <paramref name="attacker"/>'s melee swing intersects any hitbox on <paramref name="target"/> and dispatches confirmation (<c>0x00772E60</c>).
+	/// </summary>
+	/// <param name="target">Defending combat actor.</param>
+	/// <param name="unusedParam">Unused <c>EDX</c> fastcall register slot.</param>
+	/// <param name="attacker">Attacking combat actor.</param>
+	/// <param name="extraParam">Extra hit parameter forwarded to confirmation handler (<c>vtable + 108</c>).</param>
+	/// <returns><see langword="true"/> when a hitbox matched and confirmed; otherwise <see langword="false"/>.</returns>
+	[Original(0x00772E60)]
+	public static bool TryTriggerMeleeHitboxHit(CombatDamageActor target, int unusedParam, CombatDamageActor? attacker, int extraParam = 0)
+	{
+		int hitIdx = FindHitboxIndexInCone(target, attacker);
+		return hitIdx >= 0 && (target.OnConfirmMeleeHit?.Invoke(attacker!, hitIdx, extraParam) ?? false);
+	}
+
+	/// <summary>
+	/// Evaluates full physical hit/evade accuracy between <paramref name="attacker"/> and <paramref name="target"/> hitbox <paramref name="hitbox"/> (<c>0x007730EC</c>).
+	/// </summary>
+	/// <param name="target">Defending actor.</param>
+	/// <param name="attacker">Attacking actor.</param>
+	/// <param name="hitbox">Target hitbox entry to flag (<c>0x4000000</c>) on hit and emit miss text on miss.</param>
+	/// <param name="overrideOrigin">Optional attacker origin used for ranged XZ distance penalty calculation.</param>
+	/// <param name="ataScale">Attack ATA scaling factor (e.g. normal/heavy/special multiplier).</param>
+	/// <returns><see langword="true"/> on hit; otherwise <see langword="false"/>.</returns>
+	[Original(0x007730EC)]
+	public static bool EvaluatePhysicalAccuracyCheck(
+		CombatDamageActor target,
+		CombatDamageActor? attacker,
+		CombatHitboxEntry? hitbox,
+		in Vector3? overrideOrigin = null,
+		float ataScale = 1.0f)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		if (attacker is null || hitbox is null || (target.StateFlags & 0x4000000u) != 0)
+			return false;
+
+		float chance = (float)((attacker.Ata * ataScale + target.Evp * -0.20000000298023224) * 0.009999999776482582);
+		if (attacker.ShieldIgnoreRangePenalty == 0 && (attacker.HitImpactKind & 0x20u) == 0)
+		{
+			Vector3 refPos = overrideOrigin ?? attacker.Position;
+			double dx = hitbox.Origin.X - refPos.X;
+			double dz = hitbox.Origin.Z - refPos.Z;
+			double dist = FloatingPointMath.SquareRoot((float)(dx * dx + dz * dz));
+			chance -= (float)(dist * 0.009999999776482582 * 0.3333333432674408);
+		}
+
+		if (chance > 0.0f && MagicDamageCalculator.NextCombatRandomUnit(target) <= chance)
+		{
+			hitbox.HitFlags |= 0x4000000u;
+			MagicDamageCalculator.RecordAttackerIfPresent(target, attacker);
+			target.HitReactionFlags |= 2u;
+			return true;
+		}
+
+		target.StateFlags |= 0x100u;
+		SpawnMissPopup(target, hitbox.Origin);
+		return false;
+	}
+
+	/// <summary>
+	/// Evaluates a simple accuracy check against <paramref name="target"/> using <paramref name="ataScale"/> (<c>0x00777664</c>).
+	/// </summary>
+	[Original(0x00777664)]
+	public static bool EvaluateSimpleAccuracyCheck(CombatDamageActor target, CombatDamageActor? attacker, float ataScale = 1.0f)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		if (attacker is null)
+			return false;
+
+		double raw = (target.Evp * -0.20000000298023224 + attacker.Ata * ataScale) * 0.009999999776482582;
+		if (raw <= 0.0)
+			return false;
+
+		return MagicDamageCalculator.NextCombatRandomUnit(target) <= (float)raw;
+	}
+
+	/// <summary>
+	/// Evaluates hitbox confirmation via virtual slot <c>+112</c> and spawns a Miss popup on failure (<c>0x0077758C</c>).
+	/// </summary>
+	[Original(0x0077758C)]
+	public static bool TryEvaluateHitboxHit(CombatDamageActor target, CombatDamageActor? attacker, int hitboxIndex, int extraParam = 0)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		if (target.OnEvaluateHitbox?.Invoke(attacker, hitboxIndex, extraParam) ?? false)
+			return true;
+
+		SpawnHitboxMissPopup(target, hitboxIndex);
+		return false;
+	}
+
+	/// <summary>
+	/// Emits a Miss popup at <paramref name="target"/> hitbox <paramref name="hitboxIndex"/> (<c>0x007775C4</c>).
+	/// </summary>
+	[Original(0x007775C4)]
+	public static void SpawnHitboxMissPopup(CombatDamageActor target, int hitboxIndex)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		if ((uint)hitboxIndex < (uint)target.Hitboxes.Count)
+			SpawnMissPopup(target, target.Hitboxes[hitboxIndex].Origin);
+	}
+
+	/// <summary>
+	/// Marks <paramref name="hitboxIndex"/> as struck when <see cref="CombatDamageActor.OnEvaluateAttackHit"/> succeeds (<c>0x007775EC</c>).
+	/// </summary>
+	[Original(0x007775EC)]
+	public static bool MarkHitboxStruck(CombatDamageActor target, CombatDamageActor? attacker, int hitboxIndex, int extraParam = 0)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		if (attacker is null || (target.StateFlags & 0x4000800u) != 0)
+			return false;
+
+		if (target.OnEvaluateAttackHit?.Invoke(attacker, extraParam) ?? false)
+		{
+			if ((uint)hitboxIndex < (uint)target.Hitboxes.Count)
+				target.Hitboxes[hitboxIndex].HitFlags |= 0x4000000u;
+			target.HitReactionFlags |= 1u;
+			return true;
+		}
+
+		target.StateFlags |= 0x100u;
+		return false;
+	}
+
+	private static int FindHitboxIndexInCone(CombatDamageActor target, CombatDamageActor? attacker)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		if (attacker is null || target.Hitboxes.Count == 0)
+			return -1;
+
+		Matrix4x4 transform = Matrix4x4.Identity
+			.Translate(new Vector3(-attacker.Position.X, -attacker.Position.Y, -attacker.Position.Z))
+			.Translate(target.Position)
+			.RotateY(target.Yaw);
+
+		for (int i = 0; i < target.Hitboxes.Count; i++)
+		{
+			CombatHitboxEntry hb = target.Hitboxes[i];
+			if ((hb.HitFlags & 0x2000000u) != 0)
+				continue;
+
+			Vector3 rel = transform.TransformPosition(hb.LocalCenter);
+			double radSum = hb.Radius + attacker.WeaponHitRange;
+			float distSq = rel.X * rel.X + rel.Z * rel.Z;
+			float maxSq = (float)(radSum * radSum);
+			int angleTurn = (int)(Math.Atan2(rel.X, rel.Z) * 65536.0 / 6.283184051513672);
+			int angleDelta = Angle.Difference(unchecked((ushort)attacker.Yaw), unchecked((ushort)angleTurn));
+
+			if (distSq < maxSq && angleDelta < attacker.WeaponHitConeAngle)
+				return i;
+		}
+
+		return -1;
+	}
+
+	/// <summary>
 	/// Resolves weapon special-attack effects (<c>SpecialKind 1..13</c>) on <paramref name="target"/> hit by <paramref name="attacker"/> (<c>0x007753B4</c>).
 	/// </summary>
 	/// <param name="target">Defending combat actor.</param>

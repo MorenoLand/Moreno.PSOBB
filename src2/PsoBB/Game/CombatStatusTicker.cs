@@ -13,6 +13,10 @@ public static class CombatStatusTicker
 	private static readonly Vector3 DebandZalureTint = new(1.0f, 0.4f, 0.8f);
 	private static readonly Vector3 BuffDriftVector = new(0.0f, 1.0f, 0.0f);
 
+	/// <summary>Fixed per-difficulty additive poison damage table at <c>0x00978180</c>.</summary>
+	[OriginalGlobal(0x00978180)]
+	public static IReadOnlyList<short> DifficultyPoisonBonus { get; } = [0, 2, 5, 10];
+
 	/// <summary>
 	/// Gets or sets the optional callback invoked when periodic buff/debuff particles spawn (<c>0x006EB52C</c>).
 	/// Arguments: <c>(tintColor, driftVector, lifetimeFrames, ownerActor)</c>.
@@ -23,6 +27,54 @@ public static class CombatStatusTicker
 	/// Resets test hooks on <see cref="CombatStatusTicker"/>.
 	/// </summary>
 	public static void ResetHooks() => BuffParticleHandler = null;
+
+	/// <summary>
+	/// Advances active Poison status (<c>StateFlags &amp; 0x01</c>), emitting periodic damage ticks every 45 frames
+	/// and clamping non-lethal poison drain to <c>1</c> HP (<c>0x00777BC8</c>).
+	/// </summary>
+	/// <param name="actor">The poisoned combat actor.</param>
+	/// <returns><c>1</c> if poison remains active and target has HP; otherwise <c>0</c>.</returns>
+	[Original(0x00777BC8)]
+	public static int TickPoisonStatus(CombatDamageActor actor)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		uint flags = actor.StateFlags;
+		if ((flags & 1u) == 0)
+			return 0;
+
+		int next = actor.SecondaryStatusTimer + 1;
+		if (next % 45 != 0)
+		{
+			actor.SecondaryStatusTimer = next;
+			return 1;
+		}
+
+		if ((flags & 0x2000000u) == 0)
+		{
+			actor.SecondaryStatusTimer = next;
+			EmitTaggedStatusEffect(actor, 37, 12);
+		}
+
+		short basePoison = unchecked((short)(int)(actor.CurrentHp * 0.006666666828095913));
+		actor.SecondaryStatusTimer = 0;
+		if (basePoison <= 1)
+			basePoison = 1;
+
+		int diff = MagicDamageCalculator.DifficultyLevel;
+		short bonus = (uint)diff < (uint)DifficultyPoisonBonus.Count ? DifficultyPoisonBonus[diff] : (short)0;
+		MagicDamageCalculator.SubtractCurrentHp(actor, unchecked((short)(basePoison + bonus)));
+		if (MagicDamageCalculator.ClampCurrentHp(actor) > 0)
+			return 1;
+
+		if ((actor.StateFlags & 0x800u) == 0)
+		{
+			short floored = 1;
+			actor.CurrentHp = 1;
+			MagicDamageCalculator.ClampStatValue(actor, ref floored);
+			actor.CurrentHp = floored;
+		}
+		return 0;
+	}
 
 	/// <summary>
 	/// Advances secondary paralysis/shock (<c>0x0002</c>) or <c>0x4000</c> auxiliary status timer on <paramref name="actor"/> (<c>0x00777D10</c>).

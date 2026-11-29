@@ -1660,6 +1660,7 @@ def main():
     magic_damage_vectors(read)
     physical_damage_vectors(read)
     physical_attack_and_status_vectors(read)
+    combat_targeting_and_poison_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -13041,6 +13042,192 @@ def physical_attack_and_status_vectors(read):
         })
 
     write("00777D10.json", status_cases)
+
+
+def combat_targeting_and_poison_vectors(read):
+    # Batch 55: Accuracy checks (0x007730EC, 0x00777664), Hitbox targeting (0x00772C08, 0x00772E60, 0x0077758C, 0x007775EC), Poison tick (0x00777BC8)
+    TARGET = 0x40120000
+    ATTACKER = 0x40122000
+    TGT_VT = 0x40124000
+    SHIELD_A = 0x40126200
+    WPN_BLK = 0x40126400
+    HITBOXES = 0x40126800
+    POPUP_STUB = 0x40127000
+    VT_STUB = 0x40127100
+    VT_STUB_12 = 0x40127110
+    VT_STUB_8 = 0x40127120
+    SFX_STUB = 0x40127200
+    POPUP_CNT = 0x40127300
+    SFX_CNT = 0x40127304
+    SFX_LAST = 0x40127308
+    HOOK_FLAGS = 0x40127310
+    STD_TBL = 0x40130000
+    HEAP55 = 0x4012A000
+    BUMP55 = 0x40140000
+    FS_BASE_55 = 0x4012F000
+    MTX_STACK = 0x40150000
+
+    popup_stub = b"\xFF\x05" + struct.pack("<I", POPUP_CNT) + b"\x33\xC0\xC3"
+    sfx_stub = b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", SFX_LAST) + b"\xFF\x05" + struct.pack("<I", SFX_CNT) + b"\x33\xC0\xC3"
+    STUB_108 = 0x40127400
+    STUB_112 = 0x40127420
+    STUB_116 = 0x40127440
+    stub_108 = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x01\xB8\x01\x00\x00\x00\xC2\x0C\x00"
+    stub_112 = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x02\xB8\x01\x00\x00\x00\xC2\x0C\x00"
+    stub_116 = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x04\xB8\x01\x00\x00\x00\xC2\x08\x00"
+
+    vt = bytearray(0x160)
+    for off in range(0, 0x160, 4):
+        struct.pack_into("<I", vt, off, VT_STUB)
+    struct.pack_into("<I", vt, 108, STUB_108)
+    struct.pack_into("<I", vt, 112, STUB_112)
+    struct.pack_into("<I", vt, 116, STUB_116)
+
+    cases = []
+    # Accuracy cases (0x007730EC & 0x00777664)
+    for label, fn_addr, ata, ata_scale, evp, dist_x, sh_pen, rand_w in [
+        ("acc_hit_close", 0x007730EC, 200, 1.3, 150, 5.0, 0, 0x40000000),
+        ("acc_miss_far_evp", 0x007730EC, 100, 1.0, 450, 120.0, 0, 0x80000000),
+        ("acc_ignore_range_pen", 0x007730EC, 150, 1.0, 200, 250.0, 1, 0x40000000),
+        ("simple_acc_hit", 0x00777664, 220, 1.0, 150, 0.0, 0, 0x40000000),
+        ("simple_acc_miss", 0x00777664, 120, 1.0, 650, 0.0, 0, 0x40000000),
+    ]:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<I", tbuf, 0x00, TGT_VT)
+        struct.pack_into("<H", tbuf, 0x1C, 0x1010)
+        struct.pack_into("<i", tbuf, 0x168, 1)
+        struct.pack_into("<I", tbuf, 0x168 + 12, rand_w)
+        struct.pack_into("<h", tbuf, 720, evp)
+        struct.pack_into("<H", tbuf, 0x2D8, 0xFFFF)
+
+        abuf = bytearray(0x940)
+        struct.pack_into("<H", abuf, 0x1C, 0)
+        struct.pack_into("<3f", abuf, 56, 0.0, 0.0, 0.0)
+        struct.pack_into("<h", abuf, 724, ata)
+        struct.pack_into("<I", abuf, 804, SHIELD_A)
+        sh_a = bytearray(0x20)
+        struct.pack_into("<h", sh_a, 6, sh_pen)
+        hb_buf = bytearray(44)
+        struct.pack_into("<3f", hb_buf, 28, dist_x, 0.0, 0.0)
+
+        mem = [
+            (TARGET, bytes(tbuf)), (ATTACKER, bytes(abuf)), (TGT_VT, bytes(vt)),
+            (SHIELD_A, bytes(sh_a)), (HITBOXES, bytes(hb_buf)),
+            (POPUP_STUB, popup_stub), (POPUP_CNT, struct.pack("<i", 0)), (HOOK_FLAGS, struct.pack("<I", 0)),
+            (VT_STUB, b"\xC3"), (STUB_108, stub_108), (STUB_112, stub_112), (STUB_116, stub_116),
+            (0x00AAEAAC, struct.pack("<I", 0)), (0x00AAB384, struct.pack("<i", 0)), (0x00A942C0, struct.pack("<i", 0)), (0x00A94254, bytes(48)),
+            (0x0078A468, b"\xE9" + struct.pack("<i", POPUP_STUB - (0x0078A468 + 5))),
+            (FS_BASE_55, bytes(0x20)),
+        ]
+        args = [ATTACKER, HITBOXES, 0, struct.unpack("<I", struct.pack("<f", ata_scale))[0]] if fn_addr == 0x007730EC else [ATTACKER, struct.unpack("<I", struct.pack("<f", ata_scale))[0]]
+        res, _, cap = run(read, fn_addr, 0, args, registers={"ecx": TARGET, "fpcw": 0x027F}, memory=mem,
+                          capture=[(TARGET + 0x30, 4), (TARGET + 736, 4), (HITBOXES + 24, 4), (POPUP_CNT, 4)], fs_base=FS_BASE_55)
+        cases.append({
+            "kind": "acc", "label": label, "fn": fn_addr, "ata": ata, "ataScale": ata_scale,
+            "evp": evp, "distX": dist_x, "shPen": sh_pen, "randW": rand_w,
+            "result": res, "flagsEnd": struct.unpack("<I", cap[TARGET + 0x30])[0],
+            "hitReactEnd": struct.unpack("<I", cap[TARGET + 736])[0],
+            "hb0Flags": struct.unpack("<I", cap[HITBOXES + 24])[0],
+            "popupCount": struct.unpack("<i", cap[POPUP_CNT])[0],
+        })
+
+    # Cone targeting cases (0x00772C08, 0x00772E60) & hitbox wrappers (0x0077758C, 0x007775EC)
+    for label, fn_addr, t_yaw, a_yaw, tgt_pos, local_pos, hb_rad, wpn_range, wpn_cone in [
+        ("cone_find_in_front", 0x00772C08, 0, 0, (0.0, 0.0, 10.0), (0.0, 0.0, 0.0), 5.0, 15.0, 8192),
+        ("cone_find_behind_miss", 0x00772C08, 0, 0, (0.0, 0.0, -20.0), (0.0, 0.0, 0.0), 5.0, 15.0, 4096),
+        ("cone_trigger_confirm", 0x00772E60, 0x4000, 0x4000, (12.0, 0.0, 0.0), (0.0, 0.0, 2.0), 5.0, 16.0, 8192),
+        ("wrap_eval_hitbox", 0x0077758C, 0, 0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 5.0, 10.0, 4096),
+        ("wrap_mark_struck", 0x007775EC, 0, 0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 5.0, 10.0, 4096),
+    ]:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<I", tbuf, 0x00, TGT_VT)
+        struct.pack_into("<H", tbuf, 0x1C, 0x1010)
+        struct.pack_into("<3f", tbuf, 56, *tgt_pos)
+        struct.pack_into("<i", tbuf, 96, t_yaw)
+        struct.pack_into("<I", tbuf, 164, HITBOXES)
+        struct.pack_into("<i", tbuf, 168, 1)
+        hb_buf = bytearray(44)
+        struct.pack_into("<3ff", hb_buf, 0, *local_pos, hb_rad)
+        abuf = bytearray(0x940)
+        struct.pack_into("<3f", abuf, 56, 0.0, 0.0, 0.0)
+        struct.pack_into("<i", abuf, 96, a_yaw)
+        struct.pack_into("<I", abuf, 796, WPN_BLK)
+        wpn_blk = bytearray(16)
+        struct.pack_into("<fi", wpn_blk, 8, wpn_range, wpn_cone)
+        mem = [
+            (TARGET, bytes(tbuf)), (ATTACKER, bytes(abuf)), (TGT_VT, bytes(vt)),
+            (WPN_BLK, bytes(wpn_blk)), (HITBOXES, bytes(hb_buf)),
+            (VT_STUB, b"\xC3"), (STUB_108, stub_108), (STUB_112, stub_112), (STUB_116, stub_116),
+            (HOOK_FLAGS, struct.pack("<I", 0)),
+            (0x00A9A000, struct.pack("<I", 0)),
+            (0x00AC9D00, bytes(0x400)),
+            (MTX_STACK, bytes(512)),
+            (0x00AF0328, struct.pack("<I", MTX_STACK)),
+            (0x00AF0380, struct.pack("<II", 128, 0)),
+            (0x00AEB400, bytes(0x200)),
+            (FS_BASE_55, bytes(0x20)),
+        ]
+        # Build stack per calling convention (__fastcall vs __thiscall)
+        if fn_addr == 0x00772C08:
+            res, _, cap = run(read, fn_addr, 0, [ATTACKER], registers={"ecx": TARGET, "edx": 0, "fpcw": 0x027F}, memory=mem,
+                              capture=[(HOOK_FLAGS, 4), (HITBOXES + 24, 4), (TARGET + 736, 4)], fs_base=FS_BASE_55)
+        elif fn_addr == 0x00772E60:
+            res, _, cap = run(read, fn_addr, 0, [ATTACKER, 0], registers={"ecx": TARGET, "edx": 0, "fpcw": 0x027F}, memory=mem,
+                              capture=[(HOOK_FLAGS, 4), (HITBOXES + 24, 4), (TARGET + 736, 4)], fs_base=FS_BASE_55)
+        else:
+            res, _, cap = run(read, fn_addr, 0, [ATTACKER, 0, 0], registers={"ecx": TARGET, "fpcw": 0x027F}, memory=mem,
+                              capture=[(HOOK_FLAGS, 4), (HITBOXES + 24, 4), (TARGET + 736, 4)], fs_base=FS_BASE_55)
+        cases.append({
+            "kind": "cone", "label": label, "fn": fn_addr,
+            "tYaw": t_yaw, "aYaw": a_yaw, "tgtPos": list(tgt_pos), "localPos": list(local_pos),
+            "hbRad": hb_rad, "wpnRange": wpn_range, "wpnCone": wpn_cone,
+            "result": struct.unpack("<i", struct.pack("<I", res))[0],
+            "hookFlags": struct.unpack("<I", cap[HOOK_FLAGS])[0],
+            "hb0Flags": struct.unpack("<I", cap[HITBOXES + 24])[0],
+            "hitReactEnd": struct.unpack("<I", cap[TARGET + 736])[0],
+        })
+
+    # Poison cases (0x00777BC8)
+    for label, hp, timer, diff in [
+        ("poison_wait_tick", 500, 10, 0),
+        ("poison_tick_45_dmg", 500, 44, 3),
+        ("poison_floor_1hp", 3, 44, 3),
+    ]:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<I", tbuf, 0x00, TGT_VT)
+        struct.pack_into("<H", tbuf, 0x1C, 0x0001)
+        struct.pack_into("<I", tbuf, 0x30, 1)
+        struct.pack_into("<3f", tbuf, 56, 1.0, 2.0, 3.0)
+        struct.pack_into("<i", tbuf, 612, timer)
+        struct.pack_into("<h", tbuf, 0x2BC, 500)
+        struct.pack_into("<3f", tbuf, 0x300, 4.0, 5.0, 6.0)
+        struct.pack_into("<h", tbuf, 0x334, hp)
+        mem = [
+            (TARGET, bytes(tbuf)), (TGT_VT, bytes(vt)), (STD_TBL, bytes(152 * 300)), (VT_STUB, b"\xC3"),
+            (SFX_STUB, sfx_stub), (SFX_CNT, struct.pack("<i", 0)), (SFX_LAST, struct.pack("<i", -1)),
+            (0x00A9CD68, struct.pack("<i", diff)), (0x009BB1C8, struct.pack("<i", 300)),
+            (0x00A72CD0, struct.pack("<I", STD_TBL)), (0x00A72CCC, struct.pack("<I", STD_TBL)),
+            (0x00ACA344, struct.pack("<I", 0x4012A400)), (0x4012A400, bytes(64)),
+            (0x009BA90C, struct.pack("<I", 0x00A72C18)),
+            (0x00AAB404, struct.pack("<I", HEAP55)),
+            (HEAP55, struct.pack("<III", 0x4012A500, 0, 8)),
+            (0x4012A500, struct.pack("<II", BUMP55, 0)),
+            (BUMP55, struct.pack("<II", 0, 0x8000) + bytes(0x8000)),
+            (FS_BASE_55, bytes(0x20)),
+            (0x00814298, b"\xE9" + struct.pack("<i", SFX_STUB - (0x00814298 + 5))),
+            (0x00AC9D00, bytes(0x400)),
+        ]
+        res, _, cap = run(read, 0x00777BC8, 0, [], registers={"ecx": TARGET, "fpcw": 0x027F}, memory=mem,
+                          capture=[(TARGET + 0x334, 2), (TARGET + 612, 4), (SFX_CNT, 4), (SFX_LAST, 4)], fs_base=FS_BASE_55)
+        cases.append({
+            "kind": "poison", "label": label, "hpStart": hp, "timerStart": timer, "diff": diff,
+            "result": res, "hpEnd": struct.unpack("<h", cap[TARGET + 0x334])[0],
+            "timerEnd": struct.unpack("<i", cap[TARGET + 612])[0],
+            "sfxCount": struct.unpack("<i", cap[SFX_CNT])[0],
+            "sfxLast": struct.unpack("<i", cap[SFX_LAST])[0],
+        })
+
+    write("007730EC.json", cases)
 
 
 if __name__ == "__main__":

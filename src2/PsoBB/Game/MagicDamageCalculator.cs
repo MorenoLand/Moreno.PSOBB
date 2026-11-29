@@ -41,6 +41,12 @@ public sealed class CombatHitSource
 /// </summary>
 public sealed class CombatHitboxEntry
 {
+	/// <summary>Gets or sets local offset coordinates of the hitbox sphere (<c>+0x00..+0x08</c>).</summary>
+	public Vector3 LocalCenter { get; set; }
+
+	/// <summary>Gets or sets the hitbox collision radius (<c>+0x0C</c>).</summary>
+	public float Radius { get; set; }
+
 	/// <summary>Gets or sets collision/hit flags (<c>+0x18</c>, bit <c>0x4000000</c> = struck this swing).</summary>
 	public uint HitFlags { get; set; }
 
@@ -70,6 +76,9 @@ public sealed class CombatDamageActor
 
 	/// <summary>Gets or sets the actor's world position (<c>+0x38..+0x40</c>).</summary>
 	public Vector3 Position { get; set; }
+
+	/// <summary>Gets or sets the actor's vertical Y-axis orientation angle in 16-bit turns (<c>+0x60</c> = 96).</summary>
+	public int Yaw { get; set; }
 
 	/// <summary>Gets or sets active hitbox entries (<c>+0xA4 / +0xA8</c>) evaluated by <c>0x007732B8</c>.</summary>
 	public List<CombatHitboxEntry> Hitboxes { get; } = [];
@@ -128,6 +137,9 @@ public sealed class CombatDamageActor
 	/// <summary>Gets or sets current DFP (<c>+0x2D2</c> = 722).</summary>
 	public short Dfp { get; set; }
 
+	/// <summary>Gets or sets current ATA (<c>+0x2D4</c> = 724) used in physical accuracy checks.</summary>
+	public short Ata { get; set; }
+
 	/// <summary>Gets or sets attacker LCK (<c>+0x2D6</c> = 726) used for critical hit chance.</summary>
 	public short Luck { get; set; }
 
@@ -149,8 +161,17 @@ public sealed class CombatDamageActor
 	/// <summary>Gets or sets equipped weapon base ATP (<c>*[+0x31C]</c>).</summary>
 	public short WeaponBaseAtp { get; set; }
 
+	/// <summary>Gets or sets equipped weapon collision reach radius (<c>[+0x31C] + 8</c>) scanned by <c>0x00772C08</c> / <c>0x00772E60</c>.</summary>
+	public float WeaponHitRange { get; set; }
+
+	/// <summary>Gets or sets equipped weapon half-cone angle in 16-bit turns (<c>[+0x31C] + 12</c>).</summary>
+	public int WeaponHitConeAngle { get; set; }
+
 	/// <summary>Gets or sets equipped shield physical dodge stat (<c>[+0x324] + 10</c>) read by <c>0x00773A44</c>.</summary>
 	public short ShieldPhysicalDodgeStat { get; set; }
+
+	/// <summary>Gets or sets non-zero shield/unit range-penalty bypass word (<c>[+0x324] + 6</c>) checked by <c>0x007730EC</c>.</summary>
+	public short ShieldIgnoreRangePenalty { get; set; }
 
 	/// <summary>Gets or sets recorded raw attacker id (<c>+0x2D8</c>).</summary>
 	public ushort RecordedAttackerId { get; set; }
@@ -262,6 +283,15 @@ public sealed class CombatDamageActor
 
 	/// <summary>Callback invoked when active Shifta/Deband/Jellen/Zalure buff/debuff ticks (<c>vtable + 284..296</c>, arg 9/11/10/12).</summary>
 	public Action<int>? OnBuffTickVisual { get; set; }
+
+	/// <summary>Callback invoked on melee cone confirmation (<c>vtable + 108</c> in <c>0x00772E60</c>).</summary>
+	public Func<CombatDamageActor, int, int, bool>? OnConfirmMeleeHit { get; set; }
+
+	/// <summary>Callback invoked when <c>0x0077758C</c> delegates hitbox hit evaluation (<c>vtable + 112</c>).</summary>
+	public Func<CombatDamageActor?, int, int, bool>? OnEvaluateHitbox { get; set; }
+
+	/// <summary>Callback invoked when <c>0x007775EC</c> delegates attack accuracy validation (<c>vtable + 116</c>).</summary>
+	public Func<CombatDamageActor, int, bool>? OnEvaluateAttackHit { get; set; }
 
 	/// <summary>Gets or sets the status flag mirror updated as <c>StateFlags &amp; 0x3F</c> at <c>+0x338</c> (824).</summary>
 	public uint StatusFlagsMirror { get; set; }
