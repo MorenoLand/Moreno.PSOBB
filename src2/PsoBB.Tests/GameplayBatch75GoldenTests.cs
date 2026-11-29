@@ -396,6 +396,85 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void CreateSlotObjectFromTable_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B2EA8_006B2EE8.json");
+		int[] table = [7, 8, 9, 0x8000, 0x1234, 5, 0x8001, 0x4321];
+		int[] expectedBlock =
+		[
+			BitConverter.SingleToInt32Bits((float)table[3]),
+			BitConverter.SingleToInt32Bits((float)table[4]),
+			BitConverter.SingleToInt32Bits((float)table[5]),
+		];
+		foreach (JsonElement vector in vectors)
+		{
+			if (vector.GetProperty("entry").GetInt32() != 0x006B2EA8)
+				continue;
+			bool created = vector.GetProperty("created").GetBoolean();
+			int[]? blockSeen = null;
+			int movsxSeen = 0;
+			int zeroSeen = 0;
+			int arg4Seen = 0;
+			SlotRequests.CreateSlotObjectFromTable(
+				3,
+				table,
+				(blockSeenSeen, movsxSeenSeen, zeroSeenSeen, arg4SeenSeen) => { blockSeen = blockSeenSeen; movsxSeen = movsxSeenSeen; zeroSeen = zeroSeenSeen; arg4Seen = arg4SeenSeen; return table; });
+
+			Assert.Equal(expectedBlock, blockSeen);
+			Assert.Equal((short)table[6], (short)movsxSeen);
+			Assert.Equal(0, zeroSeen);
+			Assert.Equal(table[7], arg4Seen);
+			Assert.Equal(created, vector.GetProperty("created").GetBoolean());
+		}
+	}
+
+	[Fact]
+	public void CreateAndDestroySlotObjectFromTable_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B2EA8_006B2EE8.json");
+		int[] table = [7, 8, 9, 0x8000, 0x1234, 5, 0x8001, 0x4321];
+		int[] expectedBlock =
+		[
+			BitConverter.SingleToInt32Bits((float)table[3]),
+			BitConverter.SingleToInt32Bits((float)table[4]),
+			BitConverter.SingleToInt32Bits((float)table[5]),
+		];
+		foreach (JsonElement vector in vectors)
+		{
+			if (vector.GetProperty("entry").GetInt32() != 0x006B2EE8)
+				continue;
+			bool created = vector.GetProperty("created").GetBoolean();
+			byte[] context = new byte[4];
+			object? destroyedObject = null;
+			int destroyedSize = 0;
+			SlotRequests.CreateAndDestroySlotObjectFromTable(
+				3,
+				table,
+				(blockSeen, movsxSeen, zeroSeen, arg4Seen) =>
+				{
+					Assert.Equal(expectedBlock, blockSeen);
+					Assert.Equal((short)table[6], (short)movsxSeen);
+					Assert.Equal(0, zeroSeen);
+					Assert.Equal(table[7], arg4Seen);
+					return created ? context : null;
+				},
+				(destroyedObjectSeen, destroyedSizeSeen) => { destroyedObject = destroyedObjectSeen; destroyedSize = destroyedSizeSeen; });
+
+			byte[] expectedDestroy = Convert.FromHexString(vector.GetProperty("destroyHex").GetString()!);
+			if (expectedDestroy.Any(b => b != 0))
+			{
+				Assert.Same(context, destroyedObject);
+				Assert.Equal(0x40, destroyedSize);
+			}
+			else
+			{
+				Assert.Null(destroyedObject);
+				Assert.Equal(0, destroyedSize);
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

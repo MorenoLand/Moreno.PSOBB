@@ -17660,6 +17660,52 @@ def slot_request_vectors(read):
         })
     write("006B2E34.json", destroy_vectors)
 
+    stub_50a984_m = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
+                     + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", MARK4 + 4)
+                     + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", MARK4 + 8)
+                     + b"\x8B\x44\x24\x10\xA3" + struct.pack("<I", MARK4 + 12)
+                     + b"\xB8" + struct.pack("<I", OBJ) + b"\xC3")
+    stub_50a984_m_null = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
+                          + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", MARK4 + 4)
+                          + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", MARK4 + 8)
+                          + b"\x8B\x44\x24\x10\xA3" + struct.pack("<I", MARK4 + 12)
+                          + b"\x31\xC0\xC3")
+    TABLE2 = 0x4011E000
+    table2 = bytearray(32)
+    struct.pack_into("<8i", table2, 0, 7, 8, 9, 0x8000, 0x1234, 5, 0x8001, 0x4321)
+
+    create_vectors = []
+    for entry, create_stub, call_destroy in (
+        (0x006B2EA8, stub_50a984_m, False),
+        (0x006B2EA8, stub_50a984_m_null, False),
+        (0x006B2EE8, stub_50a984_m, True),
+        (0x006B2EE8, stub_50a984_m_null, True),
+    ):
+        _, _, cap = run(
+            read, entry, 0, [3],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", TABLE2)),
+                (TABLE2, bytes(table2)),
+                (0x0050A984, create_stub),
+                (0x00508EFC, stub_508efc),
+                (OBJ, bytes(4)),
+                (MARK4, bytes(16)),
+                (MARK5, bytes(8)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(CAPT2, 20), (CAPT3, 12), (EAX_CELL, 4), (MARK4, 16), (MARK5, 8)],
+            fs_base=FS_BASE,
+        )
+        create_vectors.append({
+            "entry": entry,
+            "created": create_stub is stub_50a984_m,
+            "eaxCell": struct.unpack("<I", cap[EAX_CELL])[0],
+            "createHex": bytes(cap[MARK4]).hex(),
+            "destroyHex": bytes(cap[MARK5]).hex(),
+        })
+    write("006B2EA8_006B2EE8.json", create_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),

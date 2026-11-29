@@ -440,6 +440,40 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Loads three table dwords at <paramref name="index"/> as a float block, a sign-extended word
+	/// (movsx) at +0xC as the second create arg and dword +0x10 as the fourth, and calls
+	/// <paramref name="createObject"/> with (block, movsxArg, 0, arg4) (<c>0x006B2EA8</c>); returns
+	/// the created object (null when the create fails).
+	/// </summary>
+	[Original(0x006B2EA8)]
+	public static object? CreateSlotObjectFromTable(byte index, int[] table, Func<int[], int, int, int, object?> createObject)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(createObject);
+		int[] block =
+		[
+			BitConverter.SingleToInt32Bits((float)table[index]),
+			BitConverter.SingleToInt32Bits((float)table[index + 1]),
+			BitConverter.SingleToInt32Bits((float)table[index + 2]),
+		];
+		int movsxArg = (short)table[index + 3];
+		int arg4 = table[index + 4];
+		return createObject(block, movsxArg, 0, arg4);
+	}
+
+	/// <summary>
+	/// Same create as <see cref="CreateSlotObjectFromTable"/> (<c>0x006B2EE8</c>) and destroys the
+	/// created object through <paramref name="destroyObject"/> with the 0x40 size tag when non-null.
+	/// </summary>
+	[Original(0x006B2EE8)]
+	public static void CreateAndDestroySlotObjectFromTable(byte index, int[] table, Func<int[], int, int, int, object?> createObject, Action<object, int> destroyObject)
+	{
+		object? created = CreateSlotObjectFromTable(index, table, createObject);
+		if (created is not null)
+			destroyObject(created, 0x40);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
