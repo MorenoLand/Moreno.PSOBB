@@ -128,9 +128,9 @@ public static class PartnerAIInitializer
 		{
 			PartnerTechniqueApplier applier = new()
 			{
-				Flags = BinaryPrimitives.ReadInt32LittleEndian(childB.State.AsSpan(0x34)),
-				LevelA = childB.State[0x50],
-				LevelB = childB.State[0x51],
+				Flags = BinaryPrimitives.ReadInt32LittleEndian(state.AsSpan(0x34)),
+				LevelA = state[0x50],
+				LevelB = state[0x51],
 				Context = techniqueContext,
 			};
 			applier.Apply();
