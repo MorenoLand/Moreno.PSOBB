@@ -413,7 +413,44 @@ public static class PlayerItemHotbar
 		if (found is null)
 			return false;
 
-		uint itemId = found.ItemId;
+		if (!TryUseInventoryItemById(player, found.ItemId))
+			return false;
+
+		InventoryItemData? rechecked = InventoryLookup.ResolveInventoryItemData(
+			InventoryLookup.FindInventoryNodeByFilter(player.Inventory, filter));
+		return rechecked is not null && rechecked.AllParentsUnqueuedForDestruction();
+	}
+
+	/// <summary>
+	/// Looks up the unique 32-bit inventory item ID matching consumables <paramref name="category"/> and <paramref name="subType"/> (<c>0x0068FAA8</c>).
+	/// </summary>
+	/// <param name="player">Target player whose inventory tree is searched.</param>
+	/// <param name="category">Item category byte (typically <c>3</c> for consumables).</param>
+	/// <param name="subType">Item subtype byte (<c>0</c> = Mate, <c>1</c> = Fluid, <c>6</c> = Sol Atomizer).</param>
+	/// <returns>The resolved 32-bit item ID, or <c>-1</c> when absent.</returns>
+	[Original(0x0068FAA8)]
+	public static int FindItemIdByType(PlayerCharacter player, byte category, byte subType)
+	{
+		ArgumentNullException.ThrowIfNull(player);
+		byte[] filter = new byte[InventoryLookup.DescriptorSize];
+		filter[0] = category;
+		filter[1] = subType;
+
+		InventoryItemData? found = InventoryLookup.ResolveInventoryItemData(
+			InventoryLookup.FindInventoryNodeByFilter(player.Inventory, filter));
+		return found is not null ? unchecked((int)found.ItemId) : -1;
+	}
+
+	/// <summary>
+	/// Validates item usage permissions for <paramref name="itemId"/> and broadcasts subcommand <c>0x27</c> (<c>0x0068DBBC</c>).
+	/// </summary>
+	/// <param name="player">Actor attempting to consume the item.</param>
+	/// <param name="itemId">32-bit inventory item identifier.</param>
+	/// <returns><see langword="true"/> when the subcommand was dispatched; otherwise <see langword="false"/>.</returns>
+	[Original(0x0068DBBC)]
+	public static bool TryUseInventoryItemById(PlayerCharacter player, uint itemId)
+	{
+		ArgumentNullException.ThrowIfNull(player);
 		if (IsHotbarLockedByMode())
 			return false;
 
@@ -437,9 +474,6 @@ public static class PlayerItemHotbar
 		BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(2), (ushort)player.PlayerIndex);
 		BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(4), itemId);
 		DispatchSubcommand(packet);
-
-		InventoryItemData? rechecked = InventoryLookup.ResolveInventoryItemData(
-			InventoryLookup.FindInventoryNodeByFilter(player.Inventory, filter));
-		return rechecked is not null && rechecked.AllParentsUnqueuedForDestruction();
+		return true;
 	}
 }

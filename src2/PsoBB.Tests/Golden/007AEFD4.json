@@ -1,0 +1,558 @@
+[
+	{
+		"mode": "live_lookup",
+		"label": "live_enemy",
+		"entityId": 4098,
+		"live96": 1,
+		"isLiveObj": true,
+		"foundNonNull": true
+	},
+	{
+		"mode": "live_lookup",
+		"label": "dead_enemy",
+		"entityId": 4098,
+		"live96": 0,
+		"isLiveObj": false,
+		"foundNonNull": false
+	},
+	{
+		"mode": "live_lookup",
+		"label": "live_player",
+		"entityId": 1,
+		"live96": 1,
+		"isLiveObj": true,
+		"foundNonNull": true
+	},
+	{
+		"mode": "live_lookup",
+		"label": "missing_id",
+		"entityId": 4249,
+		"live96": 1,
+		"isLiveObj": true,
+		"foundNonNull": false
+	},
+	{
+		"mode": "item_use",
+		"label": "mate_ok",
+		"subType": 0,
+		"subArg": 0,
+		"hp": 50,
+		"tp": 80,
+		"opMode": 3,
+		"foundItemId": 286335522,
+		"usedOk": true,
+		"sentCnt": 1,
+		"pktHex": "2702010022221111"
+	},
+	{
+		"mode": "item_use",
+		"label": "mate_hp_full_blocked",
+		"subType": 0,
+		"subArg": 0,
+		"hp": 100,
+		"tp": 80,
+		"opMode": 3,
+		"foundItemId": 286335522,
+		"usedOk": false,
+		"sentCnt": 0,
+		"pktHex": "0000000000000000"
+	},
+	{
+		"mode": "item_use",
+		"label": "fluid_ok",
+		"subType": 1,
+		"subArg": 0,
+		"hp": 100,
+		"tp": 40,
+		"opMode": 3,
+		"foundItemId": 858997828,
+		"usedOk": true,
+		"sentCnt": 1,
+		"pktHex": "2702010044443333"
+	},
+	{
+		"mode": "item_use",
+		"label": "missing_item",
+		"subType": 6,
+		"subArg": 0,
+		"hp": 50,
+		"tp": 80,
+		"opMode": 3,
+		"foundItemId": -1,
+		"usedOk": true,
+		"sentCnt": 1,
+		"pktHex": "2702010022221111"
+	},
+	{
+		"mode": "begin_frame",
+		"label": "init_first_frame",
+		"inInit": 0,
+		"slotPresent": true,
+		"taskFlags": 0,
+		"outInit": 1,
+		"outChase": [
+			10.0,
+			2.0,
+			13.0
+		],
+		"outDest": [
+			10.0,
+			2.0,
+			-5.0
+		],
+		"outOwnerFlags": [
+			0,
+			0
+		],
+		"outTargetFlags": [
+			0,
+			0
+		],
+		"actorMissing": false
+	},
+	{
+		"mode": "begin_frame",
+		"label": "subsequent_frame",
+		"inInit": 1,
+		"slotPresent": true,
+		"taskFlags": 0,
+		"outInit": 1,
+		"outChase": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outDest": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outOwnerFlags": [
+			0,
+			0
+		],
+		"outTargetFlags": [
+			0,
+			0
+		],
+		"actorMissing": false
+	},
+	{
+		"mode": "begin_frame",
+		"label": "missing_slot_or_dead",
+		"inInit": 1,
+		"slotPresent": false,
+		"taskFlags": 0,
+		"outInit": 1,
+		"outChase": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outDest": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outOwnerFlags": [
+			0,
+			0
+		],
+		"outTargetFlags": [
+			0,
+			0
+		],
+		"actorMissing": true
+	},
+	{
+		"mode": "begin_frame",
+		"label": "queued_for_destroy",
+		"inInit": 1,
+		"slotPresent": true,
+		"taskFlags": 1,
+		"outInit": 1,
+		"outChase": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outDest": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outOwnerFlags": [
+			0,
+			0
+		],
+		"outTargetFlags": [
+			0,
+			0
+		],
+		"actorMissing": true
+	},
+	{
+		"mode": "tether_and_select",
+		"label": "engage_within_tether_refresh",
+		"behMask": 128,
+		"hasPri": 1,
+		"tether": 15.0,
+		"maxChase": 5.0,
+		"distTarget": 100.0,
+		"distOwner": 400.0,
+		"thrTick": 2,
+		"stallTick": 99,
+		"enemyPos": [
+			12.0,
+			0.0,
+			0.0
+		],
+		"engResult": false,
+		"engNavFlags": 0,
+		"engThrTick": 2,
+		"selResult": true,
+		"selNavFlags": 8192,
+		"selActionId": 0,
+		"selStallTick": 0,
+		"selTargetEid": 4098,
+		"selAnchor": [
+			12.0,
+			1.0,
+			0.0
+		],
+		"steppedAnchor": [
+			3.0,
+			2.0,
+			4.0
+		]
+	},
+	{
+		"mode": "tether_and_select",
+		"label": "outside_tether_disengage",
+		"behMask": 0,
+		"hasPri": 0,
+		"tether": 5.0,
+		"maxChase": 20.0,
+		"distTarget": 100.0,
+		"distOwner": 10.0,
+		"thrTick": 0,
+		"stallTick": 0,
+		"enemyPos": [
+			4.0,
+			0.0,
+			0.0
+		],
+		"engResult": true,
+		"engNavFlags": 256,
+		"engThrTick": 1,
+		"selResult": true,
+		"selNavFlags": 12288,
+		"selActionId": 0,
+		"selStallTick": 1,
+		"selTargetEid": 4098,
+		"selAnchor": [
+			4.0,
+			1.0,
+			0.0
+		],
+		"steppedAnchor": [
+			3.0,
+			2.0,
+			4.0
+		]
+	},
+	{
+		"mode": "support_need",
+		"label": "owner_anti_tech",
+		"incTarget": 1,
+		"owState": 4,
+		"owAux": 2,
+		"tgState": 0,
+		"tgAux": 0,
+		"behMask": 0,
+		"hasMate": false,
+		"result": true,
+		"outPendingSupport": 2,
+		"outNavFlags": 512,
+		"outActionId": 0,
+		"outOwnerAux": 2
+	},
+	{
+		"mode": "support_need",
+		"label": "owner_mate_item_override",
+		"incTarget": 1,
+		"owState": 4,
+		"owAux": 8,
+		"tgState": 0,
+		"tgAux": 0,
+		"behMask": 0,
+		"hasMate": true,
+		"result": true,
+		"outPendingSupport": 0,
+		"outNavFlags": 512,
+		"outActionId": 0,
+		"outOwnerAux": 40
+	},
+	{
+		"mode": "support_need",
+		"label": "owner_resta_tech",
+		"incTarget": 1,
+		"owState": 4,
+		"owAux": 8,
+		"tgState": 0,
+		"tgAux": 0,
+		"behMask": 0,
+		"hasMate": false,
+		"result": true,
+		"outPendingSupport": 0,
+		"outNavFlags": 512,
+		"outActionId": 0,
+		"outOwnerAux": 8
+	},
+	{
+		"mode": "support_need",
+		"label": "target_resta_tech",
+		"incTarget": 1,
+		"owState": 0,
+		"owAux": 0,
+		"tgState": 4,
+		"tgAux": 2048,
+		"behMask": 0,
+		"hasMate": false,
+		"result": true,
+		"outPendingSupport": 0,
+		"outNavFlags": 32,
+		"outActionId": 0,
+		"outOwnerAux": 0
+	},
+	{
+		"mode": "support_need",
+		"label": "both_danger_anti",
+		"incTarget": 1,
+		"owState": 4,
+		"owAux": 2,
+		"tgState": 4,
+		"tgAux": 2048,
+		"behMask": 0,
+		"hasMate": false,
+		"result": true,
+		"outPendingSupport": 2,
+		"outNavFlags": 512,
+		"outActionId": 0,
+		"outOwnerAux": 2
+	},
+	{
+		"mode": "state_machine",
+		"label": "mode13_forces_follow",
+		"opMode": 1,
+		"inCombatEng": 1,
+		"owState": 2,
+		"owAux": 0,
+		"cntPct": 50,
+		"inNavFlags": 0,
+		"inSeed": 1,
+		"outCombatEng": 1,
+		"outNavMode": 1,
+		"outNavFlags": 32,
+		"outCooldown": 0,
+		"outAnchor": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outSeed": 2745024
+	},
+	{
+		"mode": "state_machine",
+		"label": "idle_detects_enemy_enters_combat",
+		"opMode": 3,
+		"inCombatEng": 0,
+		"owState": 2,
+		"owAux": 0,
+		"cntPct": 50,
+		"inNavFlags": 0,
+		"inSeed": 1,
+		"outCombatEng": 1,
+		"outNavMode": 0,
+		"outNavFlags": 0,
+		"outCooldown": 0,
+		"outAnchor": [
+			1.0,
+			2.0,
+			3.0
+		],
+		"outSeed": 1
+	},
+	{
+		"mode": "state_machine",
+		"label": "combat_engaged_rolls_cooldown",
+		"opMode": 3,
+		"inCombatEng": 1,
+		"owState": 2,
+		"owAux": 0,
+		"cntPct": 20,
+		"inNavFlags": 0,
+		"inSeed": 1,
+		"outCombatEng": 1,
+		"outNavMode": 1,
+		"outNavFlags": 32,
+		"outCooldown": 0,
+		"outAnchor": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outSeed": 2745024
+	},
+	{
+		"mode": "state_machine",
+		"label": "combat_engaged_nonzero_cooldown",
+		"opMode": 3,
+		"inCombatEng": 1,
+		"owState": 2,
+		"owAux": 0,
+		"cntPct": 0,
+		"inNavFlags": 0,
+		"inSeed": 305419896,
+		"outCombatEng": 1,
+		"outNavMode": 1,
+		"outNavFlags": 32,
+		"outCooldown": 39,
+		"outAnchor": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outSeed": 3018423131
+	},
+	{
+		"mode": "behavior_exec",
+		"label": "support_resta_spell",
+		"kind": "support",
+		"navMode": 8,
+		"suppKind": 0,
+		"owAux": 0,
+		"inCombo": 0,
+		"behMask": 0,
+		"techPct": 100,
+		"sentCount": 1,
+		"pktHex": "470300000f00040101000000",
+		"outActionId": 19,
+		"outCombo": 0,
+		"outNavFlags": 66052,
+		"outLockFlag": 0,
+		"outLockEid": 0,
+		"outLockCol": 0
+	},
+	{
+		"mode": "behavior_exec",
+		"label": "support_mate_item",
+		"kind": "support",
+		"navMode": 8,
+		"suppKind": 0,
+		"owAux": 32,
+		"inCombo": 0,
+		"behMask": 0,
+		"techPct": 0,
+		"sentCount": 1,
+		"pktHex": "2702000066665555",
+		"outActionId": 19,
+		"outCombo": 0,
+		"outNavFlags": 66052,
+		"outLockFlag": 0,
+		"outLockEid": 0,
+		"outLockCol": 0
+	},
+	{
+		"mode": "behavior_exec",
+		"label": "combo_step0_43",
+		"kind": "combo",
+		"navMode": 2,
+		"suppKind": 0,
+		"owAux": 16,
+		"inCombo": 0,
+		"behMask": 0,
+		"techPct": 0,
+		"sentCount": 1,
+		"pktHex": "4302000000200000",
+		"outActionId": 0,
+		"outCombo": 1,
+		"outNavFlags": 0,
+		"outLockFlag": 1,
+		"outLockEid": 4098,
+		"outLockCol": 1
+	},
+	{
+		"mode": "behavior_exec",
+		"label": "combo_step2_45_recovery",
+		"kind": "combo",
+		"navMode": 2,
+		"suppKind": 0,
+		"owAux": 16,
+		"inCombo": 2,
+		"behMask": 0,
+		"techPct": 0,
+		"sentCount": 1,
+		"pktHex": "4502000000200100",
+		"outActionId": 13,
+		"outCombo": 0,
+		"outNavFlags": 4,
+		"outLockFlag": 1,
+		"outLockEid": 4098,
+		"outLockCol": 1
+	},
+	{
+		"mode": "behavior_exec",
+		"label": "combat_tech_foie_0",
+		"kind": "combat",
+		"navMode": 2,
+		"suppKind": 0,
+		"owAux": 0,
+		"inCombo": 0,
+		"behMask": 4,
+		"techPct": 100,
+		"sentCount": 1,
+		"pktHex": "470300000000040102100100",
+		"outActionId": 23,
+		"outCombo": 0,
+		"outNavFlags": 4,
+		"outLockFlag": 0,
+		"outLockEid": 0,
+		"outLockCol": 0
+	},
+	{
+		"mode": "behavior_exec",
+		"label": "dispatch_mode1_arrive",
+		"kind": "dispatch",
+		"navMode": 1,
+		"suppKind": 0,
+		"owAux": 0,
+		"inCombo": 0,
+		"behMask": 0,
+		"techPct": 0,
+		"sentCount": 1,
+		"pktHex": "420300000000204100000000",
+		"outActionId": 0,
+		"outCombo": 0,
+		"outNavFlags": 8,
+		"outLockFlag": 0,
+		"outLockEid": 0,
+		"outLockCol": 0
+	},
+	{
+		"mode": "speech_and_tick",
+		"label": "speech_and_full_tick",
+		"speechBubbleCnt": 1,
+		"speechOutActionId": 25,
+		"speechOutNavFlags": 0,
+		"tickOutInit": 1,
+		"tickOutNavMode": 1,
+		"tickOutDest": [
+			12.5,
+			0.0,
+			0.0
+		],
+		"tickSubcmdCnt": 1,
+		"tickSubcmdHex": "420300000000484100000000"
+	}
+]

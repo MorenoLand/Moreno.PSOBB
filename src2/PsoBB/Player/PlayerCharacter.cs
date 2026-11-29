@@ -256,6 +256,27 @@ public sealed class PlayerCharacter : IPhotonBlastStats
 	/// <summary>Gets or sets an optional spatial <see cref="FieldEntityEntry"/> representing this player.</summary>
 	public FieldEntityEntry? EntityEntry { get; set; }
 
+	/// <summary>Gets or sets the optional task node tracking parent destruction flags for this player slot.</summary>
+	public PsoBB.Game.Tasks.GameTask? OwnerTask { get; set; }
+
+	/// <summary>Gets or sets the live entity state word checked by <c>0x006EA71C</c> (<c>+0x96</c>; <c>1</c> = live).</summary>
+	public ushort LiveStateFlag { get; set; }
+
+	/// <summary>Gets or sets the partner AI weapon/technique validity slot (<c>+0x750</c>; <c>0xFFFF</c> suppresses AI).</summary>
+	public ushort PartnerWeaponSlotId { get; set; }
+
+	/// <summary>Gets or sets the combo swing target lock flag set by <c>0x007B3008</c> (<c>+0x8D0</c>).</summary>
+	public int ComboLockFlag { get; set; }
+
+	/// <summary>Gets or sets the combo swing target entity identifier (<c>+0x8D4</c>).</summary>
+	public ushort ComboTargetEntityId { get; set; }
+
+	/// <summary>Gets or sets the combo swing target collider index (<c>+0x8D6</c>).</summary>
+	public ushort ComboTargetColliderIndex { get; set; }
+
+	/// <summary>Gets or sets the non-zero AI disable override flag checked by <c>0x007AEFD4</c> (<c>+0xDF0</c>).</summary>
+	public int PartnerDisabledFlag { get; set; }
+
 	/// <summary>Gets the selected animation and its clock.</summary>
 	public PlayerAnimation Animation { get; }
 

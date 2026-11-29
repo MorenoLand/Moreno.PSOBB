@@ -53,6 +53,9 @@ public sealed class FieldEntityEntry
 
 	/// <summary>Gets or sets the collider volume state attached to this entity (<c>+0xA4/+0xA8</c>).</summary>
 	public PsoBB.Game.EntityColliderState? ColliderState { get; set; }
+
+	/// <summary>Gets or sets the active life-state word checked by <c>0x006EA71C</c> (<c>+0x96</c>; <c>1</c> = live).</summary>
+	public ushort LiveStateFlag { get; set; }
 }
 
 /// <summary>
@@ -191,6 +194,32 @@ public static class FieldEntityRegistry
 		EntityCount = count - 1;
 		AdjustCategoryCount(id, -1);
 		return id;
+	}
+
+	/// <summary>
+	/// Returns whether <paramref name="entity"/> is non-null and marked live (<see cref="FieldEntityEntry.LiveStateFlag"/> == <c>1</c>) (<c>0x006EA71C</c>).
+	/// </summary>
+	/// <param name="entity">Candidate field entity record.</param>
+	/// <returns><see langword="true"/> when live; otherwise <see langword="false"/>.</returns>
+	[Original(0x006EA71C)]
+	public static bool IsEntityLive(FieldEntityEntry? entity) =>
+		entity is not null && entity.LiveStateFlag == 1;
+
+	/// <summary>
+	/// Resolves a player slot or field entity via <see cref="FindById"/> and verifies it passes <see cref="IsEntityLive"/> (<c>0x00578C74</c>).
+	/// </summary>
+	/// <param name="entityId">16-bit entity identifier.</param>
+	/// <returns>The resolved live record (<see cref="PlayerCharacter"/> or <see cref="FieldEntityEntry"/>), or <see langword="null"/>.</returns>
+	[Original(0x00578C74)]
+	public static object? FindLiveById(ushort entityId)
+	{
+		object? resolved = FindById(entityId);
+		return resolved switch
+		{
+			FieldEntityEntry entry => IsEntityLive(entry) ? entry : null,
+			PlayerCharacter player => player.LiveStateFlag == 1 ? player : null,
+			_ => null,
+		};
 	}
 
 	/// <summary>

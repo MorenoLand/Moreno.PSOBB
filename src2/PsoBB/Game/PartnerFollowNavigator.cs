@@ -113,8 +113,20 @@ public sealed class PartnerThreatList
 /// </summary>
 public sealed class PartnerFollowState
 {
+	/// <summary>Gets or sets the base task flag bits (<c>+0x08</c>; bit <c>0</c> = queued for destruction).</summary>
+	public ushort TaskFlags { get; set; }
+
+	/// <summary>Gets or sets the combat engagement state (<c>+0x1C</c>: <c>0</c> = following, <c>1</c> = engaged).</summary>
+	public int CombatEngagementState { get; set; }
+
 	/// <summary>Gets or sets the current partner action state (<c>+0x24</c>).</summary>
 	public int ActionId { get; set; }
+
+	/// <summary>Gets or sets the one-time initialization flag cleared until first tick (<c>+0x28</c>).</summary>
+	public int Initialized { get; set; }
+
+	/// <summary>Gets or sets the NPC behavior capability bitmask (<c>+0x34</c>).</summary>
+	public uint BehaviorMask { get; set; }
 
 	/// <summary>Gets or sets the hostile combat scan radius passed to range checks (<c>+0x38</c>).</summary>
 	public float ScanRange { get; set; }
@@ -122,11 +134,47 @@ public sealed class PartnerFollowState
 	/// <summary>Gets or sets the distance scalar added to the base <c>12.0</c> activation radius (<c>+0x40</c>).</summary>
 	public float ActivationRadiusOffset { get; set; }
 
+	/// <summary>Gets or sets the maximum owner-to-target distance before disengaging combat (<c>+0x44</c>).</summary>
+	public float TetherRadius { get; set; }
+
+	/// <summary>Gets or sets the maximum chase distance threshold from owner (<c>+0x48</c>).</summary>
+	public float MaxChaseRadius { get; set; }
+
+	/// <summary>Gets or sets the extra leash margin added to <c>10.0</c> during threat acquisition (<c>+0x4C</c>).</summary>
+	public float TargetLeashPadding { get; set; }
+
+	/// <summary>Gets or sets the offensive spell tier index (<c>+0x50</c>: <c>0</c> = basic, <c>1</c> = mid).</summary>
+	public sbyte OffenseTier { get; set; }
+
+	/// <summary>Gets or sets the percentage weight governing attack decision frequency (<c>+0x52</c>).</summary>
+	public byte CounterAttackChancePct { get; set; }
+
+	/// <summary>Gets or sets the percentage weight governing technique cast chance (<c>+0x53</c>).</summary>
+	public byte TechCastChancePct { get; set; }
+
+	/// <summary>Gets or sets the target stand-off / tether step radius from NPC config (<c>+0x54</c>).</summary>
+	public float StandOffRadius { get; set; }
+
 	/// <summary>Gets or sets the cached planar squared distance between owner and target (<c>+0x58</c>).</summary>
 	public float PlanarDistanceSquaredToTarget { get; set; }
 
 	/// <summary>Gets or sets the sub-action frame counter cleared on obstacle transitions (<c>+0x5C</c>).</summary>
 	public short ActionTimer { get; set; }
+
+	/// <summary>Gets or sets the melee combo sequence step (<c>+0x5E</c>: <c>0..2</c>).</summary>
+	public short ComboStep { get; set; }
+
+	/// <summary>Gets or sets the partner incapacitated/KO timer (<c>+0x62</c>, saturating at <c>0x400</c>).</summary>
+	public short DeathActionTimer { get; set; }
+
+	/// <summary>Gets or sets the idle animation/speech counter (<c>+0x64</c>, <c>0x1518</c> threshold).</summary>
+	public short IdleSpeechTimer { get; set; }
+
+	/// <summary>Gets or sets the threat distance re-evaluation tick (<c>+0x66</c>).</summary>
+	public short ThreatRefreshTick { get; set; }
+
+	/// <summary>Gets or sets the stalled visible-threat timeout tick (<c>+0x68</c>, resets at <c>100</c>).</summary>
+	public short StalledTargetTick { get; set; }
 
 	/// <summary>Gets or sets the active movement frame counter (<c>+0x6A</c>, wraps at <c>300</c>).</summary>
 	public short MoveTimer { get; set; }
@@ -164,8 +212,14 @@ public sealed class PartnerFollowState
 	/// <summary>Gets or sets the prior obstacle streak threshold counter (<c>+0x8D</c>).</summary>
 	public sbyte PreviousStreak { get; set; }
 
+	/// <summary>Gets or sets the combat decision cooldown ticks remaining (<c>+0x8E</c>).</summary>
+	public short ActionCooldown { get; set; }
+
 	/// <summary>Gets or sets the elapsed obstacle bypass tick counter (<c>+0x90</c>, clamped to <c>100</c>).</summary>
 	public short ObstacleBypassTicks { get; set; }
+
+	/// <summary>Gets or sets the pending support category (<c>+0x92</c>: <c>0</c> = heal, <c>1</c> = TP, <c>2</c> = cure).</summary>
+	public short PendingSupportAction { get; set; }
 
 	/// <summary>Gets or sets the unit XZ tangent direction computed around the active obstacle (<c>+0x94..+0x9C</c>).</summary>
 	public Vector3 ObstacleTangent { get; set; }

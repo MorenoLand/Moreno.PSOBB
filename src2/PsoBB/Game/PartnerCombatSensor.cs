@@ -647,7 +647,7 @@ public static class PartnerCombatSensor
 		return true;
 	}
 
-	private static void SetPartnerAction(PartnerFollowState state, int actionId)
+	internal static void SetPartnerAction(PartnerFollowState state, int actionId)
 	{
 		if (state.ActionId != actionId)
 		{

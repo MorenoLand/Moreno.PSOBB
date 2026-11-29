@@ -1675,6 +1675,7 @@ def main():
     map_room_wave_generator_vectors(read)
     partner_follow_vectors(read)
     partner_combat_sensor_vectors(read)
+    partner_behavior_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -16388,6 +16389,511 @@ def partner_combat_sensor_vectors(read):
         })
 
     write("007AF1A8.json", cases)
+
+
+def partner_behavior_vectors(read):
+    """Batch 70: PartnerBehaviorController & item/entity helpers (0x007AEFD4, 0x007B00BC..0x007B0FDC, 0x007B2764..0x007B34E8, 0x00578C74, 0x006EA71C, 0x0067E408, 0x0068FAA8, 0x0068DBBC, 0x007B4570)."""
+    cases = []
+
+    STATE = 0x500B0000
+    OWNER = 0x500B1000
+    OWNER_ENT = 0x500B2000
+    TARGET = 0x500B3000
+    TARGET_ENT = 0x500B4000
+    ENM0 = 0x500B5000
+    ENM1 = 0x500B6000
+    PROBE_ENT = 0x500B7000
+    ENM0_COL = 0x500B8000
+    ENM1_COL = 0x500B8400
+    PROBE_COL = 0x500B8800
+    INV_CTRL = 0x500B9000
+    INV_ROOT = 0x500B9400
+    NODE0 = 0x500B9500
+    NODE1 = 0x500B9580
+    ITEM0 = 0x500B9800
+    ITEM1 = 0x500B9980
+    VT_TBL = 0x500BA000
+    EQ_TBL = 0x500BB000
+    MTX_STACK = 0x500BC000
+    SUBCMD_STUB = 0x500BD000
+    SUBCMD_BUF = 0x500BD100
+    SUBCMD_CNT = 0x500BD200
+    RAND_SEED = 0x500BD300
+    BUBBLE_STUB = 0x500BD400
+    BUBBLE_LOG = 0x500BD500
+    BUBBLE_CNT = 0x500BD600
+    TECH_RULES = 0x500BD800
+    FS_BASE_70 = 0x5000EB00
+
+    # CRT _rand LCG at 0x008587A5 backed by RAND_SEED
+    rand_lcg_stub = (
+        b"\xA1" + struct.pack("<I", RAND_SEED)
+        + b"\x69\xC0" + struct.pack("<I", 0x343FD)
+        + b"\x05" + struct.pack("<I", 0x269EC3)
+        + b"\xA3" + struct.pack("<I", RAND_SEED)
+        + b"\xC1\xE8\x10"
+        + b"\x25\xFF\x7F\x00\x00"
+        + b"\xC3"
+    )
+    stub_ext = b"\xC2\x04\x00"
+    vt_tbl = bytearray(0x80)
+    struct.pack_into("<I", vt_tbl, 0x40, SUBCMD_STUB + 0x80)
+
+    subcmd_stub = (
+        b"\xFF\x05" + struct.pack("<I", SUBCMD_CNT)
+        + b"\x8B\x01\xA3" + struct.pack("<I", SUBCMD_BUF)
+        + b"\x8B\x41\x04\xA3" + struct.pack("<I", SUBCMD_BUF + 4)
+        + b"\x8B\x41\x08\xA3" + struct.pack("<I", SUBCMD_BUF + 8)
+        + b"\x8B\x41\x0C\xA3" + struct.pack("<I", SUBCMD_BUF + 12)
+        + b"\xC3"
+    )
+    # Minimal stub for 0x007184F8 (entityId, msgPtr, arg) -> logs entityId and msgPtr
+    bubble_stub = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", BUBBLE_LOG)
+        + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", BUBBLE_LOG + 4)
+        + b"\xFF\x05" + struct.pack("<I", BUBBLE_CNT)
+        + b"\x33\xC0\xC3"
+    )
+
+    def make_col(f18, world_pos):
+        b = bytearray(0x2C)
+        struct.pack_into("<I3f", b, 0x18, f18, *world_pos)
+        return bytes(b)
+
+    def make_player_ent(
+        eid, pos, prev_pos=None, aim=None, flags=0, task_flags=0, task_parent=0, rot_y=0,
+        live96=1, col_ptr=0, col_cnt=0, hp=100, max_hp=100, tp=80, max_tp=100,
+        combat_flags=0x1E, act_id=0, action_mode=3, map_id=0, inv_ctrl_ptr=INV_CTRL,
+        weapon_slot=0, disabled=0, learned_techs=None,
+    ):
+        e = bytearray(0xE00)
+        struct.pack_into("<H", e, 0x08, task_flags)
+        struct.pack_into("<I", e, 0x10, task_parent)
+        struct.pack_into("<H", e, 0x1C, eid)
+        struct.pack_into("<I", e, 0x30, flags)
+        struct.pack_into("<3f", e, 0x38, *pos)
+        struct.pack_into("<3f", e, 0x44, *(prev_pos if prev_pos else pos))
+        struct.pack_into("<i", e, 0x60, rot_y)
+        struct.pack_into("<H", e, 0x96, live96)
+        struct.pack_into("<II", e, 0xA4, col_ptr, col_cnt)
+        struct.pack_into("<hh", e, 0x2BC, max_hp, max_tp)
+        struct.pack_into("<3f", e, 0x300, *(aim if aim else pos))
+        struct.pack_into("<I", e, 0x328, combat_flags)
+        struct.pack_into("<h", e, 0x32C, act_id)
+        struct.pack_into("<hh", e, 0x334, hp, tp)
+        struct.pack_into("<I", e, 0x3EC, action_mode)
+        struct.pack_into("<i", e, 0x3F0, map_id)
+        for tid in range(19):
+            lv = 0xFF if learned_techs is None else learned_techs.get(tid, 0xFF)
+            e[0x460 + 72 + tid] = lv
+            e[0x460 + 92 + tid] = 29
+            e[0x460 + 112 + tid] = 29
+        struct.pack_into("<H", e, 0x750, weapon_slot)
+        struct.pack_into("<I", e, 0xDF0, disabled)
+        struct.pack_into("<I", e, 0xDF4, inv_ctrl_ptr)
+        return bytes(e)
+
+    def make_node(type_tag, child_ptr, next_ptr, item_ptr):
+        b = bytearray(0x40)
+        struct.pack_into("<I", b, 0x04, type_tag)
+        struct.pack_into("<I", b, 0x10, next_ptr)
+        struct.pack_into("<I", b, 0x18, child_ptr)
+        struct.pack_into("<I", b, 0x1C, item_ptr)
+        return bytes(b)
+
+    def make_item(item_id, cat, sub_t, sub_arg):
+        b = bytearray(0x100)
+        struct.pack_into("<I", b, 0x00, VT_TBL)
+        struct.pack_into("<I", b, 0xD8, item_id)
+        struct.pack_into("<BBB", b, 0xF2, cat, sub_t, sub_arg)
+        return bytes(b)
+
+    def make_state(
+        combat_eng=0, act_id=0, init_flag=1, beh_mask=0, scan_r=25.0, act_off=5.0,
+        tether_r=15.0, max_chase=20.0, leash_pad=0.0, off_tier=0, cnt_pct=50, tech_pct=50,
+        dist_target=0.0, act_t=0, combo=0, death_t=0, idle_sp_t=0, thr_t=0, stall_t=0,
+        mv_t=0, pri_t=0, idle_t=0, rec_t=0, target_ptr=TARGET, owner_ptr=OWNER,
+        nav_mode=0, nav_fl=0, has_pri=0, dist_own=0.0, streak=0, pstreak=0,
+        cooldown=0, bypass=0, supp=0,
+        dest=(0.0, 0.0, 0.0), chase=(0.0, 0.0, 0.0), anchor=(0.0, 0.0, 0.0),
+    ):
+        st = bytearray(0xE8)
+        struct.pack_into("<i", st, 0x1C, combat_eng)
+        struct.pack_into("<ii", st, 0x24, act_id, init_flag)
+        struct.pack_into("<If", st, 0x34, beh_mask, scan_r)
+        struct.pack_into("<ffff", st, 0x40, act_off, tether_r, max_chase, leash_pad)
+        struct.pack_into("<bxBB", st, 0x50, off_tier, cnt_pct, tech_pct)
+        struct.pack_into("<f", st, 0x58, dist_target)
+        struct.pack_into("<hh", st, 0x5C, act_t, combo)
+        struct.pack_into("<hhhhhhhh", st, 0x62, death_t, idle_sp_t, thr_t, stall_t, mv_t, pri_t, idle_t, rec_t)
+        struct.pack_into("<II", st, 0x74, target_ptr, owner_ptr)
+        struct.pack_into("<iIif", st, 0x7C, nav_mode, nav_fl, has_pri, dist_own)
+        struct.pack_into("<bbhh", st, 0x8C, streak, pstreak, cooldown, bypass)
+        struct.pack_into("<h", st, 0x92, supp)
+        struct.pack_into("<3f", st, 0xAC, *dest)
+        struct.pack_into("<3f", st, 0xD0, *chase)
+        struct.pack_into("<3f", st, 0xDC, *anchor)
+        return bytearray(st)
+
+    def make_actor(ent_ptr=0, client_idx=1, st_fl=0, aux_fl=0, targ_eid=0, slot_fl=0, col_idx=0, prev_hp=100, threats=None, probe_ptr=0):
+        ow = bytearray(0x120)
+        if threats:
+            struct.pack_into("<i", ow, 0x00, len(threats))
+            for i, (eid, ci, d2) in enumerate(threats[:10]):
+                struct.pack_into("<Iif", ow, 4 + i * 12, eid, ci, d2)
+        struct.pack_into("<III", ow, 0x7C, targ_eid, slot_fl, col_idx)
+        struct.pack_into("<hH", ow, 0x88, prev_hp, client_idx)
+        struct.pack_into("<III", ow, 0x8C, st_fl, aux_fl, ent_ptr)
+        struct.pack_into("<I", ow, 0xA8, probe_ptr)
+        return bytearray(ow)
+
+    def make_pmt_rules():
+        rules = bytearray(20 * 12)
+        for tid in range(20):
+            struct.pack_into("<BB", rules, tid * 12, 10, 0xFF)
+        return bytes(rules)
+
+    def base_shared_mem(slots=None, op_mode=3, battle=0, seed=1, inv_items=None):
+        slot_ptrs = bytearray(12 * 4)
+        if slots:
+            for idx, ptr in slots.items():
+                struct.pack_into("<I", slot_ptrs, idx * 4, ptr)
+        inv_ctrl = bytearray(0x200)
+        struct.pack_into("<I", inv_ctrl, 0x1C4, INV_ROOT)
+        m = [
+            (0x00A94254, bytes(slot_ptrs)),
+            (0x00AAFC9C, struct.pack("<I", op_mode)),
+            (0x00A942C0, struct.pack("<i", battle)),
+            (0x00A94290, bytes(8)),
+            (0x00A942A0, struct.pack("<i", 0)),
+            (0x00A49510, struct.pack("<i", 0)),
+            (0x00A95624, struct.pack("<i", 0)),
+            (0x00A954B8, struct.pack("<I", TECH_RULES)),
+            (TECH_RULES, make_pmt_rules()),
+            (0x00A96520, bytes(0x60)),
+            (0x00A96400, bytes(0x60)),
+            (0x00A94370, bytes(16)),
+            (0x00A9CBA0, bytes(16)),
+            (0x009CBA2C, struct.pack("<I", 0x00A943BC)),
+            (0x00AAB284, struct.pack("<I", 0x500BE000)),
+            (0x500BE000, bytes(16)),
+            (0x008003E0, b"\xE9" + struct.pack("<i", SUBCMD_STUB - (0x008003E0 + 5))),
+            (SUBCMD_STUB, subcmd_stub),
+            (SUBCMD_STUB + 0x80, stub_ext),
+            (VT_TBL, bytes(vt_tbl)),
+            (EQ_TBL, bytes(14 * 292)),
+            (SUBCMD_BUF, bytes(16)),
+            (SUBCMD_CNT, struct.pack("<I", 0)),
+            (0x008587A5, b"\xE9" + struct.pack("<i", (SUBCMD_STUB + 0x40) - (0x008587A5 + 5))),
+            (SUBCMD_STUB + 0x40, rand_lcg_stub),
+            (RAND_SEED, struct.pack("<I", seed)),
+            (0x007184F8, b"\xE9" + struct.pack("<i", BUBBLE_STUB - (0x007184F8 + 5))),
+            (BUBBLE_STUB, bubble_stub),
+            (BUBBLE_LOG, bytes(16)),
+            (BUBBLE_CNT, struct.pack("<I", 0)),
+            (0x00814298, b"\x33\xC0\xC3"),
+            (0x00AAD64C, struct.pack("<i", 0)),
+            (0x00AAFCA0, struct.pack("<i", 0)),
+            (0x00A90420, struct.pack("<i", 0)),
+            (0x00AAD580, bytes(0x60)),
+            (0x00AACAE0, bytes(32 * 0x6C)),
+            (0x00AF0328, struct.pack("<I", MTX_STACK)),
+            (0x00AF0380, struct.pack("<II", 128, 0)),
+            (MTX_STACK, bytes(512)),
+            (0x00A9B500, bytes(0x780)),
+            (0x00AAB3F0, struct.pack("<I", 0x500BF400)),
+            (0x00AAB4C0, bytes(16)),
+            (0x00AAB4F0, bytes(16)),
+            (0x00A9BC88, struct.pack("<I", 0x500BF800)),
+            (0x500BF400, bytes(0x40)),
+            (0x500BF800, bytes(160)),
+            (FS_BASE_70, bytes(0x20)),
+        ]
+        m.append((INV_CTRL, bytes(inv_ctrl)))
+        if inv_items:
+            m.append((INV_ROOT, make_node(0, NODE0, 0, 0)))
+            m.append((NODE0, make_node(0x00A943BC, 0, NODE1 if len(inv_items) > 1 else 0, ITEM0)))
+            m.append((ITEM0, make_item(*inv_items[0])))
+            if len(inv_items) > 1:
+                m.append((NODE1, make_node(0x00A943BC, 0, 0, ITEM1)))
+                m.append((ITEM1, make_item(*inv_items[1])))
+        else:
+            m.append((INV_ROOT, make_node(0, 0, 0, 0)))
+        return m
+
+    # 1. IsEntityLive (0x006EA71C) & FindLiveById (0x00578C74)
+    for label, eid, live96 in [
+        ("live_enemy", 0x1002, 1),
+        ("dead_enemy", 0x1002, 0),
+        ("live_player", 0x0001, 1),
+        ("missing_id", 0x1099, 1),
+    ]:
+        mem1 = base_shared_mem(slots={1: OWNER_ENT}) + [
+            (OWNER_ENT, make_player_ent(1, (1, 0, 2), live96=live96)),
+            (ENM0, make_player_ent(0x1002, (5, 0, 6), live96=live96)),
+            (0x00AAD720, struct.pack("<II", OWNER_ENT, ENM0) + bytes(657 * 4)),
+            (0x00AAE168, struct.pack("<i", 1)),
+            (0x00AAE164, struct.pack("<i", 1)),
+            (0x00AAE160, struct.pack("<i", 0)),
+            (0x00AAE16C, struct.pack("<i", 2)),
+        ]
+        res_live, _, _ = run(read, 0x006EA71C, 0, [ENM0], registers={"fpcw": 0x027F}, memory=mem1, fs_base=FS_BASE_70)
+        res_find, _, _ = run(read, 0x00578C74, 0, [eid], registers={"fpcw": 0x027F}, memory=mem1, fs_base=FS_BASE_70)
+        cases.append({
+            "mode": "live_lookup",
+            "label": label,
+            "entityId": eid,
+            "live96": live96,
+            "isLiveObj": res_live != 0,
+            "foundNonNull": res_find != 0,
+        })
+
+    # 2. FindItemIdByType (0x0068FAA8) & TryUseInventoryItemById (0x0068DBBC)
+    for label, sub_t, sub_arg, hp, tp, op_mode in [
+        ("mate_ok", 0, 0, 50, 80, 3),
+        ("mate_hp_full_blocked", 0, 0, 100, 80, 3),
+        ("fluid_ok", 1, 0, 100, 40, 3),
+        ("missing_item", 6, 0, 50, 80, 3),
+    ]:
+        pbuf2 = make_player_ent(1, (0, 0, 0), hp=hp, max_hp=100, tp=tp, max_tp=100)
+        mem2 = base_shared_mem(op_mode=op_mode, inv_items=[(0x11112222, 3, 0, 0), (0x33334444, 3, 1, 0)]) + [(OWNER_ENT, pbuf2)]
+        found_id, _, _ = run(read, 0x0068FAA8, 0, [3, sub_t], registers={"ecx": OWNER_ENT, "fpcw": 0x027F}, memory=mem2, fs_base=FS_BASE_70)
+        found_signed = struct.unpack("<i", struct.pack("<I", found_id))[0]
+        use_ok, _, cap2 = run(read, 0x0068DBBC, 0, [found_id if found_signed != -1 else 0x11112222], registers={"ecx": OWNER_ENT, "fpcw": 0x027F}, memory=mem2, capture=[(SUBCMD_BUF, 8), (SUBCMD_CNT, 4)], fs_base=FS_BASE_70)
+        cases.append({
+            "mode": "item_use",
+            "label": label,
+            "subType": sub_t, "subArg": sub_arg, "hp": hp, "tp": tp, "opMode": op_mode,
+            "foundItemId": found_signed,
+            "usedOk": use_ok != 0,
+            "sentCnt": struct.unpack("<I", cap2[SUBCMD_CNT])[0],
+            "pktHex": cap2[SUBCMD_BUF][:8].hex(),
+        })
+
+    # 3. BeginFrameTick (0x007B34E8) & IsActorMissingOrDestroyed (0x007AF174)
+    for label, init_fl, slot_present, task_fl in [
+        ("init_first_frame", 0, True, 0),
+        ("subsequent_frame", 1, True, 0),
+        ("missing_slot_or_dead", 1, False, 0),
+        ("queued_for_destroy", 1, True, 1),
+    ]:
+        st3 = make_state(init_flag=init_fl)
+        ow3 = make_actor(ent_ptr=OWNER_ENT, client_idx=0, st_fl=0xFF, aux_fl=0xFF)
+        tg3 = make_actor(ent_ptr=TARGET_ENT, client_idx=1, st_fl=0xAA, aux_fl=0xBB)
+        slots3 = {0: OWNER_ENT, 1: TARGET_ENT} if slot_present else {1: TARGET_ENT}
+        mem3 = base_shared_mem(slots=slots3) + [
+            (STATE, bytes(st3)), (OWNER, bytes(ow3)), (TARGET, bytes(tg3)),
+            (OWNER_ENT, make_player_ent(0, (1, 0, 2), task_flags=task_fl)),
+            (TARGET_ENT, make_player_ent(1, (10, 2, -5))),
+        ]
+        _, _, cap3 = run(read, 0x007B34E8, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem3, capture=[(STATE, 0xE8), (OWNER + 0x8C, 8), (TARGET + 0x8C, 8)], fs_base=FS_BASE_70)
+        miss_res, _, _ = run(read, 0x007AF174, 0, [], registers={"ecx": OWNER, "fpcw": 0x027F}, memory=mem3, fs_base=FS_BASE_70)
+        cases.append({
+            "mode": "begin_frame",
+            "label": label,
+            "inInit": init_fl, "slotPresent": slot_present, "taskFlags": task_fl,
+            "outInit": struct.unpack_from("<i", cap3[STATE], 0x28)[0],
+            "outChase": list(struct.unpack_from("<3f", cap3[STATE], 0xD0)),
+            "outDest": list(struct.unpack_from("<3f", cap3[STATE], 0xAC)),
+            "outOwnerFlags": struct.unpack_from("<II", cap3[OWNER + 0x8C], 0),
+            "outTargetFlags": struct.unpack_from("<II", cap3[TARGET + 0x8C], 0),
+            "actorMissing": miss_res != 0,
+        })
+
+    # 4. EvaluateEngagementRange (0x007B0754), SelectPriorityThreatTarget (0x007B086C), StepTetherAnchor (0x007B0FDC)
+    for label, beh_m, has_pri, tether_r, max_ch, dist_tg, dist_ow, thr_t, stall_t, enemy_pos in [
+        ("engage_within_tether_refresh", 0x80, 1, 15.0, 5.0, 100.0, 400.0, 2, 99, (12.0, 0.0, 0.0)),
+        ("outside_tether_disengage", 0x00, 0, 5.0, 20.0, 100.0, 10.0, 0, 0, (4.0, 0.0, 0.0)),
+    ]:
+        st4 = make_state(beh_mask=beh_m, has_pri=has_pri, tether_r=tether_r, max_chase=max_ch, dist_target=dist_tg, dist_own=dist_ow, thr_t=thr_t, stall_t=stall_t, anchor=(10.0, 0.0, 0.0))
+        ow4 = make_actor(ent_ptr=OWNER_ENT, client_idx=0, st_fl=2, threats=[(0x1002, 1, 144.0), (0x1003, 0, 200.0), (0x1004, 0, 300.0)])
+        tg4 = make_actor(ent_ptr=TARGET_ENT, client_idx=1)
+        mem4 = base_shared_mem() + [
+            (STATE, bytes(st4)), (OWNER, bytes(ow4)), (TARGET, bytes(tg4)),
+            (OWNER_ENT, make_player_ent(0, (0.0, 0.0, 0.0), aim=(0.0, 1.0, 0.0))),
+            (TARGET_ENT, make_player_ent(1, (3.0, 0.0, 0.0), aim=(3.0, 2.0, 4.0))),
+            (ENM0, make_player_ent(0x1002, enemy_pos, aim=enemy_pos, live96=1)),
+            (0x00AAD720, struct.pack("<II", OWNER_ENT, ENM0) + bytes(657 * 4)),
+            (0x00AAE168, struct.pack("<i", 1)),
+            (0x00AAE164, struct.pack("<i", 1)),
+            (0x00AAE160, struct.pack("<i", 0)),
+            (0x00AAE16C, struct.pack("<i", 2)),
+        ]
+        eng_res, _, cap4a = run(read, 0x007B0754, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem4, capture=[(STATE, 0xE8)], fs_base=FS_BASE_70)
+        sel_res, _, cap4b = run(read, 0x007B086C, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem4, capture=[(STATE, 0xE8), (OWNER, 0xA0)], fs_base=FS_BASE_70)
+        _, _, cap4c = run(read, 0x007B0FDC, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem4, capture=[(STATE, 0xE8)], fs_base=FS_BASE_70)
+        cases.append({
+            "mode": "tether_and_select",
+            "label": label,
+            "behMask": beh_m, "hasPri": has_pri, "tether": tether_r, "maxChase": max_ch,
+            "distTarget": dist_tg, "distOwner": dist_ow, "thrTick": thr_t, "stallTick": stall_t,
+            "enemyPos": list(enemy_pos),
+            "engResult": eng_res != 0,
+            "engNavFlags": struct.unpack_from("<I", cap4a[STATE], 0x80)[0],
+            "engThrTick": struct.unpack_from("<h", cap4a[STATE], 0x66)[0],
+            "selResult": sel_res != 0,
+            "selNavFlags": struct.unpack_from("<I", cap4b[STATE], 0x80)[0],
+            "selActionId": struct.unpack_from("<i", cap4b[STATE], 0x24)[0],
+            "selStallTick": struct.unpack_from("<h", cap4b[STATE], 0x68)[0],
+            "selTargetEid": struct.unpack_from("<I", cap4b[OWNER], 0x7C)[0],
+            "selAnchor": list(struct.unpack_from("<3f", cap4b[STATE], 0xDC)),
+            "steppedAnchor": list(struct.unpack_from("<3f", cap4c[STATE], 0xDC)),
+        })
+
+    # 5. EvaluateSupportNeed (0x007B0A7C)
+    for label, inc_tg, ow_st, ow_aux, tg_st, tg_aux, beh_m, has_mate, learned_15_16 in [
+        ("owner_anti_tech", 1, 4, 2, 0, 0, 0, False, {16: 4}),
+        ("owner_mate_item_override", 1, 4, 8, 0, 0, 0, True, {15: 4}),
+        ("owner_resta_tech", 1, 4, 8, 0, 0, 0, False, {15: 4}),
+        ("target_resta_tech", 1, 0, 0, 4, 0x800, 0, False, {15: 4}),
+        ("both_danger_anti", 1, 4, 2, 4, 0x800, 0, False, {15: 4, 16: 4}),
+    ]:
+        st5 = make_state(beh_mask=beh_m)
+        ow5 = make_actor(ent_ptr=OWNER_ENT, client_idx=0, st_fl=ow_st, aux_fl=ow_aux)
+        tg5 = make_actor(ent_ptr=TARGET_ENT, client_idx=1, st_fl=tg_st, aux_fl=tg_aux)
+        inv = [(0x11112222, 3, 0, 0)] if has_mate else None
+        mem5 = base_shared_mem(inv_items=inv) + [
+            (STATE, bytes(st5)), (OWNER, bytes(ow5)), (TARGET, bytes(tg5)),
+            (OWNER_ENT, make_player_ent(0, (0, 0, 0), tp=80, max_tp=100, combat_flags=0x1E, learned_techs=learned_15_16)),
+            (TARGET_ENT, make_player_ent(1, (2, 0, 3), aim=(2, 1, 3))),
+        ]
+        sup_res, _, cap5 = run(read, 0x007B0A7C, 0, [inc_tg], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem5, capture=[(STATE, 0xE8), (OWNER + 0x90, 4)], fs_base=FS_BASE_70)
+        cases.append({
+            "mode": "support_need",
+            "label": label,
+            "incTarget": inc_tg, "owState": ow_st, "owAux": ow_aux, "tgState": tg_st, "tgAux": tg_aux,
+            "behMask": beh_m, "hasMate": has_mate,
+            "result": sup_res != 0,
+            "outPendingSupport": struct.unpack_from("<h", cap5[STATE], 0x92)[0],
+            "outNavFlags": struct.unpack_from("<I", cap5[STATE], 0x80)[0],
+            "outActionId": struct.unpack_from("<i", cap5[STATE], 0x24)[0],
+            "outOwnerAux": struct.unpack_from("<I", cap5[OWNER + 0x90], 0)[0],
+        })
+
+    # 6. UpdateBehaviorStateMachine (0x007B00BC)
+    for label, op_mode, combat_eng, ow_st, ow_aux, cnt_pct, nav_fl, seed_val in [
+        ("mode13_forces_follow", 1, 1, 2, 0, 50, 0, 1),
+        ("idle_detects_enemy_enters_combat", 3, 0, 2, 0, 50, 0, 1),
+        ("combat_engaged_rolls_cooldown", 3, 1, 2, 0, 20, 0, 1),
+        ("combat_engaged_nonzero_cooldown", 3, 1, 2, 0, 0, 0, 0x12345678),
+    ]:
+        st6 = make_state(combat_eng=combat_eng, cnt_pct=cnt_pct, nav_fl=nav_fl, tether_r=15.0, dist_target=200.0)
+        ow6 = make_actor(ent_ptr=OWNER_ENT, client_idx=0, st_fl=ow_st, aux_fl=ow_aux)
+        tg6 = make_actor(ent_ptr=TARGET_ENT, client_idx=1)
+        mem6 = base_shared_mem(op_mode=op_mode, seed=seed_val) + [
+            (STATE, bytes(st6)), (OWNER, bytes(ow6)), (TARGET, bytes(tg6)),
+            (OWNER_ENT, make_player_ent(0, (0, 0, 0), aim=(1, 2, 3), combat_flags=0x1E)),
+            (TARGET_ENT, make_player_ent(1, (5, 0, 5), aim=(5, 0, 5))),
+        ]
+        _, _, cap6 = run(read, 0x007B00BC, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem6, capture=[(STATE, 0xE8), (RAND_SEED, 4)], fs_base=FS_BASE_70)
+        cases.append({
+            "mode": "state_machine",
+            "label": label,
+            "opMode": op_mode, "inCombatEng": combat_eng, "owState": ow_st, "owAux": ow_aux, "cntPct": cnt_pct, "inNavFlags": nav_fl, "inSeed": seed_val,
+            "outCombatEng": struct.unpack_from("<i", cap6[STATE], 0x1C)[0],
+            "outNavMode": struct.unpack_from("<i", cap6[STATE], 0x7C)[0],
+            "outNavFlags": struct.unpack_from("<I", cap6[STATE], 0x80)[0],
+            "outCooldown": struct.unpack_from("<h", cap6[STATE], 0x8E)[0],
+            "outAnchor": list(struct.unpack_from("<3f", cap6[STATE], 0xDC)),
+            "outSeed": struct.unpack("<I", cap6[RAND_SEED])[0],
+        })
+
+    # 7. Combat execution: ExecuteSupportAction (0x007B2AE8), AdvanceComboAttack (0x007B2FD8),
+    #    ExecuteCombatAttackOrTech (0x007B2E20), DispatchCurrentBehavior (0x007B2764), Tick (0x007AEFD4)
+    for label, kind, arg, nav_mode, supp_k, ow_aux, combo, beh_m, tech_pct in [
+        ("support_resta_spell", "support", 0, 8, 0, 0, 0, 0, 100),
+        ("support_mate_item", "support", 0, 8, 0, 0x20, 0, 0, 0),
+        ("combo_step0_43", "combo", 0, 2, 0, 0x10, 0, 0, 0),
+        ("combo_step2_45_recovery", "combo", 0, 2, 0, 0x10, 2, 0, 0),
+        ("combat_tech_foie_0", "combat", 0, 2, 0, 0, 0, 0x04, 100),
+        ("dispatch_mode1_arrive", "dispatch", 0, 1, 0, 0, 0, 0, 0),
+    ]:
+        st7 = make_state(nav_mode=nav_mode, supp=supp_k, combo=combo, beh_mask=beh_m, tech_pct=tech_pct, nav_fl=0x200 if kind == "support" else 0, act_off=5.0, dest=(10.0, 0.0, 0.0))
+        ow7 = make_actor(ent_ptr=OWNER_ENT, client_idx=0, aux_fl=ow_aux, targ_eid=0x1002, slot_fl=0x1002, col_idx=1)
+        tg7 = make_actor(ent_ptr=TARGET_ENT, client_idx=1)
+        has_inv = ow_aux == 0x20
+        mem7 = base_shared_mem(seed=1, slots={0: OWNER_ENT, 1: TARGET_ENT}, inv_items=[(0x55556666, 3, 0, 0)] if has_inv else None) + [
+            (STATE, bytes(st7)), (OWNER, bytes(ow7)), (TARGET, bytes(tg7)),
+            (OWNER_ENT, make_player_ent(0, (0.0, 0.0, 0.0), hp=40, max_hp=100, tp=80, max_tp=100, combat_flags=0x1E, learned_techs={0: 4, 15: 4})),
+            (TARGET_ENT, make_player_ent(1, (2.0, 0.0, 0.0))),
+            (ENM0, make_player_ent(0x1002, (5.0, 0.0, 5.0), live96=1)),
+            (0x00AAD720, struct.pack("<II", OWNER_ENT, ENM0) + bytes(657 * 4)),
+            (0x00AAE168, struct.pack("<i", 1)),
+            (0x00AAE164, struct.pack("<i", 1)),
+            (0x00AAE160, struct.pack("<i", 0)),
+            (0x00AAE16C, struct.pack("<i", 2)),
+        ]
+        if kind == "support":
+            fn7, args7 = 0x007B2AE8, [supp_k]
+        elif kind == "combo":
+            fn7, args7 = 0x007B2FD8, []
+        elif kind == "combat":
+            fn7, args7 = 0x007B2E20, []
+        else:
+            fn7, args7 = 0x007B2764, []
+        _, _, cap7 = run(read, fn7, 0, args7, registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem7, capture=[(STATE, 0xE8), (OWNER_ENT + 0x8D0, 8), (SUBCMD_BUF, 16), (SUBCMD_CNT, 4)], fs_base=FS_BASE_70)
+        cnt7 = struct.unpack("<I", cap7[SUBCMD_CNT])[0]
+        pkt_len = 8 if (kind == "combo" or (kind == "support" and ow_aux == 0x20)) else 12
+        cases.append({
+            "mode": "behavior_exec",
+            "label": label,
+            "kind": kind, "navMode": nav_mode, "suppKind": supp_k, "owAux": ow_aux, "inCombo": combo, "behMask": beh_m, "techPct": tech_pct,
+            "sentCount": cnt7,
+            "pktHex": cap7[SUBCMD_BUF][:pkt_len].hex() if cnt7 > 0 else "",
+            "outActionId": struct.unpack_from("<i", cap7[STATE], 0x24)[0],
+            "outCombo": struct.unpack_from("<h", cap7[STATE], 0x5E)[0],
+            "outNavFlags": struct.unpack_from("<I", cap7[STATE], 0x80)[0],
+            "outLockFlag": struct.unpack_from("<i", cap7[OWNER_ENT + 0x8D0], 0)[0],
+            "outLockEid": struct.unpack_from("<H", cap7[OWNER_ENT + 0x8D0], 4)[0],
+            "outLockCol": struct.unpack_from("<H", cap7[OWNER_ENT + 0x8D0], 6)[0],
+        })
+
+    # 8. Speech + Warp (0x0067E408, 0x007B4570, 0x007B2A30) + Full Tick (0x007AEFD4)
+    st8 = make_state(act_id=1, act_t=400, nav_fl=4)
+    ow8 = make_actor(ent_ptr=OWNER_ENT, client_idx=0)
+    tg8 = make_actor(ent_ptr=TARGET_ENT, client_idx=1)
+    MSG_ADDR = 0x500BF000
+    msg_utf16 = "Hi\x00".encode("utf-16-le")
+    mem8_speech = base_shared_mem(slots={0: OWNER_ENT, 1: TARGET_ENT}) + [
+        (STATE, bytes(st8)), (OWNER, bytes(ow8)), (TARGET, bytes(tg8)),
+        (OWNER_ENT, make_player_ent(0x0001, (0, 0, 0), map_id=0)),
+        (TARGET_ENT, make_player_ent(0x0002, (5, 0, 0), map_id=0)),
+        (MSG_ADDR, msg_utf16),
+        (0x00AAD580 + 48 + 4, struct.pack("<I", MSG_ADDR)),
+        (0x00AAD598 + 48 + 4, struct.pack("<I", 0x0001)),
+    ]
+    _, _, cap8s = run(read, 0x007B2A30, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem8_speech, capture=[(STATE, 0xE8), (BUBBLE_CNT, 4), (BUBBLE_LOG, 8)], fs_base=FS_BASE_70)
+
+    # Tick (0x007AEFD4) end-to-end healthy follow frame
+    st9 = make_state(act_id=0, init_flag=0, act_off=5.0, nav_fl=0, tether_r=15.0)
+    ow9 = make_actor(ent_ptr=OWNER_ENT, client_idx=0)
+    tg9 = make_actor(ent_ptr=TARGET_ENT, client_idx=1)
+    probe9 = make_player_ent(0x0003, (0, 0, 0), col_ptr=PROBE_COL, col_cnt=1)
+    struct.pack_into("<I", ow9, 0xA8, PROBE_ENT)
+    mem9_tick = base_shared_mem(slots={0: OWNER_ENT, 1: TARGET_ENT}) + [
+        (STATE, bytes(st9)), (OWNER, bytes(ow9)), (TARGET, bytes(tg9)),
+        (PROBE_ENT, probe9), (PROBE_COL, make_col(0x0007, (0, 0, 0))),
+        (OWNER_ENT, make_player_ent(0x0000, (0, 0, 0), aim=(0, 0, 0), hp=100, max_hp=100, tp=80, max_tp=100, combat_flags=0x1E, map_id=0)),
+        (TARGET_ENT, make_player_ent(0x0001, (25.0, 0.0, 0.0), aim=(25.0, 0.0, 0.0), hp=100, max_hp=100, tp=80, max_tp=100, combat_flags=0x1E, map_id=0)),
+        (0x00AAD720, struct.pack("<II", OWNER_ENT, TARGET_ENT) + bytes(657 * 4)),
+        (0x00AAE168, struct.pack("<i", 2)), (0x00AAE164, struct.pack("<i", 0)),
+        (0x00AAE160, struct.pack("<i", 0)), (0x00AAE16C, struct.pack("<i", 2)),
+    ]
+    _, _, cap9t = run(read, 0x007AEFD4, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem9_tick, capture=[(STATE, 0xE8), (SUBCMD_CNT, 4), (SUBCMD_BUF, 16)], fs_base=FS_BASE_70)
+    cases.append({
+        "mode": "speech_and_tick",
+        "label": "speech_and_full_tick",
+        "speechBubbleCnt": struct.unpack("<I", cap8s[BUBBLE_CNT])[0],
+        "speechOutActionId": struct.unpack_from("<i", cap8s[STATE], 0x24)[0],
+        "speechOutNavFlags": struct.unpack_from("<I", cap8s[STATE], 0x80)[0],
+        "tickOutInit": struct.unpack_from("<i", cap9t[STATE], 0x28)[0],
+        "tickOutNavMode": struct.unpack_from("<i", cap9t[STATE], 0x7C)[0],
+        "tickOutDest": list(struct.unpack_from("<3f", cap9t[STATE], 0xAC)),
+        "tickSubcmdCnt": struct.unpack("<I", cap9t[SUBCMD_CNT])[0],
+        "tickSubcmdHex": cap9t[SUBCMD_BUF][: min(16, cap9t[SUBCMD_BUF][1] * 4)].hex() if struct.unpack("<I", cap9t[SUBCMD_CNT])[0] > 0 else "",
+    })
+
+    write("007AEFD4.json", cases)
 
 
 if __name__ == "__main__":
