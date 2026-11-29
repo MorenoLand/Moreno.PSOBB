@@ -715,6 +715,37 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSlotFloatTripleFromTable_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B2D18.json");
+		int[] table = [100, 200, 300, 5, 0x1234, 42, 43, 44];
+		foreach (JsonElement vector in vectors)
+		{
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			int[]? floatsSeen = null;
+			int argSeen = 0;
+			int arg2Seen = 0;
+			SlotRequests.SubmitSlotFloatTripleFromTable(
+				index,
+				table,
+				(floatsSeenSeen, argSeenSeen, arg2SeenSeen) =>
+				{
+					floatsSeen = floatsSeenSeen;
+					argSeen = argSeenSeen;
+					arg2Seen = arg2SeenSeen;
+					return new byte[4];
+				});
+
+			Assert.NotNull(floatsSeen);
+			Assert.Equal(BitConverter.SingleToInt32Bits((float)table[index]), floatsSeen[0]);
+			Assert.Equal(BitConverter.SingleToInt32Bits((float)table[index + 1]), floatsSeen[1]);
+			Assert.Equal(BitConverter.SingleToInt32Bits((float)table[index + 2]), floatsSeen[2]);
+			Assert.Equal(table[index + 3], argSeen);
+			Assert.Equal(table[index + 4], arg2Seen);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

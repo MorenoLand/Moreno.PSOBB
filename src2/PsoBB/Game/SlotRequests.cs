@@ -663,6 +663,25 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Loads three int-to-float conversions from <paramref name="table"/> at
+	/// <paramref name="index"/> and hands (float block, raw dword +0xC, raw dword +0x10) to the
+	/// absorbed <c>0x4D5B20</c> create (<c>0x006B2D18</c>).
+	/// </summary>
+	[Original(0x006B2D18)]
+	public static void SubmitSlotFloatTripleFromTable(byte index, int[] table, Func<int[], int, int, object?> createObject)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(createObject);
+		int[] floats =
+		[
+			BitConverter.SingleToInt32Bits((float)table[index]),
+			BitConverter.SingleToInt32Bits((float)table[index + 1]),
+			BitConverter.SingleToInt32Bits((float)table[index + 2]),
+		];
+		createObject(floats, table[index + 3], table[index + 4]);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

@@ -17969,6 +17969,39 @@ def slot_request_vectors(read):
         })
     write("006B326C.json", dispatch_vectors)
 
+    stub_4d5b20 = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
+                   + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", MARK4 + 4)
+                   + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", MARK4 + 8)
+                   + b"\x31\xC0\xC3")
+
+    triple_vectors = []
+    triple_table = bytearray(40)
+    tvals = [100, 200, 300, 5, 0x1234]
+    for i, val in enumerate(tvals):
+        struct.pack_into("<i", triple_table, i * 4, val)
+    for index in (0, 1):
+        _, _, cap = run(
+            read, 0x006B2D18, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (TABLE, bytes(triple_table)),
+                (0x004D5B20, stub_4d5b20),
+                (MARK4, bytes(12)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(MARK4, 12)],
+            fs_base=FS_BASE,
+        )
+        mark = bytes(cap[MARK4])
+        triple_vectors.append({
+            "index": index,
+            "ptrHex": mark[0:4].hex(),
+            "argHex": mark[4:8].hex() + mark[8:12].hex(),
+            "floatsHex": mark.hex(),
+        })
+    write("006B2D18.json", triple_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),
