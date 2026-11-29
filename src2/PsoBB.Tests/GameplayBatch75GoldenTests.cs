@@ -229,6 +229,67 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSlotUseFromTable_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B2B90.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 40, 50, 60, 45];
+		foreach (JsonElement vector in vectors)
+		{
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			int busy = vector.GetProperty("busy").GetInt32();
+			bool ctxPresent = vector.GetProperty("ctxPresent").GetBoolean();
+			ushort initWord = (ushort)vector.GetProperty("initWord").GetUInt16();
+			int expectedEax = vector.GetProperty("eax").GetInt32();
+			byte[] context = new byte[0x100];
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), initWord);
+			byte[]? submitted = null;
+			(int slot, int argSeen, int[] blockSeen)? prepared = null;
+			(int slot, int[] blockSeen, int argSeen)? notified = null;
+			int result = SlotRequests.SubmitSlotUseFromTable(
+				index,
+				table,
+				ctxPresent ? context : null,
+				busy,
+				findSlot => null,
+				(slot, argSeen, blockSeen) => prepared = (slot, argSeen, blockSeen),
+				record => { submitted = record; return expectedEax; },
+				(slot, blockSeen, argSeen) => { notified = (slot, blockSeen, argSeen); return expectedEax; });
+
+			Assert.Equal(expectedEax, result);
+			Assert.NotNull(prepared);
+			Assert.NotNull(notified);
+			byte[] prep = Convert.FromHexString(vector.GetProperty("prepHex").GetString()!);
+			Assert.Equal(prepared.Value.slot, BinaryPrimitives.ReadInt32LittleEndian(prep.AsSpan(0)));
+			Assert.Equal(prepared.Value.argSeen, BinaryPrimitives.ReadInt32LittleEndian(prep.AsSpan(4)));
+			Assert.Collection(
+				prepared.Value.blockSeen,
+				b => Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(prep.AsSpan(8)), b),
+				b => Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(prep.AsSpan(12)), b),
+				b => Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(prep.AsSpan(16)), b));
+			byte[] notify = Convert.FromHexString(vector.GetProperty("notifyHex").GetString()!);
+			Assert.Equal(notified.Value.slot, BinaryPrimitives.ReadInt32LittleEndian(notify.AsSpan(0)));
+			Assert.Equal(notified.Value.argSeen, BinaryPrimitives.ReadInt32LittleEndian(notify.AsSpan(8)));
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("finalWordHex").GetString()!), context.AsSpan(8, 2).ToArray());
+			byte[] expectedRecord = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+			ushort expectedId = BinaryPrimitives.ReadUInt16LittleEndian(expectedRecord.AsSpan(4));
+			ushort expectedSlot = BinaryPrimitives.ReadUInt16LittleEndian(expectedRecord.AsSpan(6));
+			ushort expectedParam = BinaryPrimitives.ReadUInt16LittleEndian(expectedRecord.AsSpan(10));
+			Assert.Equal(expectedId, (ushort)(table[index + 4] & 0xFFFF));
+			Assert.Equal(expectedSlot, (ushort)prepared.Value.slot);
+			Assert.Equal(expectedParam, (ushort)(table[index + 5] & 0xFFFF));
+			Assert.Equal(prepared.Value.argSeen, notified.Value.argSeen);
+			int[] expectedBlock =
+			[
+				BitConverter.SingleToInt32Bits((float)table[index]),
+				BitConverter.SingleToInt32Bits((float)table[index + 1]),
+				BitConverter.SingleToInt32Bits((float)table[index + 2]),
+			];
+			Assert.Equal(expectedBlock, prepared.Value.blockSeen);
+			Assert.Equal(expectedBlock, notified.Value.blockSeen);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotReleaseRequest_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("007B3790.json");

@@ -17447,6 +17447,54 @@ def slot_request_vectors(read):
         })
     write("006B2768.json", wrapper_vectors)
 
+    stub_6986ac_use = stub_6986ac
+
+    table_vectors = []
+    TABLE = 0x4011D000
+    table_data = bytearray(40)
+    struct.pack_into("<6i", table_data, 0, 10, 20, 30, 90, 0x0AAA, 0x0BBB)
+    struct.pack_into("<4i", table_data, 24, 40, 50, 60, 45)
+    for index, busy, init_word, ctx_present in (
+        (0, 0x5A5A5A5A, 0, True),
+        (4, 0, 0xFFFB, True),
+        (2, 0, 0, False),
+    ):
+        ctx = bytearray(0x100)
+        struct.pack_into("<H", ctx, 8, init_word)
+        _, _, cap = run(
+            read, 0x006B2B90, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (TABLE, bytes(table_data)),
+                (0x00A95AA8, struct.pack("<I", CTX if ctx_present else 0)),
+                (0x00AAB1CC, struct.pack("<I", busy)),
+                (0x0068D5A8, stub_all_free),
+                (0x006986AC, stub_6986ac_use),
+                (0x00688EE4, stub_688ee4),
+                (0x008003E0, stub_submit),
+                (RET_CELL, bytes(4)),
+                (CAPT2, bytes(20)),
+                (CAPT3, bytes(12)),
+                (CTX, bytes(ctx)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(ESP - 0x54, 12), (CAPT2, 20), (CAPT3, 12), (EAX_CELL, 4), (CTX + 8, 2)],
+            fs_base=FS_BASE,
+        )
+        table_vectors.append({
+            "index": index,
+            "busy": busy,
+            "ctxPresent": ctx_present,
+            "initWord": init_word,
+            "eax": struct.unpack("<I", cap[EAX_CELL])[0],
+            "recordHex": bytes(cap[ESP - 0x54]).hex(),
+            "prepHex": bytes(cap[CAPT2]).hex(),
+            "notifyHex": bytes(cap[CAPT3]).hex(),
+            "finalWordHex": bytes(cap[CTX + 8]).hex(),
+        })
+    write("006B2B90.json", table_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),

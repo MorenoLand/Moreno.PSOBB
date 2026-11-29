@@ -233,6 +233,49 @@ public static class SlotRequests
 		}
 	}
 
+	/// <summary>Angle-units-per-degree scale at <c>0x969978</c> (<c>65536</c>).</summary>
+	public const float TableAngleScale = 65536f;
+
+	/// <summary>Degrees-per-turn divisor at <c>0x969974</c> (<c>360</c>).</summary>
+	public const float TableAngleDegrees = 360f;
+
+	/// <summary>
+	/// Loads six dwords from <paramref name="table"/> at <paramref name="index"/> — three become the
+	/// float block, one the truncated angle, one the id and one the param — toggles context bit 2
+	/// around <see cref="SubmitSlotUseRequest"/> (<c>0x006B2B90</c>).
+	/// </summary>
+	[Original(0x006B2B90)]
+	public static int SubmitSlotUseFromTable(byte index, int[] table, byte[]? context, int busyFlag, Func<ushort, byte[]?> findSlot, Action<int, int, int[]> prepareSlot, Func<byte[], int> submit, Func<int, int[], int, int> notifySlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(prepareSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		ArgumentNullException.ThrowIfNull(notifySlot);
+		int baseIndex = index;
+		int[] extra =
+		[
+			BitConverter.SingleToInt32Bits((float)table[baseIndex]),
+			BitConverter.SingleToInt32Bits((float)table[baseIndex + 1]),
+			BitConverter.SingleToInt32Bits((float)table[baseIndex + 2]),
+		];
+		int angle = (int)((double)(float)table[baseIndex + 3] * TableAngleScale / TableAngleDegrees);
+		ushort id = (ushort)table[baseIndex + 4];
+		ushort param = (ushort)table[baseIndex + 5];
+		if (context is not null)
+		{
+			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags | 0x0004));
+		}
+		int result = SubmitSlotUseRequest(id, param, extra, angle, busyFlag, findSlot, prepareSlot, submit, notifySlot);
+		if (context is not null)
+		{
+			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags & 0xFFFB));
+		}
+		return result;
+	}
+
 	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
