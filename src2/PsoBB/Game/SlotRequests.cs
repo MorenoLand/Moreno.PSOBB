@@ -682,6 +682,61 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Shared core for the 0x006B3450-family: initializes the 0x44-byte record (the caller's index
+	/// lands at +4), copies int-to-float conversions of table[index..index+3] into +0xC/+0x10/+0x14
+	/// and +0x24, the raw dword table[index+4] into +0x30, and dispatches (record[0..12],
+	/// table[index..index+2]) through <paramref name="inner"/>.
+	/// </summary>
+	private static void SubmitTableRecordCore(byte index, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initRecord);
+		ArgumentNullException.ThrowIfNull(inner);
+		byte[] record = new byte[0x44];
+		initRecord(record);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(4), index);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x0C), table[index]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x10), table[index + 1]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x14), table[index + 2]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x24), table[index + 3]);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), table[index + 4]);
+		byte[] tail = record.AsSpan(0, 12).ToArray();
+		byte[] tableBlock = new byte[12];
+		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(0), table[index]);
+		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(4), table[index + 1]);
+		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(8), table[index + 2]);
+		inner(tail, tableBlock);
+	}
+
+	/// <summary>The 0x006B3450 variant dispatching through the absorbed 0x661FC8.</summary>
+	[Original(0x006B3450)]
+	public static void SubmitTableRecordA(byte index, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
+	{
+		SubmitTableRecordCore(index, table, initRecord, inner);
+	}
+
+	/// <summary>The 0x006B34BC variant dispatching through the absorbed 0x6621B0.</summary>
+	[Original(0x006B34BC)]
+	public static void SubmitTableRecordB(byte index, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
+	{
+		SubmitTableRecordCore(index, table, initRecord, inner);
+	}
+
+	/// <summary>The 0x006B3528 variant dispatching through the absorbed 0x662474.</summary>
+	[Original(0x006B3528)]
+	public static void SubmitTableRecordC(byte index, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
+	{
+		SubmitTableRecordCore(index, table, initRecord, inner);
+	}
+
+	/// <summary>The 0x006B3594 variant dispatching through the absorbed 0x6625CC.</summary>
+	[Original(0x006B3594)]
+	public static void SubmitTableRecordD(byte index, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
+	{
+		SubmitTableRecordCore(index, table, initRecord, inner);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
