@@ -1667,6 +1667,7 @@ def main():
     wall_slide_vectors(read)
     target_lock_vectors(read)
     stage_visibility_vectors(read)
+    target_lock_commit_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -14378,6 +14379,273 @@ def stage_visibility_vectors(read):
         })
 
     write("008086A8.json", cases)
+
+
+def target_lock_commit_vectors(read):
+    """Batch 62: 0x007B9EC8, 0x007B9F70, 0x0069862C, 0x007A2A1C, 0x007A2548, 0x007A2290."""
+    cases = []
+    f32 = u32_from_float
+    FS_BASE_62 = 0x5000E000
+
+    # 1. Runtime handle bitmask helpers: 0x007B9EC8 (Set) and 0x007B9F70 (Has)
+    CSTATE = 0x50001000
+    HANDLES = 0x50001200
+    for label, entry_cnt, part_idx, slot, init_mask in [
+        ("bit_set_valid", 3, 1, 5, 0x00000001),
+        ("bit_already_set", 3, 1, 5, 0x00000021),
+        ("bit_slot_oob", 3, 1, 12, 0x00000000),
+        ("bit_part_oob", 3, 3, 2, 0x00000000),
+    ]:
+        cs = bytearray(0xB0)
+        struct.pack_into("<I", cs, 0x9C, HANDLES)
+        struct.pack_into("<i", cs, 0xA8, entry_cnt)
+        hbuf = struct.pack("<3I", init_mask, init_mask, init_mask)
+        mem = [(CSTATE, bytes(cs)), (HANDLES, hbuf)]
+        has_before, _, _ = run(read, 0x007B9F70, 0, [part_idx, slot], registers={"ecx": CSTATE}, memory=mem)
+        _, _, cap = run(read, 0x007B9EC8, 0, [part_idx, slot], registers={"ecx": CSTATE}, memory=mem, capture=[(HANDLES, 12)])
+        mem_after = [(CSTATE, bytes(cs)), (HANDLES, bytes(cap[HANDLES]))]
+        has_after, _, _ = run(read, 0x007B9F70, 0, [part_idx, slot], registers={"ecx": CSTATE}, memory=mem_after)
+        cases.append({
+            "mode": "runtime_bit",
+            "label": label,
+            "entryCount": entry_cnt,
+            "partIndex": part_idx,
+            "playerSlot": slot,
+            "initMask": init_mask,
+            "hasBefore": has_before != 0,
+            "hasAfter": has_after != 0,
+            "maskWord": struct.unpack_from("<I", cap[HANDLES], min(max(part_idx, 0), 2) * 4)[0],
+        })
+
+    # 2. PlayerSlotBinding.TryResolve (0x0069862C)
+    BINDING = 0x50001400
+    PLAYER_A = 0x50002000
+    for label, slot, present in [
+        ("resolve_hit", 2, True),
+        ("resolve_empty", 3, False),
+        ("resolve_oob", 12, False),
+    ]:
+        ptrs = bytearray(48)
+        if present and slot < 12:
+            struct.pack_into("<I", ptrs, slot * 4, PLAYER_A)
+        bind = struct.pack("<HI", slot, 0x12345678)
+        res, _, cap = run(
+            read, 0x0069862C, 0, [],
+            registers={"ecx": BINDING},
+            memory=[(0x00A94254, bytes(ptrs)), (BINDING, bind), (PLAYER_A, bytes(0x500))],
+            capture=[(BINDING, 8)],
+        )
+        cases.append({
+            "mode": "resolve_slot",
+            "label": label,
+            "slot": slot,
+            "present": present,
+            "returned": res != 0,
+            "resolvedNonZero": struct.unpack_from("<I", cap[BINDING], 4)[0] != 0,
+        })
+
+    # 3. SortCandidatesRange (0x007A2A1C)
+    ARR = 0x50001800
+    raw_cands = [
+        (0x1005, 0, 90.0),
+        (0x1001, 2, 10.0),
+        (0x1003, 1, 50.0),
+        (0x1002, 0, 10.0),
+        (0x1004, 1, 30.0),
+        (0x1000, 0, 2.5),
+    ]
+    arr_bytes = b"".join(struct.pack("<HHf", eid, col, d) for eid, col, d in raw_cands)
+    _, _, cap = run(
+        read, 0x007A2A1C, 0, [ARR, 0, len(raw_cands) - 1],
+        registers={"ecx": 0x50001900, "fpcw": 0x027F},
+        memory=[(ARR, arr_bytes), (0x50001900, bytes(16))],
+        capture=[(ARR, len(arr_bytes))],
+    )
+    sorted_out = [
+        {"entityId": eid, "collider": col, "distSq": float_bits(d)}
+        for eid, col, d in (struct.unpack_from("<HHf", cap[ARR], i * 8) for i in range(len(raw_cands)))
+    ]
+    cases.append({
+        "mode": "sort_range",
+        "label": "quicksort_6",
+        "input": [{"entityId": e, "collider": c, "distSq": float_bits(d)} for e, c, d in raw_cands],
+        "expected": sorted_out,
+    })
+
+    # Helper to construct PlayerTargetLockBank + entities for 0x007A2548 & 0x007A2290
+    CTRL = 0x50003000
+    BANK = 0x50004000
+    ENT_A = 0x50006000
+    ENT_B = 0x50006400
+    CSTATE_A = 0x50007000
+    CSTATE_B = 0x50007200
+    ENTRIES_A = 0x50007400
+    ENTRIES_B = 0x50007600
+    HANDLES_A = 0x50007800
+    HANDLES_B = 0x50007A00
+
+    def build_commit_env(bank_flags, slot0_cat, slot0_flags, slot0_max, slot0_cands, auto_id=0xFFFF, auto_col=0,
+                         prim_id=0xFFFF, prev_id=0xFFFF, prev_cat=0, prev_sub=0, ent_a_flags0=0x08000000,
+                         ent_a_flags1=0x0, handles_a=(0, 0), slot1_cands=None):
+        player = bytearray(0x500)
+        struct.pack_into("<I", player, 0x45C, BANK)
+
+        ctrl = bytearray(0x40)
+        struct.pack_into("<HI", ctrl, 0x1C, 0, PLAYER_A)
+
+        ptrs = bytearray(48)
+        struct.pack_into("<I", ptrs, 0, PLAYER_A)
+
+        ea = bytearray(0x200)
+        struct.pack_into("<H", ea, 0x1C, 0x1001)
+        struct.pack_into("<I", ea, 0x98, 7)
+        struct.pack_into("<III", ea, 0x9C, HANDLES_A, 0, ENTRIES_A)
+        struct.pack_into("<i", ea, 0xA8, 2)
+
+        eb = bytearray(0x200)
+        struct.pack_into("<H", eb, 0x1C, 0x1002)
+        struct.pack_into("<I", eb, 0x98, 3)
+        struct.pack_into("<III", eb, 0x9C, HANDLES_B, 0, ENTRIES_B)
+        struct.pack_into("<i", eb, 0xA8, 1)
+
+        csa = bytearray(0xB0)
+        struct.pack_into("<I", csa, 0x9C, HANDLES_A)
+        struct.pack_into("<II", csa, 0xA4, ENTRIES_A, 2)
+
+        csb = bytearray(0xB0)
+        struct.pack_into("<I", csb, 0x9C, HANDLES_B)
+        struct.pack_into("<II", csb, 0xA4, ENTRIES_B, 1)
+
+        ents_a = bytearray(44 * 2)
+        struct.pack_into("<I", ents_a, 0x18, ent_a_flags0)
+        struct.pack_into("<I", ents_a, 44 + 0x18, ent_a_flags1)
+
+        ents_b = bytearray(44)
+        struct.pack_into("<I", ents_b, 0x18, 0x08000000)
+
+        tbl = bytearray(4 * 16)
+        struct.pack_into("<II", tbl, 0, ENT_A, ENT_B)
+
+        bank = bytearray(0x10C0)
+        struct.pack_into("<IH", bank, 0x1C, bank_flags, 0)
+        # Slot 0 (+0x84)
+        s0 = 0x84
+        struct.pack_into("<BBHi", bank, s0, slot0_cat, 2, slot0_flags, slot0_max)
+        struct.pack_into("<i", bank, s0 + 0x40, len(slot0_cands))
+        for idx, (eid, col, d) in enumerate(slot0_cands):
+            struct.pack_into("<HHf", bank, s0 + 0x44 + idx * 8, eid, col, d)
+        # Slot 1 (+0x84 + 0x124)
+        s1 = 0x84 + 0x124
+        if slot1_cands:
+            struct.pack_into("<BBHi", bank, s1, 0, 1, 1, 2)
+            struct.pack_into("<i", bank, s1 + 0x40, len(slot1_cands))
+            for idx, (eid, col, d) in enumerate(slot1_cands):
+                struct.pack_into("<HHf", bank, s1 + 0x44 + idx * 8, eid, col, d)
+
+        struct.pack_into("<BB2xHHBB2xH", bank, 0x1088, 0, 0, prim_id, 0, prev_cat, prev_sub, prev_id)
+        struct.pack_into("<HH", bank, 0x1098, auto_id, auto_col)
+        struct.pack_into("<HHff", bank, 0x10A4, 0xFFFF, 0x1001, 0.0, 42.5)
+
+        return [
+            (CTRL, bytes(ctrl)),
+            (PLAYER_A, bytes(player)),
+            (BANK, bytes(bank)),
+            (0x00A94254, bytes(ptrs)),
+            (ENT_A, bytes(ea)),
+            (ENT_B, bytes(eb)),
+            (CSTATE_A, bytes(csa)),
+            (CSTATE_B, bytes(csb)),
+            (ENTRIES_A, bytes(ents_a)),
+            (ENTRIES_B, bytes(ents_b)),
+            (HANDLES_A, struct.pack("<2I", *handles_a)),
+            (HANDLES_B, struct.pack("<I", 0)),
+            (0x00AAD720, bytes(tbl)),
+            (0x00AAE160, struct.pack("<4i", 0, 2, 0, 2)),
+            (FS_BASE_62, bytes(0x20)),
+        ]
+
+    # 4. CommitSlotLocks (0x007A2548) standalone
+    # Case A: ActionCategory=1 copies TargetSubType=7, primary unchanged (same as prev -> no marker spawn!), part0 flags&2=0, part1 flags&2=1
+    mem_c1 = build_commit_env(
+        bank_flags=0, slot0_cat=1, slot0_flags=0, slot0_max=3,
+        slot0_cands=[(0x1001, 0, 12.0), (0x1001, 1, 30.0), (0x1002, 0, 45.0)],
+        prev_id=0x1001, prev_cat=1, prev_sub=7, ent_a_flags0=0x08000000, ent_a_flags1=0,
+    )
+    _, _, cap1 = run(
+        read, 0x007A2548, 0, [0], registers={"ecx": BANK, "fpcw": 0x027F},
+        memory=mem_c1, capture=[(BANK, 0x10B0), (ENTRIES_A, 88), (HANDLES_A, 8)], fs_base=FS_BASE_62,
+    )
+    b1 = cap1[BANK]
+    s0_cnt = struct.unpack_from("<i", b1, 0x84 + 0x9C)[0]
+    cases.append({
+        "mode": "commit_slot",
+        "label": "commit_action1_and_flag_bits",
+        "bankFlags": 0, "slotCat": 1, "slotMax": 3,
+        "cands": [(0x1001, 0, 12.0), (0x1001, 1, 30.0), (0x1002, 0, 45.0)],
+        "prevId": 0x1001, "prevCat": 1, "prevSub": 7,
+        "subActionOut": b1[0x85],
+        "committedCount": s0_cnt,
+        "committed": [
+            {"entityId": e, "collider": c, "distSq": float_bits(d), "flags": fl}
+            for e, c, d, fl in (struct.unpack_from("<HHfI", b1, 0x84 + 0xA0 + i * 12) for i in range(s0_cnt))
+        ],
+        "sentinelEntity": struct.unpack_from("<H", b1, 0x84 + 0xA0 + s0_cnt * 12)[0],
+        "primaryId": struct.unpack_from("<H", b1, 0x108C)[0],
+        "primarySub": b1[0x1089],
+        "entAEntry0Flags": struct.unpack_from("<I", cap1[ENTRIES_A], 0x18)[0],
+        "entAMask0": struct.unpack_from("<I", cap1[HANDLES_A], 0)[0],
+    })
+
+    # Case B: AutoLockEntityId restricts MaxTargets=1 cleanly & mode=1 clears bit0
+    mem_c2 = build_commit_env(
+        bank_flags=2, slot0_cat=0, slot0_flags=0, slot0_max=1,
+        slot0_cands=[(0x1002, 0, 5.0), (0x1001, 0, 20.0)],
+        auto_id=0x1001, auto_col=0, prim_id=0x1001,
+    )
+    _, _, cap2 = run(
+        read, 0x007A2548, 0, [0], registers={"ecx": BANK, "fpcw": 0x027F},
+        memory=mem_c2, capture=[(BANK, 0x10B0)], fs_base=FS_BASE_62,
+    )
+    b2 = cap2[BANK]
+    s0_cnt2 = struct.unpack_from("<i", b2, 0x84 + 0x9C)[0]
+    cases.append({
+        "mode": "commit_slot",
+        "label": "commit_autolock_filter",
+        "bankFlags": 2, "slotCat": 0, "slotMax": 1,
+        "cands": [(0x1002, 0, 5.0), (0x1001, 0, 20.0)],
+        "autoId": 0x1001, "primIdIn": 0x1001,
+        "committedCount": s0_cnt2,
+        "committed": [
+            {"entityId": e, "collider": c, "distSq": float_bits(d), "flags": fl}
+            for e, c, d, fl in (struct.unpack_from("<HHfI", b2, 0x84 + 0xA0 + i * 12) for i in range(s0_cnt2))
+        ],
+    })
+
+    # 5. SortAndCommitAllSlots (0x007A2290) full sweep
+    mem_full = build_commit_env(
+        bank_flags=2, slot0_cat=0, slot0_flags=0, slot0_max=2,
+        slot0_cands=[(0x1002, 0, 80.0), (0x1001, 0, 15.0)],
+        slot1_cands=[(0x1002, 0, 99.0), (0x1001, 1, 20.0)],  # SlotFlags=1 skips sort!
+    )
+    _, _, cap_full = run(
+        read, 0x007A2290, 0, [], registers={"ecx": CTRL, "fpcw": 0x027F},
+        memory=mem_full, capture=[(BANK, 0x10B0)], fs_base=FS_BASE_62,
+    )
+    bf = cap_full[BANK]
+    cases.append({
+        "mode": "full_sweep",
+        "label": "sort_and_commit_rollout",
+        "slot0FirstCommitted": list(struct.unpack_from("<HH", bf, 0x84 + 0xA0)),
+        "slot0SecondCommitted": list(struct.unpack_from("<HH", bf, 0x84 + 0xA0 + 12)),
+        "slot1FirstCommittedUnsorted": list(struct.unpack_from("<HH", bf, 0x84 + 0x124 + 0xA0)),
+        "prevLockWord": struct.unpack_from("<H", bf, 0x10A4)[0],
+        "prevLockDistSq": float_bits(struct.unpack_from("<f", bf, 0x10A8)[0]),
+        "slot0CandCountAfter": struct.unpack_from("<i", bf, 0x84 + 0x40)[0],
+        "slot0CommitCountAfter": struct.unpack_from("<i", bf, 0x84 + 0x9C)[0],
+        "slot0ResetEntity0": struct.unpack_from("<H", bf, 0x84 + 0x44)[0],
+    })
+
+    write("007A2290.json", cases)
 
 
 if __name__ == "__main__":

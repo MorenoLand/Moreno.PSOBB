@@ -193,11 +193,29 @@ public static class EntityColliderSet
 	[Original(0x007B9F34)]
 	public static void ClearRuntimeHandleMaskBit(EntityColliderState? state, int partIndex, ushort playerSlot)
 	{
-		if (!HasValidRuntimeHandleSlot(state, partIndex, playerSlot))
-			return;
-
-		state!.RuntimeHandles![partIndex] &= ~(1u << playerSlot);
+		if (HasValidRuntimeHandleSlot(state, partIndex, playerSlot))
+			state!.RuntimeHandles![partIndex] &= ~(1u << playerSlot);
 	}
+
+	/// <summary>
+	/// Sets bit <paramref name="playerSlot"/> in <see cref="EntityColliderState.RuntimeHandles"/>[<paramref name="partIndex"/>]
+	/// when valid (<c>0x007B9EC8</c>).
+	/// </summary>
+	[Original(0x007B9EC8)]
+	public static void SetRuntimeHandleMaskBit(EntityColliderState? state, int partIndex, ushort playerSlot)
+	{
+		if (HasValidRuntimeHandleSlot(state, partIndex, playerSlot))
+			state!.RuntimeHandles![partIndex] |= 1u << playerSlot;
+	}
+
+	/// <summary>
+	/// Returns whether bit <paramref name="playerSlot"/> is set in
+	/// <see cref="EntityColliderState.RuntimeHandles"/>[<paramref name="partIndex"/>] (<c>0x007B9F70</c>).
+	/// </summary>
+	[Original(0x007B9F70)]
+	public static bool HasRuntimeHandleMaskBit(EntityColliderState? state, int partIndex, ushort playerSlot) =>
+		HasValidRuntimeHandleSlot(state, partIndex, playerSlot)
+		&& (state!.RuntimeHandles![partIndex] & (1u << playerSlot)) != 0;
 
 	/// <summary>
 	/// Lazily allocates and copies template collider entries onto <paramref name="state"/>, updates

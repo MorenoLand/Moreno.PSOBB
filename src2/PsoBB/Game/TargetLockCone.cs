@@ -178,8 +178,140 @@ public sealed class TargetLockConeSlot
 	/// <summary>Candidate hit list (<c>+0x44</c>, 10 slots).</summary>
 	public TargetLockCandidate[] Candidates { get; } = new TargetLockCandidate[MaxCandidates];
 
-	/// <summary>Slot selection state counter (<c>+0x9C</c>).</summary>
+	/// <summary>Slot selection state / committed target count (<c>+0x9C</c>).</summary>
 	public int StateCounter { get; set; }
+
+	/// <summary>Number of committed locks in <see cref="CommittedTargets"/> (alias for <see cref="StateCounter"/> at <c>+0x9C</c>).</summary>
+	public int CommittedCount
+	{
+		get => StateCounter;
+		set => StateCounter = value;
+	}
+
+	/// <summary>Committed target lock entries plus trailing sentinel slot (<c>+0xA0..+0x120</c>, 11 entries).</summary>
+	public TargetLockCommittedEntry[] CommittedTargets { get; } = new TargetLockCommittedEntry[MaxCandidates + 1];
+}
+
+/// <summary>
+/// One 12-byte committed target lock entry stored inside <see cref="TargetLockConeSlot.CommittedTargets"/> (<c>+0xA0</c>).
+/// </summary>
+public struct TargetLockCommittedEntry
+{
+	/// <summary>Locked entity identifier (<c>+0x00</c>).</summary>
+	public ushort EntityId;
+
+	/// <summary>Locked collider primitive index (<c>+0x02</c>).</summary>
+	public ushort ColliderIndex;
+
+	/// <summary>Planar squared distance from the cone origin (<c>+0x04</c>).</summary>
+	public float DistanceSquared;
+
+	/// <summary>Commit flags (<c>+0x08</c>; bit 0 = newly locked marker candidate, bit 1 = suppressed/existing lock).</summary>
+	public uint CommitFlags;
+}
+
+/// <summary>
+/// Spawn descriptor passed when <see cref="TargetLockCone.CommitSlotLocks"/> creates a visual lock-on marker (<c>vtable 0xB45F30</c>).
+/// </summary>
+public readonly record struct TargetLockMarkerRequest(
+	ushort PlayerSlot,
+	ushort EntityId,
+	ushort ColliderIndex,
+	byte ActionCategory,
+	byte SubActionId);
+
+/// <summary>
+/// 8-byte player slot / resolved player binding queried by <c>0x0069862C</c>.
+/// </summary>
+public sealed class PlayerSlotBinding
+{
+	/// <summary>Gets or sets the zero-based player slot index (<c>+0x00</c>).</summary>
+	public ushort PlayerSlot { get; set; }
+
+	/// <summary>Gets or sets the resolved player instance cached at <c>+0x04</c>.</summary>
+	public PlayerCharacter? Player { get; set; }
+
+	/// <summary>
+	/// Resolves <see cref="PlayerSlot"/> via <see cref="PlayerCharacter.GetSlot"/> into <see cref="Player"/> (<c>0x0069862C</c>).
+	/// </summary>
+	/// <returns><see langword="true"/> when a live player occupies the slot; otherwise <see langword="false"/>.</returns>
+	[Original(0x0069862C)]
+	public bool TryResolve()
+	{
+		Player = PlayerCharacter.GetSlot(PlayerSlot);
+		return Player is not null;
+	}
+}
+
+/// <summary>
+/// Manages a player's 14 target lock-on cone slots and active primary/auto-lock tracking (<c>+0x45C</c>).
+/// </summary>
+public sealed class PlayerTargetLockBank
+{
+	/// <summary>Total number of cone slots owned by each player lock bank.</summary>
+	public const int SlotCount = 14;
+
+	/// <summary>Empty entity / slot sentinel matching original <c>0xFFFF</c>.</summary>
+	public const ushort InvalidId = 0xFFFF;
+
+	/// <summary>Bank behavior flags (<c>+0x1C</c>; bit <c>1 = 0x2</c> bypasses per-part lock masks and forces commit bit 1).</summary>
+	public uint BankFlags { get; set; }
+
+	/// <summary>Owning player slot index (<c>+0x20</c>).</summary>
+	public ushort PlayerSlot { get; set; }
+
+	/// <summary>The 14 ordered target lock cone slots (<c>+0x84</c>).</summary>
+	public TargetLockConeSlot[] Slots { get; } = CreateSlots();
+
+	/// <summary>Currently locked primary target action category (<c>+0x1088</c>).</summary>
+	public byte PrimaryActionCategory { get; set; }
+
+	/// <summary>Currently locked primary target sub-action / subtype (<c>+0x1089</c>).</summary>
+	public byte PrimarySubActionId { get; set; }
+
+	/// <summary>Currently locked primary target entity ID (<c>+0x108C</c>, <c>0xFFFF</c> when unlocked).</summary>
+	public ushort PrimaryEntityId { get; set; } = InvalidId;
+
+	/// <summary>Currently locked primary target collider index (<c>+0x108E</c>).</summary>
+	public ushort PrimaryColliderIndex { get; set; }
+
+	/// <summary>Previous tick's locked target action category (<c>+0x1090</c>).</summary>
+	public byte PreviousActionCategory { get; set; }
+
+	/// <summary>Previous tick's locked target sub-action (<c>+0x1091</c>).</summary>
+	public byte PreviousSubActionId { get; set; }
+
+	/// <summary>Previous tick's locked target entity ID (<c>+0x1094</c>).</summary>
+	public ushort PreviousEntityId { get; set; } = InvalidId;
+
+	/// <summary>Forced / sticky auto-lock target entity ID (<c>+0x1098</c>, <c>0xFFFF</c> when unused).</summary>
+	public ushort AutoLockEntityId { get; set; } = InvalidId;
+
+	/// <summary>Forced / sticky auto-lock target collider index (<c>+0x109A</c>).</summary>
+	public ushort AutoLockColliderIndex { get; set; }
+
+	/// <summary>Previous frame's probe target word (<c>+0x10A4</c>).</summary>
+	public ushort PreviousLockWord { get; set; } = InvalidId;
+
+	/// <summary>Current frame's probe target word (<c>+0x10A6</c>).</summary>
+	public ushort CurrentLockWord { get; set; } = InvalidId;
+
+	/// <summary>Previous frame's nearest probe squared distance (<c>+0x10A8</c>).</summary>
+	public float PreviousLockDistanceSquared { get; set; }
+
+	/// <summary>Current frame's nearest probe squared distance (<c>+0x10AC</c>).</summary>
+	public float CurrentLockDistanceSquared { get; set; } = 640000.0f;
+
+	/// <summary>Optional callback invoked when a new visual lock marker task is spawned by <c>0x007A2548</c>.</summary>
+	public Action<TargetLockMarkerRequest>? OnSpawnMarker { get; set; }
+
+	private static TargetLockConeSlot[] CreateSlots()
+	{
+		TargetLockConeSlot[] slots = new TargetLockConeSlot[SlotCount];
+		for (int i = 0; i < slots.Length; i++)
+			slots[i] = new TargetLockConeSlot();
+		return slots;
+	}
 }
 
 /// <summary>
@@ -653,5 +785,193 @@ public static class TargetLockCone
 			ColliderIndex = colliderIndex,
 			DistanceSquared = distSq,
 		};
+	}
+
+	/// <summary>
+	/// Sorts <paramref name="candidates"/>[<paramref name="low"/>..<paramref name="high"/>] in ascending
+	/// <see cref="TargetLockCandidate.DistanceSquared"/> order using in-place Hoare/Lomuto quicksort (<c>0x007A2A1C</c>).
+	/// </summary>
+	[Original(0x007A2A1C)]
+	public static void SortCandidatesRange(TargetLockCandidate[] candidates, int low, int high)
+	{
+		ArgumentNullException.ThrowIfNull(candidates);
+		while (low < high)
+		{
+			float pivot = candidates[high].DistanceSquared;
+			int left = low - 1;
+			int right = high;
+			while (true)
+			{
+				do
+				{
+					left++;
+				}
+				while (candidates[left].DistanceSquared < pivot);
+
+				do
+				{
+					right--;
+				}
+				while (left < right && candidates[right].DistanceSquared > pivot);
+
+				if (left >= right)
+					break;
+
+				(candidates[left], candidates[right]) = (candidates[right], candidates[left]);
+			}
+
+			(candidates[left], candidates[high]) = (candidates[high], candidates[left]);
+			SortCandidatesRange(candidates, low, left - 1);
+			low = left + 1;
+		}
+	}
+
+	/// <summary>
+	/// Commits sorted candidates for <paramref name="slotIndex"/> in <paramref name="bank"/>,
+	/// updating primary target tracking, collider lock masks, and marker requests (<c>0x007A2548</c>).
+	/// </summary>
+	[Original(0x007A2548)]
+	public static void CommitSlotLocks(PlayerTargetLockBank bank, int slotIndex)
+	{
+		ArgumentNullException.ThrowIfNull(bank);
+		TargetLockConeSlot slot = bank.Slots[slotIndex];
+		int candidateCount = slot.CandidateCount;
+		int committedCount = 0;
+
+		for (int i = 0; i < candidateCount; i++)
+		{
+			TargetLockCandidate candidate = slot.Candidates[i];
+			if (candidate.EntityId == PlayerTargetLockBank.InvalidId)
+				continue;
+
+			if (FieldEntityRegistry.FindById(candidate.EntityId) is not FieldEntityEntry entity
+				|| entity.ColliderState is not { Entries: { } entries } colliderState)
+			{
+				continue;
+			}
+
+			if (committedCount >= slot.MaxTargets)
+				break;
+
+			int commitMode = ResolveCommitMode(bank, slot, candidate);
+			if (commitMode == 0)
+				continue;
+
+			if (slot.ActionCategory == 1)
+			{
+				if (commitMode == 1)
+					continue;
+
+				slot.SubActionId = entity.TargetSubType;
+			}
+
+			ref TargetLockCommittedEntry committed = ref slot.CommittedTargets[committedCount];
+			committed.EntityId = candidate.EntityId;
+			committed.DistanceSquared = candidate.DistanceSquared;
+			committed.ColliderIndex = candidate.ColliderIndex;
+
+			uint flags = committed.CommitFlags & ~2u;
+			bool hasMaskBit = EntityColliderSet.HasRuntimeHandleMaskBit(colliderState, candidate.ColliderIndex, bank.PlayerSlot);
+			if ((bank.BankFlags & 2u) != 0
+				|| hasMaskBit
+				|| (entries[candidate.ColliderIndex].Field18 & 0x08000000u) != 0)
+			{
+				flags |= 2u;
+			}
+
+			if (commitMode == 1)
+			{
+				flags &= ~1u;
+				committed.CommitFlags = flags;
+			}
+			else
+			{
+				flags |= 1u;
+				committed.CommitFlags = flags;
+				if (!hasMaskBit)
+				{
+					bank.PrimaryEntityId = candidate.EntityId;
+					bank.PrimaryActionCategory = slot.ActionCategory;
+					bank.PrimarySubActionId = slot.SubActionId;
+					bank.PrimaryColliderIndex = candidate.ColliderIndex;
+
+					bool sameAsPreviousPrimary =
+						candidate.EntityId == bank.PreviousEntityId
+						&& slot.ActionCategory == bank.PreviousActionCategory
+						&& slot.SubActionId == bank.PreviousSubActionId;
+					if (!sameAsPreviousPrimary && (flags & 2u) == 0)
+					{
+						bank.OnSpawnMarker?.Invoke(new TargetLockMarkerRequest(
+							bank.PlayerSlot,
+							candidate.EntityId,
+							candidate.ColliderIndex,
+							slot.ActionCategory,
+							slot.SubActionId));
+					}
+				}
+			}
+
+			entries[candidate.ColliderIndex].Field18 |= ColliderTargetMarkBit;
+			EntityColliderSet.SetRuntimeHandleMaskBit(colliderState, candidate.ColliderIndex, bank.PlayerSlot);
+			committedCount++;
+		}
+
+		slot.CommittedCount = committedCount;
+		slot.CommittedTargets[committedCount].EntityId = PlayerTargetLockBank.InvalidId;
+	}
+
+	/// <summary>
+	/// Resolves the active player in <paramref name="binding"/>, sorts and commits all 14 target-lock
+	/// cone slots on their lock bank, rolls probe history forward, and resets candidate lists (<c>0x007A2290</c>).
+	/// </summary>
+	[Original(0x007A2290)]
+	public static void SortAndCommitAllSlots(PlayerSlotBinding binding)
+	{
+		ArgumentNullException.ThrowIfNull(binding);
+		if (!binding.TryResolve())
+			return;
+
+		PlayerTargetLockBank? bank = binding.Player?.TargetLockBank;
+		if (bank is null)
+			return;
+
+		for (int i = 0; i < PlayerTargetLockBank.SlotCount; i++)
+		{
+			TargetLockConeSlot slot = bank.Slots[i];
+			if ((slot.SlotFlags & 1) == 0 && slot.CandidateCount > 1)
+				SortCandidatesRange(slot.Candidates, 0, slot.CandidateCount - 1);
+
+			CommitSlotLocks(bank, i);
+		}
+
+		bank.PreviousLockWord = bank.CurrentLockWord;
+		bank.PreviousLockDistanceSquared = bank.CurrentLockDistanceSquared;
+
+		for (int i = 0; i < PlayerTargetLockBank.SlotCount; i++)
+		{
+			TargetLockConeSlot slot = bank.Slots[i];
+			slot.CandidateCount = 0;
+			slot.MaxMatchedDistanceSquared = 0.0f;
+			for (int j = 0; j < TargetLockConeSlot.MaxCandidates; j++)
+			{
+				slot.Candidates[j] = new TargetLockCandidate
+				{
+					EntityId = PlayerTargetLockBank.InvalidId,
+					ColliderIndex = slot.Candidates[j].ColliderIndex,
+					DistanceSquared = 0.0f,
+				};
+			}
+		}
+	}
+
+	private static int ResolveCommitMode(PlayerTargetLockBank bank, TargetLockConeSlot slot, TargetLockCandidate candidate)
+	{
+		if (bank.AutoLockEntityId != PlayerTargetLockBank.InvalidId
+			&& (candidate.EntityId != bank.AutoLockEntityId || candidate.ColliderIndex != bank.AutoLockColliderIndex))
+		{
+			return slot.MaxTargets <= 1 ? 0 : 1;
+		}
+
+		return bank.PrimaryEntityId != PlayerTargetLockBank.InvalidId ? 1 : 2;
 	}
 }

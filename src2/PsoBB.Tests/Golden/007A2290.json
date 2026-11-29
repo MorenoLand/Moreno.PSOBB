@@ -1,0 +1,231 @@
+[
+	{
+		"mode": "runtime_bit",
+		"label": "bit_set_valid",
+		"entryCount": 3,
+		"partIndex": 1,
+		"playerSlot": 5,
+		"initMask": 1,
+		"hasBefore": false,
+		"hasAfter": true,
+		"maskWord": 33
+	},
+	{
+		"mode": "runtime_bit",
+		"label": "bit_already_set",
+		"entryCount": 3,
+		"partIndex": 1,
+		"playerSlot": 5,
+		"initMask": 33,
+		"hasBefore": true,
+		"hasAfter": true,
+		"maskWord": 33
+	},
+	{
+		"mode": "runtime_bit",
+		"label": "bit_slot_oob",
+		"entryCount": 3,
+		"partIndex": 1,
+		"playerSlot": 12,
+		"initMask": 0,
+		"hasBefore": false,
+		"hasAfter": false,
+		"maskWord": 0
+	},
+	{
+		"mode": "runtime_bit",
+		"label": "bit_part_oob",
+		"entryCount": 3,
+		"partIndex": 3,
+		"playerSlot": 2,
+		"initMask": 0,
+		"hasBefore": false,
+		"hasAfter": false,
+		"maskWord": 0
+	},
+	{
+		"mode": "resolve_slot",
+		"label": "resolve_hit",
+		"slot": 2,
+		"present": true,
+		"returned": true,
+		"resolvedNonZero": true
+	},
+	{
+		"mode": "resolve_slot",
+		"label": "resolve_empty",
+		"slot": 3,
+		"present": false,
+		"returned": false,
+		"resolvedNonZero": false
+	},
+	{
+		"mode": "resolve_slot",
+		"label": "resolve_oob",
+		"slot": 12,
+		"present": false,
+		"returned": false,
+		"resolvedNonZero": false
+	},
+	{
+		"mode": "sort_range",
+		"label": "quicksort_6",
+		"input": [
+			{
+				"entityId": 4101,
+				"collider": 0,
+				"distSq": 1119092736
+			},
+			{
+				"entityId": 4097,
+				"collider": 2,
+				"distSq": 1092616192
+			},
+			{
+				"entityId": 4099,
+				"collider": 1,
+				"distSq": 1112014848
+			},
+			{
+				"entityId": 4098,
+				"collider": 0,
+				"distSq": 1092616192
+			},
+			{
+				"entityId": 4100,
+				"collider": 1,
+				"distSq": 1106247680
+			},
+			{
+				"entityId": 4096,
+				"collider": 0,
+				"distSq": 1075838976
+			}
+		],
+		"expected": [
+			{
+				"entityId": 4096,
+				"collider": 0,
+				"distSq": 1075838976
+			},
+			{
+				"entityId": 4098,
+				"collider": 0,
+				"distSq": 1092616192
+			},
+			{
+				"entityId": 4097,
+				"collider": 2,
+				"distSq": 1092616192
+			},
+			{
+				"entityId": 4100,
+				"collider": 1,
+				"distSq": 1106247680
+			},
+			{
+				"entityId": 4099,
+				"collider": 1,
+				"distSq": 1112014848
+			},
+			{
+				"entityId": 4101,
+				"collider": 0,
+				"distSq": 1119092736
+			}
+		]
+	},
+	{
+		"mode": "commit_slot",
+		"label": "commit_action1_and_flag_bits",
+		"bankFlags": 0,
+		"slotCat": 1,
+		"slotMax": 3,
+		"cands": [
+			[
+				4097,
+				0,
+				12.0
+			],
+			[
+				4097,
+				1,
+				30.0
+			],
+			[
+				4098,
+				0,
+				45.0
+			]
+		],
+		"prevId": 4097,
+		"prevCat": 1,
+		"prevSub": 7,
+		"subActionOut": 7,
+		"committedCount": 1,
+		"committed": [
+			{
+				"entityId": 4097,
+				"collider": 0,
+				"distSq": 1094713344,
+				"flags": 3
+			}
+		],
+		"sentinelEntity": 65535,
+		"primaryId": 4097,
+		"primarySub": 7,
+		"entAEntry0Flags": 402653184,
+		"entAMask0": 1
+	},
+	{
+		"mode": "commit_slot",
+		"label": "commit_autolock_filter",
+		"bankFlags": 2,
+		"slotCat": 0,
+		"slotMax": 1,
+		"cands": [
+			[
+				4098,
+				0,
+				5.0
+			],
+			[
+				4097,
+				0,
+				20.0
+			]
+		],
+		"autoId": 4097,
+		"primIdIn": 4097,
+		"committedCount": 1,
+		"committed": [
+			{
+				"entityId": 4097,
+				"collider": 0,
+				"distSq": 1101004800,
+				"flags": 2
+			}
+		]
+	},
+	{
+		"mode": "full_sweep",
+		"label": "sort_and_commit_rollout",
+		"slot0FirstCommitted": [
+			4097,
+			0
+		],
+		"slot0SecondCommitted": [
+			4098,
+			0
+		],
+		"slot1FirstCommittedUnsorted": [
+			4098,
+			0
+		],
+		"prevLockWord": 4097,
+		"prevLockDistSq": 1110048768,
+		"slot0CandCountAfter": 0,
+		"slot0CommitCountAfter": 2,
+		"slot0ResetEntity0": 65535
+	}
+]

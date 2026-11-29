@@ -44,6 +44,9 @@ public sealed class PlayerCharacter : IPhotonBlastStats
 	/// <summary>Gets or sets the word read through the pointer at <c>+0x31C</c>.</summary>
 	public short Pointer796Target { get; set; }
 
+	/// <summary>Gets or sets the player target lock-on cone bank attached at <c>+0x45C</c> (<c>0x007A2290</c>).</summary>
+	public PlayerTargetLockBank? TargetLockBank { get; set; }
+
 	/// <summary>
 	/// Clears all registered player slots to their startup empty state for test isolation.
 	/// </summary>

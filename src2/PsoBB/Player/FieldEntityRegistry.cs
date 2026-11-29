@@ -45,6 +45,9 @@ public sealed class FieldEntityEntry
 	/// <summary>Gets or sets the cached ground collision sectors (<c>+0x90</c>), or <see langword="null"/> to query all sectors.</summary>
 	public List<PsoBB.Game.CollisionSector>? CachedCollisionSectors { get; set; }
 
+	/// <summary>Gets or sets the target subtype byte (<c>+0x98</c>) copied into attack cone slot sub-action IDs during lock commit (<c>0x007A2548</c>).</summary>
+	public byte TargetSubType { get; set; }
+
 	/// <summary>Gets or sets the entity target aim-point vector (<c>+0x300..+0x308</c>).</summary>
 	public PsoBB.Mathematics.Vector3 AimPoint { get; set; }
 
