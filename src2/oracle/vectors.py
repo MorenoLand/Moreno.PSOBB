@@ -1671,6 +1671,7 @@ def main():
     keyboard_action_vectors(read)
     swatch_beat_and_sound_test_vectors(read)
     action_palette_target_lock_vectors(read)
+    map_event_and_random_spawn_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -15276,6 +15277,262 @@ def action_palette_target_lock_vectors(read):
         })
 
     write("007A1548.json", cases)
+
+
+def map_event_and_random_spawn_vectors(read):
+    """Batch 66: MapEventStateRegistry (0x0080C304..0x0080D558) & MapRandomSpawnSelector (0x0080E744..0x0080E930)."""
+    cases = []
+    FS_BASE_66 = 0x5000E800
+
+    # 1. TrySelectSubEventId (0x0080C304), Save/RestoreEpisodeMode (0x0080C3C4/0x0080C3D0), GetAreaMapVariantIndex (0x0080C340)
+    for label, init_sel, arg_id in [("claim_unset", -1, 42), ("claim_already_set", 99, 42)]:
+        res, _, cap = run(
+            read, 0x0080C304, 0, [arg_id],
+            memory=[(0x00A11858, struct.pack("<i", init_sel))],
+            capture=[(0x00A11858, 4)],
+        )
+        cases.append({
+            "mode": "sub_event_select",
+            "label": label,
+            "initSelected": init_sel,
+            "argId": arg_id,
+            "claimed": res != 0,
+            "outSelected": struct.unpack("<i", cap[0x00A11858])[0],
+        })
+
+    for label, ep, area, op_m, loc_m, battle_f in [
+        ("variant_ep1_area3", 0, 3, 0, 0, 0),
+        ("variant_ep2_area3", 1, 3, 0, 0, 0),
+        ("variant_ep4_area1", 2, 1, 0, 0, 0),
+        ("variant_battle_mode21", 0, 0, 21, 1, 0),
+    ]:
+        mem = [
+            (0x00AAFDB8, struct.pack("<i", ep)),
+            (0x00AAFCA0, struct.pack("<i", area)),
+            (0x00AAFC9C, struct.pack("<i", op_m)),
+            (0x00A49510, struct.pack("<i", loc_m)),
+            (0x00A942C0, struct.pack("<i", battle_f)),
+            (0x00A942A0, struct.pack("<i", battle_f)),
+        ]
+        res, _, _ = run(read, 0x0080C340, 0, [], memory=mem)
+        cases.append({
+            "mode": "area_variant",
+            "label": label,
+            "ep": ep,
+            "area": area,
+            "opMode": op_m,
+            "localMulti": loc_m,
+            "battle": battle_f,
+            "variant": res,
+        })
+
+    _, _, cap_save = run(
+        read, 0x0080C3C4, 0, [],
+        memory=[(0x00AAFDB8, struct.pack("<i", 2)), (0x00A1185C, struct.pack("<i", 0))],
+        capture=[(0x00A1185C, 4)],
+    )
+    _, _, cap_rest = run(
+        read, 0x0080C3D0, 0, [],
+        memory=[(0x00AAFDB8, struct.pack("<i", 0)), (0x00A1185C, bytes(cap_save[0x00A1185C]))],
+        capture=[(0x00AAFDB8, 4)],
+    )
+    cases.append({
+        "mode": "ep_save_restore",
+        "label": "save_and_restore_ep2",
+        "savedEp": struct.unpack("<i", cap_save[0x00A1185C])[0],
+        "restoredEp": struct.unpack("<i", cap_rest[0x00AAFDB8])[0],
+    })
+
+    # 2. Room Event Tables (0x0080D23C, 0x0080D274, 0x0080D2CC, 0x0080D32C, 0x0080D4D8, 0x0080D558)
+    HEAP_OBJ = 0x50040000
+    HEAP_SENT = 0x50040100
+    HEAP_POOL = 0x50040200
+    ROOM_TBL0 = 0x50041000
+    ROOM_TBL5 = 0x50041200
+    SER_BUF = 0x50042000
+
+    # Allocate test with 0x0080D23C
+    heap_node = struct.pack("<II", 0, 0x400)
+    heap_sent = struct.pack("<II", HEAP_POOL, 0)
+    heap_obj = struct.pack("<III", HEAP_SENT, 0, 8)
+    alloc_mem = [
+        (0x00AAFE58, struct.pack("<I", HEAP_OBJ)),
+        (HEAP_OBJ, heap_obj),
+        (HEAP_SENT, heap_sent),
+        (HEAP_POOL, heap_node),
+        (0x00AAFE00, bytes(18 * 4)),
+    ]
+    a_ok, _, _ = run(read, 0x0080D23C, 0, [3, 0x80], memory=alloc_mem)
+    alloc_mem_dup = alloc_mem[:-1] + [(0x00AAFE00, struct.pack("<I", ROOM_TBL0) + bytes(17 * 4))]
+    a_dup, _, _ = run(read, 0x0080D23C, 0, [0, 0x80], memory=alloc_mem_dup)
+    a_oob, _, _ = run(read, 0x0080D23C, 0, [18, 0x80], memory=alloc_mem)
+
+    # Prebuild Room 0 (7 entries -> triggers unroll5 + remainder) and Room 5 (2 entries)
+    def build_room_tbl(entries):
+        b = bytearray(16 + len(entries) * 20)
+        struct.pack_into("<II", b, 8, len(entries), 0)
+        for idx, (eid, flg) in enumerate(entries):
+            struct.pack_into("<IH", b, 16 + idx * 20, eid, flg)
+        return bytes(b)
+
+    r0_init = build_room_tbl([(10, 0x0003), (20, 0x0002), (10, 0x0004), (30, 0x0000), (40, 0x0001), (50, 0x0007), (10, 0x0000)])
+    r5_init = build_room_tbl([(100, 0x0002), (200, 0x0009)])
+    rtbl_ptrs = bytearray(18 * 4)
+    struct.pack_into("<I", rtbl_ptrs, 0, ROOM_TBL0)
+    struct.pack_into("<I", rtbl_ptrs, 5 * 4, ROOM_TBL5)
+    ev_mem = [
+        (0x00AAFE00, bytes(rtbl_ptrs)),
+        (ROOM_TBL0, r0_init),
+        (ROOM_TBL5, r5_init),
+        (SER_BUF, bytes(64)),
+    ]
+    set_ok, _, cap_set = run(read, 0x0080D274, 0, [0, 10, 0x0008], memory=ev_mem, capture=[(ROOM_TBL0, len(r0_init))])
+    set_miss, _, _ = run(read, 0x0080D274, 0, [1, 10, 0x0008], memory=ev_mem)
+    ev_after_set = [
+        (0x00AAFE00, bytes(rtbl_ptrs)),
+        (ROOM_TBL0, bytes(cap_set[ROOM_TBL0])),
+        (ROOM_TBL5, r5_init),
+        (SER_BUF, bytes(64)),
+    ]
+    ser_len, _, cap_ser = run(read, 0x0080D32C, 0, [SER_BUF], memory=ev_after_set, capture=[(SER_BUF, 18)])
+    _, _, cap_clr = run(read, 0x0080D2CC, 0, [], memory=ev_after_set, capture=[(ROOM_TBL0, len(r0_init)), (ROOM_TBL5, len(r5_init))])
+    ev_cleared = [
+        (0x00AAFE00, bytes(rtbl_ptrs)),
+        (ROOM_TBL0, bytes(cap_clr[ROOM_TBL0])),
+        (ROOM_TBL5, bytes(cap_clr[ROOM_TBL5])),
+        (SER_BUF, bytes(cap_ser[SER_BUF])),
+    ]
+    _, _, cap_deser = run(read, 0x0080D4D8, 0, [SER_BUF], memory=ev_cleared, capture=[(ROOM_TBL0, len(r0_init)), (ROOM_TBL5, len(r5_init))])
+    _, _, cap_scl = run(
+        read, 0x0080D558, 0, [],
+        memory=[(0x00AAFE48, bytes(12))],
+        capture=[(0x00AAFE48, 12)],
+    )
+    cases.append({
+        "mode": "room_events",
+        "label": "room_events_roundtrip",
+        "allocOk": a_ok != 0,
+        "allocDup": a_dup != 0,
+        "allocOob": a_oob != 0,
+        "setOk": set_ok != 0,
+        "setMissingRoom": set_miss != 0,
+        "serializedLen": ser_len,
+        "serializedFlags": list(struct.unpack("<9H", cap_ser[SER_BUF])),
+        "clearedFlagsR0": [struct.unpack_from("<H", cap_clr[ROOM_TBL0], 16 + i * 20 + 4)[0] for i in range(7)],
+        "clearedFlagsR5": [struct.unpack_from("<H", cap_clr[ROOM_TBL5], 16 + i * 20 + 4)[0] for i in range(2)],
+        "restoredFlagsR0": [struct.unpack_from("<H", cap_deser[ROOM_TBL0], 16 + i * 20 + 4)[0] for i in range(7)],
+        "restoredFlagsR5": [struct.unpack_from("<H", cap_deser[ROOM_TBL5], 16 + i * 20 + 4)[0] for i in range(2)],
+        "scalars": list(struct.unpack("<3f", cap_scl[0x00AAFE48])),
+    })
+
+    # 3. MapRandomSpawnSelector (0x0080E744, 0x0080E80C, 0x0080E930, 0x0080E918, 0x0080E884)
+    PRNG_A = 0x50043000
+    WAVE_HDR = 0x50044000
+    WAVE_ARR = 0x50044100
+    WAVE_DST = 0x50044400
+    GRP_HDR = 0x50045000
+    GRP_IDX = 0x50045100
+    GRP_TMPL = 0x50045400
+    PERM_OBJ = 0x50046000
+    PERM_ARR = 0x50046100
+    SPN_DST = 0x50046400
+
+    m_prng, _ = execute(read, PIECES, 0x0084C390, 0, [0x12345678], registers={"ecx": PRNG_A}, memory=[(PRNG_A, bytes(57 * 4))])
+    init_prng = bytes(m_prng.mem_read(PRNG_A, 57 * 4))
+
+    # Build sorted WavePreset entries (stride 32B): keys 5, 10, 20
+    presets_b = bytearray(3 * 32)
+    for idx, (k, mn, mx, w0) in enumerate([(5, 1, 3, 0x11110005), (10, 4, 8, 0x2222000A), (20, 12, 12, 0x33330014)]):
+        base = idx * 32
+        struct.pack_into("<5I2H4h", presets_b, base, w0, w0 + 1, w0 + 2, w0 + 3, w0 + 4, 0xAA00 + k, 0xBB00 + k, k, 0, mn, mx)
+    wave_hdr_b = struct.pack("<III", WAVE_ARR - WAVE_HDR, 0, 3)
+
+    for label, key in [("wave_key10", 10), ("wave_key5", 5), ("wave_key20_eq", 20), ("wave_missing", 99)]:
+        mem_w = [
+            (0x00AAFEB0, struct.pack("<I", WAVE_HDR)),
+            (0x00AAFEC4, struct.pack("<I", PRNG_A)),
+            (PRNG_A, init_prng),
+            (WAVE_HDR, wave_hdr_b),
+            (WAVE_ARR, bytes(presets_b)),
+            (WAVE_DST, bytes(0x48)),
+        ]
+        _, _, cap_w = run(
+            read, 0x0080E744, 0, [],
+            registers={"eax": WAVE_DST, "edx": key, "fpcw": 0x027F},
+            memory=mem_w,
+            capture=[(WAVE_DST, 0x48), (PRNG_A, 57 * 4)],
+        )
+        wd = cap_w[WAVE_DST]
+        cases.append({
+            "mode": "wave_preset",
+            "label": label,
+            "seed": 0x12345678,
+            "key": key,
+            "rolledCount": struct.unpack_from("<h", wd, 6)[0],
+            "words2C": list(struct.unpack_from("<5I", wd, 0x2C)),
+            "word40": struct.unpack_from("<H", wd, 0x40)[0],
+            "word42": struct.unpack_from("<H", wd, 0x42)[0],
+        })
+
+    # 4. PrepareShuffledRoomSpawns (0x0080E930) + Consume (0x0080E918) + ApplyNext (0x0080E880)
+    # Two room groups sorted by RoomKey: key 3 (6 templates) and key 8 (4 templates)
+    tmpl_b = bytearray((6 + 4) * 28)
+    for t_i in range(10):
+        base = t_i * 28
+        struct.pack_into("<6I2H", tmpl_b, base, 0x100 + t_i, 0x200 + t_i, 0x300 + t_i, 0x400 + t_i, 0x500 + t_i, 0x600 + t_i, 0xA0 + t_i, 0xB0 + t_i)
+    grp_idx_b = struct.pack("<hhIhhI", 3, 6, 0, 8, 4, 6 * 28)
+    grp_hdr_b = struct.pack("<III", GRP_IDX - GRP_HDR, GRP_TMPL - GRP_HDR, 2)
+    perm_b = struct.pack("<IIii", PRNG_A, PERM_ARR, 99, 0)
+
+    mem_s = [
+        (0x00AAFEB4, struct.pack("<I", GRP_HDR)),
+        (0x00AAFEBC, struct.pack("<I", PERM_OBJ)),
+        (0x00AAFEA8, struct.pack("<I", 0)),
+        (GRP_HDR, grp_hdr_b),
+        (GRP_IDX, grp_idx_b),
+        (GRP_TMPL, bytes(tmpl_b)),
+        (PRNG_A, init_prng),
+        (PERM_OBJ, perm_b),
+        (PERM_ARR, bytes(64)),
+        (SPN_DST, bytes(0x30)),
+    ]
+    _, _, cap_prep = run(
+        read, 0x0080E930, 0, [3],
+        registers={"fpcw": 0x027F},
+        memory=mem_s,
+        capture=[(PERM_OBJ, 16), (PERM_ARR, 24), (0x00AAFEA8, 4), (PRNG_A, 57 * 4)],
+    )
+    shuffled = list(struct.unpack("<6i", cap_prep[PERM_ARR]))
+    # Apply 7 steps via 0x0080E880 (6 valid + 1 exhausted wrap to 0)
+    cur_perm = bytearray(cap_prep[PERM_OBJ])
+    applied_transforms = []
+    mem_step_base = [
+        (0x00AAFEBC, struct.pack("<I", PERM_OBJ)),
+        (0x00AAFEA8, bytes(cap_prep[0x00AAFEA8])),
+        (GRP_TMPL, bytes(tmpl_b)),
+        (PERM_ARR, bytes(cap_prep[PERM_ARR])),
+        (PRNG_A, bytes(cap_prep[PRNG_A])),
+    ]
+    for _ in range(7):
+        _, _, cap_st = run(
+            read, 0x0080E880, 0, [SPN_DST],
+            memory=mem_step_base + [(PERM_OBJ, bytes(cur_perm)), (SPN_DST, bytes(0x30))],
+            capture=[(PERM_OBJ, 16), (SPN_DST, 0x30)],
+        )
+        cur_perm = bytearray(cap_st[PERM_OBJ])
+        applied_transforms.append(list(struct.unpack_from("<6I", cap_st[SPN_DST], 0x14)))
+
+    cases.append({
+        "mode": "room_shuffle",
+        "label": "shuffle_room3_and_apply7",
+        "seed": 0x12345678,
+        "roomKey": 3,
+        "templateCount": struct.unpack_from("<i", cap_prep[PERM_OBJ], 12)[0],
+        "shuffledIndices": shuffled,
+        "appliedTransforms": applied_transforms,
+    })
+
+    write("0080E744.json", cases)
 
 
 if __name__ == "__main__":

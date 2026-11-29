@@ -1,0 +1,253 @@
+[
+	{
+		"mode": "sub_event_select",
+		"label": "claim_unset",
+		"initSelected": -1,
+		"argId": 42,
+		"claimed": true,
+		"outSelected": 42
+	},
+	{
+		"mode": "sub_event_select",
+		"label": "claim_already_set",
+		"initSelected": 99,
+		"argId": 42,
+		"claimed": false,
+		"outSelected": 99
+	},
+	{
+		"mode": "area_variant",
+		"label": "variant_ep1_area3",
+		"ep": 0,
+		"area": 3,
+		"opMode": 0,
+		"localMulti": 0,
+		"battle": 0,
+		"variant": 12
+	},
+	{
+		"mode": "area_variant",
+		"label": "variant_ep2_area3",
+		"ep": 1,
+		"area": 3,
+		"opMode": 0,
+		"localMulti": 0,
+		"battle": 0,
+		"variant": 15
+	},
+	{
+		"mode": "area_variant",
+		"label": "variant_ep4_area1",
+		"ep": 2,
+		"area": 1,
+		"opMode": 0,
+		"localMulti": 0,
+		"battle": 0,
+		"variant": 9
+	},
+	{
+		"mode": "area_variant",
+		"label": "variant_battle_mode21",
+		"ep": 0,
+		"area": 0,
+		"opMode": 21,
+		"localMulti": 1,
+		"battle": 0,
+		"variant": 15
+	},
+	{
+		"mode": "ep_save_restore",
+		"label": "save_and_restore_ep2",
+		"savedEp": 2,
+		"restoredEp": 2
+	},
+	{
+		"mode": "room_events",
+		"label": "room_events_roundtrip",
+		"allocOk": true,
+		"allocDup": false,
+		"allocOob": false,
+		"setOk": true,
+		"setMissingRoom": false,
+		"serializedLen": 18,
+		"serializedFlags": [
+			9,
+			0,
+			12,
+			0,
+			1,
+			5,
+			8,
+			0,
+			9
+		],
+		"clearedFlagsR0": [
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"clearedFlagsR5": [
+			0,
+			0
+		],
+		"restoredFlagsR0": [
+			9,
+			0,
+			12,
+			0,
+			1,
+			5,
+			8
+		],
+		"restoredFlagsR5": [
+			0,
+			9
+		],
+		"scalars": [
+			1.0,
+			8.0,
+			1.5
+		]
+	},
+	{
+		"mode": "wave_preset",
+		"label": "wave_key10",
+		"seed": 305419896,
+		"key": 10,
+		"rolledCount": 7,
+		"words2C": [
+			572653578,
+			572653579,
+			572653580,
+			572653581,
+			572653582
+		],
+		"word40": 47882,
+		"word42": 43530
+	},
+	{
+		"mode": "wave_preset",
+		"label": "wave_key5",
+		"seed": 305419896,
+		"key": 5,
+		"rolledCount": 3,
+		"words2C": [
+			286326789,
+			286326790,
+			286326791,
+			286326792,
+			286326793
+		],
+		"word40": 47877,
+		"word42": 43525
+	},
+	{
+		"mode": "wave_preset",
+		"label": "wave_key20_eq",
+		"seed": 305419896,
+		"key": 20,
+		"rolledCount": 12,
+		"words2C": [
+			858980372,
+			858980373,
+			858980374,
+			858980375,
+			858980376
+		],
+		"word40": 47892,
+		"word42": 43540
+	},
+	{
+		"mode": "wave_preset",
+		"label": "wave_missing",
+		"seed": 305419896,
+		"key": 99,
+		"rolledCount": 0,
+		"words2C": [
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"word40": 0,
+		"word42": 0
+	},
+	{
+		"mode": "room_shuffle",
+		"label": "shuffle_room3_and_apply7",
+		"seed": 305419896,
+		"roomKey": 3,
+		"templateCount": 6,
+		"shuffledIndices": [
+			2,
+			5,
+			4,
+			1,
+			3,
+			0
+		],
+		"appliedTransforms": [
+			[
+				258,
+				514,
+				770,
+				1026,
+				1282,
+				1538
+			],
+			[
+				261,
+				517,
+				773,
+				1029,
+				1285,
+				1541
+			],
+			[
+				260,
+				516,
+				772,
+				1028,
+				1284,
+				1540
+			],
+			[
+				257,
+				513,
+				769,
+				1025,
+				1281,
+				1537
+			],
+			[
+				259,
+				515,
+				771,
+				1027,
+				1283,
+				1539
+			],
+			[
+				256,
+				512,
+				768,
+				1024,
+				1280,
+				1536
+			],
+			[
+				256,
+				512,
+				768,
+				1024,
+				1280,
+				1536
+			]
+		]
+	}
+]
