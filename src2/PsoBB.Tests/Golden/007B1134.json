@@ -1,0 +1,794 @@
+[
+	{
+		"mode": "activation_range",
+		"label": "range_preserve",
+		"navFlags": 16,
+		"radOff": 0.0,
+		"anchor": [
+			100.0,
+			0.0,
+			0.0
+		],
+		"ownerPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"result": true,
+		"outFlags": 16,
+		"outDistSq": 0.0
+	},
+	{
+		"mode": "activation_range",
+		"label": "range_inside_base",
+		"navFlags": 256,
+		"radOff": 0.0,
+		"anchor": [
+			5.0,
+			0.0,
+			5.0
+		],
+		"ownerPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"result": false,
+		"outFlags": 0,
+		"outDistSq": 50.0
+	},
+	{
+		"mode": "activation_range",
+		"label": "range_clamp40_out",
+		"navFlags": 256,
+		"radOff": 50.0,
+		"anchor": [
+			41.0,
+			0.0,
+			0.0
+		],
+		"ownerPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"result": true,
+		"outFlags": 256,
+		"outDistSq": 1681.0
+	},
+	{
+		"mode": "activation_range",
+		"label": "range_ext_in",
+		"navFlags": 256,
+		"radOff": 10.0,
+		"anchor": [
+			15.0,
+			0.0,
+			15.0
+		],
+		"ownerPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"result": false,
+		"outFlags": 0,
+		"outDistSq": 450.0
+	},
+	{
+		"mode": "ray_and_stepback",
+		"label": "los_hit_wall",
+		"hasWall": true,
+		"start": [
+			2.0,
+			4.0,
+			-8.0
+		],
+		"end": [
+			4.0,
+			4.0,
+			8.0
+		],
+		"rayHit": false,
+		"hitPoint": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"hitNormal": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"stepBackHit": false,
+		"safePoint": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"mode": "ray_and_stepback",
+		"label": "los_clear",
+		"hasWall": false,
+		"start": [
+			2.0,
+			4.0,
+			-8.0
+		],
+		"end": [
+			4.0,
+			4.0,
+			8.0
+		],
+		"rayHit": false,
+		"hitPoint": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"hitNormal": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"stepBackHit": false,
+		"safePoint": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"mode": "flank_point",
+		"label": "flank_clear",
+		"hasWall": false,
+		"start": [
+			1.0,
+			2.0,
+			-6.0
+		],
+		"end": [
+			1.0,
+			2.0,
+			0.0
+		],
+		"normal": [
+			0.0,
+			0.0,
+			-1.0
+		],
+		"anchor": [
+			20.0,
+			2.0,
+			10.0
+		],
+		"ownerAim": [
+			0.0,
+			2.0,
+			-8.0
+		],
+		"targetAim": [
+			25.0,
+			2.0,
+			12.0
+		],
+		"clear": true,
+		"waypoint": [
+			-19.0,
+			2.0,
+			-6.0
+		],
+		"clearPoint": [
+			15.0,
+			0.0,
+			-8.0
+		]
+	},
+	{
+		"mode": "flank_point",
+		"label": "flank_blocked",
+		"hasWall": true,
+		"start": [
+			0.0,
+			2.0,
+			-6.0
+		],
+		"end": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"normal": [
+			0.0,
+			0.0,
+			-1.0
+		],
+		"anchor": [
+			5.0,
+			2.0,
+			-8.0
+		],
+		"ownerAim": [
+			0.0,
+			2.0,
+			-10.0
+		],
+		"targetAim": [
+			5.0,
+			2.0,
+			12.0
+		],
+		"clear": true,
+		"waypoint": [
+			-20.0,
+			2.0,
+			-6.0
+		],
+		"clearPoint": [
+			0.0,
+			0.0,
+			-10.0
+		]
+	},
+	{
+		"mode": "perpendicular",
+		"label": "perp_streak5",
+		"streak": 5,
+		"origin": [
+			1.0,
+			2.0,
+			3.0
+		],
+		"target": [
+			8.0,
+			2.0,
+			9.0
+		],
+		"normal": [
+			0.0,
+			0.0,
+			-1.0
+		],
+		"result": [
+			-19.0,
+			2.0,
+			3.0
+		]
+	},
+	{
+		"mode": "perpendicular",
+		"label": "perp_streak20",
+		"streak": 20,
+		"origin": [
+			1.0,
+			2.0,
+			3.0
+		],
+		"target": [
+			-8.0,
+			2.0,
+			9.0
+		],
+		"normal": [
+			1.0,
+			0.0,
+			0.0
+		],
+		"result": [
+			1.0,
+			2.0,
+			23.0
+		]
+	},
+	{
+		"mode": "select_ray",
+		"label": "ray_pick_b",
+		"a1": [
+			10.0,
+			0.0,
+			0.0
+		],
+		"a2": [
+			-10.0,
+			0.0,
+			0.0
+		],
+		"b1": [
+			0.0,
+			0.0,
+			15.0
+		],
+		"b2": [
+			0.0,
+			0.0,
+			-15.0
+		],
+		"probe": [
+			6.0,
+			0.0,
+			1.0
+		],
+		"dir": [
+			0.0,
+			0.0,
+			1.0
+		],
+		"clearance": 34.0
+	},
+	{
+		"mode": "select_ray",
+		"label": "ray_pick_a",
+		"a1": [
+			0.0,
+			0.0,
+			20.0
+		],
+		"a2": [
+			0.0,
+			0.0,
+			-20.0
+		],
+		"b1": [
+			8.0,
+			0.0,
+			0.0
+		],
+		"b2": [
+			-8.0,
+			0.0,
+			0.0
+		],
+		"probe": [
+			1.0,
+			0.0,
+			9.0
+		],
+		"dir": [
+			1.0,
+			0.0,
+			0.0
+		],
+		"clearance": 27.0
+	},
+	{
+		"mode": "select_ray",
+		"label": "ray_tie",
+		"a1": [
+			5.0,
+			0.0,
+			0.0
+		],
+		"a2": [
+			-5.0,
+			0.0,
+			0.0
+		],
+		"b1": [
+			0.0,
+			0.0,
+			5.0
+		],
+		"b2": [
+			0.0,
+			0.0,
+			-5.0
+		],
+		"probe": [
+			2.0,
+			0.0,
+			2.0
+		],
+		"dir": [
+			0.5,
+			0.0,
+			0.5
+		],
+		"clearance": 7.0
+	},
+	{
+		"mode": "unstick",
+		"label": "unstick_ring_s5",
+		"hasWall": false,
+		"probeMode": 0,
+		"streak": 5,
+		"rotY": 0,
+		"hw": 10.0,
+		"hd": 10.0,
+		"center": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"ownerPos": [
+			1.0,
+			2.0,
+			-5.0
+		],
+		"ownerAim": [
+			1.0,
+			2.0,
+			-5.0
+		],
+		"targetPos": [
+			4.0,
+			0.0,
+			6.0
+		],
+		"anchor": [
+			2.0,
+			0.0,
+			10.0
+		],
+		"result": [
+			24.961509704589844,
+			0.0,
+			-16.641006469726562
+		]
+	},
+	{
+		"mode": "unstick",
+		"label": "unstick_ring_s12",
+		"hasWall": false,
+		"probeMode": 1,
+		"streak": 12,
+		"rotY": 0,
+		"hw": 8.0,
+		"hd": 8.0,
+		"center": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"ownerPos": [
+			1.0,
+			2.0,
+			-5.0
+		],
+		"ownerAim": [
+			1.0,
+			2.0,
+			-5.0
+		],
+		"targetPos": [
+			4.0,
+			0.0,
+			6.0
+		],
+		"anchor": [
+			2.0,
+			0.0,
+			10.0
+		],
+		"result": [
+			-23.297409057617188,
+			0.0,
+			15.53160572052002
+		]
+	},
+	{
+		"mode": "unstick",
+		"label": "unstick_box_hit_s20",
+		"hasWall": true,
+		"probeMode": 2,
+		"streak": 20,
+		"rotY": 4096,
+		"hw": 16.0,
+		"hd": 8.0,
+		"center": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"ownerPos": [
+			1.0,
+			4.0,
+			-8.0
+		],
+		"ownerAim": [
+			1.0,
+			4.0,
+			-8.0
+		],
+		"targetPos": [
+			3.0,
+			4.0,
+			10.0
+		],
+		"anchor": [
+			3.0,
+			4.0,
+			10.0
+		],
+		"result": [
+			-11.251463890075684,
+			4.0,
+			21.577695846557617
+		]
+	},
+	{
+		"mode": "stuck_state",
+		"label": "stuck_near_reset",
+		"dest": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"chase": [
+			3.0,
+			0.0,
+			4.0
+		],
+		"inStreak": 0,
+		"inActionId": 5,
+		"inMoveTimer": 10,
+		"inActTimer": 4,
+		"inFlags": 16384,
+		"result": false,
+		"outActionId": 5,
+		"outActTimer": 4,
+		"outMoveTimer": 10,
+		"outFlags": 16384,
+		"outStreak": 0
+	},
+	{
+		"mode": "stuck_state",
+		"label": "stuck_far_inc",
+		"dest": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"chase": [
+			20.0,
+			0.0,
+			0.0
+		],
+		"inStreak": 0,
+		"inActionId": 5,
+		"inMoveTimer": 0,
+		"inActTimer": 4,
+		"inFlags": 0,
+		"result": true,
+		"outActionId": 5,
+		"outActTimer": 4,
+		"outMoveTimer": 0,
+		"outFlags": 0,
+		"outStreak": 0
+	},
+	{
+		"mode": "stuck_state",
+		"label": "stuck_far_wrap300",
+		"dest": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"chase": [
+			20.0,
+			0.0,
+			0.0
+		],
+		"inStreak": 5,
+		"inActionId": 7,
+		"inMoveTimer": 299,
+		"inActTimer": 4,
+		"inFlags": 16384,
+		"result": true,
+		"outActionId": 7,
+		"outActTimer": 4,
+		"outMoveTimer": 299,
+		"outFlags": 16384,
+		"outStreak": 5
+	},
+	{
+		"mode": "full_update",
+		"label": "nav_clear_unstick_box",
+		"hasWall": false,
+		"ownerFlags": 32,
+		"inNavFlags": 256,
+		"inNavMode": 0,
+		"radOff": 5.0,
+		"inStreak": 5,
+		"inPrevStreak": 0,
+		"ownerPos": [
+			1.0,
+			2.0,
+			-5.0
+		],
+		"ownerAim": [
+			1.0,
+			2.0,
+			-5.0
+		],
+		"targetPos": [
+			4.0,
+			2.0,
+			6.0
+		],
+		"targetAim": [
+			4.0,
+			2.0,
+			6.0
+		],
+		"inAnchor": [
+			2.0,
+			2.0,
+			10.0
+		],
+		"flankRef": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"result": false,
+		"outNavMode": 0,
+		"outNavFlags": 0,
+		"outBypassTicks": 0,
+		"outTangent": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outWaypoint": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outDest": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outChase": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outAnchor": [
+			2.0,
+			2.0,
+			10.0
+		]
+	},
+	{
+		"mode": "full_update",
+		"label": "nav_wall_detour",
+		"hasWall": true,
+		"ownerFlags": 0,
+		"inNavFlags": 256,
+		"inNavMode": 0,
+		"radOff": 15.0,
+		"inStreak": 0,
+		"inPrevStreak": 0,
+		"ownerPos": [
+			0.0,
+			2.0,
+			-8.0
+		],
+		"ownerAim": [
+			0.0,
+			2.0,
+			-8.0
+		],
+		"targetPos": [
+			2.0,
+			2.0,
+			6.0
+		],
+		"targetAim": [
+			2.0,
+			2.0,
+			6.0
+		],
+		"inAnchor": [
+			0.0,
+			2.0,
+			8.0
+		],
+		"flankRef": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"result": false,
+		"outNavMode": 0,
+		"outNavFlags": 0,
+		"outBypassTicks": 0,
+		"outTangent": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outWaypoint": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outDest": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outChase": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outAnchor": [
+			0.0,
+			2.0,
+			8.0
+		]
+	},
+	{
+		"mode": "full_update",
+		"label": "nav_out_of_range_reset",
+		"hasWall": false,
+		"ownerFlags": 0,
+		"inNavFlags": 32,
+		"inNavMode": 1,
+		"radOff": 0.0,
+		"inStreak": 0,
+		"inPrevStreak": 0,
+		"ownerPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"ownerAim": [
+			1.0,
+			2.0,
+			3.0
+		],
+		"targetPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"targetAim": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"inAnchor": [
+			50.0,
+			0.0,
+			0.0
+		],
+		"flankRef": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"result": true,
+		"outNavMode": 1,
+		"outNavFlags": 32,
+		"outBypassTicks": 0,
+		"outTangent": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outWaypoint": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"outDest": [
+			25.5,
+			1.0,
+			1.5
+		],
+		"outChase": [
+			25.5,
+			1.0,
+			1.5
+		],
+		"outAnchor": [
+			50.0,
+			0.0,
+			0.0
+		]
+	}
+]

@@ -1673,6 +1673,7 @@ def main():
     action_palette_target_lock_vectors(read)
     map_event_and_random_spawn_vectors(read)
     map_room_wave_generator_vectors(read)
+    partner_follow_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -15750,6 +15751,307 @@ def map_room_wave_generator_vectors(read):
     })
 
     write("0080E008.json", cases)
+
+
+def partner_follow_vectors(read):
+    """Batch 68: PartnerFollowNavigator (0x007B1134..0x007B267C)."""
+    cases = []
+
+    STATE = 0x50080000
+    OWNER = 0x50081000
+    OWNER_ENT = 0x50082000
+    TARGET = 0x50083000
+    TARGET_ENT = 0x50084000
+    VEC_A = 0x50085000
+    VEC_B = 0x50085020
+    VEC_C = 0x50085040
+    VEC_D = 0x50085060
+    VEC_E = 0x50085080
+    VEC_OUT1 = 0x50085100
+    VEC_OUT2 = 0x50085120
+    FLT_OUT = 0x50085140
+
+    MTX_STACK = 0x50086000
+    STAGE = 0x50087000
+    SEC0 = 0x50087200
+    MESH0 = 0x50087280
+    VERTS = 0x50087300
+    TRIS = 0x50087400
+    HIT_RES = 0x50087600
+
+    # Wall spanning X=[-50, 50], Y=[-10, 30], at Z=0, facing -Z (0, 0, -1), Flags=0x0100 inside sector 0x2100.
+    wall_verts = struct.pack(
+        "<18f",
+        -50.0, -10.0, 0.0, 50.0, -10.0, 0.0, 50.0, 30.0, 0.0,
+        -50.0, -10.0, 0.0, 50.0, 30.0, 0.0, -50.0, 30.0, 0.0,
+    )
+    wall_tris = (
+        struct.pack("<4H7f", 0, 1, 2, 0x0100, 0.0, 0.0, -1.0, 0.0, 10.0, 0.0, 70.0)
+        + struct.pack("<4H7f", 3, 4, 5, 0x0100, 0.0, 0.0, -1.0, 0.0, 10.0, 0.0, 70.0)
+    )
+    wall_mesh = struct.pack("<IIII", 0, VERTS, 2, TRIS)
+    wall_sec0 = struct.pack("<I4fI", MESH0, 0.0, 10.0, 0.0, 80.0, 0x2100)
+    stage_empty = bytearray(0x40)
+    stage_wall = bytearray(0x40)
+    struct.pack_into("<II", stage_wall, 0x1C, SEC0, 0)
+
+    def make_env(has_wall=False, owner=None, target=None, state=None):
+        st = bytearray(0xE8)
+        ow = bytearray(0x120)
+        ow_e = bytearray(0x340)
+        tg = bytearray(0x120)
+        tg_e = bytearray(0x340)
+
+        struct.pack_into("<II", st, 0x74, TARGET, OWNER)
+        struct.pack_into("<I", ow, 0x94, OWNER_ENT)
+        struct.pack_into("<I", tg, 0x94, TARGET_ENT)
+
+        if state:
+            if "actionId" in state: struct.pack_into("<i", st, 0x24, state["actionId"])
+            if "actRadOff" in state: struct.pack_into("<f", st, 0x40, state["actRadOff"])
+            if "actTimer" in state: struct.pack_into("<h", st, 0x5C, state["actTimer"])
+            if "moveTimer" in state: struct.pack_into("<h", st, 0x6A, state["moveTimer"])
+            if "navMode" in state: struct.pack_into("<i", st, 0x7C, state["navMode"])
+            if "navFlags" in state: struct.pack_into("<I", st, 0x80, state["navFlags"])
+            if "streak" in state: struct.pack_into("<bb", st, 0x8C, state["streak"], state.get("prevStreak", 0))
+            if "bypassTicks" in state: struct.pack_into("<h", st, 0x90, state["bypassTicks"])
+            if "tangent" in state: struct.pack_into("<3f", st, 0x94, *state["tangent"])
+            if "waypoint" in state: struct.pack_into("<3f", st, 0xA0, *state["waypoint"])
+            if "dest" in state: struct.pack_into("<3f", st, 0xAC, *state["dest"])
+            if "chase" in state: struct.pack_into("<3f", st, 0xD0, *state["chase"])
+            if "anchor" in state: struct.pack_into("<3f", st, 0xDC, *state["anchor"])
+
+        if owner:
+            if "flags" in owner: struct.pack_into("<I", ow, 0x8C, owner["flags"])
+            if "auxFlags" in owner: struct.pack_into("<I", ow, 0x90, owner["auxFlags"])
+            if "flankRef" in owner: struct.pack_into("<3f", ow, 0x9C, *owner["flankRef"])
+            if "halfDepth" in owner: struct.pack_into("<f", ow, 0xE4, owner["halfDepth"])
+            if "hw" in owner: struct.pack_into("<f", ow, 0xE8, owner["hw"])
+            if "mode" in owner: struct.pack_into("<i", ow, 0xEC, owner["mode"])
+            if "cx" in owner: struct.pack_into("<f", ow, 0xF4, owner["cx"])
+            if "cy" in owner: struct.pack_into("<f", ow, 0xF8, owner["cy"])
+            if "cz" in owner: struct.pack_into("<f", ow, 0xFC, owner["cz"])
+            if "rotY" in owner: struct.pack_into("<i", ow, 0x104, owner["rotY"])
+            if "pos" in owner: struct.pack_into("<3f", ow_e, 0x38, *owner["pos"])
+            if "aim" in owner: struct.pack_into("<3f", ow_e, 0x300, *owner["aim"])
+            if "st328" in owner: struct.pack_into("<I", ow_e, 0x328, owner["st328"])
+
+        if target:
+            if "pos" in target: struct.pack_into("<3f", tg_e, 0x38, *target["pos"])
+            if "aim" in target: struct.pack_into("<3f", tg_e, 0x300, *target["aim"])
+
+        mem = [
+            (0x00A9B500, bytes(0x780)),
+            (0x00AAB3F0, struct.pack("<I", STAGE)),
+            (0x00AAB4C0, bytes(16)),
+            (0x00AAB4F0, bytes(16)),
+            (0x00A9BC88, struct.pack("<I", HIT_RES)),
+            (0x00AF0328, struct.pack("<I", MTX_STACK)),
+            (0x00AF0380, struct.pack("<II", 128, 0)),
+            (MTX_STACK, bytes(512)),
+            (STAGE, bytes(stage_wall if has_wall else stage_empty)),
+            (SEC0, wall_sec0),
+            (MESH0, wall_mesh),
+            (VERTS, wall_verts),
+            (TRIS, wall_tris),
+            (HIT_RES, bytes(160)),
+            (STATE, bytes(st)),
+            (OWNER, bytes(ow)),
+            (OWNER_ENT, bytes(ow_e)),
+            (TARGET, bytes(tg)),
+            (TARGET_ENT, bytes(tg_e)),
+        ]
+        return mem
+
+    # 1. IsWithinActivationRange (0x007B1220)
+    for label, nav_fl, rad_off, anchor, owner_pos in [
+        ("range_preserve", 0x10, 0.0, (100.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+        ("range_inside_base", 0x100, 0.0, (5.0, 0.0, 5.0), (0.0, 0.0, 0.0)),
+        ("range_clamp40_out", 0x100, 50.0, (41.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+        ("range_ext_in", 0x100, 10.0, (15.0, 0.0, 15.0), (0.0, 0.0, 0.0)),
+    ]:
+        mem = make_env(False, owner={"pos": owner_pos}, state={"navFlags": nav_fl, "actRadOff": rad_off, "anchor": anchor})
+        res, _, cap = run(read, 0x007B1220, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem, capture=[(STATE + 0x80, 4), (STATE + 0x88, 4)])
+        cases.append({
+            "mode": "activation_range",
+            "label": label,
+            "navFlags": nav_fl,
+            "radOff": rad_off,
+            "anchor": list(anchor),
+            "ownerPos": list(owner_pos),
+            "result": res != 0,
+            "outFlags": struct.unpack("<I", cap[STATE + 0x80])[0],
+            "outDistSq": struct.unpack("<f", cap[STATE + 0x88])[0],
+        })
+
+    # 2. TryTraceSightRay (0x007B18E0) & TryStepBackFromObstacle (0x007B25C0)
+    for label, has_wall, start, end in [
+        ("los_hit_wall", True, (2.0, 4.0, -8.0), (4.0, 4.0, 8.0)),
+        ("los_clear", False, (2.0, 4.0, -8.0), (4.0, 4.0, 8.0)),
+    ]:
+        mem = make_env(has_wall) + [(VEC_A, struct.pack("<3f", *start)), (VEC_B, struct.pack("<3f", *end)), (VEC_OUT1, bytes(12)), (VEC_OUT2, bytes(12))]
+        res_ray, _, cap_ray = run(read, 0x007B18E0, 0, [VEC_A, VEC_B, VEC_OUT1, VEC_OUT2], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem, capture=[(VEC_OUT1, 12), (VEC_OUT2, 12)])
+        mem2 = make_env(has_wall) + [(VEC_A, struct.pack("<3f", *start)), (VEC_B, struct.pack("<3f", *end)), (VEC_OUT1, bytes(12))]
+        res_sb, _, cap_sb = run(read, 0x007B25C0, 0, [VEC_A, VEC_B, VEC_OUT1], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem2, capture=[(VEC_OUT1, 12)])
+        cases.append({
+            "mode": "ray_and_stepback",
+            "label": label,
+            "hasWall": has_wall,
+            "start": list(start),
+            "end": list(end),
+            "rayHit": res_ray != 0,
+            "hitPoint": list(struct.unpack("<3f", cap_ray[VEC_OUT1])),
+            "hitNormal": list(struct.unpack("<3f", cap_ray[VEC_OUT2])),
+            "stepBackHit": res_sb != 0,
+            "safePoint": list(struct.unpack("<3f", cap_sb[VEC_OUT1])),
+        })
+
+    # 3. TryFindClearFlankPoint (0x007B23A4)
+    for label, has_wall, start, end, normal, anchor, owner_aim, target_aim in [
+        ("flank_clear", False, (1.0, 2.0, -6.0), (1.0, 2.0, 0.0), (0.0, 0.0, -1.0), (20.0, 2.0, 10.0), (0.0, 2.0, -8.0), (25.0, 2.0, 12.0)),
+        ("flank_blocked", True, (0.0, 2.0, -6.0), (0.0, 2.0, 0.0), (0.0, 0.0, -1.0), (5.0, 2.0, -8.0), (0.0, 2.0, -10.0), (5.0, 2.0, 12.0)),
+    ]:
+        mem = make_env(has_wall, owner={"aim": owner_aim}, target={"aim": target_aim}, state={"anchor": anchor}) + [
+            (VEC_A, struct.pack("<3f", *start)), (VEC_B, struct.pack("<3f", *end)),
+            (VEC_C, struct.pack("<3f", *normal)), (VEC_OUT1, bytes(12)), (VEC_OUT2, bytes(12)),
+        ]
+        res, _, cap = run(read, 0x007B23A4, 0, [VEC_A, VEC_B, VEC_C, VEC_OUT1, VEC_OUT2], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem, capture=[(VEC_OUT1, 12), (VEC_OUT2, 12)])
+        cases.append({
+            "mode": "flank_point",
+            "label": label,
+            "hasWall": has_wall,
+            "start": list(start),
+            "end": list(end),
+            "normal": list(normal),
+            "anchor": list(anchor),
+            "ownerAim": list(owner_aim),
+            "targetAim": list(target_aim),
+            "clear": res != 0,
+            "waypoint": list(struct.unpack("<3f", cap[VEC_OUT1])),
+            "clearPoint": list(struct.unpack("<3f", cap[VEC_OUT2])),
+        })
+
+    # 4. ComputePerpendicularOffset (0x007B193C)
+    for label, streak, origin, target_pt, norm in [
+        ("perp_streak5", 5, (1.0, 2.0, 3.0), (8.0, 2.0, 9.0), (0.0, 0.0, -1.0)),
+        ("perp_streak20", 20, (1.0, 2.0, 3.0), (-8.0, 2.0, 9.0), (1.0, 0.0, 0.0)),
+    ]:
+        mem = make_env(False, state={"streak": streak}) + [
+            (VEC_A, struct.pack("<3f", *origin)), (VEC_B, struct.pack("<3f", *target_pt)),
+            (VEC_C, struct.pack("<3f", *norm)), (VEC_OUT1, bytes(12)),
+        ]
+        _, _, cap = run(read, 0x007B193C, 0, [VEC_A, VEC_B, VEC_C, VEC_OUT1], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem, capture=[(VEC_OUT1, 12)])
+        cases.append({
+            "mode": "perpendicular",
+            "label": label,
+            "streak": streak,
+            "origin": list(origin),
+            "target": list(target_pt),
+            "normal": list(norm),
+            "result": list(struct.unpack("<3f", cap[VEC_OUT1])),
+        })
+
+    # 5. SelectBestAvoidanceRay (0x007B20AC)
+    for label, a1, a2, b1, b2, probe in [
+        ("ray_pick_b", (10.0, 0.0, 0.0), (-10.0, 0.0, 0.0), (0.0, 0.0, 15.0), (0.0, 0.0, -15.0), (6.0, 0.0, 1.0)),
+        ("ray_pick_a", (0.0, 0.0, 20.0), (0.0, 0.0, -20.0), (8.0, 0.0, 0.0), (-8.0, 0.0, 0.0), (1.0, 0.0, 9.0)),
+        ("ray_tie", (5.0, 0.0, 0.0), (-5.0, 0.0, 0.0), (0.0, 0.0, 5.0), (0.0, 0.0, -5.0), (2.0, 0.0, 2.0)),
+    ]:
+        mem = make_env(False) + [
+            (VEC_A, struct.pack("<3f", *a1)), (VEC_B, struct.pack("<3f", *a2)),
+            (VEC_C, struct.pack("<3f", *b1)), (VEC_D, struct.pack("<3f", *b2)),
+            (VEC_E, struct.pack("<3f", *probe)), (VEC_OUT1, bytes(12)), (FLT_OUT, bytes(4)),
+        ]
+        run(read, 0x007B20AC, 0, [VEC_A, VEC_B, VEC_C, VEC_D, VEC_E, VEC_OUT1, FLT_OUT], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem)
+        _, _, cap = run(read, 0x007B20AC, 0, [VEC_A, VEC_B, VEC_C, VEC_D, VEC_E, VEC_OUT1, FLT_OUT], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem, capture=[(VEC_OUT1, 12), (FLT_OUT, 4)])
+        cases.append({
+            "mode": "select_ray",
+            "label": label,
+            "a1": list(a1), "a2": list(a2), "b1": list(b1), "b2": list(b2), "probe": list(probe),
+            "dir": list(struct.unpack("<3f", cap[VEC_OUT1])),
+            "clearance": struct.unpack("<f", cap[FLT_OUT])[0],
+        })
+
+    # 6. ComputeUnstickWaypoint (0x007B1AD0)
+    for label, has_wall, probe_mode, streak, rot_y, hw, hd, center, o_pos, o_aim, t_pos, anchor in [
+        ("unstick_ring_s5", False, 0, 5, 0, 10.0, 10.0, (0.0, 0.0, 0.0), (1.0, 2.0, -5.0), (1.0, 2.0, -5.0), (4.0, 0.0, 6.0), (2.0, 0.0, 10.0)),
+        ("unstick_ring_s12", False, 1, 12, 0, 8.0, 8.0, (0.0, 0.0, 0.0), (1.0, 2.0, -5.0), (1.0, 2.0, -5.0), (4.0, 0.0, 6.0), (2.0, 0.0, 10.0)),
+        ("unstick_box_hit_s20", True, 2, 20, 0x1000, 16.0, 8.0, (0.0, 0.0, 0.0), (1.0, 4.0, -8.0), (1.0, 4.0, -8.0), (3.0, 4.0, 10.0), (3.0, 4.0, 10.0)),
+    ]:
+        mem = make_env(
+            has_wall,
+            owner={"mode": probe_mode, "rotY": rot_y, "hw": hw, "halfDepth": hd, "cx": center[0], "cy": center[1], "cz": center[2], "pos": o_pos, "aim": o_aim},
+            target={"pos": t_pos},
+            state={"streak": streak, "anchor": anchor},
+        ) + [(VEC_OUT1, bytes(12))]
+        _, _, cap = run(read, 0x007B1AD0, 0, [VEC_OUT1], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem, capture=[(VEC_OUT1, 12)])
+        cases.append({
+            "mode": "unstick",
+            "label": label,
+            "hasWall": has_wall,
+            "probeMode": probe_mode, "streak": streak, "rotY": rot_y, "hw": hw, "hd": hd,
+            "center": list(center), "ownerPos": list(o_pos), "ownerAim": list(o_aim),
+            "targetPos": list(t_pos), "anchor": list(anchor),
+            "result": list(struct.unpack("<3f", cap[VEC_OUT1])),
+        })
+
+    # 7. UpdateStuckActionState (0x007B267C)
+    for label, dest, chase, streak, act_id, mv_t, act_t, nav_fl in [
+        ("stuck_near_reset", (0.0, 0.0, 0.0), (3.0, 0.0, 4.0), 0, 5, 10, 4, 0x4000),
+        ("stuck_far_inc", (0.0, 0.0, 0.0), (20.0, 0.0, 0.0), 0, 5, 0, 4, 0),
+        ("stuck_far_wrap300", (0.0, 0.0, 0.0), (20.0, 0.0, 0.0), 5, 7, 299, 4, 0x4000),
+    ]:
+        mem = make_env(False, state={"dest": dest, "chase": chase, "streak": streak, "actionId": act_id, "moveTimer": mv_t, "actTimer": act_t, "navFlags": nav_fl})
+        res, _, cap = run(read, 0x007B267C, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem, capture=[(STATE, 0xE8)])
+        st = cap[STATE]
+        cases.append({
+            "mode": "stuck_state",
+            "label": label,
+            "dest": list(dest), "chase": list(chase),
+            "inStreak": streak, "inActionId": act_id, "inMoveTimer": mv_t, "inActTimer": act_t, "inFlags": nav_fl,
+            "result": res != 0,
+            "outActionId": struct.unpack_from("<i", st, 0x24)[0],
+            "outActTimer": struct.unpack_from("<h", st, 0x5C)[0],
+            "outMoveTimer": struct.unpack_from("<h", st, 0x6A)[0],
+            "outFlags": struct.unpack_from("<I", st, 0x80)[0],
+            "outStreak": struct.unpack_from("<b", st, 0x8C)[0],
+        })
+
+    # 8. Full UpdateNavigation (0x007B1134)
+    for label, has_wall, owner_fl, nav_fl, nav_m, rad_off, streak, prev_streak, o_pos, o_aim, t_pos, t_aim, anchor, flank_ref in [
+        ("nav_clear_unstick_box", False, 0x20, 0x100, 0, 5.0, 5, 0, (1.0, 2.0, -5.0), (1.0, 2.0, -5.0), (4.0, 2.0, 6.0), (4.0, 2.0, 6.0), (2.0, 2.0, 10.0), (0.0, 0.0, 0.0)),
+        ("nav_wall_detour", True, 0, 0x100, 0, 15.0, 0, 0, (0.0, 2.0, -8.0), (0.0, 2.0, -8.0), (2.0, 2.0, 6.0), (2.0, 2.0, 6.0), (0.0, 2.0, 8.0), (0.0, 0.0, 0.0)),
+        ("nav_out_of_range_reset", False, 0, 0x20, 1, 0.0, 0, 0, (0.0, 0.0, 0.0), (1.0, 2.0, 3.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (50.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+    ]:
+        mem = make_env(
+            has_wall,
+            owner={"flags": owner_fl, "mode": 0, "hw": 10.0, "halfDepth": 10.0, "pos": o_pos, "aim": o_aim, "flankRef": flank_ref},
+            target={"pos": t_pos, "aim": t_aim},
+            state={"navFlags": nav_fl, "navMode": nav_m, "actRadOff": rad_off, "streak": streak, "prevStreak": prev_streak, "anchor": anchor},
+        )
+        res, _, cap = run(read, 0x007B1134, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem, capture=[(STATE, 0xE8)])
+        st = cap[STATE]
+        cases.append({
+            "mode": "full_update",
+            "label": label,
+            "hasWall": has_wall,
+            "ownerFlags": owner_fl, "inNavFlags": nav_fl, "inNavMode": nav_m,
+            "radOff": rad_off, "inStreak": streak, "inPrevStreak": prev_streak,
+            "ownerPos": list(o_pos), "ownerAim": list(o_aim),
+            "targetPos": list(t_pos), "targetAim": list(t_aim),
+            "inAnchor": list(anchor), "flankRef": list(flank_ref),
+            "result": res != 0,
+            "outNavMode": struct.unpack_from("<i", st, 0x7C)[0],
+            "outNavFlags": struct.unpack_from("<I", st, 0x80)[0],
+            "outBypassTicks": struct.unpack_from("<h", st, 0x90)[0],
+            "outTangent": list(struct.unpack_from("<3f", st, 0x94)),
+            "outWaypoint": list(struct.unpack_from("<3f", st, 0xA0)),
+            "outDest": list(struct.unpack_from("<3f", st, 0xAC)),
+            "outChase": list(struct.unpack_from("<3f", st, 0xD0)),
+            "outAnchor": list(struct.unpack_from("<3f", st, 0xDC)),
+        })
+
+    write("007B1134.json", cases)
 
 
 if __name__ == "__main__":
