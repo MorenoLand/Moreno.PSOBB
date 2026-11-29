@@ -17888,6 +17888,83 @@ def slot_request_vectors(read):
         })
     write("006B31BC.json", notify_close_vectors)
 
+    LINKED = 0x4011F000
+    stub_688d3c = (b"\xA3" + struct.pack("<I", MARK4)
+                   + b"\x31\xC0\xC3")
+    stub_68cd90 = (b"\xA3" + struct.pack("<I", MARK4 + 4)
+                   + b"\x31\xC0\xC2\x04\x00")
+
+    reset_vectors = []
+    for global_present, linked_ptr in (
+        (True, 0x4011E000),
+        (True, 0),
+        (False, 0x4011E000),
+    ):
+        slot_page = bytearray(0x800)
+        struct.pack_into("<i", slot_page, 0x33C, 0x00000400)
+        struct.pack_into("<i", slot_page, 0x350, 0x1234)
+        struct.pack_into("<i", slot_page, 0x45C, linked_ptr if global_present else 0)
+        _, _, cap = run(
+            read, 0x006B32A4, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A9C4F4, struct.pack("<I", 0x4011E000 if global_present else 0)),
+                (0x0068D5A8, stub_scan_free_arg7 if global_present else stub_all_free),
+                (0x00688D3C, stub_688d3c),
+                (0x0068CD90, stub_68cd90),
+                (SLOT_A, bytes(slot_page)),
+                (LINKED, bytes(4)),
+                (MARK4, bytes(8)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(SLOT_A + 0x33C, 4), (SLOT_A + 0x350, 4), (SLOT_A + 0x45C, 4), (LINKED, 4), (MARK4, 8)],
+            fs_base=FS_BASE,
+        )
+        reset_vectors.append({
+            "globalPresent": global_present,
+            "linkedPtr": linked_ptr,
+            "flags334Hex": bytes(cap[SLOT_A + 0x33C]).hex(),
+            "d350Hex": bytes(cap[SLOT_A + 0x350]).hex(),
+            "linkedHex": bytes(cap[LINKED]).hex(),
+            "markHex": bytes(cap[MARK4]).hex(),
+        })
+    write("006B32A4.json", reset_vectors)
+
+    stub_6e87f0 = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
+                   + b"\x8B\x4C\x24\x08\xA3" + struct.pack("<I", MARK4 + 4)
+                   + b"\x8B\x11\xA3" + struct.pack("<I", MARK4 + 8)
+                   + b"\x8B\x51\x04\xA3" + struct.pack("<I", MARK4 + 12)
+                   + b"\x8B\x51\x08\xA3" + struct.pack("<I", MARK4 + 16)
+                   + b"\x31\xC0\xC3")
+
+    dispatch_vectors = []
+    for index in (0, 7):
+        table_buf = bytearray(56)
+        vals = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+        for i, val in enumerate(vals):
+            struct.pack_into("<i", table_buf, i * 4, val)
+        _, _, cap = run(
+            read, 0x006B326C, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (TABLE, bytes(table_buf)),
+                (0x006E87F0, stub_6e87f0),
+                (MARK4, bytes(20)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(MARK4, 20)],
+            fs_base=FS_BASE,
+        )
+        mark = bytes(cap[MARK4])
+        dispatch_vectors.append({
+            "index": index,
+            "wordHex": mark[0:4].hex(),
+            "blockPtrHex": mark[4:8].hex(),
+            "blockHex": mark[8:20].hex(),
+        })
+    write("006B326C.json", dispatch_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),

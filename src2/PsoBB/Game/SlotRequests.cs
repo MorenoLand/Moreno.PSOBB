@@ -600,6 +600,69 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Copies three raw table dwords at <paramref name="index"/> into a block and dispatches it
+	/// with the movzx word at <paramref name="index"/> + 12 through the absorbed <c>0x6E87F0</c>
+	/// handler (<c>0x006B326C</c>).
+	/// </summary>
+	[Original(0x006B326C)]
+	public static void DispatchSlotBlockFromTable(byte index, int[] table, Action<ushort, int[]> handler)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(handler);
+		ushort word = (ushort)table[index + 3];
+		int[] block =
+		[
+			table[index],
+			table[index + 1],
+			table[index + 2],
+		];
+		handler(word, block);
+	}
+
+	/// <summary>
+	/// Resolves the global slot pointer from <c>0xA9C4F4</c> through <c>0x68D5A8</c>
+	/// (<c>0x006B32A4</c>) and, when present, runs the absorbed <c>0x688D3C</c> dispatch-flag clear
+	/// and the absorbed <c>0x68CD90</c> linked-flag clear (invoked only when the slot's +0x45C
+	/// linked pointer is non-zero).
+	/// </summary>
+	[Original(0x006B32A4)]
+	public static void ResetGlobalSlotState(byte[]? slot, Action<byte[]> clearSlotDispatch, Action<byte[]> clearLinkedFlag)
+	{
+		ArgumentNullException.ThrowIfNull(clearSlotDispatch);
+		ArgumentNullException.ThrowIfNull(clearLinkedFlag);
+		if (slot is null)
+			return;
+		clearSlotDispatch(slot);
+		if (BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(0x45C)) != 0)
+			clearLinkedFlag(slot);
+	}
+
+	/// <summary>
+	/// The absorbed <c>0x688D3C</c>: clears bit 0x400 of the slot's +0x33C dword and zeroes the
+	/// +0x350 dword (the tail call to 0x688D54 absorbed).
+	/// </summary>
+	[Original(0x00688D3C)]
+	public static void ClearSlotDispatchFlags(byte[] slot)
+	{
+		ArgumentNullException.ThrowIfNull(slot);
+		int flags = BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(0x33C));
+		BinaryPrimitives.WriteInt32LittleEndian(slot.AsSpan(0x33C), flags & ~0x400);
+		BinaryPrimitives.WriteInt32LittleEndian(slot.AsSpan(0x350), 0);
+	}
+
+	/// <summary>
+	/// The absorbed <c>0x68CD90</c>: clears bit 1 of the linked object's +0x1C dword
+	/// (<paramref name="linked"/> is the pointer read from the slot's +0x45C in the machine).
+	/// </summary>
+	[Original(0x0068CD90)]
+	public static void ClearLinkedFlag(byte[] linked)
+	{
+		ArgumentNullException.ThrowIfNull(linked);
+		int flags = BinaryPrimitives.ReadInt32LittleEndian(linked.AsSpan(0x1C));
+		BinaryPrimitives.WriteInt32LittleEndian(linked.AsSpan(0x1C), flags & ~1);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
