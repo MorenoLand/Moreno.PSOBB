@@ -17846,6 +17846,48 @@ def slot_request_vectors(read):
         })
     write("006B309C.json", ratio_vectors)
 
+    stub_4d2fb4 = (b"\xA3" + struct.pack("<I", MARK4)
+                   + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4 + 4)
+                   + b"\x31\xC0\xC3")
+    stub_688ee4_r = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4 + 16)
+                     + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", MARK4 + 20)
+                     + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", MARK4 + 24)
+                     + b"\x31\xC0\xC3")
+
+    notify_close_vectors = []
+    for ident, global_id, index, find_ok in (
+        (0x0005, 0x0005, 0, True),
+        (0x0005, 0x0007, 0, True),
+        (0x0005, 0x0005, 0, False),
+    ):
+        _, _, cap = run(
+            read, 0x006B31BC, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", ident)),
+                (0x00A954D0, struct.pack("<I", index)),
+                (0x00A9C4F4, struct.pack("<I", global_id)),
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (TABLE, bytes(table_data)),
+                (0x0068D5A8, stub_slot5_obj if find_ok else stub_all_free),
+                (0x00688EE4, stub_688ee4_r),
+                (0x004D2FB4, stub_4d2fb4),
+                (SLOT_A, entity_page_patched()),
+                (MARK4, bytes(28)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(MARK4, 28)],
+            fs_base=FS_BASE,
+        )
+        notify_close_vectors.append({
+            "id": ident,
+            "globalId": global_id,
+            "index": index,
+            "slotFound": find_ok,
+            "createHex": bytes(cap[MARK4]).hex(),
+        })
+    write("006B31BC.json", notify_close_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),

@@ -589,6 +589,49 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void NotifyAndMaybeCloseSlot_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B31BC.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			ushort id = (ushort)vector.GetProperty("id").GetUInt16();
+			ushort globalId = (ushort)vector.GetProperty("globalId").GetUInt16();
+			bool slotFound = vector.GetProperty("slotFound").GetBoolean();
+			byte[] slot = new byte[0x800];
+			int[]? blockSeen = null;
+			int idSeen = 0;
+			int angleSeen = 0;
+			byte[]? closedSlot = null;
+			int closedArg = 0;
+			SlotRequests.NotifyAndMaybeCloseSlot(
+				(byte)id,
+				(byte)vector.GetProperty("index").GetUInt32(),
+				table,
+				globalId,
+				findSlot => slotFound ? slot : null,
+				(idSeenSeen, blockSeenSeen, angleSeenSeen) => { idSeen = idSeenSeen; blockSeen = blockSeenSeen; angleSeen = angleSeenSeen; },
+				(closedSlotSeen, closedArgSeen) => { closedSlot = closedSlotSeen; closedArg = closedArgSeen; });
+
+			byte[] create = Convert.FromHexString(vector.GetProperty("createHex").GetString()!);
+			Assert.Equal(id, BinaryPrimitives.ReadInt32LittleEndian(create.AsSpan(16)));
+			Assert.Equal(id, idSeen);
+			Assert.Equal(16384, angleSeen);
+			if (slotFound && id == globalId)
+			{
+				Assert.Same(slot, closedSlot);
+				Assert.Equal(0, closedArg);
+			}
+			else
+			{
+				Assert.Null(closedSlot);
+				Assert.Equal(0, closedArg);
+			}
+			_ = blockSeen;
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

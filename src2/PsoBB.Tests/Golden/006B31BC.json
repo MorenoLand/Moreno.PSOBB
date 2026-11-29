@@ -1,0 +1,23 @@
+[
+	{
+		"id": 5,
+		"globalId": 5,
+		"index": 0,
+		"slotFound": true,
+		"createHex": "00e0104000e0104000000000000000000500000098ffff2f00400000"
+	},
+	{
+		"id": 5,
+		"globalId": 7,
+		"index": 0,
+		"slotFound": true,
+		"createHex": "000000000000000000000000000000000500000098ffff2f00400000"
+	},
+	{
+		"id": 5,
+		"globalId": 5,
+		"index": 0,
+		"slotFound": false,
+		"createHex": "000000000000000000000000000000000500000098ffff2f00400000"
+	}
+]

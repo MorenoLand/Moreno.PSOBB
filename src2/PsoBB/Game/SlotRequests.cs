@@ -571,6 +571,35 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Loads three float table dwords at the byte-wrapping <paramref name="index"/> (plus 1/2/3),
+	/// notifies <paramref name="notifySlot"/> with (id, block, truncated angle) through the absorbed
+	/// <c>0x688EE4</c> (<c>0x006B31BC</c>), then resolves <c>0x68D5A8(id)</c> and, when the id
+	/// matches <paramref name="globalId"/>, closes it via absorbed <c>0x4D2FB4</c>.
+	/// </summary>
+	[Original(0x006B31BC)]
+	public static void NotifyAndMaybeCloseSlot(byte id, byte index, int[] table, ushort globalId, Func<ushort, byte[]?> findSlot, Action<int, int[], int> notifySlot, Action<byte[], int> closeSlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(notifySlot);
+		ArgumentNullException.ThrowIfNull(closeSlot);
+		int[] block =
+		[
+			BitConverter.SingleToInt32Bits((float)table[index]),
+			BitConverter.SingleToInt32Bits((float)table[(byte)(index + 1)]),
+			BitConverter.SingleToInt32Bits((float)table[(byte)(index + 2)]),
+		];
+		int angle = (int)((double)(float)table[(byte)(index + 3)] * TableAngleScale / TableAngleDegrees);
+		notifySlot(id, block, angle);
+		byte[]? slot = findSlot(id);
+		if (slot is null)
+			return;
+		if (id != globalId)
+			return;
+		closeSlot(slot, 0);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
