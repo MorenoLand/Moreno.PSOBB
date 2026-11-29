@@ -1666,6 +1666,7 @@ def main():
     entity_collider_sweep_vectors(read)
     wall_slide_vectors(read)
     target_lock_vectors(read)
+    stage_visibility_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -14218,6 +14219,165 @@ def target_lock_vectors(read):
         })
 
     write("007A19C0.json", cases)
+
+
+def stage_visibility_vectors(read):
+    # Batch 61: StageCellVisibility PVS, portal & frustum culling (0x0078EA2C, 0x0078EA50, 0x0083A0DC, 0x00807F04, 0x00808660, 0x00807F8C, 0x008086A8, 0x00809098)
+    CAM_ADDR = 0x40160000
+    PVS_HDR = 0x40161000
+    CELLS_BASE = 0x40161100
+    PORTAL_HDR = 0x40162000
+    STATIC_ARR = 0x40163000
+    ANIM_ARR = 0x40163200
+    NODE0 = 0x40163400
+    NODE1 = 0x40163500
+    BNDS0 = 0x40163600
+    BNDS1 = 0x40163700
+    STATE_OBJ = 0x40164000
+    MTX_STACK = 0x40165000
+    PT_A = 0x40166000
+    PT_B = 0x40166020
+    PT_C = 0x40166040
+    PT_OUT = 0x40166080
+    FS_BASE_61 = 0x40167000
+
+    cases = []
+    f32 = lambda v: struct.unpack("<I", struct.pack("<f", v))[0]
+
+    # 1. Distance helpers (0x0078EA2C, 0x0078EA50, 0x0083A0DC)
+    p1 = (1.5, 2.0, -3.5)
+    p2 = (-2.5, 6.0, 4.5)
+    mem_d = [(PT_A, struct.pack("<3f", *p1)), (PT_B, struct.pack("<3f", *p2)),
+             (PT_C, struct.pack("<3f3f", 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)), (PT_OUT, bytes(16)), (FS_BASE_61, bytes(0x20))]
+    d3, _, _, _ = run_extended(read, 0x0078EA2C, 0, [PT_A, PT_B], registers={"fpcw": 0x027F}, memory=mem_d, fs_base=FS_BASE_61)
+    dxz, _, _, _ = run_extended(read, 0x0078EA50, 0, [PT_A, PT_B], registers={"fpcw": 0x027F}, memory=mem_d, fs_base=FS_BASE_61)
+    dline, _, _, cap_l = run_extended(read, 0x0083A0DC, 0, [PT_A, PT_C, PT_OUT], registers={"fpcw": 0x027F},
+                                      memory=mem_d, capture=[(PT_OUT, 12)], fs_base=FS_BASE_61)
+    cases.append({
+        "label": "dist_helpers", "mode": "dist",
+        "p1": list(p1), "p2": list(p2),
+        "dist3d": d3, "distXz": dxz, "distLine": dline,
+        "closest": list(struct.unpack("<3f", cap_l[PT_OUT])),
+    })
+
+    # Helper to build a test stage scene (3 cells: cell 0 portal parent at cam, cell 1 leaf in front, cell 2 leaf behind)
+    def build_vis_mem(cam_eye, cam_yaw, cam_fov, max_dist, ep2_mode, view_z_offset, subcull_flag):
+        cam = bytearray(512)
+        struct.pack_into("<3f", cam, 376, *cam_eye)
+        struct.pack_into("<i", cam, 404, cam_yaw)
+        struct.pack_into("<i", cam, 412, cam_fov)
+
+        b0 = bytearray(48)
+        struct.pack_into("<3ff", b0, 28, 0.0, 0.0, 0.0, 5.0)
+        b1 = bytearray(48)
+        struct.pack_into("<3ff", b1, 28, 0.0, 0.0, 0.0, 3.0)
+        n0 = struct.pack("<2I3f", 0, BNDS0, 0.0, 0.0, -50.0)
+        n1 = struct.pack("<2I3f", 0, BNDS1, 0.0, 0.0, -800.0)
+
+        sarr = struct.pack("<4I", NODE0, 0, 0, 0) + struct.pack("<4I", NODE1, 0, 0, 0)
+        aarr = struct.pack("<8I", NODE1, 0, 0, 0, 0, 0, 0, 0)
+
+        # Cell 0: cellId=10 (portal parent 0x80000), center (0,0,0), r=30, static=2, anim=1, flags=0x80000 | subcull_flag
+        # Cell 1: cellId=-1, center (0, 0, -80), r=10
+        # Cell 2: cellId=-2, center (0, 0, 120), r=10
+        # Cell 3: cellId=20 (neighbor portal), center (0, 0, -150), r=15
+        c0 = bytearray(52)
+        struct.pack_into("<i3f", c0, 0, 10, 0.0, 0.0, 0.0)
+        struct.pack_into("<f", c0, 28, 30.0)
+        struct.pack_into("<IIIII", c0, 32, STATIC_ARR, ANIM_ARR, 2, 1, 0x80000 | subcull_flag)
+        c1 = bytearray(52)
+        struct.pack_into("<i3f", c1, 0, -1, 0.0, 0.0, -80.0)
+        struct.pack_into("<f", c1, 28, 10.0)
+        c2 = bytearray(52)
+        struct.pack_into("<i3f", c2, 0, -2, 0.0, 0.0, 120.0)
+        struct.pack_into("<f", c2, 28, 10.0)
+        c3 = bytearray(52)
+        struct.pack_into("<i3f", c3, 0, 20, 0.0, 0.0, -150.0)
+        struct.pack_into("<f", c3, 28, 15.0)
+        cells_blob = bytes(c0) + bytes(c1) + bytes(c2) + bytes(c3)
+
+        pvs_hdr = bytearray(24)
+        struct.pack_into("<h", pvs_hdr, 8, 4)
+        struct.pack_into("<fI", pvs_hdr, 12, max_dist, CELLS_BASE)
+
+        # Portal table: 1 entry (cellId=10, count=1, idx=0) followed by short[1] = [20]
+        portal_blob = struct.pack("<II3ih", 0, 1, 10, 1, 0, 20)
+
+        # Top matrix on MTX_STACK = translation(0, 0, view_z_offset)
+        view_mtx = (
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, view_z_offset, 1.0,
+        )
+        mtx_buf = bytearray(512)
+        struct.pack_into("<16f", mtx_buf, 0, *view_mtx)
+
+        return [
+            (CAM_ADDR, bytes(cam)), (0x00A48A54, struct.pack("<I", CAM_ADDR)),
+            (PVS_HDR, bytes(pvs_hdr)), (0x00AAFCA4, struct.pack("<I", PVS_HDR)),
+            (CELLS_BASE, cells_blob),
+            (PORTAL_HDR, portal_blob), (0x00AAFC4C, struct.pack("<I", PORTAL_HDR)),
+            (STATIC_ARR, sarr), (ANIM_ARR, aarr),
+            (NODE0, n0), (NODE1, n1), (BNDS0, bytes(b0)), (BNDS1, bytes(b1)),
+            (STATE_OBJ, bytes(64)),
+            (MTX_STACK, bytes(mtx_buf)),
+            (0x00AF0328, struct.pack("<I", MTX_STACK)),
+            (0x00AF0380, struct.pack("<II", 128, 1)),
+            (0x00AEB400, bytes(0x200)), (0x00AC9D00, bytes(0x400)),
+            (0x00AAFDB8, struct.pack("<I", ep2_mode)),
+            (0x00A11490, struct.pack("<f", 0.0)),
+            (0x00A11494, struct.pack("<f", 0.0)),
+            (0x00A1148C, struct.pack("<f", 50.0)),
+            (FS_BASE_61, bytes(0x20)),
+        ]
+
+    # 2. IsPointWithinDepthClip (0x00808660) & IsSphereNearFrustumEdge (0x00807F04)
+    for label, pt, vz, expected in [
+        ("depth_clip_in", (0.0, 0.0, -50.0), 0.0, True),
+        ("depth_clip_behind", (0.0, 0.0, 10.0), 0.0, False),
+        ("depth_clip_too_far", (0.0, 0.0, -12000.0), 0.0, False),
+    ]:
+        mem = build_vis_mem((0, 0, 0), 0, 0x2000, 500.0, 0, vz, 0)
+        mem.append((PT_A, struct.pack("<3f", *pt)))
+        res, _, _ = run(read, 0x00808660, 0, [PT_A, f32(10000.0), f32(100.0)],
+                        registers={"fpcw": 0x027F}, memory=mem, fs_base=FS_BASE_61)
+        cases.append({"label": label, "mode": "depth_clip", "pt": list(pt), "expected": res != 0})
+
+    for label, sph, to_s, edge_d, rad in [
+        ("frustum_edge_hit", (4.0, 0.0, -10.0), (0.2, 0.0, -0.98), (0.3, 0.0, -0.95), 5.0),
+        ("frustum_edge_miss", (20.0, 0.0, -10.0), (0.8, 0.0, -0.6), (0.0, 0.0, -1.0), 5.0),
+        ("frustum_edge_back", (0.0, 0.0, 10.0), (0.0, 0.0, 1.0), (0.0, 0.0, -1.0), 5.0),
+    ]:
+        mem = build_vis_mem((0, 0, 0), 0, 0x2000, 500.0, 0, 0.0, 0)
+        mem += [(PT_A, struct.pack("<3f", *sph)), (PT_B, struct.pack("<3f", *to_s)), (PT_C, struct.pack("<3f", *edge_d))]
+        res, _, _ = run(read, 0x00807F04, 0, [PT_A, PT_B, PT_C, f32(rad)],
+                        registers={"fpcw": 0x027F}, memory=mem, fs_base=FS_BASE_61)
+        cases.append({"label": label, "mode": "frustum_edge", "sph": list(sph), "toS": list(to_s), "edgeD": list(edge_d), "rad": rad, "expected": res != 0})
+
+    # 3. EvaluatePortalVisibility (0x008086A8), EvaluateFrustumAndDepthCells (0x00807F8C), EvaluateAllCellsFallback (0x00809098)
+    for label, fn_addr, cam_eye, ep2_mode, subcull in [
+        ("portal_visible", 0x008086A8, (0.0, 0.0, 0.0), 0, 0),
+        ("portal_fallback_far", 0x008086A8, (0.0, 0.0, -50.0), 0, 0),
+        ("frustum_depth_subcull", 0x00807F8C, (0.0, 0.0, 0.0), 0, 0x100000),
+        ("all_cells_ep2_bias", 0x00809098, (0.0, 0.0, -50.0), 2, 0),
+    ]:
+        mem = build_vis_mem(cam_eye, 0, 0x2000, 500.0, ep2_mode, 0.0, subcull)
+        _, _, cap = run(read, fn_addr, 0, [], registers={"ecx": STATE_OBJ, "fpcw": 0x027F},
+                        memory=mem, capture=[(STATE_OBJ, 32), (CELLS_BASE, 52 * 4), (STATIC_ARR, 32), (ANIM_ARR, 32)],
+                        fs_base=FS_BASE_61)
+        vis_cnt = struct.unpack_from("<i", cap[STATE_OBJ], 28)[0]
+        cflags = [struct.unpack_from("<I", cap[CELLS_BASE], idx * 52 + 48)[0] for idx in range(4)]
+        s0_f = struct.unpack_from("<I", cap[STATIC_ARR], 12)[0]
+        s1_f = struct.unpack_from("<I", cap[STATIC_ARR], 28)[0]
+        a0_f = struct.unpack_from("<I", cap[ANIM_ARR], 28)[0]
+        cases.append({
+            "label": label, "mode": "cull_pass", "fn": f"0x{fn_addr:08X}",
+            "camEye": list(cam_eye), "ep2": ep2_mode, "subcull": subcull,
+            "visCount": vis_cnt, "cellFlags": cflags, "statFlags": [s0_f, s1_f], "animFlags": a0_f,
+        })
+
+    write("008086A8.json", cases)
 
 
 if __name__ == "__main__":

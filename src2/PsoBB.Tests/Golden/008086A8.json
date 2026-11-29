@@ -1,0 +1,213 @@
+[
+	{
+		"label": "dist_helpers",
+		"mode": "dist",
+		"p1": [
+			1.5,
+			2.0,
+			-3.5
+		],
+		"p2": [
+			-2.5,
+			6.0,
+			4.5
+		],
+		"dist3d": 96.0,
+		"distXz": 80.0,
+		"distLine": 2.5,
+		"closest": [
+			0.0,
+			0.0,
+			-3.5
+		]
+	},
+	{
+		"label": "depth_clip_in",
+		"mode": "depth_clip",
+		"pt": [
+			0.0,
+			0.0,
+			-50.0
+		],
+		"expected": true
+	},
+	{
+		"label": "depth_clip_behind",
+		"mode": "depth_clip",
+		"pt": [
+			0.0,
+			0.0,
+			10.0
+		],
+		"expected": false
+	},
+	{
+		"label": "depth_clip_too_far",
+		"mode": "depth_clip",
+		"pt": [
+			0.0,
+			0.0,
+			-12000.0
+		],
+		"expected": false
+	},
+	{
+		"label": "frustum_edge_hit",
+		"mode": "frustum_edge",
+		"sph": [
+			4.0,
+			0.0,
+			-10.0
+		],
+		"toS": [
+			0.2,
+			0.0,
+			-0.98
+		],
+		"edgeD": [
+			0.3,
+			0.0,
+			-0.95
+		],
+		"rad": 5.0,
+		"expected": true
+	},
+	{
+		"label": "frustum_edge_miss",
+		"mode": "frustum_edge",
+		"sph": [
+			20.0,
+			0.0,
+			-10.0
+		],
+		"toS": [
+			0.8,
+			0.0,
+			-0.6
+		],
+		"edgeD": [
+			0.0,
+			0.0,
+			-1.0
+		],
+		"rad": 5.0,
+		"expected": false
+	},
+	{
+		"label": "frustum_edge_back",
+		"mode": "frustum_edge",
+		"sph": [
+			0.0,
+			0.0,
+			10.0
+		],
+		"toS": [
+			0.0,
+			0.0,
+			1.0
+		],
+		"edgeD": [
+			0.0,
+			0.0,
+			-1.0
+		],
+		"rad": 5.0,
+		"expected": false
+	},
+	{
+		"label": "portal_visible",
+		"mode": "cull_pass",
+		"fn": "0x008086A8",
+		"camEye": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"ep2": 0,
+		"subcull": 0,
+		"visCount": 0,
+		"cellFlags": [
+			589824,
+			65536,
+			0,
+			65536
+		],
+		"statFlags": [
+			65536,
+			65536
+		],
+		"animFlags": 65536
+	},
+	{
+		"label": "portal_fallback_far",
+		"mode": "cull_pass",
+		"fn": "0x008086A8",
+		"camEye": [
+			0.0,
+			0.0,
+			-50.0
+		],
+		"ep2": 0,
+		"subcull": 0,
+		"visCount": 2,
+		"cellFlags": [
+			589824,
+			65536,
+			0,
+			65536
+		],
+		"statFlags": [
+			65536,
+			65536
+		],
+		"animFlags": 65536
+	},
+	{
+		"label": "frustum_depth_subcull",
+		"mode": "cull_pass",
+		"fn": "0x00807F8C",
+		"camEye": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"ep2": 0,
+		"subcull": 1048576,
+		"visCount": 2,
+		"cellFlags": [
+			1638400,
+			65536,
+			0,
+			65536
+		],
+		"statFlags": [
+			65536,
+			0
+		],
+		"animFlags": 0
+	},
+	{
+		"label": "all_cells_ep2_bias",
+		"mode": "cull_pass",
+		"fn": "0x00809098",
+		"camEye": [
+			0.0,
+			0.0,
+			-50.0
+		],
+		"ep2": 2,
+		"subcull": 0,
+		"visCount": 2,
+		"cellFlags": [
+			589824,
+			65536,
+			0,
+			65536
+		],
+		"statFlags": [
+			65536,
+			65536
+		],
+		"animFlags": 65536
+	}
+]
