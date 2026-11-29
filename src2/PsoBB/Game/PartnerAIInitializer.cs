@@ -95,7 +95,7 @@ public static class PartnerAIInitializer
 		BinaryPrimitives.WriteUInt32LittleEndian(state.AsSpan(0x00), ControllerVtable);
 		for (int offset = 92; offset <= 112; offset += 2)
 			BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(offset), 0);
-		BinaryPrimitives.WriteUInt32LittleEndian(state.AsSpan(0x04), 0xA03CA4);
+		BinaryPrimitives.WriteUInt32LittleEndian(state.AsSpan(0x04), 0xAACAC4);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0x24), 25);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0x1C), 0);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0x20), 0);
@@ -124,7 +124,7 @@ public static class PartnerAIInitializer
 			BinaryPrimitives.WriteUInt32LittleEndian(state.AsSpan(PresetOffset + 4 * i), PresetEntry[i]);
 		PartnerAIChild? childB = controller.ChildB;
 		object? childBEntity = childB?.Entity;
-		if (childBEntity is not null)
+		if (childB is not null && childBEntity is not null)
 		{
 			PartnerTechniqueApplier applier = new()
 			{
@@ -186,7 +186,7 @@ public static class PartnerAIInitializer
 		BinaryPrimitives.WriteInt32LittleEndian(s.Slice(172, 4), 0);
 		BinaryPrimitives.WriteInt32LittleEndian(s.Slice(176, 4), 0);
 		BinaryPrimitives.WriteSingleLittleEndian(s.Slice(180, 4), 5f);
-		BinaryPrimitives.WriteSingleLittleEndian(s.Slice(184, 4), 16f);
+		BinaryPrimitives.WriteSingleLittleEndian(s.Slice(184, 4), 19f);
 		BinaryPrimitives.WriteSingleLittleEndian(s.Slice(188, 4), 5f);
 		BinaryPrimitives.WriteInt32LittleEndian(s.Slice(196, 4), 4355);
 		byte[] subObject = allocateSubObject(172);

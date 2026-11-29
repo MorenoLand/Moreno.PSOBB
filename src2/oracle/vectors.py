@@ -17001,7 +17001,8 @@ def partner_technique_vectors(read):
             "idB": ids[1],
             "ctrlHex": bytes(cap73[CTRL]).hex(),
             "childHex": [bytes(cap73[HEAP_BASE])[0:0x108].hex(), bytes(cap73[HEAP_BASE])[0x1C0:0x1C0 + 0x108].hex()],
-            "entityStore": [bytes(cap73[ENTITY_A + 0x4A8]).hex(), bytes(cap73[ENTITY_B + 0x4A8]).hex()],
+            "entityAStore": bytes(cap73[ENTITY_A + 0x4A8]).hex(),
+            "entityBStore": bytes(cap73[ENTITY_B + 0x4A8]).hex(),
         })
     write("007AEA10.json", ai_vectors)
 
