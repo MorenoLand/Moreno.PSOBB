@@ -16946,6 +16946,65 @@ def partner_technique_vectors(read):
         })
     write("00699FD8.json", technique_vectors)
 
+    # Batch 73: partner-AI initializer 0x007AEA10. operator new and the game allocator
+    # bump-allocate deterministically; 0x007B4B48 and 0x007B9A88 are patched (their side
+    # effects are outside this fixture); the 0x007AE924 applier runs REAL.
+    CTRL = 0x40118000
+    CHILD_BASE = 0x40119040
+    HEAP_BASE = 0x4011A000
+    ENTITY_A = 0x4011B000
+    ENTITY_B = 0x4011C000
+    bump73 = (b"\xA1" + struct.pack("<I", 0x40119000)
+              + b"\x8B\x4C\x24\x04\x83\xC1\x0F\x83\xE1\xF0\x01\xC1"
+              + b"\x89\x0D" + struct.pack("<I", 0x40119000) + b"\xC3")
+
+    def ai_entity(base, entity_id):
+        buf = bytearray(0x600)
+        struct.pack_into("<H", buf, 0x1C, entity_id)
+        struct.pack_into("<h", buf, 0x32C, 3)
+        for i in range(20):
+            buf[0x4A8 + i] = 0x77
+        for i, threshold in enumerate((4, 9, 0)):
+            buf[0x4BC + i] = threshold
+        return (base, bytes(buf))
+
+    mem73 = [
+        (0x40119000, struct.pack("<I", HEAP_BASE)),
+        (0x40119010, bump73),
+        (HEAP_BASE, bytes(0x800)),
+        (0x008581C5, b"\xE9" + struct.pack("<i", 0x40119010 - (0x008581C5 + 5))),
+        (0x005CABA4, b"\xE9" + struct.pack("<i", 0x40119010 - (0x005CABA4 + 5))),
+        (0x007B4B48, b"\xC2\x04\x00"),
+        (0x007B9A88, b"\xC2\x08\x00"),
+        (0x00ACA350, struct.pack("<I", 0)),
+        (0x00AAD720, struct.pack("<8I", ENTITY_A, ENTITY_B, 0, 0, 0, 0, 0, 0)),
+        (0x00AAE16C, struct.pack("<i", 2)),
+        (0x00A02EA0, read(0x00A02EA0, 40)),
+        ai_entity(ENTITY_A, 0x1010),
+        ai_entity(ENTITY_B, 0x1011),
+        (CTRL, bytes(0x140)),
+        (0x40106000, bytes(8)),
+    ]
+    capture73 = [(CTRL, 0x140), (HEAP_BASE, 0x800), (ENTITY_A + 0x4A8, 8), (ENTITY_B + 0x4A8, 8)]
+
+    ai_vectors = []
+    for ids in ((0x1010, 0x1011), (0x2005, 0x2006)):
+        _, _, cap73 = run(
+            read, 0x007AEA10, 0, [ids[0], ids[1], 0, 0],
+            registers={"ecx": CTRL, "fpcw": 0x027F},
+            memory=mem73,
+            capture=capture73,
+            fs_base=FS_BASE,
+        )
+        ai_vectors.append({
+            "idA": ids[0],
+            "idB": ids[1],
+            "ctrlHex": bytes(cap73[CTRL]).hex(),
+            "childHex": [bytes(cap73[HEAP_BASE])[0:0x108].hex(), bytes(cap73[HEAP_BASE])[0x1C0:0x1C0 + 0x108].hex()],
+            "entityStore": [bytes(cap73[ENTITY_A + 0x4A8]).hex(), bytes(cap73[ENTITY_B + 0x4A8]).hex()],
+        })
+    write("007AEA10.json", ai_vectors)
+
     # Batch 72: the technique-kind applier 0x007AE924.
     APPLIER = 0x40116000
     PARTNER = 0x40117000
