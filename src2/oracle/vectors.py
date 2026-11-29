@@ -1692,6 +1692,7 @@ def main():
     toupper_c_vectors(read)
     partner_technique_vectors(read)
     partner_ai_member_vectors(read)
+    slot_request_vectors(read)
 
 
 def player_slot_vectors(read):
@@ -17114,6 +17115,101 @@ def partner_ai_member_vectors(read):
             "entityBStore": bytes(cap[ENTITY_B + 0x4A8]).hex(),
         })
     write("007AE360.json", vectors)
+
+
+
+
+def slot_request_vectors(read):
+    """Batch 75: slot-request builders 0x007B3714 and 0x007B3D2C."""
+    FS_BASE = 0x40106000
+    ESP = STACK - 0x40
+    SLOT_A = 0x4010E000
+    CAPT = 0x40110000
+    POS = 0x40111000
+
+    stub_all_free = b"\x31\xC0\xC3"
+    stub_all_busy = b"\xB8\x01\x00\x00\x00\xC3"
+    stub_slot1_free = (b"\x31\xC0\x83\x7C\x24\x04\x01\x74\x05\xB8\x01\x00\x00\x00\xC3")
+    RET_CELL = 0x40112000
+    stub_submit = (b"\xB8\x5A\x00\x00\x00\xA3" + struct.pack("<I", RET_CELL) + b"\xC3")
+    stub_getslot = (b"\x81\x7C\x24\x04\xEF\xBE\x00\x00\x75\x03\x31\xC0\xC3\xB8"
+                    + struct.pack("<I", SLOT_A) + b"\xC3")
+    stub_facing = (b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", CAPT)
+                   + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", CAPT + 4)
+                   + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", CAPT + 8)
+                   + b"\x31\xC0\xC3")
+
+    def slot_page(base, word750, f38, f40):
+        buf = bytearray(0x800)
+        struct.pack_into("<H", buf, 0x750, word750)
+        struct.pack_into("<f", buf, 0x38, f38)
+        struct.pack_into("<f", buf, 0x40, f40)
+        return (base, bytes(buf))
+
+    pos = bytearray(16)
+    struct.pack_into("<f", pos, 0, 112.0)
+    struct.pack_into("<f", pos, 8, 188.0)
+
+    vectors = []
+    for busy, ident, param, stub, free_mask in (
+        (0x5A5A5A5A, 0x1111, 0x2222, stub_all_busy, 0),
+        (0, 0x3333, 0x4444, stub_all_free, 0xF),
+        (0, 0x5555, 0x6666, stub_slot1_free, 0x2),
+        (0, 0x7777, 0x8888, stub_all_busy, 0),
+    ):
+        _, eax, cap = run(
+            read, 0x007B3714, 0, [ident, param],
+            # free_mask bit i set = the machine stub reports slot i as free (0x68D5A8 returns 0)
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00AAB1CC, struct.pack("<I", busy)),
+                (0x0068D5A8, stub),
+                (0x008003E0, stub_submit),
+                (RET_CELL, bytes(4)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(ESP - 0xC, 12), (RET_CELL, 4)],
+            fs_base=FS_BASE,
+        )
+        vectors.append({
+            "busy": busy,
+            "id": ident,
+            "param": param,
+            "freeMask": free_mask,
+            "eax": struct.unpack("<I", cap[RET_CELL])[0],
+            "recordHex": bytes(cap[ESP - 0xC]).hex(),
+        })
+    write("007B3714.json", vectors)
+
+    facing_vectors = []
+    for ident, target_id, slot_page_tuple in (
+        (5, 7, slot_page(SLOT_A, 0x1234, 100.0, 200.0)),
+        (5, 7, slot_page(SLOT_A, 0xFFFF, 100.0, 200.0)),
+        (5, 0xBEEF, slot_page(SLOT_A, 0x1234, 100.0, 200.0)),
+        (0, 7, slot_page(SLOT_A, 0x1234, 100.0, 200.0)),
+    ):
+        _, _, cap = run(
+            read, 0x007B3D2C, 0, [ident, POS, 0x5151],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A9C4F4, struct.pack("<I", target_id)),
+                (0x0068D5A8, stub_getslot),
+                (0x0069B184, stub_facing),
+                (FS_BASE, bytes(8)),
+                slot_page_tuple,
+                (POS, bytes(pos)),
+                (CAPT, bytes(12)),
+            ],
+            capture=[(CAPT, 12)],
+            fs_base=FS_BASE,
+        )
+        facing_vectors.append({
+            "id": ident,
+            "targetId": target_id,
+            "sentinel": slot_page_tuple[1][0x750:0x752] == b"\xff\xff",
+            "angleHex": bytes(cap[CAPT]).hex(),
+        })
+    write("007B3D2C.json", facing_vectors)
 
 
 if __name__ == "__main__":

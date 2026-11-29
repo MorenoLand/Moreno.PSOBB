@@ -1,0 +1,82 @@
+using System.Buffers.Binary;
+using System.Text.Json;
+using PsoBB.Game;
+using Xunit;
+
+namespace PsoBB.Tests;
+
+/// <summary>
+/// Golden Unicorn verification tests for the slot-request builders
+/// (<see cref="SlotRequests"/>, Batch 75).
+/// </summary>
+[Collection("Game state")]
+public sealed class GameplayBatch75GoldenTests
+{
+	[Fact]
+	public void SubmitSlotRequest_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("007B3714.json");
+		foreach (JsonElement vector in vectors)
+		{
+			ushort id = (ushort)vector.GetProperty("id").GetUInt16();
+			ushort param = (ushort)vector.GetProperty("param").GetUInt16();
+			int busy = vector.GetProperty("busy").GetInt32();
+			int freeMask = vector.GetProperty("freeMask").GetInt32();
+			int expectedEax = vector.GetProperty("eax").GetInt32();
+			byte[]? submitted = null;
+			int result = SlotRequests.SubmitSlotRequest(
+				id,
+				param,
+				busy,
+				slot => ((freeMask >> slot) & 1) != 0 ? 0 : 1,
+				record => { submitted = record; return expectedEax; });
+
+			Assert.Equal(expectedEax, result);
+			Assert.NotNull(submitted);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), submitted);
+		}
+	}
+
+	[Fact]
+	public void SubmitFacingRequest_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("007B3D2C.json");
+		foreach (JsonElement vector in vectors)
+		{
+			ushort id = (ushort)vector.GetProperty("id").GetUInt16();
+			ushort targetId = (ushort)vector.GetProperty("targetId").GetUInt16();
+			bool sentinel = vector.GetProperty("sentinel").GetBoolean();
+			byte[] slot = new byte[0x800];
+			BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0x750), sentinel ? (ushort)0xFFFF : (ushort)0x1234);
+			BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x38), 100f);
+			BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x40), 200f);
+			float[] position = new float[3];
+			position[0] = 112f;
+			position[2] = 188f;
+			(ushort facedId, float[] facedPosition, int facedAngle)? captured = null;
+			SlotRequests.SubmitFacingRequest(
+				id,
+				position,
+				0x5151,
+				targetId,
+				findSlot => findSlot == 0xBEEF ? null : slot,
+				(facedIdSeen, facedPositionSeen, facedAngle) => captured = (facedIdSeen, facedPositionSeen, facedAngle));
+
+			byte[] expected = Convert.FromHexString(vector.GetProperty("angleHex").GetString()!);
+			if (captured is null)
+			{
+				Assert.Equal(new byte[12], expected);
+			}
+			else
+			{
+				Assert.NotEqual(new byte[12], expected);
+				Array.Clear(expected, 4, 4);
+				byte[] cell = new byte[12];
+				BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), captured.Value.facedAngle);
+				BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(8), captured.Value.facedId);
+				Assert.Equal(expected, cell);
+				Assert.Same(position, captured.Value.facedPosition);
+			}
+		}
+	}
+}

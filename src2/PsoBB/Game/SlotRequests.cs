@@ -1,0 +1,79 @@
+using System.Buffers.Binary;
+
+namespace PsoBB.Game;
+
+/// <summary>
+/// The slot-request builders (<c>0x007B3714</c>, <c>0x007B3D2C</c>): the absorbed
+/// <c>0x68D5A8</c> slot lookup is modelled by delegates and the absorbed
+/// <c>0x8003E0</c>/<c>0x69B184</c> sinks by callbacks.
+/// </summary>
+public static class SlotRequests
+{
+	/// <summary>Radians-per-turn constant at <c>0x97DF08</c> used by the facing angle (<c>6.283184051513672</c>).</summary>
+	public const double TwoPiApprox = 6.283184051513672;
+
+	/// <summary>Angle-units-per-turn constant at <c>0x97DF10</c> (<c>65536</c>).</summary>
+	public const double AngleUnitsPerTurn = 65536.0;
+
+	/// <summary>
+	/// Builds the kind <c>0x69</c>/3 slot record — id at +4, resolved slot at +6, zero at +8,
+	/// param at +10 — and returns the sink's result (<c>0x007B3714</c>): a nonzero
+	/// <paramref name="busyFlag"/> picks slot 1, otherwise the first of slots 0-3 whose
+	/// <paramref name="slotState"/> returns zero wins (slot 1 when all are busy).
+	/// </summary>
+	[Original(0x007B3714)]
+	public static int SubmitSlotRequest(ushort id, ushort param, int busyFlag, Func<ushort, int> slotState, Func<byte[], int> submit)
+	{
+		ArgumentNullException.ThrowIfNull(slotState);
+		ArgumentNullException.ThrowIfNull(submit);
+		ushort slot;
+		if (busyFlag != 0)
+		{
+			slot = 1;
+		}
+		else
+		{
+			slot = 0xFFFF;
+			for (ushort index = 0; index < 4; index++)
+			{
+				if (slotState(index) == 0)
+				{
+					slot = index;
+					break;
+				}
+			}
+			if (slot == 0xFFFF)
+				slot = 1;
+		}
+		byte[] record = new byte[12];
+		record[0] = 0x69;
+		record[1] = 3;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(4), id);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(6), slot);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(10), param);
+		return submit(record);
+	}
+
+	/// <summary>
+	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
+	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
+	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
+	/// +0x750 word is the unset sentinel.
+	/// </summary>
+	[Original(0x007B3D2C)]
+	public static void SubmitFacingRequest(ushort id, float[] position, int arg, ushort targetId, Func<ushort, byte[]?> findSlot, Action<ushort, float[], int> submitFacing)
+	{
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(submitFacing);
+		ArgumentNullException.ThrowIfNull(position);
+		byte[] mine = findSlot(id)!;
+		byte[]? target = findSlot(targetId);
+		if (target is null || id == 0)
+			return;
+		if (BinaryPrimitives.ReadUInt16LittleEndian(mine.AsSpan(0x750)) == 0xFFFF)
+			return;
+		double angle = Math.Atan2(position[0] - BinaryPrimitives.ReadSingleLittleEndian(target.AsSpan(0x38)), position[2] - BinaryPrimitives.ReadSingleLittleEndian(target.AsSpan(0x40)));
+		angle = angle * AngleUnitsPerTurn / TwoPiApprox;
+		submitFacing(id, position, (int)angle);
+	}
+}
