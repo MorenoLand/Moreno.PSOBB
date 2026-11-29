@@ -1,0 +1,47 @@
+[
+	{
+		"flags": 4,
+		"levelA": 5,
+		"levelB": 2,
+		"ret": 2,
+		"storeHex": "0405777777777777",
+		"pairHex": "050500000000000000",
+		"tailHex": "0202"
+	},
+	{
+		"flags": 8,
+		"levelA": 5,
+		"levelB": 2,
+		"ret": 2,
+		"storeHex": "7777770000777777",
+		"pairHex": "040900050500000000",
+		"tailHex": "0202"
+	},
+	{
+		"flags": 16,
+		"levelA": 5,
+		"levelB": 2,
+		"ret": 2,
+		"storeHex": "7777777777770077",
+		"pairHex": "040900000000050005",
+		"tailHex": "0202"
+	},
+	{
+		"flags": 0,
+		"levelA": 3,
+		"levelB": 7,
+		"ret": 7,
+		"storeHex": "7777777777777777",
+		"pairHex": "040900000000000000",
+		"tailHex": "0707"
+	},
+	{
+		"flags": 28,
+		"levelA": 1,
+		"levelB": 1,
+		"ret": 1,
+		"storeHex": "0101777777777777",
+		"pairHex": "010100000000000000",
+		"tailHex": "0101"
+	}
+]

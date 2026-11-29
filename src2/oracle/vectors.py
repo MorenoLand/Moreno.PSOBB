@@ -16946,6 +16946,50 @@ def partner_technique_vectors(read):
         })
     write("00699FD8.json", technique_vectors)
 
+    # Batch 72: the technique-kind applier 0x007AE924.
+    APPLIER = 0x40116000
+    PARTNER = 0x40117000
+    applier_capture = [(PCTX, 0x600), (APPLIER, 0x80)]
+
+    def applier_state(flags, level_a, level_b):
+        buf = bytearray(0x80)
+        struct.pack_into("<I", buf, 0x78, PARTNER)
+        struct.pack_into("<i", buf, 0x34, flags)
+        buf[0x50] = level_a
+        buf[0x51] = level_b
+        return buf
+
+    applier_vectors = []
+    applier_cases = [
+        (4, 5, 2),
+        (8, 5, 2),
+        (0x10, 5, 2),
+        (0, 3, 7),
+        (0x1C, 1, 1),
+    ]
+    for flags, level_a, level_b in applier_cases:
+        ctx = partner_state(3, [4, 9, 0])
+        applier = applier_state(flags, level_a, level_b)
+        links = [(APPLIER, bytes(applier)), (PARTNER, struct.pack("<I", PCTX)), (PARTNER + 0x94, struct.pack("<I", PCTX)), (PCTX + 0x4BC, bytes([4, 9, 0]))]
+        _, ret, captured = run(
+            read, 0x007AE924, 0, [],
+            registers={"ecx": APPLIER, "fpcw": 0x027F},
+            memory=[(PCTX, bytes(ctx)), (0x40106000, bytes(8))] + links,
+            capture=applier_capture,
+            fs_base=FS_BASE,
+        )
+        out = bytes(captured[PCTX])
+        applier_vectors.append({
+            "flags": flags,
+            "levelA": level_a,
+            "levelB": level_b,
+            "ret": ret,
+            "storeHex": out[0x4A8:0x4B0].hex(),
+            "pairHex": out[1212:1221].hex(),
+            "tailHex": out[1227:1229].hex(),
+        })
+    write("007AE924.json", applier_vectors)
+
 
 if __name__ == "__main__":
     main()
