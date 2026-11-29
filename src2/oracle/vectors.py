@@ -17215,6 +17215,64 @@ def slot_request_vectors(read):
     stub_release = b"\x89\x0D" + struct.pack("<I", MARK) + b"\x31\xC0\xC3"
     stub_busy1 = (b"\x31\xC0\x83\x7C\x24\x04\x01\x74\x05\xB8" + struct.pack("<I", SLOT_A) + b"\xC3")
 
+    CAPT2 = 0x40114000
+    CAPT3 = 0x40115000
+    EAX_CELL = 0x40116000
+    BLOCK = 0x40117000
+
+    stub_6986ac = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", CAPT2)
+                   + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", CAPT2 + 4)
+                   + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", CAPT2 + 8)
+                   + b"\x8B\x44\x24\x10\xA3" + struct.pack("<I", CAPT2 + 12)
+                   + b"\x8B\x44\x24\x14\xA3" + struct.pack("<I", CAPT2 + 16)
+                   + b"\x31\xC0\xC3")
+    stub_688ee4 = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", CAPT3)
+                   + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", CAPT3 + 4)
+                   + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", CAPT3 + 8)
+                   + b"\xB8\x77\x00\x00\x00\xA3" + struct.pack("<I", EAX_CELL)
+                   + b"\xC3")
+    block = bytearray(12)
+    struct.pack_into("<3i", block, 0, 0x111, 0x222, 0x333)
+
+    use_vectors = []
+    for ident, param, arg, busy, stub, free_mask in (
+        (0x0AAA, 0x0BBB, 0x444, 0x5C5C5C5C, stub_all_busy, 0),
+        (0x0CCC, 0x0DDD, 0x444, 0, stub_all_free, 0xF),
+        (0x0EEE, 0x0FFF, 0x444, 0, stub_slot1_free, 0x2),
+        (0x1234, 0x5678, 0x444, 0, stub_all_busy, 0),
+    ):
+        _, _, cap = run(
+            read, 0x007B37F0, 0, [ident, param, BLOCK, arg],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00AAB1CC, struct.pack("<I", busy)),
+                (0x0068D5A8, stub),
+                (0x006986AC, stub_6986ac),
+                (0x00688EE4, stub_688ee4),
+                (0x008003E0, stub_submit),
+                (RET_CELL, bytes(4)),
+                (CAPT2, bytes(20)),
+                (CAPT3, bytes(12)),
+                (EAX_CELL, bytes(4)),
+                (BLOCK, bytes(block)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(ESP - 0x14, 12), (CAPT2, 20), (CAPT3, 12), (EAX_CELL, 4)],
+            fs_base=FS_BASE,
+        )
+        use_vectors.append({
+            "id": ident,
+            "param": param,
+            "arg": arg,
+            "busy": busy,
+            "freeMask": free_mask,
+            "eax": struct.unpack("<I", cap[EAX_CELL])[0],
+            "recordHex": bytes(cap[ESP - 0x14]).hex(),
+            "prepHex": bytes(cap[CAPT2]).hex(),
+            "notifyHex": bytes(cap[CAPT3]).hex(),
+        })
+    write("007B37F0.json", use_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),
