@@ -1662,6 +1662,7 @@ def main():
     physical_attack_and_status_vectors(read)
     combat_targeting_and_poison_vectors(read)
     locomotion_and_hud_queue_vectors(read)
+    actor_navigation_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -13369,6 +13370,151 @@ def locomotion_and_hud_queue_vectors(read):
         })
 
     write("0077776C.json", cases)
+
+
+def actor_navigation_vectors(read):
+    # Batch 57: Actor Navigation AI (0x00771C8C..0x00772AA0)
+    ACTOR = 0x40120000
+    TGT_VT = 0x40124000
+    COL_OBJ = 0x40126400
+    FLOOR_STUB = 0x40127000
+    WALL_STUB = 0x40127100
+    SEG_STUB = 0x40127200
+    VT_STUB = 0x40127300
+    VT_STUB_8 = 0x40127320
+    STUB_68 = 0x40127400
+    STUB_72 = 0x40127420
+    STUB_76 = 0x40127440
+    HOOK_FLAGS = 0x40127500
+    FLOOR_RET = 0x40127510
+    WALL_RET = 0x40127514
+    SEG_RET = 0x40127518
+    MTX_STACK = 0x40150000
+    FS_BASE_57 = 0x4012F000
+
+    # sub_7B4C58 __thiscall (outVec3, mask) -> sets Y = 2.0f if FLOOR_RET != 0, ret 8
+    floor_stub = (
+        b"\x8B\x4C\x24\x04" +
+        b"\xA1" + struct.pack("<I", FLOOR_RET) +
+        b"\x85\xC0\x74\x07" +
+        b"\xC7\x41\x04" + struct.pack("<f", 2.0) +
+        b"\xC2\x08\x00"
+    )
+    # sub_780D3C __cdecl (start, end) -> returns [WALL_RET]
+    wall_stub = b"\xA1" + struct.pack("<I", WALL_RET) + b"\xC3"
+    # sub_77FFFC __cdecl (start, end, mask) -> returns [SEG_RET]
+    seg_stub = b"\xA1" + struct.pack("<I", SEG_RET) + b"\xC3"
+
+    stub_68 = b"\x33\xC0\xC2\x04\x00"                                               # returns false (0)
+    stub_72 = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x02\xC2\x08\x00"     # sets bit 2, ret 8
+    stub_76 = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x04\xC3"             # sets bit 4, ret
+
+    vt = bytearray(0x120)
+    for off in range(0, 0x120, 4):
+        struct.pack_into("<I", vt, off, VT_STUB)
+    struct.pack_into("<I", vt, 68, STUB_68)
+    struct.pack_into("<I", vt, 72, STUB_72)
+    struct.pack_into("<I", vt, 76, STUB_76)
+
+    cases = []
+    # (label, fn_addr, args_mode, pos, hitOrigin, startPos, targetPos, homePos, speed, radOrX, randZ, turnStep, wallBlk, segBlk, colRad)
+    specs = [
+        ("validate_nav_ok", 0x00771C8C, "validate", (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 0, 0), 0.0, 0.0, 0.0, 0, 0, 0, 2.0),
+        ("validate_nav_wall_blocked", 0x00771C8C, "validate", (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 0, 0), 0.0, 0.0, 0.0, 0, 1, 0, 2.0),
+        ("blocked_segment_far_clamp", 0x00771E14, "wallchk", (0, 0, 0), (10, 0, 10), (0, 0, 0), (0, 0, 0), (0, 0, 0), 0.0, 0.0, 0.0, 0, 1, 0, 0.0),
+        ("steer_velocity_diag", 0x00771F5C, "steer", (0, 0, 0), (0, 0, 0), (0, 0, 0), (10, 0, 10), (0, 0, 0), 4.0, 0.0, 0.0, 0, 0, 0, 0.0),
+        ("wander_pick_new", 0x00772054, "wander", (0, 2, 0), (0, 2, 0), (0, 2, 1), (0, 2, 1), (5, 2, 5), 0.0, 5.0, 12.0, 2048, 0, 0, 0.0),
+        ("wander_step_existing", 0x00772054, "wander", (0, 2, 0), (0, 2, 0), (0, 2, 20), (0, 2, 20), (5, 2, 5), 0.0, 5.0, 12.0, 2048, 0, 0, 0.0),
+        ("retreat_sidestep_ok", 0x0077246C, "retreat", (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 0, 0), 0.0, 0.0, 0.0, 0, 0, 0, 0.0),
+        ("dash_toward_target_ok", 0x007723E0, "dash", (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 0, 0), 3.5, 0.0, 0.0, 0, 0, 0, 0.0),
+        ("pursue_target_step", 0x007726D0, "pursue", (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 0, 0), 2.5, 6.0, 0.0, 4096, 0, 0, 0.0),
+        ("advance_along_step", 0x00772A14, "advance", (1, 2, 1), (1, 2, 1), (1, 2, 1), (11, 2, 1), (0, 0, 0), 2.0, 0.0, 0.0, 0, 0, 0, 0.0),
+        ("step_floor_snap", 0x00772AA0, "snap", (0, 2, 0), (0, 2, 0), (0, 2, 0), (0, 2, 15), (0, 0, 0), 3.0, 0.0, 0.0, 4096, 0, 0, 0.0),
+    ]
+
+    for (label, fn_addr, mode, pos, h_orig, s_pos, t_pos, home, spd, r_x, r_z, t_step, w_blk, s_blk, col_r) in specs:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<I", tbuf, 0x00, TGT_VT)
+        struct.pack_into("<3f", tbuf, 56, *pos)
+        struct.pack_into("<3f", tbuf, 80, *home)
+        struct.pack_into("<i", tbuf, 96, 0)
+        if col_r != 0.0:
+            struct.pack_into("<I", tbuf, 164, COL_OBJ)
+        struct.pack_into("<i", tbuf, 0x168, 1)
+        struct.pack_into("<I", tbuf, 0x168 + 12, 0x40000000)
+        struct.pack_into("<3f", tbuf, 664, *s_pos)
+        struct.pack_into("<3f", tbuf, 676, *t_pos)
+        struct.pack_into("<i", tbuf, 688, 7)
+        struct.pack_into("<3f", tbuf, 768, *h_orig)
+        col_buf = bytearray(32)
+        struct.pack_into("<f", col_buf, 12, col_r)
+
+        mem = [
+            (ACTOR, bytes(tbuf)), (TGT_VT, bytes(vt)), (COL_OBJ, bytes(col_buf)),
+            (FLOOR_STUB, floor_stub), (WALL_STUB, wall_stub), (SEG_STUB, seg_stub),
+            (VT_STUB, b"\xC3"), (STUB_68, stub_68), (STUB_72, stub_72), (STUB_76, stub_76),
+            (HOOK_FLAGS, struct.pack("<I", 0)), (FLOOR_RET, struct.pack("<i", 1)),
+            (WALL_RET, struct.pack("<i", w_blk)), (SEG_RET, struct.pack("<i", s_blk)),
+            (MTX_STACK, bytes(512)),
+            (0x00AF0328, struct.pack("<I", MTX_STACK)),
+            (0x00AF0380, struct.pack("<II", 128, 0)),
+            (0x00AEB400, bytes(0x200)), (0x00AC9D00, bytes(0x400)),
+            (0x00AAB384, struct.pack("<i", 0)),
+            (0x00A9B1A0, struct.pack("<f", 90000.0)),
+            (0x00AAB4F0, bytes(16)),
+            (0x007B4C58, b"\xE9" + struct.pack("<i", FLOOR_STUB - (0x007B4C58 + 5))),
+            (0x00780D3C, b"\xE9" + struct.pack("<i", WALL_STUB - (0x00780D3C + 5))),
+            (0x0077FFFC, b"\xE9" + struct.pack("<i", SEG_STUB - (0x0077FFFC + 5))),
+            (FS_BASE_57, bytes(0x20)),
+        ]
+        f32 = lambda v: struct.unpack("<I", struct.pack("<f", v))[0]
+        if mode == "validate":
+            res, _, cap = run(read, fn_addr, 0, [f32(10.0), f32(2.0), f32(10.0), 1], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem,
+                              capture=[(ACTOR + 56, 12), (ACTOR + 664, 24), (ACTOR + 780, 12), (ACTOR + 96, 4), (HOOK_FLAGS, 4)], fs_base=FS_BASE_57)
+            val_num = float(res)
+        elif mode == "wallchk":
+            mem.append((0x40127600, struct.pack("<3f", 400.0, 0.0, 400.0)))
+            res, _, cap = run(read, fn_addr, 0, [0x40127600], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem,
+                              capture=[(ACTOR + 56, 12), (ACTOR + 664, 24), (ACTOR + 780, 12), (ACTOR + 96, 4), (HOOK_FLAGS, 4)], fs_base=FS_BASE_57)
+            val_num = float(res)
+        elif mode == "steer":
+            res, _, cap = run(read, fn_addr, 0, [f32(spd), 0, 0, 0, f32(10.0), f32(0.0), f32(10.0)], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem,
+                              capture=[(ACTOR + 56, 12), (ACTOR + 664, 24), (ACTOR + 780, 12), (ACTOR + 96, 4), (HOOK_FLAGS, 4)], fs_base=FS_BASE_57)
+            val_num = float(res)
+        elif mode == "wander":
+            val_num, _, _, cap = run_extended(read, fn_addr, 0, [f32(r_x), f32(r_x), f32(r_z), t_step], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem,
+                                              capture=[(ACTOR + 56, 12), (ACTOR + 664, 24), (ACTOR + 780, 12), (ACTOR + 96, 4), (HOOK_FLAGS, 4)], fs_base=FS_BASE_57)
+        elif mode == "retreat":
+            res, _, cap = run(read, fn_addr, 0, [f32(0.0), f32(2.0), f32(10.0)], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem,
+                              capture=[(ACTOR + 56, 12), (ACTOR + 664, 24), (ACTOR + 780, 12), (ACTOR + 96, 4), (HOOK_FLAGS, 4)], fs_base=FS_BASE_57)
+            val_num = float(res)
+        elif mode == "dash":
+            val_num, _, _, cap = run_extended(read, fn_addr, 0, [f32(spd), f32(0.0), f32(2.0), f32(10.0)], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem,
+                                              capture=[(ACTOR + 56, 12), (ACTOR + 664, 24), (ACTOR + 780, 12), (ACTOR + 96, 4), (HOOK_FLAGS, 4)], fs_base=FS_BASE_57)
+        elif mode == "pursue":
+            val_num, _, _, cap = run_extended(read, fn_addr, 0, [f32(spd), f32(r_x), t_step, f32(20.0), f32(2.0), f32(20.0)], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem,
+                                              capture=[(ACTOR + 56, 12), (ACTOR + 664, 24), (ACTOR + 780, 12), (ACTOR + 96, 4), (HOOK_FLAGS, 4)], fs_base=FS_BASE_57)
+        elif mode == "advance":
+            val_num, _, _, cap = run_extended(read, fn_addr, 0, [f32(spd), f32(11.0), f32(2.0), f32(1.0)], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem,
+                                              capture=[(ACTOR + 56, 12), (ACTOR + 664, 24), (ACTOR + 780, 12), (ACTOR + 96, 4), (HOOK_FLAGS, 4)], fs_base=FS_BASE_57)
+        elif mode == "snap":
+            val_num, _, _, cap = run_extended(read, fn_addr, 0, [f32(spd), t_step, f32(10.0), f32(2.0), f32(10.0), 1], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem,
+                                              capture=[(ACTOR + 56, 12), (ACTOR + 664, 24), (ACTOR + 780, 12), (ACTOR + 96, 4), (HOOK_FLAGS, 4)], fs_base=FS_BASE_57)
+
+        cases.append({
+            "label": label, "mode": mode, "pos": list(pos), "hOrig": list(h_orig), "sPos": list(s_pos),
+            "tPos": list(t_pos), "home": list(home), "spd": spd, "rX": r_x, "rZ": r_z, "tStep": t_step,
+            "wBlk": w_blk, "sBlk": s_blk, "colRad": col_r,
+            "result": val_num,
+            "endPos": list(struct.unpack("<3f", cap[ACTOR + 56])),
+            "endStartPos": list(struct.unpack("<3f", cap[ACTOR + 664][:12])),
+            "endTargetPos": list(struct.unpack("<3f", cap[ACTOR + 664][12:24])),
+            "endVel": list(struct.unpack("<3f", cap[ACTOR + 780])),
+            "endYaw": struct.unpack("<i", cap[ACTOR + 96])[0],
+            "hookFlags": struct.unpack("<I", cap[HOOK_FLAGS])[0],
+        })
+
+    write("007726D0.json", cases)
 
 
 if __name__ == "__main__":

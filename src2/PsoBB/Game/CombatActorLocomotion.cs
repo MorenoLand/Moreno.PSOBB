@@ -18,8 +18,30 @@ public static class CombatActorLocomotion
 	/// </summary>
 	public static FloorProbeDelegate? FloorProbeHandler { get; set; }
 
-	/// <summary>Resets test hooks on <see cref="CombatActorLocomotion"/>.</summary>
-	public static void ResetHooks() => FloorProbeHandler = null;
+	/// <summary>
+	/// Gets or sets the optional wall-segment intersection override invoked by <see cref="CheckBlockedSegment"/> (<c>0x00780D3C</c>).
+	/// Defaults to <see cref="GroundCollisionTracer.TraceWallSegment"/> when unset.
+	/// </summary>
+	public static Func<Vector3, Vector3, bool>? WallSegmentBlockedHandler { get; set; }
+
+	/// <summary>
+	/// Gets or sets the optional general-segment intersection override invoked during navigation validation (<c>0x0077FFFC</c>).
+	/// Defaults to <see cref="GroundCollisionTracer.TraceSegment"/> when unset.
+	/// </summary>
+	public static Func<Vector3, Vector3, bool>? GeneralSegmentBlockedHandler { get; set; }
+
+	/// <summary>Gets or sets the squared 300-unit XZ wall probe clamp threshold (<c>0x00A9B1A0 = 90000.0f</c>).</summary>
+	[OriginalGlobal(0x00A9B1A0)]
+	public static float WallProbeMaxDistSq { get; set; } = 90000.0f;
+
+	/// <summary>Resets test hooks and globals on <see cref="CombatActorLocomotion"/>.</summary>
+	public static void ResetHooks()
+	{
+		FloorProbeHandler = null;
+		WallSegmentBlockedHandler = null;
+		GeneralSegmentBlockedHandler = null;
+		WallProbeMaxDistSq = 90000.0f;
+	}
 
 	/// <summary>
 	/// Rotates <paramref name="actor"/>'s <see cref="CombatDamageActor.Yaw"/> toward its <see cref="CombatDamageActor.TargetPosition"/> by at most <paramref name="maxTurnStep"/> (<c>0x00772358</c>).
@@ -232,4 +254,261 @@ public static class CombatActorLocomotion
 
 		return idx;
 	}
+
+	/// <summary>
+	/// Validates floor reachability and wall/segment clearance toward <paramref name="destination"/> and stores it as <see cref="CombatDamageActor.TargetPosition"/> (<c>0x00771C8C</c>).
+	/// </summary>
+	[Original(0x00771C8C)]
+	public static bool TryValidateNavigationTarget(CombatDamageActor actor, Vector3 destination, byte flags)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		Vector3 probe = destination;
+		if (!ProbeFloorPoint(ref probe, out byte probeFlags))
+			return false;
+
+		if (!ValidateSteppedPoint(actor, probe, flags))
+			return false;
+
+		actor.TargetPosition = destination;
+		return true;
+	}
+
+	/// <summary>
+	/// Tests whether the straight segment from <paramref name="actor"/>'s world origin to <paramref name="targetPoint"/> is blocked by walls,
+	/// clamping long XZ probes to 300 units (<c>0x00771E14</c>).
+	/// </summary>
+	[Original(0x00771E14)]
+	public static bool CheckBlockedSegment(CombatDamageActor actor, Vector3 targetPoint)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		Vector3 delta = Vector3.Subtract(targetPoint, actor.DefaultHitOrigin);
+		Vector3 probeEnd;
+		if ((double)delta.X * delta.X + (double)delta.Z * delta.Z > WallProbeMaxDistSq)
+		{
+			int angle = TurnAngleFromXz(delta.X, delta.Z);
+			Vector3 clamped = RotateVectorY(new Vector3(0.0f, 0.0f, 300.0f), angle);
+			probeEnd = Vector3.Add(clamped, actor.DefaultHitOrigin);
+		}
+		else
+		{
+			probeEnd = targetPoint;
+		}
+
+		return IsWallSegmentBlocked(actor.DefaultHitOrigin, probeEnd);
+	}
+
+	/// <summary>
+	/// Verifies walkable floor at <paramref name="probePoint"/> and commits <see cref="CombatDamageActor.Position"/> to <see cref="CombatDamageActor.StartPosition"/> (<c>0x00771F1C</c>).
+	/// </summary>
+	[Original(0x00771F1C)]
+	public static bool CommitStartPositionIfWalkable(CombatDamageActor actor, Vector3 probePoint)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		if (!ProbeFloorPoint(ref probePoint, out _))
+			return false;
+
+		actor.StartPosition = actor.Position;
+		return true;
+	}
+
+	/// <summary>
+	/// Sets <paramref name="actor"/>'s horizontal XZ velocity along the direction from <paramref name="start"/> to <paramref name="target"/> at <paramref name="speed"/> (<c>0x00771F5C</c>).
+	/// </summary>
+	[Original(0x00771F5C)]
+	public static void ComputeHorizontalSteerVelocity(CombatDamageActor actor, float speed, Vector3 start, Vector3 target)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		Vector3 delta = Vector3.Subtract(target, start);
+		if ((double)delta.X * delta.X + (double)delta.Z * delta.Z >= 9.999999747378752e-06f)
+		{
+			int yaw = TurnAngleFromXz(delta.X, delta.Z);
+			Vector3 vel = RotateVectorY(new Vector3(0.0f, 0.0f, speed), yaw);
+			actor.Velocity = new Vector3(vel.X, actor.Velocity.Y, vel.Z);
+		}
+		else
+		{
+			actor.Velocity = new Vector3(0.0f, actor.Velocity.Y, 0.0f);
+		}
+	}
+
+	/// <summary>
+	/// Chooses a random wander waypoint within (<paramref name="wanderRadiusX"/>, <paramref name="wanderRadiusZ"/>) around <see cref="CombatDamageActor.HomePosition"/>
+	/// and advances toward the active waypoint (<c>0x00772054</c>).
+	/// </summary>
+	[Original(0x00772054)]
+	public static double TryWanderStep(CombatDamageActor actor, float reachRadius, float wanderRadiusX, float wanderRadiusZ, int maxTurnStep)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		double distSq = actor.DefaultHitOrigin.PlanarDistanceSquared(actor.TargetPosition);
+		if (distSq < reachRadius * reachRadius || (actor.OnCheckIdleElapsed?.Invoke(150) ?? false))
+		{
+			int angle = (int)(MagicDamageCalculator.NextCombatRandomUnit(actor) * 360.0f * 65536.0f / 360.0f);
+			Vector3 dir = RotateVectorY(new Vector3(0.0f, 0.0f, 1.0f), angle);
+			Vector3 candidate = Vector3.Add(new Vector3(dir.X * wanderRadiusX, dir.Y, dir.Z * wanderRadiusZ), actor.HomePosition);
+
+			if (ProbeFloorPoint(ref candidate, out byte probeFlags) && ValidateSteppedPoint(actor, candidate, probeFlags))
+				actor.TargetPosition = candidate;
+
+			actor.Velocity = new Vector3(0.0f, actor.Velocity.Y, 0.0f);
+			actor.WanderTickCounter = 0;
+			return distSq;
+		}
+
+		FinishLocomotionStep(actor, reachRadius, maxTurnStep);
+		actor.WanderTickCounter++;
+		return actor.TargetPosition.PlanarDistanceSquared(actor.DefaultHitOrigin);
+	}
+
+	/// <summary>
+	/// Attempts a retreat/sidestep relative to <paramref name="threatPoint"/> and updates horizontal velocity at <paramref name="speed"/> (<c>0x007723E0</c>).
+	/// </summary>
+	[Original(0x007723E0)]
+	public static double TryDashTowardTarget(CombatDamageActor actor, float speed, Vector3 threatPoint)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		if (!TryRetreatOrSidestep(actor, threatPoint))
+			return 0.0;
+
+		CommitStartPositionIfWalkable(actor, actor.DefaultHitOrigin);
+		ComputeHorizontalSteerVelocity(actor, speed, actor.StartPosition, actor.TargetPosition);
+		actor.OnStepPostUpdate?.Invoke();
+		return threatPoint.PlanarDistanceSquared(actor.Position);
+	}
+
+	/// <summary>
+	/// Computes a 1-unit opposite direction step away from <paramref name="threatPoint"/> and validates wall/floor clearance (<c>0x0077246C</c>).
+	/// </summary>
+	[Original(0x0077246C)]
+	public static bool TryRetreatOrSidestep(CombatDamageActor actor, Vector3 threatPoint)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		Vector3 delta = Vector3.Subtract(threatPoint, actor.DefaultHitOrigin);
+		delta = RotateVectorY(delta, 0x8000);
+		if (delta.Length() <= 9.999999747378752e-06f)
+			return false;
+
+		Vector3.Normalize(ref delta);
+		Vector3 candidate = Vector3.Add(delta, actor.DefaultHitOrigin);
+		if (!ProbeFloorPoint(ref candidate, out byte probeFlags))
+			return false;
+
+		if (!ValidateSteppedPoint(actor, candidate, probeFlags))
+			return false;
+
+		actor.TargetPosition = candidate;
+		return true;
+	}
+
+	/// <summary>
+	/// Advances <paramref name="actor"/> toward <paramref name="targetPoint"/>, stepping along floor-clamped waypoints (<c>0x007726D0</c>).
+	/// </summary>
+	[Original(0x007726D0)]
+	public static double TryPursueTarget(CombatDamageActor actor, float speed, float stepRadius, int maxTurnStep, Vector3 targetPoint)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		double distOrigin = actor.DefaultHitOrigin.PlanarDistanceSquared(actor.StartPosition);
+		double distGoal = actor.StartPosition.PlanarDistanceSquared(actor.TargetPosition);
+		double distDirect = actor.DefaultHitOrigin.PlanarDistanceSquared(actor.TargetPosition);
+
+		if (stepRadius * stepRadius <= distOrigin
+			|| distGoal < 9.999999747378752e-06f
+			|| distDirect < 9.999999747378752e-06f
+			|| (actor.OnCheckIdleElapsed?.Invoke(150) ?? false))
+		{
+			Vector3 delta = Vector3.Subtract(targetPoint, actor.DefaultHitOrigin);
+			int yaw = TurnAngleFromXz(delta.X, delta.Z);
+			Vector3 stepped = Vector3.Add(RotateVectorY(new Vector3(0.0f, 0.0f, stepRadius), yaw), actor.DefaultHitOrigin);
+
+			if (ProbeFloorPoint(ref stepped, out byte probeFlags) && ValidateSteppedPoint(actor, stepped, probeFlags))
+			{
+				actor.TargetPosition = stepped;
+				CommitStartPositionIfWalkable(actor, actor.DefaultHitOrigin);
+			}
+		}
+
+		FinishLocomotionStep(actor, speed, maxTurnStep);
+		return targetPoint.PlanarDistanceSquared(actor.DefaultHitOrigin);
+	}
+
+	/// <summary>
+	/// Advances <paramref name="actor"/> one frame straight toward <paramref name="destination"/> at <paramref name="speed"/> (<c>0x00772A14</c>).
+	/// </summary>
+	[Original(0x00772A14)]
+	public static double AdvanceAlongStep(CombatDamageActor actor, float speed, Vector3 destination)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		actor.TargetPosition = destination;
+		actor.StartPosition = actor.DefaultHitOrigin;
+		ComputeHorizontalSteerVelocity(actor, speed, actor.DefaultHitOrigin, destination);
+		actor.Position = new Vector3(
+			actor.Position.X + actor.Velocity.X,
+			actor.Position.Y,
+			actor.Position.Z + actor.Velocity.Z);
+		return destination.PlanarDistanceSquared(actor.Position);
+	}
+
+	/// <summary>
+	/// Steers <paramref name="actor"/> toward <paramref name="waypoint"/> with navigation validation and idle stall detection (<c>0x00772AA0</c>).
+	/// </summary>
+	[Original(0x00772AA0)]
+	public static double TryStepWithFloorSnap(CombatDamageActor actor, float animSpeed, int maxTurnStep, Vector3 waypoint, byte flags)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		double distSq = actor.TargetPosition.PlanarDistanceSquared(actor.Position);
+		if (distSq < 9.999999747378752e-06f || (actor.OnCheckIdleElapsed?.Invoke(30) ?? false))
+		{
+			if (TryValidateNavigationTarget(actor, waypoint, flags))
+				CommitStartPositionIfWalkable(actor, actor.DefaultHitOrigin);
+		}
+
+		FinishLocomotionStep(actor, animSpeed, maxTurnStep);
+		return waypoint.PlanarDistanceSquared(actor.Position);
+	}
+
+	private static void FinishLocomotionStep(CombatDamageActor actor, float animSpeed, int maxTurnStep)
+	{
+		TurnTowardDestination(actor, maxTurnStep);
+		actor.OnUpdateWalkAnimation?.Invoke(animSpeed, actor.Yaw);
+		actor.OnStepPostUpdate?.Invoke();
+	}
+
+	private static bool ValidateSteppedPoint(CombatDamageActor actor, Vector3 probePoint, byte flags)
+	{
+		float y = (flags & 1) != 0 ? probePoint.Y + actor.DefaultHitOrigin.Y - actor.Position.Y : actor.DefaultHitOrigin.Y;
+		Vector3 checkPos = new(probePoint.X, y, probePoint.Z);
+
+		if (actor.HasNavCollider && actor.NavColliderRadius != 0.0f)
+		{
+			Vector3 delta = Vector3.Subtract(checkPos, actor.DefaultHitOrigin);
+			int yaw = TurnAngleFromXz(delta.X, delta.Z);
+			Vector3 standoff = RotateVectorY(new Vector3(0.0f, 0.0f, actor.NavColliderRadius), yaw);
+			checkPos = Vector3.Add(checkPos, standoff);
+		}
+
+		if ((flags & 2) == 0 && CheckBlockedSegment(actor, checkPos))
+			return false;
+
+		if ((flags & 4) == 0 && IsGeneralSegmentBlocked(actor.DefaultHitOrigin, checkPos))
+			return false;
+
+		return true;
+	}
+
+	private static bool ProbeFloorPoint(ref Vector3 position, out byte probeFlags)
+	{
+		probeFlags = 1;
+		return FloorProbeHandler?.Invoke(ref position, 0u) ?? false;
+	}
+
+	private static bool IsWallSegmentBlocked(Vector3 start, Vector3 end) =>
+		WallSegmentBlockedHandler?.Invoke(start, end) ?? (GroundCollisionTracer.TraceWallSegment(start, end) is not null);
+
+	private static bool IsGeneralSegmentBlocked(Vector3 start, Vector3 end) =>
+		GeneralSegmentBlockedHandler?.Invoke(start, end) ?? (GroundCollisionTracer.TraceSegment(start, end, uint.MaxValue) is not null);
+
+	private static int TurnAngleFromXz(float dx, float dz) =>
+		(int)(Math.Atan2(dx, dz) * 65536.0 / 6.283184051513672);
+
+	private static Vector3 RotateVectorY(Vector3 vector, int angle) =>
+		Matrix4x4.Identity.RotateY(angle).TransformDirectionScaled(vector, normalize: false);
 }

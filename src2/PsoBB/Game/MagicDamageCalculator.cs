@@ -355,6 +355,30 @@ public sealed class CombatDamageActor
 
 	/// <summary>Gets or sets whether a template block (<c>+0x2B4</c>) is attached for knockback calculation.</summary>
 	public bool HasKnockbackTemplate { get; set; } = true;
+
+	/// <summary>Gets or sets wander anchor home coordinates (<c>+0x50..+0x58</c> = 80..88).</summary>
+	public Vector3 HomePosition { get; set; }
+
+	/// <summary>Gets or sets navigation origin coordinates saved on walkable commit (<c>+0x298..+0x2A0</c> = 664..672).</summary>
+	public Vector3 StartPosition { get; set; }
+
+	/// <summary>Gets or sets wander idle frame counter (<c>+0x2B0</c> = 688).</summary>
+	public int WanderTickCounter { get; set; }
+
+	/// <summary>Gets or sets whether a navigation collider block (<c>+0xA4</c>) is attached.</summary>
+	public bool HasNavCollider { get; set; }
+
+	/// <summary>Gets or sets horizontal navigation standoff radius (<c>[+0xA4] + 12</c>) used when steering around obstacles.</summary>
+	public float NavColliderRadius { get; set; }
+
+	/// <summary>Callback checking if idle/stall frame threshold has elapsed (<c>vtable + 68</c>).</summary>
+	public Func<int, bool>? OnCheckIdleElapsed { get; set; }
+
+	/// <summary>Callback updating walk animation speed and yaw (<c>vtable + 72</c>).</summary>
+	public Action<float, int>? OnUpdateWalkAnimation { get; set; }
+
+	/// <summary>Callback invoked after locomotion step updates (<c>vtable + 76</c>).</summary>
+	public Action? OnStepPostUpdate { get; set; }
 }
 
 /// <summary>
