@@ -47,6 +47,9 @@ public sealed class CombatDamageActor
 	/// <summary>Gets or sets the subtype / group tag (<c>+0x28</c>) checked in Episode 2 friendly-fire guards.</summary>
 	public ushort GroupId { get; set; }
 
+	/// <summary>Gets or sets the secondary entity/team tag (<c>+0x2C</c>) forwarded in <c>0xC6</c> Master's EXP packets.</summary>
+	public ushort EnemySubId { get; set; }
+
 	/// <summary>Gets or sets combat state flags (<c>+0x30</c>).</summary>
 	public uint StateFlags { get; set; }
 
@@ -58,6 +61,24 @@ public sealed class CombatDamageActor
 
 	/// <summary>Gets or sets maximum HP (<c>+0x2BC</c>).</summary>
 	public short MaxHp { get; set; }
+
+	/// <summary>Gets or sets maximum TP (<c>+0x2BE</c>).</summary>
+	public short MaxTp { get; set; }
+
+	/// <summary>Gets or sets the weapon special kind id (<c>+0x116</c> = 278: <c>1..13</c>).</summary>
+	public short SpecialKind { get; set; }
+
+	/// <summary>Gets or sets the weapon special intensity / power parameter (<c>+0x118</c> = 280).</summary>
+	public short SpecialPower { get; set; }
+
+	/// <summary>Gets or sets template dark/status susceptibility (<c>[+0x2B4] + 14</c>) read by Freeze/Bind/Confusion specials.</summary>
+	public short? TemplateStatusResist { get; set; }
+
+	/// <summary>Gets or sets EXP reward granted on Master's/Lord's/King's kill/hit (<c>[+0x2B4] + 28</c>).</summary>
+	public int ExpReward { get; set; }
+
+	/// <summary>Gets or sets carried Meseta spent by Charge special (<c>[+0x2B4] + 32</c>).</summary>
+	public int Meseta { get; set; }
 
 	/// <summary>Gets or sets recorded raw attacker id (<c>+0x2D8</c>).</summary>
 	public ushort RecordedAttackerId { get; set; }
@@ -98,11 +119,23 @@ public sealed class CombatDamageActor
 	/// <summary>Gets or sets equipped shield block stat (<c>[+0x324] + 8</c>).</summary>
 	public short ShieldBlockStat { get; set; }
 
+	/// <summary>Gets or sets equipped shield special-proc boost (<c>[+0x324] + 0</c>) read by <c>0x00777174</c>.</summary>
+	public short ShieldSpecialBoost { get; set; }
+
+	/// <summary>Gets or sets equipped shield dark-proc boost (<c>[+0x324] + 2</c>) read by <c>0x007770A0</c>.</summary>
+	public short ShieldDarkBoost { get; set; }
+
 	/// <summary>Gets or sets actor combat role / action state (<c>+0x32C</c>: 1=local player, 2=downed, 3=trap).</summary>
 	public short ActionState { get; set; }
 
 	/// <summary>Gets or sets current HP (<c>+0x334</c>).</summary>
 	public short CurrentHp { get; set; }
+
+	/// <summary>Gets or sets current TP (<c>+0x336</c>).</summary>
+	public short CurrentTp { get; set; }
+
+	/// <summary>Gets the 13 equipment slots stored at <c>+0xDF8</c> (<c>3576</c>) queried by <c>0x0069792C</c>.</summary>
+	public InventoryItemData?[] EquippedItems { get; } = new InventoryItemData?[13];
 
 	/// <summary>Gets or sets the non-zero bypass flag at <c>+0x8FC</c> (2300) for PvP status techniques.</summary>
 	public int PvpStatusOverride { get; set; }
@@ -139,6 +172,18 @@ public sealed class CombatDamageActor
 
 	/// <summary>Callback invoked when local player recoil applies (<c>vtable + 308</c>).</summary>
 	public Action<float>? OnPlayerRecoil { get; set; }
+
+	/// <summary>Optional virtual level query (<c>vtable + 56</c>) used by Flame and Shock specials; defaults to <see cref="CharacterLevel"/>.</summary>
+	public Func<int>? GetLevelProvider { get; set; }
+
+	/// <summary>Callback invoked when EXP is awarded (<c>vtable + 52</c>).</summary>
+	public Action<int>? OnGainExp { get; set; }
+
+	/// <summary>Callback invoked when weapon special hit-flash executes (<c>vtable + 92</c>); returns status acceptance (&gt;= 1.0 allows Master's EXP).</summary>
+	public Func<CombatDamageActor, float, double>? OnSpecialFlash { get; set; }
+
+	/// <summary>Callback invoked when Bind/Arrest confusion procs (<c>vtable + 188</c>).</summary>
+	public Action? OnApplyConfusion { get; set; }
 }
 
 /// <summary>

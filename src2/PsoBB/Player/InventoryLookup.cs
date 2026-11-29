@@ -33,6 +33,12 @@ public sealed class InventoryItemData : GameTask
 
 	/// <summary>Gets or sets an optional extension callback matching virtual slot <c>+0x40</c> in <c>0x005C425C</c>.</summary>
 	public Action<InventoryItemData, byte[]>? ExtendDescriptor { get; set; }
+
+	/// <summary>Gets or sets the weapon/equipment attribute flags (<c>+0x1DC</c>, tested against <c>0x400020</c> by <c>0x005CE89C</c>).</summary>
+	public uint EquipmentFlags { get; set; }
+
+	/// <summary>Gets or sets the weapon sound category index (<c>+0x1F6</c>) returned by <c>0x005E952C</c>.</summary>
+	public byte WeaponSoundCategory { get; set; }
 }
 
 /// <summary>
