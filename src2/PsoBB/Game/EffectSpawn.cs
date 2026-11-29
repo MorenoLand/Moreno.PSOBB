@@ -88,6 +88,12 @@ public sealed class HitBeamRecord
 	/// <summary>Gets or sets the scale vector (<c>(1, 1, 1)</c> at <c>+0x3C..+0x44</c>).</summary>
 	public Mathematics.Vector3 Scale { get; set; } = new(1.0f, 1.0f, 1.0f);
 
+	/// <summary>Gets or sets the secondary unit-scale vector written by <c>0x00501478</c> at <c>+0x30..+0x38</c>.</summary>
+	public Mathematics.Vector3 SecondaryScale { get; set; }
+
+	/// <summary>Gets or sets the active scale multiplier at <c>+0x2C</c> (<c>1.0f</c> for critical hit flashes).</summary>
+	public float AlphaScale { get; set; }
+
 	/// <summary>Gets or sets the cleared tail field at <c>+0x70</c>.</summary>
 	public int TailWord { get; set; }
 }
@@ -371,6 +377,39 @@ public static class EffectSpawn
 	{
 		HitBeamRecord record = new();
 		InitializeHitBeamRecord(record, position);
+		CreatedHitBeams.Add(record);
+		return record;
+	}
+
+	/// <summary>
+	/// Initializes a critical-hit spark/flash record positioned at <paramref name="position"/> (<c>0x00501478</c>).
+	/// </summary>
+	/// <param name="record">The beam record to configure.</param>
+	/// <param name="position">World hit position stored at <c>+0x20..+0x28</c>.</param>
+	[Original(0x00501478)]
+	public static HitBeamRecord InitializeCriticalHitRecord(HitBeamRecord record, in Mathematics.Vector3 position)
+	{
+		InitializeBurstRecord(record);
+		record.VtableTag = 0x00AFE830u;
+		record.SecondaryTableTag = 0x009B94F4u;
+		record.Position = position;
+		record.AlphaScale = 1.0f;
+		record.TailWord = 0;
+		record.SecondaryScale = new(1.0f, 1.0f, 1.0f);
+		record.Scale = new(1.0f, 1.0f, 1.0f);
+		return record;
+	}
+
+	/// <summary>
+	/// Allocates and initializes a critical-hit spark/flash record at <paramref name="position"/> (<c>0x0050140C</c>).
+	/// </summary>
+	/// <param name="position">World hit position.</param>
+	/// <returns>The initialized critical-hit record.</returns>
+	[Original(0x0050140C)]
+	public static HitBeamRecord CreateCriticalHitRecord(in Mathematics.Vector3 position)
+	{
+		HitBeamRecord record = new();
+		InitializeCriticalHitRecord(record, position);
 		CreatedHitBeams.Add(record);
 		return record;
 	}

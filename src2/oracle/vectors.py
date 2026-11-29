@@ -1659,6 +1659,7 @@ def main():
     item_hotbar_vectors(read)
     magic_damage_vectors(read)
     physical_damage_vectors(read)
+    physical_attack_and_status_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -12762,6 +12763,284 @@ def physical_damage_vectors(read):
         })
 
     write("007753B4.json", cases)
+
+
+def physical_attack_and_status_vectors(read):
+    # Batch 54: PhysicalDamageCalculator.ApplyPhysicalAttackDamage (0x007732B8) + CombatStatusTicker (0x00777D10..0x007787DC)
+    TARGET = 0x40120000
+    ATTACKER = 0x40122000
+    TGT_VT = 0x40124000
+    SHIELD_B = 0x40126000
+    SHIELD_A = 0x40126200
+    WPN_ATP = 0x40126400
+    HITBOXES = 0x40126800
+    POPUP_STUB = 0x40127000
+    VT_STUB = 0x40127100
+    VT_STUB_4 = 0x40127120
+    SFX_STUB = 0x40127200
+    POPUP_CNT = 0x40127300
+    POPUP_VAL = 0x40127304
+    SFX_CNT = 0x40127308
+    SFX_LAST = 0x4012730C
+    HOOK_FLAGS = 0x40127310
+    STD_TBL = 0x40130000
+    HEAP54 = 0x4012A000
+    BUMP54 = 0x40140000
+    FS_BASE_54 = 0x4012F000
+
+    popup_stub = (
+        b"\x0F\xBF\x44\x24\x10" +                          # movsx eax, word [esp+0x10] (value)
+        b"\xA3" + struct.pack("<I", POPUP_VAL) +
+        b"\xFF\x05" + struct.pack("<I", POPUP_CNT) +
+        b"\x33\xC0\xC3"
+    )
+    sfx_stub = (
+        b"\x8B\x44\x24\x04" +                              # mov eax, [esp+4] (soundId)
+        b"\xA3" + struct.pack("<I", SFX_LAST) +
+        b"\xFF\x05" + struct.pack("<I", SFX_CNT) +
+        b"\x33\xC0\xC3"
+    )
+    STUB_RECOIL = 0x40127400
+    STUB_POSTHIT = 0x40127420
+    STUB_CURE = 0x40127440
+    STUB_BUFF = 0x40127460
+    stub_recoil = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x04\xC2\x04\x00"
+    stub_posthit = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x01\xC2\x04\x00"
+    stub_cure = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x08\xC3"
+    stub_buff = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x10\xC3"
+
+    vt = bytearray(0x160)
+    for off in range(0, 0x160, 4):
+        struct.pack_into("<I", vt, off, VT_STUB_4 if off in (212, 216, 232, 236, 304, 308) else VT_STUB)
+    struct.pack_into("<I", vt, 208, STUB_CURE)
+    for off in (284, 288, 292, 296):
+        struct.pack_into("<I", vt, off, STUB_BUFF)
+    struct.pack_into("<I", vt, 304, STUB_POSTHIT)
+    struct.pack_into("<I", vt, 308, STUB_RECOIL)
+
+    atk_cases = []
+    # (label, tEid, tHp, tDfp, tAct, tFlags, tHitKind, shDodge, comboMul, aEid, atpMin, atpRng, wpnAtp, luck, attrK, attrPct, elemF, rFire, hbs, rand1, rand2, battle)
+    atk_specs = [
+        ("normal_hit_native_bonus", 0x1010, 500, 100, 0, 0, 1, 0, 1.0, 0, 400, 50, 200, 10, 1, 45, 50, 20, [(0x04000000, 1.0, 2.0, 3.0, 0.0)], 0x80000000, 0x80000000, 0),
+        ("heavy_crit_multi_hitbox", 0x1010, 600, 80, 0, 0, 4, 0, 1.89, 0, 500, 40, 300, 80, 3, 50, 0, 0, [(0x04000000, 1.0, 0.0, 0.0, 0.0), (0x04000000, 2.0, 0.0, 0.0, 15.0)], 0x20000000, 0x10000000, 0),
+        ("shield_physical_dodge", 0, 400, 120, 1, 0, 0, 80, 1.0, 0x1010, 300, 20, 100, 10, 0, 0, 0, 0, [(0x04000000, 1.0, 2.0, 3.0, 0.0)], 0x10000000, 0x10000000, 0),
+        ("enemy_vs_player_recoil", 0, 400, 100, 1, 0, 0, 0, 1.0, 0x1010, 350, 50, 150, 25, 0, 0, 0, 0, [(0x04000000, 4.0, 5.0, 6.0, 0.0)], 0x40000000, 0x80000000, 0),
+        ("zero_dmg_guarded_miss", 0x1010, 400, 900, 0, 0, 2, 0, 1.0, 0, 100, 10, 50, 10, 0, 0, 0, 0, [(0x04000000, 1.0, 2.0, 3.0, 0.0)], 0x10000000, 0x10000000, 0),
+        ("state_miss_early_exit", 0x1010, 400, 50, 0, 0x04000000, 1, 0, 1.0, 0, 400, 20, 100, 10, 0, 0, 0, 0, [(0x04000000, 1.0, 2.0, 3.0, 0.0)], 0x10000000, 0x10000000, 0),
+    ]
+
+    for (label, t_eid, t_hp, t_dfp, t_act, t_flags, t_hit_k, sh_dodge, combo_mul, a_eid, atp_min, atp_rng, wpn_atp, luck, attr_k, attr_pct, elem_f, r_fire, hbs, rand1, rand2, battle) in atk_specs:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<I", tbuf, 0x00, TGT_VT)
+        struct.pack_into("<H", tbuf, 0x1C, t_eid)
+        struct.pack_into("<I", tbuf, 0x30, t_flags)
+        struct.pack_into("<i", tbuf, 0x168, 1)
+        struct.pack_into("<I", tbuf, 0x168 + 12, rand1)
+        struct.pack_into("<I", tbuf, 0x168 + 16, rand2)
+        struct.pack_into("<I", tbuf, 0x168 + 20, rand2)
+        struct.pack_into("<h", tbuf, 0x2D2, t_dfp)
+        struct.pack_into("<H", tbuf, 0x2D8, 0xFFFF)
+        struct.pack_into("<H", tbuf, 0x2DC, 0xFFFF)
+        struct.pack_into("<I", tbuf, 0x2E8, t_hit_k)
+        struct.pack_into("<hhhhh", tbuf, 0x2F6, r_fire, 0, 0, 0, 0)
+        struct.pack_into("<3f", tbuf, 0x300, 1.0, 2.0, 3.0)
+        struct.pack_into("<I", tbuf, 0x324, SHIELD_B)
+        struct.pack_into("<h", tbuf, 0x32C, t_act)
+        struct.pack_into("<h", tbuf, 0x2BC, 600)
+        struct.pack_into("<h", tbuf, 0x334, t_hp)
+        struct.pack_into("<I", tbuf, 0xA4, HITBOXES)
+        struct.pack_into("<i", tbuf, 0xA8, len(hbs))
+
+        hb_buf = bytearray(max(1, len(hbs)) * 44)
+        for idx, (hf, hx, hy, hz, hdef) in enumerate(hbs):
+            off = idx * 44
+            struct.pack_into("<I3ff", hb_buf, off + 24, hf, hx, hy, hz, hdef)
+
+        abuf = bytearray(0x940)
+        struct.pack_into("<I", abuf, 0x00, TGT_VT)
+        struct.pack_into("<H", abuf, 0x1C, a_eid)
+        struct.pack_into("<Bb", abuf, 272, attr_k, attr_pct)
+        struct.pack_into("<h", abuf, 716, atp_min)
+        struct.pack_into("<h", abuf, 718, atp_rng)
+        struct.pack_into("<h", abuf, 726, luck)
+        struct.pack_into("<h", abuf, 748, elem_f)
+        struct.pack_into("<I", abuf, 796, WPN_ATP)
+        struct.pack_into("<I", abuf, 0x324, SHIELD_A)
+        struct.pack_into("<h", abuf, 0x32C, 1 if a_eid < 0x1000 else 0)
+
+        shield_b = bytearray(0x20)
+        struct.pack_into("<h", shield_b, 10, sh_dodge)
+        tgt_tbl = bytearray(0x40)
+        struct.pack_into("<i", tgt_tbl, 24, 15)
+        struct.pack_into("<I", tbuf, 0x2B4, 0x40126600)
+
+        mem = [
+            (TARGET, bytes(tbuf)),
+            (ATTACKER, bytes(abuf)),
+            (TGT_VT, bytes(vt)),
+            (SHIELD_B, bytes(shield_b)),
+            (SHIELD_A, bytes(0x20)),
+            (0x40126600, bytes(tgt_tbl)),
+            (WPN_ATP, struct.pack("<h", wpn_atp)),
+            (HITBOXES, bytes(hb_buf)),
+            (STD_TBL, bytes(152 * 300)),
+            (VT_STUB, b"\xC3"),
+            (VT_STUB_4, b"\xC2\x04\x00"),
+            (STUB_RECOIL, stub_recoil),
+            (STUB_POSTHIT, stub_posthit),
+            (STUB_CURE, stub_cure),
+            (STUB_BUFF, stub_buff),
+            (POPUP_STUB, popup_stub),
+            (SFX_STUB, sfx_stub),
+            (POPUP_CNT, struct.pack("<i", 0)),
+            (POPUP_VAL, struct.pack("<i", -1)),
+            (SFX_CNT, struct.pack("<i", 0)),
+            (SFX_LAST, struct.pack("<i", -1)),
+            (HOOK_FLAGS, struct.pack("<I", 0)),
+            (0x00A94254, bytes(12 * 4)),
+            (0x00AAE16C, struct.pack("<i", 0)),
+            (0x00AAFDB8, struct.pack("<i", 0)),
+            (0x00A9CD68, struct.pack("<i", 0)),
+            (0x00A942C0, struct.pack("<i", battle)),
+            (0x00A94290, bytes(8)),
+            (0x00AAFC9C, struct.pack("<i", 2)),
+            (0x00A49510, struct.pack("<i", 0)),
+            (0x00A95624, struct.pack("<i", 0)),
+            (0x00AAEAAC, struct.pack("<I", 0)),
+            (0x00A96520, bytes(4 * 9 * 8)),
+            (0x009BB1C8, struct.pack("<i", 300)),
+            (0x00A72CD0, struct.pack("<I", STD_TBL)),
+            (0x00A72CCC, struct.pack("<I", STD_TBL)),
+            (0x00ACA344, struct.pack("<I", 0x4012A400)),
+            (0x00ACA334, struct.pack("<I", 0x4012A440)),
+            (0x00ACA328, struct.pack("<I", 0x4012A480)),
+            (0x4012A400, bytes(64)), (0x4012A440, bytes(64)), (0x4012A480, bytes(64)),
+            (0x009BA90C, struct.pack("<I", 0x00A72C18)),
+            (0x00AAB404, struct.pack("<I", HEAP54)),
+            (HEAP54, struct.pack("<III", 0x4012A500, 0, 8)),
+            (0x4012A500, struct.pack("<II", BUMP54, 0)),
+            (BUMP54, struct.pack("<II", 0, 0x8000) + bytes(0x8000)),
+            (FS_BASE_54, bytes(0x20)),
+            (0x0078A5E8, b"\xE9" + struct.pack("<i", POPUP_STUB - (0x0078A5E8 + 5))),
+            (0x0078A468, b"\xE9" + struct.pack("<i", POPUP_STUB - (0x0078A468 + 5))),
+            (0x0078A944, b"\xE9" + struct.pack("<i", POPUP_STUB - (0x0078A944 + 5))),
+            (0x00814298, b"\xE9" + struct.pack("<i", SFX_STUB - (0x00814298 + 5))),
+            (0x00AC9D00, bytes(0x400)),
+        ]
+        dmg, _, _, cap = run_extended(
+            read, 0x007732B8, 0,
+            [ATTACKER, struct.unpack("<I", struct.pack("<f", combo_mul))[0]],
+            registers={"ecx": TARGET, "fpcw": 0x027F},
+            memory=mem,
+            capture=[(TARGET + 0x334, 2), (TARGET + 0x30, 4), (HITBOXES + 24, 4), (HOOK_FLAGS, 4), (POPUP_CNT, 4), (SFX_CNT, 4), (SFX_LAST, 4)],
+            fs_base=FS_BASE_54,
+        )
+        atk_cases.append({
+            "label": label, "targetEid": t_eid, "targetHpStart": t_hp, "targetDfp": t_dfp,
+            "targetAction": t_act, "targetFlagsStart": t_flags, "targetHitKind": t_hit_k,
+            "shieldDodge": sh_dodge, "comboMul": combo_mul,
+            "attackerEid": a_eid, "atpMin": atp_min, "atpRange": atp_rng, "wpnAtp": wpn_atp,
+            "luck": luck, "attrKind": attr_k, "attrPct": attr_pct, "elemFire": elem_f, "resistFire": r_fire,
+            "hitboxes": [[hf, hx, hy, hz, hdef] for (hf, hx, hy, hz, hdef) in hbs],
+            "rand1": rand1, "rand2": rand2, "battle": battle,
+            "resultDmg": float(dmg),
+            "targetEndHp": struct.unpack("<h", cap[TARGET + 0x334])[0],
+            "targetStateFlags": struct.unpack("<I", cap[TARGET + 0x30])[0],
+            "hb0Flags": struct.unpack("<I", cap[HITBOXES + 24])[0],
+            "hookFlags": struct.unpack("<I", cap[HOOK_FLAGS])[0],
+            "popupCount": struct.unpack("<i", cap[POPUP_CNT])[0],
+            "sfxCount": struct.unpack("<i", cap[SFX_CNT])[0],
+            "sfxLast": struct.unpack("<i", cap[SFX_LAST])[0],
+        })
+
+    write("007732B8.json", atk_cases)
+
+    # Status Ticker cases (0x00777D10..0x007787DC)
+    status_cases = []
+    status_specs = [
+        ("sec_paralyze_tick45", 0x00777D10, 0x1010, 0x02, 0, 46, 0.25, 0, 0.0, 0, 0.0, 0, 0.0, 0, 0, 100, 10, 200, 100),
+        ("sec_paralyze_expire", 0x00777D10, 0x1010, 0x02, 0, 1, 0.25, 0, 0.0, 0, 0.0, 0, 0.0, 0, 0, 100, 10, 200, 100),
+        ("freeze_player_tick", 0x00777F00, 0x0001, 0x08, 0, 0, 0.0, 46, 0.0, 0, 0.0, 0, 0.0, 0, 0, 100, 10, 200, 100),
+        ("confuse_tick45", 0x00777FD4, 0x1010, 0x10, 0, 0, 0.0, 46, 0.0, 0, 0.0, 0, 0.0, 0, 0, 100, 10, 200, 100),
+        ("slow_expire_evp_restore", 0x007780A8, 0x1010, 0x20, 0, 0, 0.0, 1, 0.5, 0, 0.0, 0, 0.0, 0, 0, 200, 10, 150, 100),
+        ("bind_shock_tick45", 0x0077818C, 0x1010, 0x04, 0, 0, 0.0, 46, 0.25, 0, 0.0, 0, 0.0, 0, 0, 100, 10, 200, 100),
+        ("shifta_tick45", 0x007782B4, 0x0001, 0x00, 1, 0, 0.0, 0, 0.0, 9, 0.2, 46, 0.0, 0, 0, 100, 10, 200, 100),
+        ("shifta_expire_restore", 0x007782B4, 0x1010, 0x00, 0, 0, 0.0, 0, 0.0, 9, 0.2, 1, 0.0, 0, 0, 100, 10, 200, 100),
+        ("zalure_expire_restore", 0x00778580, 0x1010, 0x00, 0, 0, 0.0, 0, 0.0, 0, 0.0, 0, -0.3, 12, 1, 100, 10, 200, 150),
+        ("cleanup_anti_cure", 0x007787DC, 0x0001, 0x40, 1, 0, 0.0, 0, 0.0, 0, 0.0, 0, 0.0, 0, 0, 100, 10, 200, 100),
+        ("cleanup_downed_evp", 0x007787DC, 0x1010, 0x00, 2, 10, 0.5, 5, 0.2, 0, 0.0, 0, 0.0, 0, 0, 200, 10, 180, 100),
+    ]
+    for (label, fn_addr, eid, flags, act, st2, sc2, st1, sc1, atp_k, atp_sc, atp_t, dfp_sc, dfp_k, dfp_t, b_evp, b_atp_rng, evp0, dfp0) in status_specs:
+        tbuf = bytearray(0x940)
+        struct.pack_into("<I", tbuf, 0x00, TGT_VT)
+        struct.pack_into("<H", tbuf, 0x1C, eid)
+        struct.pack_into("<I", tbuf, 0x30, flags)
+        struct.pack_into("<3f", tbuf, 0x38, 1.0, 2.0, 3.0)
+        struct.pack_into("<3f", tbuf, 0x300, 4.0, 5.0, 6.0)
+        struct.pack_into("<Ifi", tbuf, 604, 16, sc2, st2)
+        struct.pack_into("<Ifi", tbuf, 616, 2, sc1, st1)
+        struct.pack_into("<ifi", tbuf, 628, atp_k, atp_sc, atp_t)
+        struct.pack_into("<ifi", tbuf, 640, dfp_k, dfp_sc, dfp_t)
+        struct.pack_into("<hhhh", tbuf, 708, 100, b_atp_rng, b_evp, 100)
+        struct.pack_into("<hhh", tbuf, 716, 200, 120, evp0)
+        struct.pack_into("<h", tbuf, 722, dfp0)
+        struct.pack_into("<h", tbuf, 0x32C, act)
+        PART_STUB = 0x40127480
+        part_stub = b"\xC2\x1C\x00" # sub_6EB52C cleans 0x1C (7 args)
+        mem = [
+            (TARGET, bytes(tbuf)),
+            (TGT_VT, bytes(vt)),
+            (STD_TBL, bytes(152 * 300)),
+            (VT_STUB, b"\xC3"),
+            (VT_STUB_4, b"\xC2\x04\x00"),
+            (STUB_CURE, stub_cure),
+            (STUB_BUFF, stub_buff),
+            (SFX_STUB, sfx_stub),
+            (PART_STUB, part_stub),
+            (SFX_CNT, struct.pack("<i", 0)),
+            (SFX_LAST, struct.pack("<i", -1)),
+            (HOOK_FLAGS, struct.pack("<I", 0)),
+            (0x009BB1C8, struct.pack("<i", 300)),
+            (0x00A72CD0, struct.pack("<I", STD_TBL)),
+            (0x00A72CCC, struct.pack("<I", STD_TBL)),
+            (0x00ACA344, struct.pack("<I", 0x4012A400)),
+            (0x00ACA334, struct.pack("<I", 0x4012A440)),
+            (0x00ACA328, struct.pack("<I", 0x4012A480)),
+            (0x4012A400, bytes(64)), (0x4012A440, bytes(64)), (0x4012A480, bytes(64)),
+            (0x009BA90C, struct.pack("<I", 0x00A72C18)),
+            (0x00AAB404, struct.pack("<I", HEAP54)),
+            (HEAP54, struct.pack("<III", 0x4012A500, 0, 8)),
+            (0x4012A500, struct.pack("<II", BUMP54, 0)),
+            (BUMP54, struct.pack("<II", 0, 0x8000) + bytes(0x8000)),
+            (FS_BASE_54, bytes(0x20)),
+            (0x00814298, b"\xE9" + struct.pack("<i", SFX_STUB - (0x00814298 + 5))),
+            (0x006EB52C, b"\xE9" + struct.pack("<i", PART_STUB - (0x006EB52C + 5))),
+            (0x00AC9D00, bytes(0x400)),
+        ]
+        res, _, cap = run(
+            read, fn_addr, 0,
+            [],
+            registers={"ecx": TARGET, "fpcw": 0x027F},
+            memory=mem,
+            capture=[(TARGET + 0x30, 4), (TARGET + 716, 8), (TARGET + 824, 4), (SFX_CNT, 4), (SFX_LAST, 4), (HOOK_FLAGS, 4)],
+            fs_base=FS_BASE_54,
+        )
+        atp_m_end, atp_r_end, evp_end, dfp_end = struct.unpack("<hhhh", cap[TARGET + 716])
+        status_cases.append({
+            "label": label, "fn": fn_addr, "eid": eid, "flagsStart": flags, "act": act,
+            "st2": st2, "sc2": sc2, "st1": st1, "sc1": sc1,
+            "atpKind": atp_k, "atpSc": atp_sc, "atpTimer": atp_t,
+            "dfpKind": dfp_k, "dfpSc": dfp_sc, "dfpTimer": dfp_t,
+            "baseEvp": b_evp, "baseAtpRange": b_atp_rng, "evpStart": evp0, "dfpStart": dfp0,
+            "result": res,
+            "flagsEnd": struct.unpack("<I", cap[TARGET + 0x30])[0],
+            "atpMinEnd": atp_m_end, "atpRangeEnd": atp_r_end, "evpEnd": evp_end, "dfpEnd": dfp_end,
+            "sfxCount": struct.unpack("<i", cap[SFX_CNT])[0],
+            "sfxLast": struct.unpack("<i", cap[SFX_LAST])[0],
+            "hookFlags": struct.unpack("<I", cap[HOOK_FLAGS])[0],
+        })
+
+    write("00777D10.json", status_cases)
 
 
 if __name__ == "__main__":

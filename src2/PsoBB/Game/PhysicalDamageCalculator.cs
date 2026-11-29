@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using PsoBB.Audio;
 using PsoBB.Mathematics;
 using PsoBB.Player;
 
@@ -36,6 +37,11 @@ public static class PhysicalDamageCalculator
 	public static Action<CombatDamageActor, int>? MesetaSpentHandler { get; set; }
 
 	/// <summary>
+	/// Gets or sets the optional positional sound effect handler invoked for critical hits and status ticks (<c>0x00814298</c>).
+	/// </summary>
+	public static Action<int, Vector3>? PositionalSoundHandler { get; set; }
+
+	/// <summary>
 	/// Resets PhysicalDamageCalculator hooks for test isolation.
 	/// </summary>
 	public static void ResetHooks()
@@ -44,6 +50,33 @@ public static class PhysicalDamageCalculator
 		WeaponSoundHandler = null;
 		EntityLookup = null;
 		MesetaSpentHandler = null;
+		PositionalSoundHandler = null;
+	}
+
+	internal static void PlayPositionalSound(int soundId, in Vector3 position)
+	{
+		if (PlayerItemHotbar.SoundPlayHandler is Func<int, float, int> sink)
+		{
+			Span<float> pos = [position.X, position.Y, position.Z];
+			SoundSelection.Play(soundId, pos, 0, 0, sink);
+		}
+		PositionalSoundHandler?.Invoke(soundId, position);
+	}
+
+	/// <summary>
+	/// Returns the physical shield dodge probability supplied by <paramref name="target"/>'s equipped shield (<c>0x00773A44</c>).
+	/// </summary>
+	/// <param name="target">The defending actor.</param>
+	/// <returns>Physical dodge probability clamped to <c>[0.0, 1.0]</c>.</returns>
+	[Original(0x00773A44)]
+	public static double GetShieldPhysicalBlockChance(CombatDamageActor target)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		if (target.ShieldPhysicalDodgeStat <= 0)
+			return 0.0;
+
+		double chance = target.ShieldPhysicalDodgeStat * 0.009999999776482582;
+		return chance > 1.0 ? 1.0 : chance;
 	}
 
 	/// <summary>
@@ -368,6 +401,153 @@ public static class PhysicalDamageCalculator
 	{
 		ArgumentNullException.ThrowIfNull(weapon);
 		return weapon.WeaponSoundCategory;
+	}
+
+	/// <summary>
+	/// Evaluates standard/heavy melee or ranged physical damage across struck hitboxes on <paramref name="target"/> (<c>0x007732B8</c>).
+	/// </summary>
+	/// <param name="target">Defending combat actor containing <see cref="CombatDamageActor.Hitboxes"/>.</param>
+	/// <param name="attacker">Attacking combat actor.</param>
+	/// <param name="comboMultiplier">Attack type multiplier (e.g. <c>1.0f</c> normal, <c>1.89f</c> heavy).</param>
+	/// <returns>Total physical HP damage dealt across struck hitboxes.</returns>
+	[Original(0x007732B8)]
+	public static double ApplyPhysicalAttackDamage(CombatDamageActor target, CombatDamageActor? attacker, float comboMultiplier = 1.0f)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		if (attacker is null || attacker.EntityId == ushort.MaxValue || (target.StateFlags & 0x800u) != 0)
+			return 0.0;
+
+		if ((target.StateFlags & 0x4000000u) != 0 && (target.StateFlags & 0x2000000u) == 0)
+		{
+			EmitZeroMissPopup(target, target.DefaultHitOrigin);
+			return 0.0;
+		}
+
+		if (target.EntityId < 0x1000)
+		{
+			double dodgeChance = GetShieldPhysicalBlockChance(target);
+			if (dodgeChance > 0.0 && MagicDamageCalculator.NextCombatRandomUnit(target) < dodgeChance)
+			{
+				if (target.ActionState != 2)
+					MagicDamageCalculator.SpawnResistNumberPopup(target, target.DefaultHitOrigin);
+				target.StateFlags |= 0x100u;
+				return 0.0;
+			}
+		}
+
+		MagicDamageCalculator.RecordAttackerIfPresent(target, attacker);
+		bool observedOnly = target.ActionState == 2 || (attacker.ActionState == 2 && (target.ActionState != 1 || attacker.PvpStatusOverride == 0));
+
+		double basePower = ComputePhysicalAttackPower(target, attacker);
+		double totalDamage = 0.0;
+
+		foreach (CombatHitboxEntry hb in target.Hitboxes)
+		{
+			if ((hb.HitFlags & 0x4000000u) == 0)
+				continue;
+
+			hb.HitFlags &= ~0x4000000u;
+			double rawDmg = target.Dfp * (-0.20000000298023224) + basePower - hb.PartDefenseOffset;
+			if (rawDmg < 0.0)
+			{
+				EmitZeroMissPopup(target, hb.Origin);
+				continue;
+			}
+
+			float hitDmg = (float)rawDmg * comboMultiplier;
+			if ((target.StateFlags & 0x2000000u) == 0)
+			{
+				double critRoll = MagicDamageCalculator.NextCombatRandomUnit(target) * (attacker.EntityId >= 0x1000 ? 200.0 : 500.0);
+				double luckCap = attacker.Luck > 100.0 ? 100.0 : attacker.Luck;
+				if (luckCap < critRoll)
+				{
+					EffectSpawn.CreateHitBeamRecord(hb.Origin);
+				}
+				else
+				{
+					EffectSpawn.CreateCriticalHitRecord(hb.Origin);
+					PlayPositionalSound(66, hb.Origin);
+					hitDmg *= 1.5f;
+				}
+
+				if ((target.StateFlags & 0x2000000u) == 0)
+					MagicDamageCalculator.SpawnHitImpactEffects(target, hb.Origin);
+
+				MagicDamageCalculator.SpawnDamageNumberPopup(target, hb.Origin, unchecked((short)(int)hitDmg));
+			}
+
+			totalDamage += hitDmg;
+		}
+
+		if (totalDamage < 1.0)
+		{
+			target.StateFlags |= 0x100u;
+			return 0.0;
+		}
+
+		target.StateFlags |= 0x200u;
+		MagicDamageCalculator.CheckKnockdownThreshold(target, (float)totalDamage);
+		int finalIntDamage = (int)totalDamage;
+
+		if (!observedOnly)
+		{
+			MagicDamageCalculator.SubtractCurrentHp(target, unchecked((short)finalIntDamage));
+			if (target.CurrentHp <= 0)
+				target.StateFlags |= 0x800u;
+			target.OnPostHit?.Invoke(0);
+		}
+
+		if (target.ActionState == 1)
+		{
+			double recoil = MagicDamageCalculator.ComputeRecoilCooldown(target, (int)(totalDamage * 20.0));
+			target.OnPlayerRecoil?.Invoke((float)recoil);
+		}
+
+		MagicDamageCalculator.TryApplyBattleDamageScore(target, attacker, finalIntDamage);
+		return totalDamage;
+	}
+
+	private static double ComputePhysicalAttackPower(CombatDamageActor target, CombatDamageActor attacker)
+	{
+		const double Hundredth = 0.009999999776482582;
+		const double Fifth = 0.20000000298023224;
+
+		double atpRand = MagicDamageCalculator.NextCombatRandomUnit(target);
+		double bodyAtp = (atpRand * attacker.AtpRange + attacker.AtpMin) * Fifth;
+		double weaponAtp = Fifth * attacker.WeaponBaseAtp;
+
+		int targetAttrKind = target.HitImpactKind switch
+		{
+			1 => 1,
+			2 => 2,
+			4 => 3,
+			8 => 4,
+			_ => 0,
+		};
+		for (int i = 0; i < 3; i++)
+		{
+			var (kind, pct) = attacker.WeaponAttributes[i];
+			if (targetAttrKind != 0 && kind == targetAttrKind)
+				weaponAtp *= pct * Hundredth + 1.0;
+		}
+
+		double elemBonus =
+			attacker.WeaponElementFire * ((100 - target.ResistFire) * Hundredth)
+			+ attacker.WeaponElementThunder * ((100 - target.ResistThunder) * Hundredth)
+			+ attacker.WeaponElementIce * ((100 - target.ResistIce) * Hundredth)
+			+ attacker.WeaponElementDark * ((100 - target.ResistDark) * Hundredth)
+			+ attacker.WeaponElementLight * ((100 - target.ResistLight) * Hundredth);
+
+		return bodyAtp + weaponAtp + elemBonus;
+	}
+
+	private static void EmitZeroMissPopup(CombatDamageActor target, in Vector3 position)
+	{
+		if ((target.StateFlags & 0x2000000u) == 0 && target.ActionState != 1
+			&& (TechniqueStatCalculator.BattleModeFlag == 0 || target.EntityId >= 0x1000))
+		{
+			MagicDamageCalculator.DamagePopupHandler?.Invoke(position, 0xFFFFFFFFu, 20, 0, false);
+		}
 	}
 
 	/// <summary>

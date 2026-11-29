@@ -37,6 +37,21 @@ public sealed class CombatHitSource
 }
 
 /// <summary>
+/// One 44-byte hitbox entry attached to a target actor (<c>+0xA4</c> array, count at <c>+0xA8</c>) scanned by <c>0x007732B8</c>.
+/// </summary>
+public sealed class CombatHitboxEntry
+{
+	/// <summary>Gets or sets collision/hit flags (<c>+0x18</c>, bit <c>0x4000000</c> = struck this swing).</summary>
+	public uint HitFlags { get; set; }
+
+	/// <summary>Gets or sets the world hit origin (<c>+0x1C..+0x24</c>).</summary>
+	public Vector3 Origin { get; set; }
+
+	/// <summary>Gets or sets per-part defense mitigation offset (<c>+0x28</c>).</summary>
+	public float PartDefenseOffset { get; set; }
+}
+
+/// <summary>
 /// Combat actor state shared between players, NPCs, and enemies during damage calculation (<c>0x00773AFC</c>).
 /// </summary>
 public sealed class CombatDamageActor
@@ -52,6 +67,15 @@ public sealed class CombatDamageActor
 
 	/// <summary>Gets or sets combat state flags (<c>+0x30</c>).</summary>
 	public uint StateFlags { get; set; }
+
+	/// <summary>Gets or sets the actor's world position (<c>+0x38..+0x40</c>).</summary>
+	public Vector3 Position { get; set; }
+
+	/// <summary>Gets or sets active hitbox entries (<c>+0xA4 / +0xA8</c>) evaluated by <c>0x007732B8</c>.</summary>
+	public List<CombatHitboxEntry> Hitboxes { get; } = [];
+
+	/// <summary>Gets the 3 weapon attribute-percentage pairs (<c>+0x110..+0x115</c>: Native=1, A.Beast=2, Machine=3, Dark=4).</summary>
+	public (byte Kind, sbyte Percent)[] WeaponAttributes { get; } = new (byte, sbyte)[3];
 
 	/// <summary>Gets or sets the attacker MST/power bonus read from <c>[+0x2B4] + 2</c> (used when non-zero).</summary>
 	public short? AttackerMstBonus { get; set; }
@@ -79,6 +103,54 @@ public sealed class CombatDamageActor
 
 	/// <summary>Gets or sets carried Meseta spent by Charge special (<c>[+0x2B4] + 32</c>).</summary>
 	public int Meseta { get; set; }
+
+	/// <summary>Gets or sets baseline minimum ATP (<c>+0x2C4</c> = 708).</summary>
+	public short BaseAtpMin { get; set; }
+
+	/// <summary>Gets or sets baseline ATP spread range (<c>+0x2C6</c> = 710).</summary>
+	public short BaseAtpRange { get; set; }
+
+	/// <summary>Gets or sets baseline EVP (<c>+0x2C8</c> = 712).</summary>
+	public short BaseEvp { get; set; }
+
+	/// <summary>Gets or sets baseline DFP (<c>+0x2CA</c> = 714).</summary>
+	public short BaseDfp { get; set; }
+
+	/// <summary>Gets or sets current minimum ATP (<c>+0x2CC</c> = 716).</summary>
+	public short AtpMin { get; set; }
+
+	/// <summary>Gets or sets current ATP variance range (<c>+0x2CE</c> = 718).</summary>
+	public short AtpRange { get; set; }
+
+	/// <summary>Gets or sets current EVP (<c>+0x2D0</c> = 720).</summary>
+	public short Evp { get; set; }
+
+	/// <summary>Gets or sets current DFP (<c>+0x2D2</c> = 722).</summary>
+	public short Dfp { get; set; }
+
+	/// <summary>Gets or sets attacker LCK (<c>+0x2D6</c> = 726) used for critical hit chance.</summary>
+	public short Luck { get; set; }
+
+	/// <summary>Gets or sets bonus weapon Fire ATP (<c>+0x2EC</c> = 748).</summary>
+	public short WeaponElementFire { get; set; }
+
+	/// <summary>Gets or sets bonus weapon Thunder ATP (<c>+0x2EE</c> = 750).</summary>
+	public short WeaponElementThunder { get; set; }
+
+	/// <summary>Gets or sets bonus weapon Ice ATP (<c>+0x2F0</c> = 752).</summary>
+	public short WeaponElementIce { get; set; }
+
+	/// <summary>Gets or sets bonus weapon Dark ATP (<c>+0x2F2</c> = 754).</summary>
+	public short WeaponElementDark { get; set; }
+
+	/// <summary>Gets or sets bonus weapon Light ATP (<c>+0x2F4</c> = 756).</summary>
+	public short WeaponElementLight { get; set; }
+
+	/// <summary>Gets or sets equipped weapon base ATP (<c>*[+0x31C]</c>).</summary>
+	public short WeaponBaseAtp { get; set; }
+
+	/// <summary>Gets or sets equipped shield physical dodge stat (<c>[+0x324] + 10</c>) read by <c>0x00773A44</c>.</summary>
+	public short ShieldPhysicalDodgeStat { get; set; }
 
 	/// <summary>Gets or sets recorded raw attacker id (<c>+0x2D8</c>).</summary>
 	public ushort RecordedAttackerId { get; set; }
@@ -184,6 +256,60 @@ public sealed class CombatDamageActor
 
 	/// <summary>Callback invoked when Bind/Arrest confusion procs (<c>vtable + 188</c>).</summary>
 	public Action? OnApplyConfusion { get; set; }
+
+	/// <summary>Callback invoked when Anti clears active status bit <c>0x40</c> (<c>vtable + 208</c> in <c>0x007787DC</c>).</summary>
+	public Action? OnAntiCureStatus { get; set; }
+
+	/// <summary>Callback invoked when active Shifta/Deband/Jellen/Zalure buff/debuff ticks (<c>vtable + 284..296</c>, arg 9/11/10/12).</summary>
+	public Action<int>? OnBuffTickVisual { get; set; }
+
+	/// <summary>Gets or sets the status flag mirror updated as <c>StateFlags &amp; 0x3F</c> at <c>+0x338</c> (824).</summary>
+	public uint StatusFlagsMirror { get; set; }
+
+	/// <summary>Gets or sets secondary status slot id (<c>+0x25C</c> = 604).</summary>
+	public int SecondaryStatusKind { get; set; }
+
+	/// <summary>Gets or sets secondary status scalar (<c>+0x260</c> = 608).</summary>
+	public float SecondaryStatusScalar { get; set; }
+
+	/// <summary>Gets or sets secondary status countdown timer (<c>+0x264</c> = 612).</summary>
+	public int SecondaryStatusTimer { get; set; }
+
+	/// <summary>Gets or sets primary status slot id (<c>+0x268</c> = 616).</summary>
+	public int PrimaryStatusKind { get; set; }
+
+	/// <summary>Gets or sets primary status scalar (<c>+0x26C</c> = 620).</summary>
+	public float PrimaryStatusScalar { get; set; }
+
+	/// <summary>Gets or sets primary status countdown timer (<c>+0x270</c> = 624).</summary>
+	public int PrimaryStatusTimer { get; set; }
+
+	/// <summary>Gets or sets Shifta/Jellen ATP buff/debuff kind (<c>+0x274</c> = 628).</summary>
+	public int AtpBuffKind { get; set; }
+
+	/// <summary>Gets or sets Shifta/Jellen ATP modifier scalar (<c>+0x278</c> = 632).</summary>
+	public float AtpBuffScalar { get; set; }
+
+	/// <summary>Gets or sets Shifta/Jellen remaining frames (<c>+0x27C</c> = 636).</summary>
+	public int AtpBuffTimer { get; set; }
+
+	/// <summary>Gets or sets Deband/Zalure DFP buff/debuff kind (<c>+0x280</c> = 640).</summary>
+	public int DfpBuffKind { get; set; }
+
+	/// <summary>Gets or sets Deband/Zalure DFP modifier scalar (<c>+0x284</c> = 644).</summary>
+	public float DfpBuffScalar { get; set; }
+
+	/// <summary>Gets or sets Deband/Zalure remaining frames (<c>+0x288</c> = 648).</summary>
+	public int DfpBuffTimer { get; set; }
+
+	/// <summary>Gets or sets auxiliary status word 0 (<c>+0x28C</c> = 652).</summary>
+	public int AuxStatus0 { get; set; }
+
+	/// <summary>Gets or sets auxiliary status word 1 (<c>+0x290</c> = 656).</summary>
+	public int AuxStatus1 { get; set; }
+
+	/// <summary>Gets or sets auxiliary countdown timer cleared when bit <c>0x4000</c> expires (<c>+0x294</c> = 660).</summary>
+	public int AuxStatusTimer { get; set; }
 }
 
 /// <summary>
