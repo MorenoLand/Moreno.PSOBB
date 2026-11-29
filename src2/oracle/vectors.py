@@ -17310,6 +17310,100 @@ def slot_request_vectors(read):
         })
     write("007B38FC.json", prepared_vectors)
 
+    MARK1 = 0x40118000
+    MARK2 = 0x40118100
+    MARK3 = 0x40118200
+    VTBL = 0x40118300
+    SLOT_B = 0x40119000
+    WINDOW = 0x00AAD650
+    FLAG = 0x00A03CC0
+
+    stub_6905d4 = b"\x89\x0D" + struct.pack("<I", MARK1) + b"\xC3"
+    stub_slot5_obj = (b"\x31\xC0\x81\x7C\x24\x04\x05\x00\x00\x00\x75\x05\xB8" + struct.pack("<I", SLOT_A) + b"\xC3")
+    STUB_PAGE = 0x4011A000
+    stub_vtbl0 = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK3)
+                  + b"\x89\x0D" + struct.pack("<I", MARK2) + b"\x31\xC0\xC2\x04\x00")
+    vtable_ptr = struct.pack("<I", STUB_PAGE)
+    stub_scan_ab = (b"\x31\xC0\x83\x7C\x24\x04\x01\x74\x0D\x83\x7C\x24\x04\x00\x75\x05"
+                    b"\xB8" + struct.pack("<I", SLOT_A) + b"\xC3"
+                    b"\xB8" + struct.pack("<I", SLOT_B) + b"\xC3")
+
+    def slot_page_ex(base, mode, vtable):
+        buf = bytearray(0x800)
+        struct.pack_into("<I", buf, 0, vtable)
+        struct.pack_into("<h", buf, 0x32C, mode)
+        return (base, bytes(buf))
+
+    close_vectors = []
+    for ident, stub, find_free in (
+        (5, stub_slot5_obj, False),
+        (5, stub_all_free, True),
+    ):
+        _, _, cap = run(
+            read, 0x007B3984, 0, [ident],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x0068D5A8, stub),
+                (0x006905D4, stub_6905d4),
+                (0x008003E0, stub_submit),
+                (VTBL, vtable_ptr),
+                (STUB_PAGE, stub_vtbl0),
+                slot_page_ex(SLOT_A, 3, VTBL),
+                (RET_CELL, bytes(4)),
+                (WINDOW, bytes(8)),
+                (FLAG, bytes(2)),
+                (MARK1, bytes(4)),
+                (MARK2, bytes(4)),
+                (MARK3, bytes(4)),
+                (0x00AAD000, bytes(0x100)),
+                (0x00A03C00, bytes(0x100)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(WINDOW, 8), (FLAG, 2), (MARK1, 4), (MARK2, 4), (MARK3, 4)],
+            fs_base=FS_BASE,
+        )
+        close_vectors.append({
+            "id": ident,
+            "slotAbsent": find_free,
+            "windowHex": bytes(cap[WINDOW]).hex(),
+            "flagHex": bytes(cap[FLAG]).hex(),
+            "resetHex": bytes(cap[MARK1]).hex(),
+            "closeSlotHex": bytes(cap[MARK2]).hex(),
+            "closeArgHex": bytes(cap[MARK3]).hex(),
+        })
+    write("007B3984.json", close_vectors)
+
+    close_all_vectors = []
+    for stub, free_mask in ((stub_scan_ab, 0xC), (stub_all_free, 0xF)):
+        _, _, cap = run(
+            read, 0x007B39C8, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x0068D5A8, stub),
+                (VTBL, vtable_ptr),
+                (STUB_PAGE, stub_vtbl0),
+                slot_page_ex(SLOT_A, 3, VTBL),
+                slot_page_ex(SLOT_B, 0, VTBL),
+                (WINDOW, bytes(8)),
+                (FLAG, bytes(2)),
+                (MARK2, bytes(4)),
+                (MARK3, bytes(4)),
+                (0x00AAD000, bytes(0x100)),
+                (0x00A03C00, bytes(0x100)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(WINDOW, 8), (FLAG, 2), (MARK2, 4), (MARK3, 4)],
+            fs_base=FS_BASE,
+        )
+        close_all_vectors.append({
+            "freeMask": free_mask,
+            "windowHex": bytes(cap[WINDOW]).hex(),
+            "flagHex": bytes(cap[FLAG]).hex(),
+            "closeSlotHex": bytes(cap[MARK2]).hex(),
+            "closeArgHex": bytes(cap[MARK3]).hex(),
+        })
+    write("007B39C8.json", close_all_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),

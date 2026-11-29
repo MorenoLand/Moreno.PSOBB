@@ -129,6 +129,77 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void CloseSlotSelection_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("007B3984.json");
+		foreach (JsonElement vector in vectors)
+		{
+			ushort id = (ushort)vector.GetProperty("id").GetUInt16();
+			bool slotAbsent = vector.GetProperty("slotAbsent").GetBoolean();
+			byte[] slotState = new byte[0x800];
+			byte[] window = new byte[8];
+			byte[] flag = new byte[2];
+			byte[]? resetSeen = null;
+			byte[]? closedSeen = null;
+			SlotRequests.CloseSlotSelection(
+				id,
+				window,
+				flag,
+				findSlot => slotAbsent ? null : slotState,
+				state => resetSeen = state,
+				state => closedSeen = state);
+
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("windowHex").GetString()!), window);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("flagHex").GetString()!), flag);
+			byte[] expectedReset = Convert.FromHexString(vector.GetProperty("resetHex").GetString()!);
+			if (expectedReset.Any(b => b != 0))
+			{
+				Assert.Same(slotState, resetSeen);
+				Assert.Same(slotState, closedSeen);
+			}
+			else
+			{
+				Assert.Null(resetSeen);
+				Assert.Null(closedSeen);
+			}
+		}
+	}
+
+	[Fact]
+	public void CloseModeSlots_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("007B39C8.json");
+		foreach (JsonElement vector in vectors)
+		{
+			int freeMask = vector.GetProperty("freeMask").GetInt32();
+			byte[] window = new byte[8];
+			byte[] flag = new byte[2];
+			byte[] modeSlot = new byte[0x800];
+			BinaryPrimitives.WriteInt16LittleEndian(modeSlot.AsSpan(0x32C), 3);
+			byte[] idleSlot = new byte[0x800];
+			List<byte[]> closed = [];
+			SlotRequests.CloseModeSlots(
+				window,
+				flag,
+				findSlot => ((freeMask >> findSlot) & 1) != 0 ? null : findSlot == 1 ? idleSlot : modeSlot,
+				state => closed.Add(state));
+
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("windowHex").GetString()!), window);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("flagHex").GetString()!), flag);
+			byte[] expectedClose = Convert.FromHexString(vector.GetProperty("closeSlotHex").GetString()!);
+			if (expectedClose.Any(b => b != 0))
+			{
+				Assert.Single(closed);
+				Assert.Same(modeSlot, closed[0]);
+			}
+			else
+			{
+				Assert.Empty(closed);
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotReleaseRequest_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("007B3790.json");

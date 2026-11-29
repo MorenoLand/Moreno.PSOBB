@@ -162,6 +162,54 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Resolves the slot for <paramref name="id"/>, runs <paramref name="resetSlot"/> and
+	/// <paramref name="closeSlot"/> on it when present (<c>0x007B3984</c>), then clears the
+	/// selection window (<paramref name="window"/> word 0 = 0xFFFF, dword 4 = 0) and the mode flag
+	/// (<paramref name="flag"/> = 0xFFFF).
+	/// </summary>
+	[Original(0x007B3984)]
+	public static void CloseSlotSelection(ushort id, byte[] window, byte[] flag, Func<ushort, byte[]?> findSlot, Action<byte[]> resetSlot, Action<byte[]> closeSlot)
+	{
+		ArgumentNullException.ThrowIfNull(window);
+		ArgumentNullException.ThrowIfNull(flag);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(resetSlot);
+		ArgumentNullException.ThrowIfNull(closeSlot);
+		byte[]? slot = findSlot(id);
+		if (slot is not null)
+		{
+			resetSlot(slot);
+			closeSlot(slot);
+		}
+		BinaryPrimitives.WriteUInt16LittleEndian(window.AsSpan(0), 0xFFFF);
+		BinaryPrimitives.WriteUInt32LittleEndian(window.AsSpan(4), 0);
+		BinaryPrimitives.WriteUInt16LittleEndian(flag.AsSpan(0), 0xFFFF);
+	}
+
+	/// <summary>
+	/// Runs <paramref name="closeSlot"/> on every slot whose context mode at <c>+0x32C</c> is 3
+	/// (<c>0x007B39C8</c>), then clears <paramref name="window"/> and <paramref name="flag"/> the
+	/// same way as <see cref="CloseSlotSelection"/>.
+	/// </summary>
+	[Original(0x007B39C8)]
+	public static void CloseModeSlots(byte[] window, byte[] flag, Func<ushort, byte[]?> findSlot, Action<byte[]> closeSlot)
+	{
+		ArgumentNullException.ThrowIfNull(window);
+		ArgumentNullException.ThrowIfNull(flag);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(closeSlot);
+		for (ushort slot = 0; slot < 4; slot++)
+		{
+			byte[]? state = findSlot(slot);
+			if (state is not null && BinaryPrimitives.ReadInt16LittleEndian(state.AsSpan(0x32C)) == 3)
+				closeSlot(state);
+		}
+		BinaryPrimitives.WriteUInt16LittleEndian(window.AsSpan(0), 0xFFFF);
+		BinaryPrimitives.WriteUInt32LittleEndian(window.AsSpan(4), 0);
+		BinaryPrimitives.WriteUInt16LittleEndian(flag.AsSpan(0), 0xFFFF);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

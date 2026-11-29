@@ -1,0 +1,20 @@
+[
+	{
+		"id": 5,
+		"slotAbsent": false,
+		"windowHex": "ffff000000000000",
+		"flagHex": "ffff",
+		"resetHex": "00e01040",
+		"closeSlotHex": "00e01040",
+		"closeArgHex": "01000000"
+	},
+	{
+		"id": 5,
+		"slotAbsent": true,
+		"windowHex": "ffff000000000000",
+		"flagHex": "ffff",
+		"resetHex": "00000000",
+		"closeSlotHex": "00000000",
+		"closeArgHex": "00000000"
+	}
+]

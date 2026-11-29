@@ -1,0 +1,16 @@
+[
+	{
+		"freeMask": 12,
+		"windowHex": "ffff000000000000",
+		"flagHex": "ffff",
+		"closeSlotHex": "00e01040",
+		"closeArgHex": "01000000"
+	},
+	{
+		"freeMask": 15,
+		"windowHex": "ffff000000000000",
+		"flagHex": "ffff",
+		"closeSlotHex": "00000000",
+		"closeArgHex": "00000000"
+	}
+]
