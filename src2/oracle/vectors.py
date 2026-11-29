@@ -17892,32 +17892,37 @@ def slot_request_vectors(read):
     stub_688d3c = (b"\xA3" + struct.pack("<I", MARK4)
                    + b"\x31\xC0\xC3")
     stub_68cd90 = (b"\xA3" + struct.pack("<I", MARK4 + 4)
-                   + b"\x31\xC0\xC2\x04\x00")
+                   + b"\x31\xC0\xC3")
+
+    LINKED = 0x4011F000
+    stub_global_hit = (b"\xB8" + struct.pack("<I", SLOT_A) + b"\x81\x7C\x24\x04\x00\x1E\x11\x40\x74\x05\x31\xC0\xC3")
 
     reset_vectors = []
-    for global_present, linked_ptr in (
-        (True, 0x4011E000),
-        (True, 0),
-        (False, 0x4011E000),
+    for global_present, linked_ptr, find_stub in (
+        (True, 0x4011E000, stub_global_hit),
+        (True, 0, stub_global_hit),
+        (False, 0x4011E000, stub_all_free),
     ):
         slot_page = bytearray(0x800)
         struct.pack_into("<i", slot_page, 0x33C, 0x00000400)
         struct.pack_into("<i", slot_page, 0x350, 0x1234)
         struct.pack_into("<i", slot_page, 0x45C, linked_ptr if global_present else 0)
+        linked_page = bytearray(0x800)
+        struct.pack_into("<i", linked_page, 0x1C, 0x1235)
         _, _, cap = run(
             read, 0x006B32A4, 0, [],
             registers={"fpcw": 0x027F},
             memory=[
                 (0x00A9C4F4, struct.pack("<I", 0x4011E000 if global_present else 0)),
-                (0x0068D5A8, stub_scan_free_arg7 if global_present else stub_all_free),
+                (0x0068D5A8, find_stub),
                 (0x00688D3C, stub_688d3c),
                 (0x0068CD90, stub_68cd90),
                 (SLOT_A, bytes(slot_page)),
-                (LINKED, bytes(4)),
                 (MARK4, bytes(8)),
+                (LINKED, bytes(linked_page)),
                 (FS_BASE, bytes(8)),
             ],
-            capture=[(SLOT_A + 0x33C, 4), (SLOT_A + 0x350, 4), (SLOT_A + 0x45C, 4), (LINKED, 4), (MARK4, 8)],
+            capture=[(SLOT_A + 0x33C, 4), (SLOT_A + 0x350, 4), (SLOT_A + 0x45C, 4), (LINKED + 0x1C, 4)],
             fs_base=FS_BASE,
         )
         reset_vectors.append({
@@ -17925,8 +17930,7 @@ def slot_request_vectors(read):
             "linkedPtr": linked_ptr,
             "flags334Hex": bytes(cap[SLOT_A + 0x33C]).hex(),
             "d350Hex": bytes(cap[SLOT_A + 0x350]).hex(),
-            "linkedHex": bytes(cap[LINKED]).hex(),
-            "markHex": bytes(cap[MARK4]).hex(),
+            "linkedFlagHex": bytes(cap[LINKED + 0x1C]).hex(),
         })
     write("006B32A4.json", reset_vectors)
 
