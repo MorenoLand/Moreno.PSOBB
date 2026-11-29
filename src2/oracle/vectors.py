@@ -1691,6 +1691,7 @@ def main():
     tolower_c_vectors(read)
     toupper_c_vectors(read)
     partner_technique_vectors(read)
+    partner_ai_member_vectors(read)
 
 
 def player_slot_vectors(read):
@@ -17049,6 +17050,70 @@ def partner_technique_vectors(read):
             "tailHex": out[1227:1229].hex(),
         })
     write("007AE924.json", applier_vectors)
+
+
+
+
+def partner_ai_member_vectors(read):
+    """Batch 74: parameterized partner-AI controller 0x007AE360."""
+    FS_BASE = 0x40106000
+    CTRL = 0x40118000
+    HEAP_BASE = 0x4011A000
+    ENTITY_A = 0x4011B000
+    ENTITY_B = 0x4011C000
+    bump74 = (b"\xA1" + struct.pack("<I", 0x40119000)
+              + b"\x8B\x4C\x24\x04\x83\xC1\x0F\x83\xE1\xF0\x01\xC1"
+              + b"\x89\x0D" + struct.pack("<I", 0x40119000) + b"\xC3")
+
+    def ai_entity(base, entity_id):
+        buf = bytearray(0x600)
+        struct.pack_into("<H", buf, 0x1C, entity_id)
+        struct.pack_into("<h", buf, 0x32C, 3)
+        for i in range(20):
+            buf[0x4A8 + i] = 0x77
+        for i, threshold in enumerate((4, 9, 0)):
+            buf[0x4BC + i] = threshold
+        return (base, bytes(buf))
+
+    mem74 = [
+        (0x40119000, struct.pack("<I", HEAP_BASE)),
+        (0x40119010, bump74),
+        (HEAP_BASE, bytes(0x800)),
+        (0x008581C5, b"\xE9" + struct.pack("<i", 0x40119010 - (0x008581C5 + 5))),
+        (0x005CABA4, b"\xE9" + struct.pack("<i", 0x40119010 - (0x005CABA4 + 5))),
+        (0x007B4B48, b"\xC2\x04\x00"),
+        (0x007B9A88, b"\xC2\x08\x00"),
+        (0x00ACA350, struct.pack("<I", 0)),
+        (0x00AAD720, struct.pack("<8I", ENTITY_A, ENTITY_B, 0, 0, 0, 0, 0, 0)),
+        (0x00AAE16C, struct.pack("<i", 2)),
+        (0x00A02EA0, read(0x00A02EA0, 200)),
+        ai_entity(ENTITY_A, 0x1010),
+        ai_entity(ENTITY_B, 0x1011),
+        (CTRL, bytes(0x140)),
+        (0x40106000, bytes(8)),
+    ]
+    capture74 = [(CTRL, 0x140), (HEAP_BASE, 0x800), (ENTITY_A + 0x4A8, 8), (ENTITY_B + 0x4A8, 8)]
+
+    vectors = []
+    for ids, selector, post in (((0x1010, 0x1011), 0, 0x1234), ((0x2005, 0x2006), 2, 0)):
+        _, _, cap = run(
+            read, 0x007AE360, 0, [ids[0], ids[1], selector, post, 0],
+            registers={"ecx": CTRL, "fpcw": 0x027F},
+            memory=mem74,
+            capture=capture74,
+            fs_base=FS_BASE,
+        )
+        vectors.append({
+            "idA": ids[0],
+            "idB": ids[1],
+            "selector": selector,
+            "post": post,
+            "ctrlHex": bytes(cap[CTRL]).hex(),
+            "childHex": [bytes(cap[HEAP_BASE])[0:0x108].hex(), bytes(cap[HEAP_BASE])[0x1C0:0x1C0 + 0x108].hex()],
+            "entityAStore": bytes(cap[ENTITY_A + 0x4A8]).hex(),
+            "entityBStore": bytes(cap[ENTITY_B + 0x4A8]).hex(),
+        })
+    write("007AE360.json", vectors)
 
 
 if __name__ == "__main__":

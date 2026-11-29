@@ -65,13 +65,20 @@ public static class PartnerAIInitializer
 		[0x40000u, 0x40u, 0x42C80000u, 0x41200000u, 0x41500000u, 0x41F00000u, 0x41F00000u, 0x42C80000u, 0x0F0900u, 0x42480000u];
 
 	/// <summary>
-	/// Constructs the controller for the two 16-bit entity ids (<c>0x007AEA10</c>).
-	/// <paramref name="findEntity"/> is the ported <c>0x007B4D18</c> lookup;
-	/// <paramref name="allocateSubObject"/> the 172-byte allocation;
-	/// <paramref name="subObjectLinked"/> and <paramref name="childInitialized"/> mark the original's
-	/// <c>0x007B4B48</c> and <c>0x007B9A88</c> calls;
-	/// <paramref name="techniqueContext"/> is the resolved partner context the original obtains from
-	/// the second child's entity for the <c>0x007AE924</c> applier.
+	/// The 4-byte-stride preset table at <c>0xA02EA0</c> read by <see cref="Create"/>: selector
+	/// <c>s</c> copies the ten dwords starting at index <c>s * 10</c>.
+	/// </summary>
+	public static readonly uint[] PresetTable =
+		[
+			0x00040000u, 0x00000040u, 0x42C80000u, 0x41200000u, 0x41500000u, 0x41F00000u, 0x41F00000u, 0x42C80000u, 0x000F0900u, 0x42480000u,
+			0x000C0001u, 0x00000008u, 0x42C80000u, 0x41200000u, 0x41700000u, 0x420C0000u, 0x41C80000u, 0x42C80000u, 0x5A190900u, 0x42480000u,
+			0x00140002u, 0x00000008u, 0x42C80000u, 0x41200000u, 0x41700000u, 0x42200000u, 0x41F00000u, 0x42C80000u, 0x501E0902u, 0x42480000u,
+			0x00120003u, 0x00000004u, 0x42F00000u, 0x41200000u, 0x41900000u, 0x42200000u, 0x41F00000u, 0x42C80000u, 0x283C0900u, 0x42480000u,
+		];
+
+	/// <summary>
+	/// Constructs the controller for the two 16-bit entity ids (<c>0x007AEA10</c>) with the
+	/// default preset and a zero post value.
 	/// </summary>
 	[Original(0x007AEA10)]
 	public static PartnerAIController Initialize(
@@ -83,6 +90,45 @@ public static class PartnerAIInitializer
 		Func<int, byte[]> allocateSubObject,
 		Action<byte[]>? subObjectLinked = null,
 		Action<byte[]>? childInitialized = null)
+	{
+		return Build(idA, idB, 0, 0, task, techniqueContext, findEntity, allocateSubObject, subObjectLinked, childInitialized, PresetEntry);
+	}
+
+	/// <summary>
+	/// Constructs the controller for the two 16-bit entity ids with a caller-chosen preset
+	/// selector and post value (<c>0x007AE360</c>): the selector lands at <c>+0x2C</c> driving the
+	/// <see cref="PresetTable"/> copy and <paramref name="postValue"/> lands at <c>+0x84</c> after
+	/// the applier call.
+	/// </summary>
+	[Original(0x007AE360)]
+	public static PartnerAIController Create(
+		ushort idA,
+		ushort idB,
+		short presetSelector,
+		int postValue,
+		GameTask? task,
+		byte[] techniqueContext,
+		Func<ushort, object?> findEntity,
+		Func<int, byte[]> allocateSubObject,
+		Action<byte[]>? subObjectLinked = null,
+		Action<byte[]>? childInitialized = null)
+	{
+		return Build(idA, idB, (ushort)presetSelector, postValue, task, techniqueContext, findEntity, allocateSubObject, subObjectLinked, childInitialized, PresetTable.AsSpan(presetSelector * 10, 10));
+	}
+
+	/// <summary>Shared construction body for <see cref="Initialize"/> and <see cref="Create"/>.</summary>
+	private static PartnerAIController Build(
+		ushort idA,
+		ushort idB,
+		ushort selector,
+		int postValue,
+		GameTask? task,
+		byte[] techniqueContext,
+		Func<ushort, object?> findEntity,
+		Func<int, byte[]> allocateSubObject,
+		Action<byte[]>? subObjectLinked,
+		Action<byte[]>? childInitialized,
+		ReadOnlySpan<uint> preset)
 	{
 		ArgumentNullException.ThrowIfNull(findEntity);
 		ArgumentNullException.ThrowIfNull(allocateSubObject);
@@ -103,7 +149,7 @@ public static class PartnerAIInitializer
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0xAC), 0);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0xC8), 0);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0xCC), 0);
-		BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(0x2C), 0);
+		BinaryPrimitives.WriteUInt16LittleEndian(state.AsSpan(0x2C), selector);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0xB0), 0);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0x80), 0);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0x7C), 0);
@@ -119,9 +165,8 @@ public static class PartnerAIInitializer
 		controller.ChildB = BuildChild(idB, techniqueContext, findEntity, allocateSubObject, subObjectLinked, childInitialized);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0x74), 0);
 		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0x78), 0);
-		int selector = BinaryPrimitives.ReadInt16LittleEndian(state.AsSpan(PresetSelectorOffset)) * 5;
 		for (int i = 0; i < 10; i++)
-			BinaryPrimitives.WriteUInt32LittleEndian(state.AsSpan(PresetOffset + 4 * i), PresetEntry[i]);
+			BinaryPrimitives.WriteUInt32LittleEndian(state.AsSpan(PresetOffset + 4 * i), preset[i]);
 		PartnerAIChild? childB = controller.ChildB;
 		object? childBEntity = childB?.Entity;
 		if (childB is not null && childBEntity is not null)
@@ -135,7 +180,7 @@ public static class PartnerAIInitializer
 			};
 			applier.Apply();
 		}
-		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0x84), 0);
+		BinaryPrimitives.WriteInt32LittleEndian(state.AsSpan(0x84), postValue);
 		return controller;
 	}
 
