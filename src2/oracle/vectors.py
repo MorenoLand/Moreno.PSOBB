@@ -1657,6 +1657,7 @@ def main():
     technique_vectors(read)
     lzss_compress_vectors(read)
     item_hotbar_vectors(read)
+    magic_damage_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -12345,6 +12346,175 @@ def item_hotbar_vectors(read):
         "descMatchMiss": eq_no != 0,
         "hotbarCases": hotbar_cases,
     }])
+
+
+def magic_damage_vectors(read):
+    # Batch 52: MagicDamageCalculator (0x00773AFC) & helpers
+    TARGET = 0x40128000
+    ATTACKER = 0x40129000
+    TGT_VT = 0x40129400
+    SHIELD_B = 0x40129500
+    ATK_TBL = 0x40129540
+    TGT_TBL = 0x40129580
+    HIT_SRC = 0x40129600
+    POPUP_STUB = 0x40129700
+    NUM_STUB = 0x40129740
+    VT_STUB = 0x40129780
+    VT_STUB_4 = 0x40129790
+    POPUP_CNT = 0x401297C0
+    POPUP_VAL = 0x401297C4
+    HOOK_FLAGS = 0x401297D0
+    STD_TBL_B52 = 0x40130000
+    FS_BASE_52 = 0x4012F000
+
+    # Simple stubs for UI popups (0x0078A5E8, 0x0078A944), EffectSpawn heap (0x005CABA4), list ctor (0x008193CC)
+    # and vtable slots: ret / ret 4
+    popup_stub = bytes([
+        0xFF, 0x05]) + struct.pack("<I", POPUP_CNT) + bytes([
+        0x33, 0xC0, 0xC3
+    ])
+    num_stub = bytes([
+        0x8B, 0x44, 0x24, 0x18,  # mov eax, [esp+0x18] (arg6 = number)
+        0xA3]) + struct.pack("<I", POPUP_VAL) + bytes([
+        0xFF, 0x05]) + struct.pack("<I", POPUP_CNT) + bytes([
+        0x33, 0xC0, 0xC3
+    ])
+    vt_tbl = bytearray(0x160)
+    for off in range(0, 0x160, 4):
+        if off in (200, 212, 216, 232, 236, 304, 308):
+            struct.pack_into("<I", vt_tbl, off, VT_STUB_4)
+        else:
+            struct.pack_into("<I", vt_tbl, off, VT_STUB)
+    # Tag freeze(+200), shock(+204), cure(+208,+236), recoil(+308) with bit writes into HOOK_FLAGS so we verify!
+    STUB_FREEZE = 0x40129800
+    STUB_SHOCK = 0x40129820
+    STUB_RECOIL = 0x40129840
+    struct.pack_into("<I", vt_tbl, 200, STUB_FREEZE)
+    struct.pack_into("<I", vt_tbl, 204, STUB_SHOCK)
+    struct.pack_into("<I", vt_tbl, 308, STUB_RECOIL)
+    stub_freeze = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x01\xC2\x04\x00"  # or [HOOK_FLAGS],1; ret 4
+    stub_shock = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x02\xC3"            # or [HOOK_FLAGS],2; ret
+    stub_recoil = b"\x83\x0D" + struct.pack("<I", HOOK_FLAGS) + b"\x04\xC2\x04\x00" # or [HOOK_FLAGS],4; ret 4
+
+    def make_actor(eid, hp, max_hp, efr, eth, eic, edk, elt, action_state=0, flags=0, mst=0, shield=0, grp=0, level=10):
+        buf = bytearray(0x940)
+        struct.pack_into("<I", buf, 0x00, TGT_VT)
+        struct.pack_into("<H", buf, 0x1C, eid)
+        struct.pack_into("<H", buf, 0x28, grp)
+        struct.pack_into("<I", buf, 0x30, flags)
+        # PrcCipher-like PRNG state at +90 dwords (+0x168): counter=1, state[2]=0x80000000 -> 0.5 or deterministic
+        struct.pack_into("<i", buf, 0x168, 1)
+        struct.pack_into("<I", buf, 0x168 + 8, 0x40000000)  # (0x40000000>>16)/65536 = 0.25
+        struct.pack_into("<I", buf, 0x168 + 12, 0x10000000) # second roll = 0.0625
+        struct.pack_into("<H", buf, 0x2D8, 0xFFFF)
+        struct.pack_into("<H", buf, 0x2DC, 0xFFFF)
+        struct.pack_into("<hhhhh", buf, 0x2F6, efr, eth, eic, edk, elt)
+        struct.pack_into("<3f", buf, 0x300, 1.0, 2.0, 3.0)
+        struct.pack_into("<h", buf, 0x32C, action_state)
+        struct.pack_into("<h", buf, 0x2BC, max_hp)
+        struct.pack_into("<h", buf, 0x334, hp)
+        return bytes(buf)
+
+    dmg_cases = []
+    for label, kind, base_pwr, tid, t_hp, efr, eth, eic, edk, elt, atk_eid, atk_mst, shield, t_action, scene in [
+        ("foie_player_vs_enemy", 1, 200.0, 0, 500, 20, 0, 0, 0, 0, 0, 150, 0, 0, 0),
+        ("barta_freeze_hit", 2, 180.0, 3, 500, 0, 0, 10, 0, 0, 0, 100, 0, 1, 0),
+        ("zonde_shock_hit", 3, 180.0, 6, 500, 0, 10, 0, 0, 0, 0, 100, 0, 1, 0),
+        ("grants_light_hit", 4, 250.0, 9, 500, 0, 0, 0, 0, 25, 0, 100, 0, 0, 0),
+        ("megid_kill_hit", 5, 60.0, 18, 500, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0),
+        ("resta_heal", 6, 120.0, 11, 150, 0, 0, 0, 0, 0, 0, 80, 0, 0, 0),
+        ("shield_block_resist", 1, 200.0, 0, 500, 0, 0, 0, 0, 0, 0, 100, 80, 0, 0),
+        ("fixed_21_enemy_vs_player", 21, 95.0, -1, 300, 0, 0, 0, 0, 0, 0x1010, 0, 0, 1, 0),
+    ]:
+        tbuf = bytearray(make_actor(0 if t_action == 1 or shield > 0 else 0x1010, t_hp, 500, efr, eth, eic, edk, elt, action_state=t_action))
+        struct.pack_into("<I", tbuf, 0x2B4, TGT_TBL)
+        struct.pack_into("<I", tbuf, 0x324, SHIELD_B)
+        abuf = bytearray(make_actor(atk_eid, 500, 500, 0, 0, 0, 0, 0))
+        struct.pack_into("<I", abuf, 0x2B4, ATK_TBL)
+
+        tgt_tbl = bytearray(0x40)
+        struct.pack_into("<i", tgt_tbl, 24, 10)
+        atk_tbl = bytearray(0x20)
+        struct.pack_into("<h", atk_tbl, 2, atk_mst)
+        shield_b = bytearray(0x20)
+        struct.pack_into("<h", shield_b, 8, shield)
+        hit_s = bytearray(0x30)
+        struct.pack_into("<3f", hit_s, 0x1C, 5.0, 6.0, 7.0)
+
+        slots_b52 = bytearray(12 * 4)
+        struct.pack_into("<I", slots_b52, 0, TARGET)
+        # BUMP_BASE heap at 0x4012B000
+        BUMP52 = 0x40140000
+        HEAP52 = 0x4012A000
+        mem = [
+            (TARGET, bytes(tbuf)),
+            (ATTACKER, bytes(abuf)),
+            (TGT_VT, bytes(vt_tbl)),
+            (TGT_TBL, bytes(tgt_tbl)),
+            (ATK_TBL, bytes(atk_tbl)),
+            (SHIELD_B, bytes(shield_b)),
+            (HIT_SRC, bytes(hit_s)),
+            (STD_TBL_B52, bytes(152 * 300)),
+            (VT_STUB, b"\xC3"),
+            (VT_STUB_4, b"\xC2\x04\x00"),
+            (STUB_FREEZE, stub_freeze),
+            (STUB_SHOCK, stub_shock),
+            (STUB_RECOIL, stub_recoil),
+            (POPUP_STUB, popup_stub),
+            (NUM_STUB, num_stub),
+            (POPUP_CNT, struct.pack("<i", 0)),
+            (POPUP_VAL, struct.pack("<i", -1)),
+            (HOOK_FLAGS, struct.pack("<I", 0)),
+            (0x00A94254, bytes(slots_b52)),
+            (0x00AAE16C, struct.pack("<i", 0)),
+            (0x00AAFDB8, struct.pack("<i", 0)),
+            (0x00A9CD68, struct.pack("<i", 0)),
+            (0x00A942C0, struct.pack("<i", 0)),
+            (0x00A94290, bytes(8)),
+            (0x00AAFC9C, struct.pack("<i", 2)),
+            (0x00A49510, struct.pack("<i", 0)),
+            (0x00A95624, struct.pack("<i", 0)),
+            (0x00AAEAAC, struct.pack("<I", scene)),
+            (0x00A96520, bytes(4 * 9 * 8)),
+            (0x009BB1C8, struct.pack("<i", 300)),
+            (0x00A72CD0, struct.pack("<I", STD_TBL_B52)),
+            (0x00A72CCC, struct.pack("<I", STD_TBL_B52)),
+            (0x00ACA344, struct.pack("<I", 0x40129F00)),
+            (0x00ACA334, struct.pack("<I", 0x40129F40)),
+            (0x00ACA328, struct.pack("<I", 0x40129F80)),
+            (0x40129F00, bytes(64)), (0x40129F40, bytes(64)), (0x40129F80, bytes(64)),
+            (0x009BA90C, struct.pack("<I", 0x00A72C18)),
+            (0x00AAB404, struct.pack("<I", HEAP52)),
+            (HEAP52, struct.pack("<III", 0x40129FE0, 0, 8)),
+            (0x40129FE0, struct.pack("<II", BUMP52, 0)),
+            (BUMP52, struct.pack("<II", 0, 0x8000) + bytes(0x8000)),
+            (FS_BASE_52, bytes(0x20)),
+            (0x0078A468, b"\xE9" + struct.pack("<i", POPUP_STUB - (0x0078A468 + 5))),
+            (0x0078A5E8, b"\xE9" + struct.pack("<i", POPUP_STUB - (0x0078A5E8 + 5))),
+            (0x0078A944, b"\xE9" + struct.pack("<i", NUM_STUB - (0x0078A944 + 5))),
+            (0x00AC9D00, bytes(0x400)),
+        ]
+        dmg, _, _, cap_d = run_extended(
+            read, 0x00773AFC, 0,
+            [ATTACKER, kind, struct.unpack("<I", struct.pack("<f", base_pwr))[0], HIT_SRC, tid, 0],
+            registers={"ecx": TARGET, "fpcw": 0x027F},
+            memory=mem,
+            capture=[(TARGET + 0x334, 2), (TARGET + 0x30, 4), (HOOK_FLAGS, 4), (POPUP_CNT, 4), (POPUP_VAL, 4)],
+            fs_base=FS_BASE_52,
+        )
+        dmg_cases.append({
+            "label": label, "kind": kind, "basePower": base_pwr, "techId": tid,
+            "startHp": t_hp, "efr": efr, "eth": eth, "eic": eic, "edk": edk, "elt": elt,
+            "atkEid": atk_eid, "atkMst": atk_mst, "shield": shield, "tAction": t_action, "scene": scene,
+            "resultDmg": float(dmg),
+            "endHp": struct.unpack("<h", cap_d[TARGET + 0x334])[0],
+            "stateFlags": struct.unpack("<I", cap_d[TARGET + 0x30])[0],
+            "hookFlags": struct.unpack("<I", cap_d[HOOK_FLAGS])[0],
+            "popupCount": struct.unpack("<i", cap_d[POPUP_CNT])[0],
+            "popupVal": struct.unpack("<i", cap_d[POPUP_VAL])[0],
+        })
+
+    write("00773AFC.json", dmg_cases)
 
 
 if __name__ == "__main__":

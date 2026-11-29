@@ -69,6 +69,30 @@ public sealed class EffectSpawnRecord
 }
 
 /// <summary>
+/// 116-byte hit-beam effect record allocated by <see cref="EffectSpawn.CreateHitBeamRecord"/> (<c>0x0050325C</c>).
+/// </summary>
+public sealed class HitBeamRecord
+{
+	/// <summary>Gets or sets the primary vtable tag (<c>0x00AFE868</c> or <c>0x00AFE998</c>).</summary>
+	public uint VtableTag { get; set; }
+
+	/// <summary>Gets or sets the secondary table tag (<c>0x009B950C</c> or <c>0x009BA420</c>).</summary>
+	public uint SecondaryTableTag { get; set; }
+
+	/// <summary>Gets or sets the list owner pointer (<c>0x00ACA334</c>).</summary>
+	public uint ListOwner { get; set; }
+
+	/// <summary>Gets or sets the world hit origin (<c>+0x20..+0x28</c>).</summary>
+	public Mathematics.Vector3 Position { get; set; }
+
+	/// <summary>Gets or sets the scale vector (<c>(1, 1, 1)</c> at <c>+0x3C..+0x44</c>).</summary>
+	public Mathematics.Vector3 Scale { get; set; } = new(1.0f, 1.0f, 1.0f);
+
+	/// <summary>Gets or sets the cleared tail field at <c>+0x70</c>.</summary>
+	public int TailWord { get; set; }
+}
+
+/// <summary>
 /// Creates effect spawn records from the sprite definition tables and tags them with entity ids
 /// (<c>0x0050A0EC</c>, <c>0x0050A3A0</c>, <c>0x0050A664</c>, <c>0x0050A984</c>, <c>0x0050AC1C</c>,
 /// <c>0x0050AF30</c>, <c>0x0050B1DC</c>, <c>0x0050B510</c>, <c>0x0050B7A4</c>, <c>0x0050BAB4</c>,
@@ -300,6 +324,59 @@ public static class EffectSpawn
 			record.Tag = entityId;
 		return entityId;
 	}
+
+	/// <summary>Gets or sets the secondary burst list owner pointer (<c>0x00ACA334</c>).</summary>
+	[OriginalGlobal(0x00ACA334)]
+	public static uint BurstListOwner { get; set; }
+
+	/// <summary>
+	/// Initializes a default 116-byte hit-beam effect record at zero position and unit scale (<c>0x00501860</c>).
+	/// </summary>
+	/// <param name="record">The beam record to initialize.</param>
+	[Original(0x00501860)]
+	public static HitBeamRecord InitializeBurstRecord(HitBeamRecord record)
+	{
+		ArgumentNullException.ThrowIfNull(record);
+		record.ListOwner = BurstListOwner;
+		record.VtableTag = 0x00AFE868u;
+		record.SecondaryTableTag = 0x009B950Cu;
+		record.Position = default;
+		record.Scale = new(1.0f, 1.0f, 1.0f);
+		return record;
+	}
+
+	/// <summary>
+	/// Initializes a hit-beam effect record positioned at <paramref name="position"/> (<c>0x005032C8</c>).
+	/// </summary>
+	/// <param name="record">The beam record to configure.</param>
+	/// <param name="position">World hit position stored at <c>+0x20..+0x28</c>.</param>
+	[Original(0x005032C8)]
+	public static HitBeamRecord InitializeHitBeamRecord(HitBeamRecord record, in Mathematics.Vector3 position)
+	{
+		InitializeBurstRecord(record);
+		record.VtableTag = 0x00AFE998u;
+		record.SecondaryTableTag = 0x009BA420u;
+		record.Position = position;
+		record.TailWord = 0;
+		return record;
+	}
+
+	/// <summary>
+	/// Allocates and initializes a hit-beam effect record at <paramref name="position"/> (<c>0x0050325C</c>).
+	/// </summary>
+	/// <param name="position">World hit position.</param>
+	/// <returns>The initialized beam record.</returns>
+	[Original(0x0050325C)]
+	public static HitBeamRecord CreateHitBeamRecord(in Mathematics.Vector3 position)
+	{
+		HitBeamRecord record = new();
+		InitializeHitBeamRecord(record, position);
+		CreatedHitBeams.Add(record);
+		return record;
+	}
+
+	/// <summary>Gets the hit-beam records allocated during tests or gameplay via <see cref="CreateHitBeamRecord"/>.</summary>
+	public static List<HitBeamRecord> CreatedHitBeams { get; } = [];
 
 	private static EffectSpawnRecord Build(
 		ReadOnlySpan<uint> callerVector,
