@@ -474,6 +474,36 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Loads a movsx word (id), a dword (arg), an entity word and a float addend from
+	/// <paramref name="table"/> at <paramref name="index"/>; resolves the entity via
+	/// <paramref name="findEntity"/>, builds the block from entity +0x38/+0x3C/+0x40 (adding the
+	/// float addend to the +0x3C value in float domain) and creates the object through
+	/// <paramref name="createObject"/> (<c>0x006B2F38</c>); null when the entity is absent.
+	/// </summary>
+	[Original(0x006B2F38)]
+	public static object? CreateSlotObjectFromEntityTable(byte index, int[] table, Func<ushort, byte[]?> findEntity, Func<int[], int, int, int, object?> createObject)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findEntity);
+		ArgumentNullException.ThrowIfNull(createObject);
+		short movsxWord = (short)table[index];
+		int arg4 = table[index + 1];
+		ushort entityId = (ushort)table[index + 2];
+		float addend = table[index + 3];
+		byte[]? entity = findEntity(entityId);
+		if (entity is null)
+			return null;
+		int[] block =
+		[
+			BinaryPrimitives.ReadInt32LittleEndian(entity.AsSpan(0x38)),
+			BinaryPrimitives.ReadInt32LittleEndian(entity.AsSpan(0x3C)),
+			BinaryPrimitives.ReadInt32LittleEndian(entity.AsSpan(0x40)),
+		];
+		block[1] = BitConverter.SingleToInt32Bits(BitConverter.Int32BitsToSingle(block[1]) + addend);
+		return createObject(block, movsxWord, 0, arg4);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

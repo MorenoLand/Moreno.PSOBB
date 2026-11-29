@@ -17706,6 +17706,53 @@ def slot_request_vectors(read):
         })
     write("006B2EA8_006B2EE8.json", create_vectors)
 
+    stub_7b4d18 = (b"\x31\xC0\x81\x7C\x24\x04\x07\x00\x00\x00\x75\x05\xB8" + struct.pack("<I", SLOT_A) + b"\xC3")
+
+    def entity_page():
+        buf = bytearray(0x800)
+        struct.pack_into("<i", buf, 0x38, 1000)
+        struct.pack_into("<i", buf, 0x3C, 2000)
+        struct.pack_into("<i", buf, 0x40, 3000)
+        return bytes(buf)
+
+    def entity_page_patched():
+        buf = bytearray(entity_page())
+        struct.pack_into("<I", buf, 0, VTBL)
+        struct.pack_into("<h", buf, 0x32C, 3)
+        return bytes(buf)
+
+    entity_table = bytearray(16)
+    struct.pack_into("<4i", entity_table, 0, 0x0005, 0x1234, 0x0007, 100)
+
+    stub_50a984_block = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
+                         + b"\x8B\x08\x89\x0D" + struct.pack("<I", MARK4 + 16)
+                         + b"\x8B\x48\x04\x89\x0D" + struct.pack("<I", MARK4 + 20)
+                         + b"\x8B\x48\x08\x89\x0D" + struct.pack("<I", MARK4 + 24)
+                         + b"\xB8" + struct.pack("<I", OBJ) + b"\xC3")
+
+    entity_vectors = []
+    for find_ok in (True, False):
+        _, _, cap = run(
+            read, 0x006B2F38, 0, [0],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (TABLE, bytes(entity_table)),
+                (0x007B4D18, stub_7b4d18 if find_ok else stub_all_free),
+                (0x0050A984, stub_50a984_block),
+                (SLOT_A, entity_page_patched()),
+                (MARK4, bytes(28)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(MARK4, 28)],
+            fs_base=FS_BASE,
+        )
+        entity_vectors.append({
+            "entityFound": find_ok,
+            "createHex": bytes(cap[MARK4]).hex(),
+        })
+    write("006B2F38.json", entity_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),

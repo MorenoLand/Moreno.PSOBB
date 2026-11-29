@@ -475,6 +475,54 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void CreateSlotObjectFromEntityTable_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B2F38.json");
+		int[] table = [0x0005, 0x1234, 0x0007, 100];
+		byte[] entity = new byte[0x800];
+		BinaryPrimitives.WriteInt32LittleEndian(entity.AsSpan(0x38), 1000);
+		BinaryPrimitives.WriteInt32LittleEndian(entity.AsSpan(0x3C), 2000);
+		BinaryPrimitives.WriteInt32LittleEndian(entity.AsSpan(0x40), 3000);
+		bool first = true;
+		foreach (JsonElement vector in vectors)
+		{
+			bool entityFound = vector.GetProperty("entityFound").GetBoolean();
+			int[]? created = null;
+			object? createdObject = entityFound ? entity : null;
+			SlotRequests.CreateSlotObjectFromEntityTable(
+				0,
+				table,
+				findEntity => entityFound ? entity : null,
+				(blockSeen, movsxSeen, zeroSeen, arg4Seen) =>
+				{
+					Assert.Equal((short)table[0], (short)movsxSeen);
+					Assert.Equal(0, zeroSeen);
+					Assert.Equal(table[1], arg4Seen);
+					created = blockSeen;
+					return createdObject;
+				});
+
+			byte[] create = Convert.FromHexString(vector.GetProperty("createHex").GetString()!);
+			int blockPointer = BinaryPrimitives.ReadInt32LittleEndian(create.AsSpan(0));
+			if (entityFound)
+			{
+				Assert.NotEqual(0, blockPointer);
+				Assert.NotNull(created);
+				byte[] expectedBlock = Convert.FromHexString(vector.GetProperty("createHex").GetString()!).AsSpan(16, 12).ToArray();
+				Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(expectedBlock.AsSpan(0)), created[0]);
+				Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(expectedBlock.AsSpan(4)), created[1]);
+				Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(expectedBlock.AsSpan(8)), created[2]);
+			}
+			else
+			{
+				Assert.Null(created);
+			}
+			_ = first;
+			first = false;
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
