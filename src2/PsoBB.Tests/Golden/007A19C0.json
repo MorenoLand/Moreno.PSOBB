@@ -1,0 +1,668 @@
+[
+	{
+		"label": "opmode_0x00807DF8_25_0",
+		"mode": "opmode",
+		"fn": "0x00807DF8",
+		"arg": 25,
+		"globalMode": 0,
+		"expected": true
+	},
+	{
+		"label": "opmode_0x00807DF8_3_0",
+		"mode": "opmode",
+		"fn": "0x00807DF8",
+		"arg": 3,
+		"globalMode": 0,
+		"expected": false
+	},
+	{
+		"label": "opmode_0x00807DE4_0_34",
+		"mode": "opmode",
+		"fn": "0x00807DE4",
+		"arg": 0,
+		"globalMode": 34,
+		"expected": true
+	},
+	{
+		"label": "opmode_0x00807E24_0_0",
+		"mode": "opmode",
+		"fn": "0x00807E24",
+		"arg": 0,
+		"globalMode": 0,
+		"expected": true
+	},
+	{
+		"label": "opmode_0x00807E24_45_0",
+		"mode": "opmode",
+		"fn": "0x00807E24",
+		"arg": 45,
+		"globalMode": 0,
+		"expected": true
+	},
+	{
+		"label": "opmode_0x00807E10_0_18",
+		"mode": "opmode",
+		"fn": "0x00807E10",
+		"arg": 0,
+		"globalMode": 18,
+		"expected": true
+	},
+	{
+		"label": "opmode_0x00807E10_0_5",
+		"mode": "opmode",
+		"fn": "0x00807E10",
+		"arg": 0,
+		"globalMode": 5,
+		"expected": false
+	},
+	{
+		"label": "tech_valid_within_cap",
+		"mode": "tech_level",
+		"techId": 3,
+		"learned": 14,
+		"classMax": 19,
+		"boosted": 19,
+		"expected": 14
+	},
+	{
+		"label": "tech_capped_by_boost",
+		"mode": "tech_level",
+		"techId": 3,
+		"learned": 25,
+		"classMax": 29,
+		"boosted": 14,
+		"expected": 14
+	},
+	{
+		"label": "tech_over_class_max",
+		"mode": "tech_level",
+		"techId": 3,
+		"learned": 25,
+		"classMax": 19,
+		"boosted": 29,
+		"expected": 19
+	},
+	{
+		"label": "tech_unlearned_fallback",
+		"mode": "tech_level",
+		"techId": 3,
+		"learned": 255,
+		"classMax": 19,
+		"boosted": 14,
+		"expected": 255
+	},
+	{
+		"label": "tech_invalid_neg",
+		"mode": "tech_level",
+		"techId": -1,
+		"learned": 10,
+		"classMax": 19,
+		"boosted": 19,
+		"expected": 0
+	},
+	{
+		"label": "pmt_null",
+		"mode": "pmt",
+		"subType": 0,
+		"subArg": 0,
+		"combo": 2,
+		"spec": 0,
+		"isNull": true,
+		"rule": [
+			15.0,
+			0.0,
+			8192,
+			8192,
+			1
+		]
+	},
+	{
+		"label": "pmt_base",
+		"mode": "pmt",
+		"subType": 5,
+		"subArg": 1,
+		"combo": 1,
+		"spec": 0,
+		"isNull": false,
+		"rule": [
+			45.0,
+			5.0,
+			4096,
+			8192,
+			3
+		]
+	},
+	{
+		"label": "pmt_override_special",
+		"mode": "pmt",
+		"subType": 5,
+		"subArg": 1,
+		"combo": 2,
+		"spec": 1,
+		"isNull": false,
+		"rule": [
+			120.0,
+			10.0,
+			6144,
+			6144,
+			4
+		]
+	},
+	{
+		"label": "pmt_override_subarg",
+		"mode": "pmt",
+		"subType": 5,
+		"subArg": 9,
+		"combo": 1,
+		"spec": 0,
+		"isNull": false,
+		"rule": [
+			140.0,
+			12.0,
+			16384,
+			8192,
+			5
+		]
+	},
+	{
+		"label": "pmt_fallback_240",
+		"mode": "pmt",
+		"subType": 240,
+		"subArg": 0,
+		"combo": 2,
+		"spec": 0,
+		"isNull": false,
+		"rule": [
+			90.0,
+			0.0,
+			2048,
+			4096,
+			1
+		]
+	},
+	{
+		"label": "clear_runtime_handle_bit",
+		"mode": "rhand",
+		"endMask": 4294967263
+	},
+	{
+		"label": "team_cat13",
+		"mode": "team",
+		"eid": 1,
+		"gid": 4,
+		"tid": 7,
+		"opmode": 18,
+		"expected": 0
+	},
+	{
+		"label": "team_enemy",
+		"mode": "team",
+		"eid": 4101,
+		"gid": 4,
+		"tid": 7,
+		"opmode": 3,
+		"expected": 4
+	},
+	{
+		"label": "team_player_op2",
+		"mode": "team",
+		"eid": 2,
+		"gid": 4,
+		"tid": 7,
+		"opmode": 2,
+		"expected": 7
+	},
+	{
+		"label": "team_player_op3",
+		"mode": "team",
+		"eid": 2,
+		"gid": 4,
+		"tid": 7,
+		"opmode": 3,
+		"expected": 4
+	},
+	{
+		"label": "cone_cat1_unarmed",
+		"mode": "configure",
+		"cat": 1,
+		"sub": 0,
+		"pvp": 0,
+		"actState": 1,
+		"yaw": 0,
+		"out": {
+			"cat": 1,
+			"sub": 0,
+			"flags": 0,
+			"maxTargets": 1,
+			"colReq": 131072,
+			"colEx": 32768,
+			"entReq": 3221225472,
+			"entEx": 805570560,
+			"origin": [
+				10.0,
+				2.0,
+				20.0
+			],
+			"outerR": 15.0,
+			"innerR": 0.0,
+			"cosH": -1.0,
+			"cosV": -1.0,
+			"hAng": 32768,
+			"vAng": 32768
+		}
+	},
+	{
+		"label": "cone_cat2_weapon",
+		"mode": "configure",
+		"cat": 2,
+		"sub": 1,
+		"pvp": 0,
+		"actState": 1,
+		"yaw": 0,
+		"out": {
+			"cat": 2,
+			"sub": 1,
+			"flags": 0,
+			"maxTargets": 3,
+			"colReq": 32768,
+			"colEx": 0,
+			"entReq": 1610612736,
+			"entEx": 264192,
+			"origin": [
+				10.0,
+				2.0,
+				20.0
+			],
+			"outerR": 50.0,
+			"innerR": 5.0,
+			"cosH": 0.9238799810409546,
+			"cosV": 0.7071070075035095,
+			"hAng": 4096,
+			"vAng": 8192
+		}
+	},
+	{
+		"label": "cone_cat3_tech0_foie",
+		"mode": "configure",
+		"cat": 3,
+		"sub": 0,
+		"pvp": 0,
+		"actState": 1,
+		"yaw": 0,
+		"out": {
+			"cat": 3,
+			"sub": 0,
+			"flags": 0,
+			"maxTargets": 1,
+			"colReq": 32768,
+			"colEx": 0,
+			"entReq": 1610612736,
+			"entEx": 264192,
+			"origin": [
+				10.0,
+				2.0,
+				20.0
+			],
+			"outerR": 160.0,
+			"innerR": 10.0,
+			"cosH": 0.9537391662597656,
+			"cosV": 0.7660923004150391,
+			"hAng": 3185,
+			"vAng": 7281
+		}
+	},
+	{
+		"label": "cone_cat3_tech10_resta",
+		"mode": "configure",
+		"cat": 3,
+		"sub": 10,
+		"pvp": 0,
+		"actState": 1,
+		"yaw": 0,
+		"out": {
+			"cat": 3,
+			"sub": 10,
+			"flags": 0,
+			"maxTargets": 10,
+			"colReq": 8192,
+			"colEx": 196608,
+			"entReq": 268435456,
+			"entEx": 3758098432,
+			"origin": [
+				10.0,
+				2.0,
+				20.0
+			],
+			"outerR": 60.0,
+			"innerR": 0.0,
+			"cosH": -1.0,
+			"cosV": -0.0,
+			"hAng": 32768,
+			"vAng": 16384
+		}
+	},
+	{
+		"label": "cone_cat3_tech11_shifta_pvp",
+		"mode": "configure",
+		"cat": 3,
+		"sub": 11,
+		"pvp": 1,
+		"actState": 1,
+		"yaw": 0,
+		"out": {
+			"cat": 3,
+			"sub": 11,
+			"flags": 0,
+			"maxTargets": 10,
+			"colReq": 40960,
+			"colEx": 196608,
+			"entReq": 805306368,
+			"entEx": 3221489664,
+			"origin": [
+				10.0,
+				2.0,
+				20.0
+			],
+			"outerR": 82.0,
+			"innerR": 0.0,
+			"cosH": -1.0,
+			"cosV": -0.0,
+			"hAng": 32768,
+			"vAng": 16384
+		}
+	},
+	{
+		"label": "cone_cat3_tech14_megid",
+		"mode": "configure",
+		"cat": 3,
+		"sub": 14,
+		"pvp": 0,
+		"actState": 1,
+		"yaw": 8192,
+		"out": {
+			"cat": 3,
+			"sub": 14,
+			"flags": 0,
+			"maxTargets": 0,
+			"colReq": 32768,
+			"colEx": 0,
+			"entReq": 1610612736,
+			"entEx": 264192,
+			"origin": [
+				45.355350494384766,
+				2.0,
+				55.355350494384766
+			],
+			"outerR": 10.0,
+			"innerR": 0.0,
+			"cosH": 1.0,
+			"cosV": 1.0,
+			"hAng": 0,
+			"vAng": 0
+		}
+	},
+	{
+		"label": "cone_cat3_tech17_reverser",
+		"mode": "configure",
+		"cat": 3,
+		"sub": 17,
+		"pvp": 0,
+		"actState": 1,
+		"yaw": 0,
+		"out": {
+			"cat": 3,
+			"sub": 17,
+			"flags": 0,
+			"maxTargets": 1,
+			"colReq": 8192,
+			"colEx": 245760,
+			"entReq": 2048,
+			"entEx": 3758096384,
+			"origin": [
+				10.0,
+				2.0,
+				20.0
+			],
+			"outerR": 100.0,
+			"innerR": 0.0,
+			"cosH": 1.0,
+			"cosV": 1.0,
+			"hAng": 0,
+			"vAng": 0
+		}
+	},
+	{
+		"label": "cone_cat4_trap10",
+		"mode": "configure",
+		"cat": 4,
+		"sub": 10,
+		"pvp": 0,
+		"actState": 1,
+		"yaw": 0,
+		"out": {
+			"cat": 4,
+			"sub": 10,
+			"flags": 0,
+			"maxTargets": 10,
+			"colReq": 8192,
+			"colEx": 196608,
+			"entReq": 268435456,
+			"entEx": 3758098432,
+			"origin": [
+				10.0,
+				2.0,
+				20.0
+			],
+			"outerR": 60.0,
+			"innerR": 0.0,
+			"cosH": 1.0,
+			"cosV": 1.0,
+			"hAng": 0,
+			"vAng": 0
+		}
+	},
+	{
+		"label": "cone_cat5_marker2",
+		"mode": "configure",
+		"cat": 5,
+		"sub": 2,
+		"pvp": 1,
+		"actState": 1,
+		"yaw": 0,
+		"out": {
+			"cat": 5,
+			"sub": 2,
+			"flags": 0,
+			"maxTargets": 10,
+			"colReq": 40960,
+			"colEx": 0,
+			"entReq": 805306368,
+			"entEx": 3489925120,
+			"origin": [
+				10.0,
+				2.0,
+				20.0
+			],
+			"outerR": 160.0,
+			"innerR": 10.0,
+			"cosH": 0.5000550150871277,
+			"cosV": 0.8660413026809692,
+			"hAng": 10922,
+			"vAng": 5461
+		}
+	},
+	{
+		"label": "eval_cone_match_center",
+		"mode": "eval_cone",
+		"candPos": [
+			0,
+			2,
+			15
+		],
+		"candRad": 2.0,
+		"cFlags": 32769,
+		"eFlags": 1610612736,
+		"innerR": 0,
+		"battle": 0,
+		"losHit": 0,
+		"gC": 0,
+		"gA": 0,
+		"matched": true,
+		"candCount": 1,
+		"firstCand": [
+			4098,
+			0,
+			225.0
+		],
+		"nearest": [
+			0,
+			4098,
+			225.0
+		]
+	},
+	{
+		"label": "eval_cone_miss_angle",
+		"mode": "eval_cone",
+		"candPos": [
+			15,
+			2,
+			2
+		],
+		"candRad": 2.0,
+		"cFlags": 32769,
+		"eFlags": 1610612736,
+		"innerR": 0,
+		"battle": 0,
+		"losHit": 0,
+		"gC": 0,
+		"gA": 0,
+		"matched": false,
+		"candCount": 0,
+		"firstCand": [
+			0,
+			0,
+			0.0
+		],
+		"nearest": [
+			0,
+			4098,
+			229.0
+		]
+	},
+	{
+		"label": "eval_cone_inner_radius_ok",
+		"mode": "eval_cone",
+		"candPos": [
+			0,
+			2,
+			10
+		],
+		"candRad": 2.0,
+		"cFlags": 32769,
+		"eFlags": 1610612736,
+		"innerR": 5.0,
+		"battle": 0,
+		"losHit": 0,
+		"gC": 0,
+		"gA": 0,
+		"matched": true,
+		"candCount": 1,
+		"firstCand": [
+			4098,
+			0,
+			100.0
+		],
+		"nearest": [
+			0,
+			4098,
+			100.0
+		]
+	},
+	{
+		"label": "eval_cone_vertical_reject",
+		"mode": "eval_cone",
+		"candPos": [
+			0,
+			12,
+			5
+		],
+		"candRad": 1.0,
+		"cFlags": 32769,
+		"eFlags": 1610612736,
+		"innerR": 0,
+		"battle": 0,
+		"losHit": 0,
+		"gC": 0,
+		"gA": 0,
+		"matched": false,
+		"candCount": 0,
+		"firstCand": [
+			0,
+			0,
+			0.0
+		],
+		"nearest": [
+			0,
+			4098,
+			25.0
+		]
+	},
+	{
+		"label": "eval_cone_battle_los_block",
+		"mode": "eval_cone",
+		"candPos": [
+			0,
+			2,
+			10
+		],
+		"candRad": 2.0,
+		"cFlags": 32769,
+		"eFlags": 1610612736,
+		"innerR": 0,
+		"battle": 1,
+		"losHit": 1,
+		"gC": 0,
+		"gA": 0,
+		"matched": false,
+		"candCount": 0,
+		"firstCand": [
+			0,
+			0,
+			0.0
+		],
+		"nearest": [
+			0,
+			4098,
+			100.0
+		]
+	},
+	{
+		"label": "eval_cone_pve_friend_guard",
+		"mode": "eval_cone",
+		"candPos": [
+			0,
+			2,
+			10
+		],
+		"candRad": 2.0,
+		"cFlags": 32769,
+		"eFlags": 536870912,
+		"innerR": 0,
+		"battle": 0,
+		"losHit": 0,
+		"gC": 1,
+		"gA": 2,
+		"matched": false,
+		"candCount": 0,
+		"firstCand": [
+			0,
+			0,
+			0.0
+		],
+		"nearest": [
+			0,
+			65535,
+			100000.0
+		]
+	}
+]

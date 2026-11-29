@@ -1665,6 +1665,7 @@ def main():
     actor_navigation_vectors(read)
     entity_collider_sweep_vectors(read)
     wall_slide_vectors(read)
+    target_lock_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -13924,6 +13925,299 @@ def wall_slide_vectors(read):
     # Wait: collect layout in 0x00780FC0 uses struct { tri(36), verts ptr(4) } -> let's use 0x00780FC0 once, OR test 0x007812C8 directly with ScratchTriangles layout!
     # Look at vectors.py 0x00780FC0: ScratchTriangles node = 40 bytes (tri:36 + verts_ptr:4)! Wait line 79 of 007812C8 checks *(v9+76) != 0 as next? Wait look at 007812C8 lines 79-80: v10 = *(v9+19*4) = *(v9+76), v9 += 10 (40 bytes)! Let's check exact layout by running 0x00780FC0 then 0x007812C8!
     write("00693900.json", cases)
+
+
+def target_lock_vectors(read):
+    # Batch 60: TargetLockCone, TechniqueLevel, WeaponTargetingRule, OpModeCat6/13, TeamAffiliation (0x007A19C0, 0x007A2B5C, 0x005E4BA8, 0x006AD17C, ...)
+    OBJ_MAIN = 0x40150000
+    SLOTS_PTR = 0x40150400
+    ACTOR_A = 0x40152000
+    CAND_E = 0x40154000
+    ATT_E = 0x40155000
+    COL_C = 0x40156000
+    COL_A = 0x40156400
+    RHAND = 0x40156800
+    NEAREST = 0x40157000
+    TECH_TBL = 0x40158000
+    PMT_BASE = 0x40159000
+    PMT_RULES = 0x4015A000
+    PMT_OV_HDR = 0x4015E000
+    PMT_OVS = 0x4015E100
+    WEAPON = 0x4015F000
+    WEP_VT = 0x4015F400
+    WEP_SPEC_STUB = 0x4015F600
+    WEP_PAT_STUB = 0x4015F640
+    LOS_STUB = 0x4015F700
+    LOS_RET = 0x4015F740
+    FS_BASE_60 = 0x4015F800
+
+    empty_boosts = b"".join(struct.pack("<hHf", -1, 0, 0.0) for _ in range(12 * 9))
+
+    def pack_item_node(item_ptr):
+        node = bytearray(32)
+        struct.pack_into("<II", node, 4, 0x00A943BC, item_ptr)
+        return bytes(node)
+
+    def make_cone_mem(battle_flag=0, los_hit=0):
+        los_stub = b"\xA1" + struct.pack("<I", LOS_RET) + b"\xC3"
+        return [
+            (0x00A942C0, struct.pack("<I", battle_flag)),
+            (0x00A94290, struct.pack("<I", battle_flag)),
+            (0x00A94254, bytes(12 * 4)),
+            (0x00A96520, empty_boosts),
+            (0x00A96400, empty_boosts),
+            (0x00A96650, bytes(44)),
+            (0x00AAB4C0, bytes(16)),
+            (0x00AAB4F0, bytes(16)),
+            (0x00AAFC9C, struct.pack("<I", 3)),
+            (0x0077FFFC, b"\xE9" + struct.pack("<i", LOS_STUB - (0x0077FFFC + 5))),
+            (LOS_STUB, los_stub),
+            (LOS_RET, struct.pack("<I", los_hit)),
+            (FS_BASE_60, bytes(0x20)),
+        ]
+
+    cases = []
+
+    # 1. OperationMode Category 6 & 13 (0x00807DF8, 0x00807DE4, 0x00807E24, 0x00807E10)
+    for fn_addr, eax_mode, g_mode in [
+        (0x00807DF8, 25, 0), (0x00807DF8, 3, 0), (0x00807DE4, 0, 34),
+        (0x00807E24, 0, 0), (0x00807E24, 45, 0), (0x00807E10, 0, 18), (0x00807E10, 0, 5),
+    ]:
+        mem = [(0x00AAFC9C, struct.pack("<I", g_mode)), (FS_BASE_60, bytes(0x20))]
+        res, _, _ = run(read, fn_addr, 0, [], registers={"eax": eax_mode, "fpcw": 0x027F}, memory=mem, fs_base=FS_BASE_60)
+        cases.append({
+            "label": f"opmode_0x{fn_addr:08X}_{eax_mode}_{g_mode}", "mode": "opmode",
+            "fn": f"0x{fn_addr:08X}", "arg": eax_mode, "globalMode": g_mode, "expected": res != 0,
+        })
+
+    # 2. Technique levels (0x006ACF4D, 0x006AD060, 0x006ACF08, 0x006ACEC8, 0x006AD17C)
+    for label, tech_id, learned, class_max, boosted in [
+        ("tech_valid_within_cap", 3, 14, 19, 19),
+        ("tech_capped_by_boost", 3, 25, 29, 14),
+        ("tech_over_class_max", 3, 25, 19, 29),
+        ("tech_unlearned_fallback", 3, 255, 19, 14),
+        ("tech_invalid_neg", -1, 10, 19, 19),
+    ]:
+        tbuf = bytearray(140)
+        if 0 <= tech_id <= 18:
+            tbuf[72 + tech_id] = learned
+            tbuf[92 + tech_id] = class_max
+            tbuf[112 + tech_id] = boosted
+        mem = [(TECH_TBL, bytes(tbuf)), (FS_BASE_60, bytes(0x20))]
+        eff, _, _ = run(read, 0x006AD17C, 0, [tech_id & 0xFFFF], registers={"ecx": TECH_TBL, "fpcw": 0x027F}, memory=mem, fs_base=FS_BASE_60)
+        cases.append({
+            "label": label, "mode": "tech_level", "techId": tech_id,
+            "learned": learned, "classMax": class_max, "boosted": boosted, "expected": eff,
+        })
+
+    # 3. WeaponTargetingTable.LookupRule (0x005E4BA8)
+    rules_buf = bytearray(250 * 20)
+    struct.pack_into("<5f", rules_buf, 0, 15.0, 0.0, 0, 0, 0)
+    struct.pack_into("<2f3i", rules_buf, 0, 15.0, 0.0, 0x2000, 0x2000, 1)
+    struct.pack_into("<2f3i", rules_buf, 5 * 20, 45.0, 5.0, 0x1000, 0x2000, 3)
+    struct.pack_into("<2f3i", rules_buf, 20 * 20, 90.0, 0.0, 0x800, 0x1000, 1)
+    struct.pack_into("<2f3i", rules_buf, 237 * 20 + 2 * 20, 120.0, 10.0, 0x1800, 0x1800, 4)
+    struct.pack_into("<2f3i", rules_buf, 237 * 20 + 3 * 20, 140.0, 12.0, 0x4000, 0x2000, 5)
+    ovs_buf = struct.pack("<4B4B", 5, 255, 2, 0, 5, 9, 3, 1)
+    pmt_hdr = bytearray(128)
+    struct.pack_into("<I", pmt_hdr, 28, PMT_RULES)
+    struct.pack_into("<I", pmt_hdr, 88, PMT_OV_HDR)
+    ov_hdr = struct.pack("<II", 2, PMT_OVS)
+    # wvt +132 -> return [LOS_RET], wvt +164 -> return 20
+    wep_spec_stub = b"\xA1" + struct.pack("<I", LOS_RET) + b"\xC3"
+    wep_pat_stub = b"\xB8\x14\x00\x00\x00\xC3"
+    wvt = bytearray(200)
+    struct.pack_into("<I", wvt, 132, WEP_SPEC_STUB)
+    struct.pack_into("<I", wvt, 164, WEP_PAT_STUB)
+
+    for label, sub_type, sub_arg, combo_act, spec_flag, use_null in [
+        ("pmt_null", 0, 0, 2, 0, True),
+        ("pmt_base", 5, 1, 1, 0, False),
+        ("pmt_override_special", 5, 1, 2, 1, False),
+        ("pmt_override_subarg", 5, 9, 1, 0, False),
+        ("pmt_fallback_240", 240, 0, 2, 0, False),
+    ]:
+        wbuf = bytearray(0x200)
+        struct.pack_into("<I", wbuf, 0, WEP_VT)
+        wbuf[243] = sub_type
+        wbuf[244] = sub_arg
+        mem = [
+            (0x00A8DC94, struct.pack("<I", PMT_BASE)),
+            (PMT_BASE, bytes(pmt_hdr)), (PMT_RULES, bytes(rules_buf)),
+            (PMT_OV_HDR, ov_hdr), (PMT_OVS, ovs_buf),
+            (WEAPON, bytes(wbuf)), (WEP_VT, bytes(wvt)),
+            (WEP_SPEC_STUB, wep_spec_stub), (WEP_PAT_STUB, wep_pat_stub),
+            (LOS_RET, struct.pack("<I", spec_flag)),
+            (FS_BASE_60, bytes(0x20)),
+        ]
+        ptr = 0 if use_null else WEAPON
+        # 0x005E4BA8 __usercall (eax=rule*, esi=actionCat, stack: weapon*, short comboAct)
+        res, _, cap = run(read, 0x005E4BA8, 0, [ptr, combo_act & 0xFFFF], registers={"esi": 2, "fpcw": 0x027F},
+                          memory=mem, capture=[(PMT_RULES, 248 * 20)], fs_base=FS_BASE_60)
+        off = res - PMT_RULES
+        rng, ofst, ha, va, mt = struct.unpack_from("<2f3i", cap[PMT_RULES], off)
+        cases.append({
+            "label": label, "mode": "pmt", "subType": sub_type, "subArg": sub_arg,
+            "combo": combo_act, "spec": spec_flag, "isNull": use_null,
+            "rule": [rng, ofst, ha, va, mt],
+        })
+
+    # 4. RuntimeHandle clear (0x007B9F34) & TeamAffiliation (0x007BA980)
+    mem = [
+        (CAND_E, struct.pack("<200x")),
+        (RHAND, struct.pack("<2I", 0xFFFFFFFF, 0xFFFFFFFF)),
+        (FS_BASE_60, bytes(0x20)),
+    ]
+    eb = bytearray(200)
+    struct.pack_into("<II", eb, 39 * 4, RHAND, 0)
+    struct.pack_into("<I", eb, 42 * 4, 2)
+    mem[0] = (CAND_E, bytes(eb))
+    run(read, 0x007B9F34, 0, [1, 5], registers={"ecx": CAND_E, "fpcw": 0x027F}, memory=mem, fs_base=FS_BASE_60)
+    _, _, cap_rh = run(read, 0x007B9F34, 0, [1, 5], registers={"ecx": CAND_E, "fpcw": 0x027F},
+                       memory=mem, capture=[(RHAND, 8)], fs_base=FS_BASE_60)
+    cases.append({
+        "label": "clear_runtime_handle_bit", "mode": "rhand",
+        "endMask": struct.unpack_from("<2I", cap_rh[RHAND], 0)[1],
+    })
+
+    for label, eid, gid, tid, opmode in [
+        ("team_cat13", 0x0001, 4, 7, 18),
+        ("team_enemy", 0x1005, 4, 7, 3),
+        ("team_player_op2", 0x0002, 4, 7, 2),
+        ("team_player_op3", 0x0002, 4, 7, 3),
+    ]:
+        eb = bytearray(64)
+        struct.pack_into("<H", eb, 28, eid)
+        struct.pack_into("<H", eb, 40, gid)
+        struct.pack_into("<H", eb, 46, tid)
+        mem = [(CAND_E, bytes(eb)), (0x00AAFC9C, struct.pack("<I", opmode)), (FS_BASE_60, bytes(0x20))]
+        res, _, _ = run(read, 0x007BA980, 0, [], registers={"ecx": CAND_E, "fpcw": 0x027F}, memory=mem, fs_base=FS_BASE_60)
+        sres = res - 0x100000000 if (res & 0x80000000) else res
+        cases.append({"label": label, "mode": "team", "eid": eid, "gid": gid, "tid": tid, "opmode": opmode, "expected": sres})
+
+    # 5. ConfigureTargetCone (0x007A19C0) across categories 1..5
+    NODE6 = 0x4015F880
+    for label, cat, sub_act, pvp_ovr, act_state, yaw in [
+        ("cone_cat1_unarmed", 1, 0, 0, 1, 0),
+        ("cone_cat2_weapon", 2, 1, 0, 1, 0),
+        ("cone_cat3_tech0_foie", 3, 0, 0, 1, 0),
+        ("cone_cat3_tech10_resta", 3, 10, 0, 1, 0),
+        ("cone_cat3_tech11_shifta_pvp", 3, 11, 1, 1, 0),
+        ("cone_cat3_tech14_megid", 3, 14, 0, 1, 0x2000),
+        ("cone_cat3_tech17_reverser", 3, 17, 0, 1, 0),
+        ("cone_cat4_trap10", 4, 10, 0, 1, 0),
+        ("cone_cat5_marker2", 5, 2, 1, 1, 0),
+    ]:
+        abuf = bytearray(0xE40)
+        struct.pack_into("<H", abuf, 28, 0x0001)
+        struct.pack_into("<i", abuf, 96, yaw)
+        struct.pack_into("<3f", abuf, 768, 10.0, 2.0, 20.0)
+        struct.pack_into("<h", abuf, 812, act_state)
+        struct.pack_into("<I", abuf, 2300, pvp_ovr)
+        for t_idx in range(19):
+            abuf[1120 + 92 + t_idx] = 29
+            abuf[1120 + 112 + t_idx] = 29
+        abuf[1120 + 72 + 0] = 9
+        abuf[1120 + 72 + 10] = 14
+        abuf[1120 + 72 + 11] = 12
+        abuf[1120 + 72 + 14] = 8
+        abuf[1120 + 72 + 17] = 4
+        # equip node 6 -> WEAPON(subtype=5, subarg=1)
+        wbuf = bytearray(0x200)
+        struct.pack_into("<I", wbuf, 0, WEP_VT)
+        wbuf[243] = 5
+        wbuf[244] = 1
+        # eq[6] at abuf + 3576: PlayerStatusController.GetEquipmentSlot scans item nodes at 3576 + 16? No, 3576 is array of node pointers? Let's verify in asm or PlayerStatusControllerTests! Wait check sub_69792C: slot table of ItemNode*!
+        # Put one node pointing to WEAPON in slot 0? Let's check exact layout of 0x0069792C!
+        obj_buf = bytearray(292 + 160)
+        struct.pack_into("<B", obj_buf, 132, 99)
+        node_buf = bytearray(32)
+        struct.pack_into("<I4xII", node_buf, 4, 0x00A943BC, 0, 0)
+        # Wait: in PlayerCharacter/InventoryItemData, let's check GetEquipmentSlot at 0x0069792C!
+        struct.pack_into("<I", abuf, 3576 + 6 * 4, WEAPON)
+        mem = make_cone_mem(0, 0) + [
+            (OBJ_MAIN, bytes(obj_buf)),
+            (ACTOR_A, bytes(abuf)),
+            (NODE6, pack_item_node(WEAPON)),
+            (WEAPON, bytes(wbuf)), (WEP_VT, bytes(wvt)),
+            (0x00A8DC94, struct.pack("<I", PMT_BASE)),
+            (PMT_BASE, bytes(pmt_hdr)), (PMT_RULES, bytes(rules_buf)),
+            (PMT_OV_HDR, ov_hdr), (PMT_OVS, ovs_buf),
+            (WEP_SPEC_STUB, wep_spec_stub), (WEP_PAT_STUB, wep_pat_stub),
+            (LOS_RET, struct.pack("<I", 0)),
+        ]
+        _, _, cap = run(read, 0x007A19C0, 0, [ACTOR_A, 0, cat & 0xFFFF, sub_act & 0xFFFF],
+                        registers={"ecx": OBJ_MAIN, "fpcw": 0x027F},
+                        memory=mem, capture=[(OBJ_MAIN + 132, 72)], fs_base=FS_BASE_60)
+        raw = cap[OBJ_MAIN + 132]
+        ac, sa, sf = struct.unpack_from("<BBH", raw, 0)
+        mt, cr, ce, er, ee = struct.unpack_from("<i4I", raw, 4)
+        ox, oy, oz, outer_r, cos_h, cos_v, ha, va, inner_r = struct.unpack_from("<6f2if", raw, 28)
+        cases.append({
+            "label": label, "mode": "configure", "cat": cat, "sub": sub_act, "pvp": pvp_ovr,
+            "actState": act_state, "yaw": yaw,
+            "out": {
+                "cat": ac, "sub": sa, "flags": sf, "maxTargets": mt,
+                "colReq": cr, "colEx": ce, "entReq": er, "entEx": ee,
+                "origin": [ox, oy, oz], "outerR": outer_r, "innerR": inner_r,
+                "cosH": cos_h, "cosV": cos_v, "hAng": ha, "vAng": va,
+            },
+        })
+
+    # 6. EvaluateEntityForTargetCone (0x007A2B5C)
+    eval_specs = [
+        ("eval_cone_match_center", (0, 2, 15), 2.0, 0x8001, 0x60000000, 0, 0, 0, 0, 0),
+        ("eval_cone_miss_angle", (15, 2, 2), 2.0, 0x8001, 0x60000000, 0, 0, 0, 0, 0),
+        ("eval_cone_inner_radius_ok", (0, 2, 10), 2.0, 0x8001, 0x60000000, 5.0, 0, 0, 0, 0),
+        ("eval_cone_vertical_reject", (0, 12, 5), 1.0, 0x8001, 0x60000000, 0, 0, 0, 0, 0),
+        ("eval_cone_battle_los_block", (0, 2, 10), 2.0, 0x8001, 0x60000000, 0, 1, 1, 0, 0),
+        ("eval_cone_pve_friend_guard", (0, 2, 10), 2.0, 0x8001, 0x20000000, 0, 0, 0, 1, 2),
+    ]
+    for label, cand_pos, cand_rad, cflags, eflags, inner_r, battle, los_hit, g_c, g_a in eval_specs:
+        sbuf = bytearray(292)
+        struct.pack_into("<BBHi4If3f3f2if", sbuf, 0, 3, 0, 0, 4, 0x8000, 0, 0x60000000, 264192, 0.0,
+                         0.0, 2.0, 0.0, 20.0, math.cos(math.pi / 4), math.cos(math.pi / 4), 0x2000, 0x2000, inner_r)
+        cbuf = bytearray(176)
+        struct.pack_into("<H", cbuf, 28, 0x1002)
+        struct.pack_into("<H", cbuf, 40, g_c)
+        struct.pack_into("<I", cbuf, 48, eflags)
+        struct.pack_into("<3f", cbuf, 56, *cand_pos)
+        struct.pack_into("<II", cbuf, 164, COL_C, 1)
+        abuf = bytearray(176)
+        struct.pack_into("<H", abuf, 28, 0x0001)
+        struct.pack_into("<H", abuf, 40, g_a)
+        struct.pack_into("<3f", abuf, 56, 0.0, 2.0, 0.0)
+        struct.pack_into("<i", abuf, 96, 0)
+        struct.pack_into("<II", abuf, 164, COL_A, 1)
+        cc_buf = bytearray(44)
+        struct.pack_into("<f8xI3f", cc_buf, 12, cand_rad, cflags, *cand_pos)
+        ca_buf = bytearray(44)
+        struct.pack_into("<f8xI3f", ca_buf, 12, 1.0, 0x2001, 0.0, 2.0, 0.0)
+        nbuf = bytearray(16)
+        struct.pack_into("<I2xH4xf", nbuf, 0, 0, 0xFFFF, 100000.0)
+
+        mem = make_cone_mem(battle, los_hit) + [
+            (SLOTS_PTR, bytes(sbuf)), (CAND_E, bytes(cbuf)), (ACTOR_A, bytes(abuf)),
+            (COL_C, bytes(cc_buf)), (COL_A, bytes(ca_buf)), (NEAREST, bytes(nbuf)),
+        ]
+        res, _, cap = run(read, 0x007A2B5C, 0, [CAND_E, ACTOR_A, NEAREST],
+                          registers={"ecx": SLOTS_PTR, "fpcw": 0x027F},
+                          memory=mem, capture=[(SLOTS_PTR, 100), (NEAREST, 16)], fs_base=FS_BASE_60)
+        cand_cnt = struct.unpack_from("<i", cap[SLOTS_PTR], 64)[0]
+        c_eid, c_idx, c_dsq = struct.unpack_from("<HHf", cap[SLOTS_PTR], 68)
+        n_idx = struct.unpack_from("<i", cap[NEAREST], 0)[0]
+        n_eid = struct.unpack_from("<H", cap[NEAREST], 6)[0]
+        n_dsq = struct.unpack_from("<f", cap[NEAREST], 12)[0]
+        cases.append({
+            "label": label, "mode": "eval_cone",
+            "candPos": list(cand_pos), "candRad": cand_rad, "cFlags": cflags, "eFlags": eflags,
+            "innerR": inner_r, "battle": battle, "losHit": los_hit, "gC": g_c, "gA": g_a,
+            "matched": res != 0, "candCount": cand_cnt,
+            "firstCand": [c_eid, c_idx, c_dsq],
+            "nearest": [n_idx, n_eid, n_dsq],
+        })
+
+    write("007A19C0.json", cases)
 
 
 if __name__ == "__main__":

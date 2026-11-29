@@ -254,8 +254,14 @@ public sealed class CombatDamageActor
 	/// <summary>Gets or sets boundary anchor coordinates (<c>+0x814..+0x81C</c> = <c>2068..2072</c>).</summary>
 	public Vector3 BoundaryAnchor { get; set; }
 
-	/// <summary>Optional virtual movement-position validation hook (<c>vtable + 60</c>) invoked by <c>0x00693844</c>.</summary>
+	/// <summary>Gets or sets optional virtual movement-position validation hook (<c>vtable + 60</c>) invoked by <c>0x00693844</c>.</summary>
 	public Func<CombatDamageActor, Vector3, bool>? OnValidateMovePosition { get; set; }
+
+	/// <summary>Gets the learned &amp; capped technique level tables (<c>+1120</c>) queried by <c>0x006AD17C</c> / <c>0x007A19C0</c>.</summary>
+	public PlayerTechniqueLevels TechniqueLevels { get; } = new();
+
+	/// <summary>Gets or sets the target-cone trap override flag word (<c>+576</c> dwords = <c>+0x900</c>) read by <c>0x00691570</c>.</summary>
+	public int TargetConeOverride { get; set; }
 
 	/// <summary>Gets or sets the optional battle-mode score tracker allocated for this actor.</summary>
 	public BattleScoreTracker? BattleScore { get; set; }

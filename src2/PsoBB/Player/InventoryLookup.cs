@@ -39,6 +39,12 @@ public sealed class InventoryItemData : GameTask
 
 	/// <summary>Gets or sets the weapon sound category index (<c>+0x1F6</c>) returned by <c>0x005E952C</c>.</summary>
 	public byte WeaponSoundCategory { get; set; }
+
+	/// <summary>Gets or sets an optional callback returning virtual flag <c>+0x84</c> (<c>+132</c>) inspected by <c>0x005E4BA8</c>.</summary>
+	public Func<InventoryItemData, int>? GetSpecialRangeFlag { get; set; }
+
+	/// <summary>Gets or sets an optional callback returning fallback pattern byte <c>+0xA4</c> (<c>+164</c>) when <see cref="SubType"/> &gt;= <c>0xED</c>.</summary>
+	public Func<int, byte>? GetFallbackTargetingPattern { get; set; }
 }
 
 /// <summary>

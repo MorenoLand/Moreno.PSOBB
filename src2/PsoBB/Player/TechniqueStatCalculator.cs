@@ -73,6 +73,28 @@ public sealed class TechniqueStatBlock
 }
 
 /// <summary>
+/// Per-character learned technique level and class cap tables stored at <c>actor + 1120</c>.
+/// </summary>
+public sealed class PlayerTechniqueLevels
+{
+	/// <summary>Gets the 19 learned base technique level bytes (<c>+72..+90</c>; <c>0xFF</c> = unlearned).</summary>
+	public byte[] LearnedLevels { get; } = CreateFilledArray(TechniqueStatCalculator.TechniqueCount, 0xFF);
+
+	/// <summary>Gets the 19 hard character class level caps (<c>+92..+110</c>).</summary>
+	public byte[] ClassMaxLevels { get; } = CreateFilledArray(TechniqueStatCalculator.TechniqueCount, 29);
+
+	/// <summary>Gets the 19 unit/equipment boosted level caps (<c>+112..+130</c>).</summary>
+	public byte[] BoostedLevels { get; } = CreateFilledArray(TechniqueStatCalculator.TechniqueCount, 29);
+
+	private static byte[] CreateFilledArray(int count, byte fill)
+	{
+		byte[] arr = new byte[count];
+		Array.Fill(arr, fill);
+		return arr;
+	}
+}
+
+/// <summary>
 /// Computes scaled technique statistics, battle-mode modifiers, class boosts, and equipment bonuses (<c>0x006DED21</c> family).
 /// </summary>
 public static class TechniqueStatCalculator
@@ -260,6 +282,63 @@ public static class TechniqueStatCalculator
 	/// <returns><paramref name="value"/> when positive; otherwise <c>0</c>.</returns>
 	[Original(0x006E06D0)]
 	public static int ClampNonNegative(int value) => value <= 0 ? 0 : value;
+
+	/// <summary>
+	/// Forwards technique stat calculation for <paramref name="playerSlot"/> to <see cref="CalculateStats"/> (<c>0x006DED14</c>).
+	/// </summary>
+	[Original(0x006DED14)]
+	public static TechniqueStatBlock CalculateStatsForEntity(int techniqueId, int level, ushort playerSlot) =>
+		CalculateStats(techniqueId, level, playerSlot);
+
+	/// <summary>
+	/// Clamps <paramref name="level"/> to <paramref name="maxLevel"/> unless unlearned (<c>255</c>) (<c>0x006AD060</c>).
+	/// </summary>
+	[Original(0x006AD060)]
+	public static int ClampTechniqueLevel(byte level, byte maxLevel) =>
+		level != 255 && level > maxLevel ? maxLevel : level;
+
+	/// <summary>
+	/// Returns the capped boosted level for <paramref name="techniqueId"/> (<c>0x006ACF08</c>).
+	/// </summary>
+	[Original(0x006ACF08)]
+	public static int GetCappedBoostedTechniqueLevel(PlayerTechniqueLevels levels, short techniqueId)
+	{
+		ArgumentNullException.ThrowIfNull(levels);
+		return ClampTechniqueLevel(levels.BoostedLevels[techniqueId], levels.ClassMaxLevels[techniqueId]);
+	}
+
+	/// <summary>
+	/// Returns whether <paramref name="level"/> is within both <see cref="PlayerTechniqueLevels.ClassMaxLevels"/>
+	/// and the boosted cap (<c>0x006ACEC8</c>).
+	/// </summary>
+	[Original(0x006ACEC8)]
+	public static bool IsTechniqueLevelWithinCap(PlayerTechniqueLevels levels, short techniqueId, byte level)
+	{
+		ArgumentNullException.ThrowIfNull(levels);
+		if (level == 255)
+			return true;
+		if (level > levels.ClassMaxLevels[techniqueId])
+			return false;
+		return level <= (byte)GetCappedBoostedTechniqueLevel(levels, techniqueId);
+	}
+
+	/// <summary>
+	/// Resolves the effective usable technique level for <paramref name="techniqueId"/> (<c>0x006AD17C</c>).
+	/// </summary>
+	[Original(0x006AD17C)]
+	public static int ResolveEffectiveTechniqueLevel(PlayerTechniqueLevels levels, short techniqueId)
+	{
+		ArgumentNullException.ThrowIfNull(levels);
+		if (!PlayerSubcommandValidator.IsValidActionSlot(techniqueId))
+			return 0;
+
+		byte learned = levels.LearnedLevels[techniqueId];
+		if (!IsTechniqueLevelWithinCap(levels, techniqueId, learned))
+			learned = 29;
+
+		byte maxAllowed = (byte)GetCappedBoostedTechniqueLevel(levels, techniqueId);
+		return ClampTechniqueLevel(learned, maxAllowed);
+	}
 
 	/// <summary>
 	/// Populates <see cref="CurrentStats"/> with scaled stats for <paramref name="techniqueId"/> at <paramref name="level"/>.

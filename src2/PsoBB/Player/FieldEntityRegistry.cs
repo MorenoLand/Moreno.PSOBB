@@ -30,6 +30,9 @@ public sealed class FieldEntityEntry
 	/// <summary>Gets or sets the entity subtype/group tag (<c>+0x28</c>).</summary>
 	public ushort GroupId { get; set; }
 
+	/// <summary>Gets or sets the entity team/party affiliation identifier (<c>+0x2E</c>).</summary>
+	public ushort TeamId { get; set; }
+
 	/// <summary>Gets or sets the entity world position (<c>+0x38..+0x40</c>).</summary>
 	public PsoBB.Mathematics.Vector3 Position { get; set; }
 
@@ -254,6 +257,25 @@ public static class FieldEntityRegistry
 	[Original(0x007BA9EC)]
 	public static ushort ClassifyEntityKind(ushort entityId) =>
 		entityId == InvalidEntityId ? InvalidEntityId : (ushort)(entityId & KindMask);
+
+	/// <summary>
+	/// Returns the team/affiliation tag used to separate allied vs hostile targets (<c>0x007BA980</c>).
+	/// </summary>
+	[Original(0x007BA980)]
+	public static int GetTeamAffiliation(FieldEntityEntry entity)
+	{
+		ArgumentNullException.ThrowIfNull(entity);
+		if (PlayerItemHotbar.IsCurrentOperationModeCategory13())
+			return 0;
+		if (entity.EntityId >= FirstEnemyEntityId)
+			return unchecked((short)entity.GroupId);
+
+		int opMode = Audio.SoundSelection.OperationMode;
+		if (opMode is 1 or 2 or 12 or 32 || PlayerItemHotbar.IsCurrentOperationModeCategory6())
+			return unchecked((short)entity.TeamId);
+
+		return unchecked((short)entity.GroupId);
+	}
 
 	/// <summary>
 	/// Clears the 16-slot transient entity hit buffer at <c>0x00AAD6E0</c> and returns zero.

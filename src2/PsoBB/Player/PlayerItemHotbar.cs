@@ -53,12 +53,14 @@ public static class PlayerItemHotbar
 		new(8, 0, false),  // 12: Trap Vision
 	];
 
-	// Operation mode category table at 0x0097F040 (first 30 entries matching 0x008076D8 & 0x00807DCC).
+	// Operation mode category table at 0x0097F040 (46 entries terminated before -1).
 	private static readonly int[] OperationModeCategories =
 	[
 		13, 0, 0, 1, 1, 1, 2, 2, 3, 3,
 		3, 11, 11, 11, 11, 14, 12, 12, 13, 4,
 		4, 5, 5, 6, 6, 6, 6, 6, 7, 7,
+		11, 11, 11, 11, 6, 6, 8, 8, 8, 8,
+		9, 10, 10, 10, 11, 13,
 	];
 
 	// Gameplay-blocked operation modes at 0x0097F1C8 terminated by -1.
@@ -117,8 +119,7 @@ public static class PlayerItemHotbar
 	/// <param name="mode">The operation mode index.</param>
 	/// <returns><see langword="true"/> when category equals <c>14</c>.</returns>
 	[Original(0x008076D8)]
-	public static bool IsOperationModeCategory14(int mode) =>
-		(uint)mode < (uint)OperationModeCategories.Length && OperationModeCategories[mode] == 14;
+	public static bool IsOperationModeCategory14(int mode) => IsOperationModeCategory(mode, 14);
 
 	/// <summary>
 	/// Returns whether <paramref name="mode"/> maps to category <c>11</c> in <c>0x0097F040</c> (<c>0x00807DCC</c>).
@@ -126,8 +127,7 @@ public static class PlayerItemHotbar
 	/// <param name="mode">The operation mode index.</param>
 	/// <returns><see langword="true"/> when category equals <c>11</c>.</returns>
 	[Original(0x00807DCC)]
-	public static bool IsOperationModeCategory11(int mode) =>
-		(uint)mode < (uint)OperationModeCategories.Length && OperationModeCategories[mode] == 11;
+	public static bool IsOperationModeCategory11(int mode) => IsOperationModeCategory(mode, 11);
 
 	/// <summary>
 	/// Returns whether the active <see cref="SoundSelection.OperationMode"/> maps to category <c>11</c> (<c>0x00807DB8</c>).
@@ -136,6 +136,35 @@ public static class PlayerItemHotbar
 	[Original(0x00807DB8)]
 	public static bool IsCurrentOperationModeCategory11() =>
 		IsOperationModeCategory11(SoundSelection.OperationMode);
+
+	/// <summary>
+	/// Returns whether <paramref name="mode"/> maps to category <c>6</c> in <c>0x0097F040</c> (<c>0x00807DF8</c>).
+	/// </summary>
+	[Original(0x00807DF8)]
+	public static bool IsOperationModeCategory6(int mode) => IsOperationModeCategory(mode, 6);
+
+	/// <summary>
+	/// Returns whether the active <see cref="SoundSelection.OperationMode"/> maps to category <c>6</c> (<c>0x00807DE4</c>).
+	/// </summary>
+	[Original(0x00807DE4)]
+	public static bool IsCurrentOperationModeCategory6() =>
+		IsOperationModeCategory6(SoundSelection.OperationMode);
+
+	/// <summary>
+	/// Returns whether <paramref name="mode"/> maps to category <c>13</c> in <c>0x0097F040</c> (<c>0x00807E24</c>).
+	/// </summary>
+	[Original(0x00807E24)]
+	public static bool IsOperationModeCategory13(int mode) => IsOperationModeCategory(mode, 13);
+
+	/// <summary>
+	/// Returns whether the active <see cref="SoundSelection.OperationMode"/> maps to category <c>13</c> (<c>0x00807E10</c>).
+	/// </summary>
+	[Original(0x00807E10)]
+	public static bool IsCurrentOperationModeCategory13() =>
+		IsOperationModeCategory13(SoundSelection.OperationMode);
+
+	private static bool IsOperationModeCategory(int mode, int category) =>
+		(uint)mode < (uint)OperationModeCategories.Length && OperationModeCategories[mode] == category;
 
 	/// <summary>
 	/// Returns whether <see cref="SoundSelection.OperationMode"/> is an active gameplay mode outside <c>{0, 15, 18, 45}</c> (<c>0x00807D60</c>).

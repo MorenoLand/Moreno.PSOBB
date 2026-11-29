@@ -176,6 +176,30 @@ public static class EntityColliderSet
 	}
 
 	/// <summary>
+	/// Returns whether <paramref name="state"/> has an allocated <see cref="EntityColliderState.RuntimeHandles"/>
+	/// slot at <paramref name="partIndex"/> and <paramref name="playerSlot"/> (&lt; 12) (<c>0x007B9F04</c>).
+	/// </summary>
+	[Original(0x007B9F04)]
+	public static bool HasValidRuntimeHandleSlot(EntityColliderState? state, int partIndex, ushort playerSlot) =>
+		state?.RuntimeHandles is not null
+		&& playerSlot < 12
+		&& (uint)partIndex < (uint)state.EntryCount
+		&& (uint)partIndex < (uint)state.RuntimeHandles.Length;
+
+	/// <summary>
+	/// Clears bit <paramref name="playerSlot"/> in <see cref="EntityColliderState.RuntimeHandles"/>[<paramref name="partIndex"/>]
+	/// when valid (<c>0x007B9F34</c>).
+	/// </summary>
+	[Original(0x007B9F34)]
+	public static void ClearRuntimeHandleMaskBit(EntityColliderState? state, int partIndex, ushort playerSlot)
+	{
+		if (!HasValidRuntimeHandleSlot(state, partIndex, playerSlot))
+			return;
+
+		state!.RuntimeHandles![partIndex] &= ~(1u << playerSlot);
+	}
+
+	/// <summary>
 	/// Lazily allocates and copies template collider entries onto <paramref name="state"/>, updates
 	/// their world-space centers, and ensures the runtime handle table is initialized.
 	/// </summary>

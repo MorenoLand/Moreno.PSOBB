@@ -1,0 +1,657 @@
+using PsoBB.Mathematics;
+using PsoBB.Player;
+
+namespace PsoBB.Game;
+
+/// <summary>
+/// 20-byte weapon targeting range rule entry loaded from ItemPMT (<c>*[0x00A8DC94 + 28]</c>).
+/// </summary>
+/// <param name="Range">Primary reach / width float (<c>+0x00</c>).</param>
+/// <param name="Offset">Radial center offset float (<c>+0x04</c>).</param>
+/// <param name="HorizontalAngle">Horizontal half-cone angle in 16-bit turns (<c>+0x08</c>).</param>
+/// <param name="VerticalAngle">Vertical half-cone angle in 16-bit turns (<c>+0x0C</c>).</param>
+/// <param name="MaxTargets">Maximum target lock count (<c>+0x10</c>).</param>
+public readonly record struct WeaponTargetingRule(
+	float Range,
+	float Offset,
+	int HorizontalAngle,
+	int VerticalAngle,
+	int MaxTargets);
+
+/// <summary>
+/// 4-byte weapon targeting override entry scanned by <see cref="WeaponTargetingTable.LookupRule"/>.
+/// </summary>
+/// <param name="SubType">Weapon subtype byte (<c>+0xF3</c>).</param>
+/// <param name="SubArgMatch">Required sub-arg byte (<c>+0xF4</c>), or <c>255</c> as wildcard.</param>
+/// <param name="OverrideIndex">Zero-based index past the base 237 rules (<c>+4740</c> bytes).</param>
+/// <param name="MatchAnyMode">Non-zero to match all attack actions; zero restricts to action <c>2</c> with <c>SpecialRangeFlag == 1</c>.</param>
+public readonly record struct WeaponTargetingOverride(
+	byte SubType,
+	byte SubArgMatch,
+	byte OverrideIndex,
+	byte MatchAnyMode);
+
+/// <summary>
+/// Manages the ItemPMT weapon targeting range table anchored at <c>0x00A8DC94</c>.
+/// </summary>
+public sealed class WeaponTargetingTable
+{
+	/// <summary>Number of standard subtype rules stored before override entries (<c>0xED = 237</c>).</summary>
+	public const int BaseRuleCount = 0xED;
+
+	/// <summary>Gets the active global weapon targeting table instance (<c>0x00A8DC94</c>).</summary>
+	[OriginalGlobal(0x00A8DC94)]
+	public static WeaponTargetingTable Active { get; set; } = new();
+
+	/// <summary>Gets or sets the base and override range rule table (<c>+0x1C</c>).</summary>
+	public WeaponTargetingRule[] Rules { get; set; } = [new(15.0f, 0.0f, 0x2000, 0x2000, 1)];
+
+	/// <summary>Gets or sets the override match descriptor list (<c>+0x58</c>).</summary>
+	public WeaponTargetingOverride[] Overrides { get; set; } = [];
+
+	/// <summary>Resets <see cref="Active"/> to a default empty rule table.</summary>
+	public static void ResetGlobals() => Active = new();
+
+	/// <summary>
+	/// Looks up the 20-byte weapon targeting rule for <paramref name="weapon"/> and <paramref name="actionCategory"/> (<c>0x005E4BA8</c>).
+	/// </summary>
+	[Original(0x005E4BA8)]
+	public WeaponTargetingRule LookupRule(int actionCategory, InventoryItemData? weapon, short comboAction)
+	{
+		if (weapon is null)
+			return Rules[0];
+
+		byte subType = weapon.SubType;
+		if (subType >= BaseRuleCount)
+		{
+			byte fallbackPattern = weapon.GetFallbackTargetingPattern?.Invoke(actionCategory) ?? 0;
+			return Rules[fallbackPattern];
+		}
+
+		byte subArg = weapon.SubArg;
+		foreach (WeaponTargetingOverride ov in Overrides)
+		{
+			if (ov.SubType != subType)
+				continue;
+			if (ov.SubArgMatch != 255 && ov.SubArgMatch != subArg)
+				continue;
+			if (ov.MatchAnyMode == 1
+				|| (ov.MatchAnyMode == 0 && comboAction == 2 && (weapon.GetSpecialRangeFlag?.Invoke(weapon) ?? 0) == 1))
+			{
+				return Rules[BaseRuleCount + ov.OverrideIndex];
+			}
+		}
+
+		return Rules[subType];
+	}
+}
+
+/// <summary>
+/// One 8-byte candidate lock-on hit stored inside <see cref="TargetLockConeSlot.Candidates"/>.
+/// </summary>
+public struct TargetLockCandidate
+{
+	/// <summary>Matched entity identifier (<c>+0x00</c>).</summary>
+	public ushort EntityId;
+
+	/// <summary>Matched collider primitive index on the entity (<c>+0x02</c>).</summary>
+	public ushort ColliderIndex;
+
+	/// <summary>Planar squared distance from the cone origin (<c>+0x04</c>).</summary>
+	public float DistanceSquared;
+}
+
+/// <summary>
+/// Closest unrestricted target output populated by <see cref="TargetLockCone.EvaluateEntityForTargetCone"/> (<c>a4</c>).
+/// </summary>
+public struct NearestTargetProbeHit
+{
+	/// <summary>Matched collider index (<c>+0x00</c>).</summary>
+	public int ColliderIndex;
+
+	/// <summary>Matched entity identifier (<c>+0x06</c>).</summary>
+	public ushort EntityId;
+
+	/// <summary>Closest planar squared distance recorded (<c>+0x0C</c>).</summary>
+	public float DistanceSquared;
+}
+
+/// <summary>
+/// Represents one 292-byte player/actor target lock-on cone slot (<c>actor + 132 + 292 * slotIndex</c>).
+/// </summary>
+public sealed class TargetLockConeSlot
+{
+	/// <summary>Maximum matched candidates stored per cone slot.</summary>
+	public const int MaxCandidates = 10;
+
+	/// <summary>Active action category byte (<c>+0x00</c>).</summary>
+	public byte ActionCategory { get; set; }
+
+	/// <summary>Active sub-action or technique identifier byte (<c>+0x01</c>).</summary>
+	public byte SubActionId { get; set; }
+
+	/// <summary>Slot lock state flags (<c>+0x02</c>; bit <c>1</c> cleared on reconfigure).</summary>
+	public ushort SlotFlags { get; set; }
+
+	/// <summary>Maximum number of concurrent target locks (<c>+0x04</c>).</summary>
+	public int MaxTargets { get; set; }
+
+	/// <summary>Required collider entry bitmask (<c>+0x08</c>).</summary>
+	public uint ColliderRequiredMask { get; set; }
+
+	/// <summary>Excluded collider entry bitmask (<c>+0x0C</c>).</summary>
+	public uint ColliderExcludedMask { get; set; }
+
+	/// <summary>Required entity descriptor flags (<c>+0x10</c>).</summary>
+	public uint EntityRequiredFlags { get; set; }
+
+	/// <summary>Excluded entity descriptor flags (<c>+0x14</c>).</summary>
+	public uint EntityExcludedFlags { get; set; }
+
+	/// <summary>Highest squared distance currently stored among <see cref="Candidates"/> (<c>+0x18</c>).</summary>
+	public float MaxMatchedDistanceSquared { get; set; }
+
+	/// <summary>World-space cone origin (<c>+0x1C..+0x24</c>).</summary>
+	public Vector3 Origin { get; set; }
+
+	/// <summary>Outer reach radius from <see cref="Origin"/> (<c>+0x28</c>).</summary>
+	public float OuterRadius { get; set; }
+
+	/// <summary>Cosine of <see cref="HorizontalAngle"/> (<c>+0x2C</c>).</summary>
+	public float CosHorizontalAngle { get; set; }
+
+	/// <summary>Cosine of <see cref="VerticalAngle"/> (<c>+0x30</c>).</summary>
+	public float CosVerticalAngle { get; set; }
+
+	/// <summary>Horizontal half-cone angle in 16-bit turns (<c>+0x34</c>).</summary>
+	public int HorizontalAngle { get; set; }
+
+	/// <summary>Vertical half-cone angle in 16-bit turns (<c>+0x38</c>).</summary>
+	public int VerticalAngle { get; set; }
+
+	/// <summary>Inner radial back-offset (<c>+0x3C</c>).</summary>
+	public float InnerRadius { get; set; }
+
+	/// <summary>Active number of populated <see cref="Candidates"/> (<c>+0x40</c>).</summary>
+	public int CandidateCount { get; set; }
+
+	/// <summary>Candidate hit list (<c>+0x44</c>, 10 slots).</summary>
+	public TargetLockCandidate[] Candidates { get; } = new TargetLockCandidate[MaxCandidates];
+
+	/// <summary>Slot selection state counter (<c>+0x9C</c>).</summary>
+	public int StateCounter { get; set; }
+}
+
+/// <summary>
+/// Configures and evaluates spatial target-lock cones for weapons, techniques, traps, and target markers
+/// (<c>0x007A19C0</c>, <c>0x007A21A4..0x007A2234</c>, <c>0x007A2B5C</c>, <c>0x00691570</c>).
+/// </summary>
+public static class TargetLockCone
+{
+	private const float DefaultUnarmedOuterRadius = 15.0f;
+	private const float MegidForwardOffset = 50.0f;
+	private const uint StandardExcludedEntityFlags = 264192u;
+	private const uint ColliderMaskStandard = 0x8000u;
+	private const uint ColliderMaskPvp = 40960u;
+	private const uint ColliderExcludedWide = 0x30000u;
+	private const uint ColliderExcludedSpecial = 0x3C000u;
+	private const uint ColliderTargetMarkBit = 0x10000000u;
+	private const uint BattleLosWallMask = 10400u;
+
+	/// <summary>
+	/// Returns the actor's target-cone override word (<c>+576</c> dwords = <c>+0x900</c>) (<c>0x00691570</c>).
+	/// </summary>
+	[Original(0x00691570)]
+	public static int GetActorTargetConeOverride(CombatDamageActor actor)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		return actor.TargetConeOverride;
+	}
+
+	/// <summary>
+	/// Returns whether <paramref name="slot"/> matches <paramref name="category"/> and <paramref name="subAction"/> (<c>0x007A21A4</c>).
+	/// </summary>
+	[Original(0x007A21A4)]
+	public static bool MatchesAction(TargetLockConeSlot slot, sbyte category, sbyte subAction)
+	{
+		ArgumentNullException.ThrowIfNull(slot);
+		return unchecked((sbyte)slot.ActionCategory) == category && unchecked((sbyte)slot.SubActionId) == subAction;
+	}
+
+	/// <summary>
+	/// Applies standard single/multi-target combat filter masks based on <see cref="CombatDamageActor.PvpStatusOverride"/> (<c>0x007A21D0</c>).
+	/// </summary>
+	[Original(0x007A21D0)]
+	public static TargetLockConeSlot ApplyStandardFilters(CombatDamageActor actor, TargetLockConeSlot slot)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		ArgumentNullException.ThrowIfNull(slot);
+		if (actor.PvpStatusOverride != 0)
+		{
+			slot.ColliderRequiredMask = ColliderMaskPvp;
+			slot.EntityRequiredFlags = 0x70000000u;
+		}
+		else
+		{
+			slot.ColliderRequiredMask = ColliderMaskStandard;
+			slot.EntityRequiredFlags = 0x60000000u;
+		}
+		return slot;
+	}
+
+	/// <summary>
+	/// Applies ally/player fixed filter masks for support targeting such as Reverser/Anti (<c>0x007A2210</c>).
+	/// </summary>
+	[Original(0x007A2210)]
+	public static TargetLockConeSlot ApplySupportPlayerFilters(CombatDamageActor? actor, TargetLockConeSlot slot)
+	{
+		_ = actor;
+		ArgumentNullException.ThrowIfNull(slot);
+		slot.ColliderRequiredMask = 0x2000u;
+		slot.ColliderExcludedMask = 245760u;
+		slot.EntityRequiredFlags = 2048u;
+		slot.EntityExcludedFlags = 0xE0000000u;
+		return slot;
+	}
+
+	/// <summary>
+	/// Applies wide-area support / Resta / trap filter masks depending on <see cref="TechniqueStatCalculator.IsBattleModeActive"/> (<c>0x007A2234</c>).
+	/// </summary>
+	[Original(0x007A2234)]
+	public static TargetLockConeSlot ApplyWideSupportFilters(CombatDamageActor actor, TargetLockConeSlot slot)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		ArgumentNullException.ThrowIfNull(slot);
+		slot.ColliderRequiredMask = 0x2000u;
+		slot.EntityRequiredFlags = 0x10000000u;
+		slot.EntityExcludedFlags = 0xE0000800u;
+		if (TechniqueStatCalculator.IsBattleModeActive())
+		{
+			_ = GetActorTargetConeOverride(actor);
+			slot.ColliderExcludedMask = 1073938432u;
+		}
+		else
+		{
+			slot.ColliderExcludedMask = 196608u;
+		}
+		return slot;
+	}
+
+	/// <summary>
+	/// Configures <paramref name="slots"/>[<paramref name="slotIndex"/>] for the specified attack, technique,
+	/// trap, or marker rule (<c>0x007A19C0</c>).
+	/// </summary>
+	[Original(0x007A19C0)]
+	public static void ConfigureTargetCone(
+		CombatDamageActor? actor,
+		TargetLockConeSlot[] slots,
+		int slotIndex,
+		short category,
+		short subAction)
+	{
+		if (actor is null)
+			return;
+
+		ArgumentNullException.ThrowIfNull(slots);
+		TargetLockConeSlot slot = slots[slotIndex];
+		if (!MatchesAction(slot, unchecked((sbyte)category), unchecked((sbyte)subAction)))
+		{
+			slot.CandidateCount = 0;
+			slot.StateCounter = 0;
+		}
+
+		slot.ActionCategory = unchecked((byte)category);
+		slot.SubActionId = unchecked((byte)subAction);
+
+		switch (category)
+		{
+			case 1:
+				if (actor.ActionState != 3)
+				{
+					slot.ColliderRequiredMask = 0x20000u;
+					slot.EntityRequiredFlags = 0xC0000000u;
+					slot.SlotFlags &= unchecked((ushort)~1u);
+					slot.EntityExcludedFlags = 0x30040800u;
+					slot.MaxTargets = 1;
+					slot.ColliderExcludedMask = 0x8000u;
+					slot.Origin = actor.DefaultHitOrigin;
+					slot.InnerRadius = 0.0f;
+					slot.HorizontalAngle = 0x8000;
+					slot.OuterRadius = DefaultUnarmedOuterRadius;
+					slot.VerticalAngle = 0x8000;
+					slot.CosHorizontalAngle = (float)FixedPointTrigonometry.Cosine(0x8000);
+					slot.CosVerticalAngle = (float)FixedPointTrigonometry.Cosine(0x8000);
+				}
+				break;
+
+			case 2:
+			{
+				InventoryItemData? weapon = PlayerStatusController.GetEquipmentSlot(actor.EquippedItems, 6u);
+				WeaponTargetingRule rule = WeaponTargetingTable.Active.LookupRule(category, weapon, subAction);
+				slot.SlotFlags &= unchecked((ushort)~1u);
+				ApplyStandardFilters(actor, slot);
+				slot.ColliderExcludedMask = 0u;
+				slot.EntityExcludedFlags = StandardExcludedEntityFlags;
+				slot.Origin = actor.DefaultHitOrigin;
+				slot.InnerRadius = rule.Offset;
+				slot.OuterRadius = rule.Offset + rule.Range;
+				ApplyAnglePair(slot, rule.HorizontalAngle, rule.VerticalAngle);
+				slot.MaxTargets = rule.MaxTargets;
+				break;
+			}
+
+			case 3:
+			{
+				int effLevel = TechniqueStatCalculator.ResolveEffectiveTechniqueLevel(actor.TechniqueLevels, subAction);
+				TechniqueStatBlock stats = TechniqueStatCalculator.CalculateStatsForEntity(subAction, effLevel, actor.EntityId);
+				ApplyTechniqueGeometry(slot, stats);
+				switch (subAction)
+				{
+					case 0:
+					case 1:
+					case 2:
+					case 3:
+					case 4:
+					case 5:
+					case 6:
+					case 7:
+					case 8:
+					case 9:
+					case 18:
+						ApplyStandardFilters(actor, slot);
+						slot.ColliderExcludedMask = 0u;
+						slot.EntityExcludedFlags = StandardExcludedEntityFlags;
+						slot.Origin = actor.DefaultHitOrigin;
+						break;
+
+					case 10:
+					case 13:
+					case 15:
+					case 16:
+						slot.Origin = actor.DefaultHitOrigin;
+						ApplyWideSupportFilters(actor, slot);
+						break;
+
+					case 11:
+					case 12:
+						if (actor.PvpStatusOverride != 0)
+						{
+							slot.ColliderRequiredMask = ColliderMaskPvp;
+							slot.EntityRequiredFlags = 0x30000000u;
+						}
+						else
+						{
+							slot.ColliderRequiredMask = ColliderMaskStandard;
+							slot.EntityRequiredFlags = 0x20000000u;
+						}
+						slot.ColliderExcludedMask = ColliderExcludedWide;
+						slot.EntityExcludedFlags = 0xC0040800u;
+						slot.Origin = actor.DefaultHitOrigin;
+						break;
+
+					case 14:
+						slot.ColliderRequiredMask = ColliderMaskStandard;
+						slot.ColliderExcludedMask = 0u;
+						slot.EntityRequiredFlags = 0x60000000u;
+						slot.EntityExcludedFlags = StandardExcludedEntityFlags;
+						slot.Origin = new Vector3(
+							(float)(FixedPointTrigonometry.Sine(actor.Yaw) * MegidForwardOffset + actor.DefaultHitOrigin.X),
+							actor.DefaultHitOrigin.Y,
+							(float)(FixedPointTrigonometry.Cosine(actor.Yaw) * MegidForwardOffset + actor.DefaultHitOrigin.Z));
+						break;
+
+					case 17:
+						slot.Origin = actor.DefaultHitOrigin;
+						ApplySupportPlayerFilters(actor, slot);
+						break;
+				}
+				break;
+			}
+
+			case 4:
+				if (subAction == 10)
+				{
+					TechniqueStatBlock stats = TechniqueStatCalculator.CalculateStatsForEntity(15, 14, actor.EntityId);
+					ApplyTechniqueGeometry(slot, stats);
+					slot.Origin = actor.DefaultHitOrigin;
+					ApplyWideSupportFilters(actor, slot);
+				}
+				else if (subAction == 9)
+				{
+					TechniqueStatBlock stats = TechniqueStatCalculator.CalculateStatsForEntity(17, 14, actor.EntityId);
+					ApplyTechniqueGeometry(slot, stats);
+					slot.Origin = actor.DefaultHitOrigin;
+					ApplySupportPlayerFilters(actor, slot);
+				}
+				break;
+
+			case 5:
+			{
+				TargetMarkerRule rule = TargetMarkerRegistry.GetRule(subAction);
+				slot.SlotFlags &= unchecked((ushort)~1u);
+				if (actor.PvpStatusOverride != 0)
+				{
+					slot.ColliderRequiredMask = ColliderMaskPvp;
+					slot.EntityRequiredFlags = 0x30000000u;
+				}
+				else
+				{
+					slot.ColliderRequiredMask = ColliderMaskStandard;
+					slot.EntityRequiredFlags = 0x20000000u;
+				}
+				slot.ColliderExcludedMask = 0u;
+				slot.EntityExcludedFlags = 0xD0040800u;
+				slot.InnerRadius = rule.Param0C;
+				slot.OuterRadius = rule.Param0C + rule.Param08;
+				ApplyAnglePair(slot, (int)rule.AngleLimit18, (int)rule.AngleLimit1C);
+				if ((uint)subAction <= 5u)
+				{
+					slot.Origin = actor.DefaultHitOrigin;
+					slot.MaxTargets = 10;
+				}
+				break;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Evaluates all collider entries of <paramref name="candidate"/> against <paramref name="slot"/>,
+	/// recording matching lock candidates and tracking the closest unrestricted hit (<c>0x007A2B5C</c>).
+	/// </summary>
+	[Original(0x007A2B5C)]
+	public static bool EvaluateEntityForTargetCone(
+		TargetLockConeSlot slot,
+		FieldEntityEntry? candidate,
+		FieldEntityEntry? attacker,
+		ref NearestTargetProbeHit nearestHit)
+	{
+		ArgumentNullException.ThrowIfNull(slot);
+		if (attacker is null || candidate is null || candidate.EntityId == attacker.EntityId)
+			return false;
+
+		if (!TechniqueStatCalculator.IsBattleModeActive())
+		{
+			int candTeam = FieldEntityRegistry.GetTeamAffiliation(candidate);
+			if (candTeam != FieldEntityRegistry.GetTeamAffiliation(attacker)
+				&& (candidate.Flags & 0x60000000u) == 0x20000000u
+				&& candTeam != -1)
+			{
+				return false;
+			}
+		}
+
+		if ((attacker.Flags & 0xA00u) != 0)
+			return false;
+
+		EntityColliderState? candState = candidate.ColliderState;
+		EntityColliderEntry[]? candEntries = candState?.Entries;
+		if (candEntries is null || !(candState!.OwnerTask?.AllParentsUnqueuedForDestruction() ?? true))
+			return false;
+
+		if ((candidate.Flags & slot.EntityRequiredFlags) == 0 || (candidate.Flags & slot.EntityExcludedFlags) != 0)
+			return false;
+
+		int entryCount = candState.EntryCount;
+		if (entryCount <= 0)
+			return false;
+
+		bool anyMatched = false;
+		int attYaw = attacker.RotationY;
+
+		for (int i = 0; i < entryCount; i++)
+		{
+			EntityColliderEntry entry = candEntries[i];
+			entry.Field18 &= ~ColliderTargetMarkBit;
+			EntityColliderSet.ClearRuntimeHandleMaskBit(candState, i, attacker.EntityId);
+
+			uint entryFlags = entry.Field18;
+			if ((entryFlags & 1u) == 0
+				|| (entryFlags & slot.ColliderRequiredMask) == 0
+				|| (entryFlags & slot.ColliderExcludedMask) != 0)
+			{
+				continue;
+			}
+
+			float distSq = (float)slot.Origin.PlanarDistanceSquared(entry.WorldCenter);
+			if ((entryFlags & 0x22000u) == 0 && distSq < nearestHit.DistanceSquared)
+			{
+				nearestHit.DistanceSquared = distSq;
+				nearestHit.EntityId = candidate.EntityId;
+				nearestHit.ColliderIndex = i;
+			}
+
+			float combinedReach = BitConverter.UInt32BitsToSingle(entry.Field0C) + slot.OuterRadius;
+			if (combinedReach * combinedReach < distSq)
+				continue;
+
+			if (TechniqueStatCalculator.IsBattleModeActive()
+				&& (entryFlags & 0xA000u) != 0
+				&& attacker.ColliderState?.Entries is { Length: > 0 } attEntries
+				&& GroundCollisionTracer.TraceSegment(attEntries[0].WorldCenter, entry.WorldCenter, BattleLosWallMask) is not null)
+			{
+				continue;
+			}
+
+			if (slot.VerticalAngle != 0x4000
+				|| slot.Origin.X != entry.WorldCenter.X
+				|| slot.Origin.Z != entry.WorldCenter.Z)
+			{
+				if (!IsInsideConeAngles(slot, entry.WorldCenter, attacker, attYaw))
+					continue;
+			}
+
+			RecordMatchedCandidate(slot, candidate.EntityId, (ushort)i, distSq);
+			anyMatched = true;
+		}
+
+		return anyMatched;
+	}
+
+	private static void ApplyTechniqueGeometry(TargetLockConeSlot slot, TechniqueStatBlock stats)
+	{
+		slot.SlotFlags &= unchecked((ushort)~1u);
+		slot.InnerRadius = stats.AuxParam;
+		slot.OuterRadius = stats.AuxParam + stats.Power;
+		ApplyAnglePair(slot, stats.Angle, stats.SpreadAngle);
+		slot.MaxTargets = unchecked((sbyte)stats.MultiTargetFlag);
+	}
+
+	private static void ApplyAnglePair(TargetLockConeSlot slot, int horizontalAngle, int verticalAngle)
+	{
+		slot.HorizontalAngle = horizontalAngle;
+		slot.VerticalAngle = verticalAngle;
+		slot.CosHorizontalAngle = (float)FixedPointTrigonometry.Cosine(horizontalAngle);
+		slot.CosVerticalAngle = (float)FixedPointTrigonometry.Cosine(verticalAngle);
+	}
+
+	private static bool IsInsideConeAngles(
+		TargetLockConeSlot slot,
+		Vector3 targetCenter,
+		FieldEntityEntry attacker,
+		int attYaw)
+	{
+		float cosH = slot.CosHorizontalAngle;
+		float inner = slot.InnerRadius;
+		Vector3 refOrigin = inner == 0.0f
+			? slot.Origin
+			: new Vector3(
+				(float)(FixedPointTrigonometry.Sine(attYaw + 0x8000) * inner + slot.Origin.X),
+				slot.Origin.Y,
+				(float)(FixedPointTrigonometry.Cosine(attYaw + 0x8000) * inner + slot.Origin.Z));
+
+		if (cosH > -1.0f && cosH < 1.0f)
+		{
+			Vector3 forward = new(
+				(float)FixedPointTrigonometry.Sine(attYaw),
+				0.0f,
+				(float)FixedPointTrigonometry.Cosine(attYaw));
+			Vector3 toTarget = new(targetCenter.X - refOrigin.X, 0.0f, targetCenter.Z - refOrigin.Z);
+			CombatActorLocomotion.NormalizeSafe(ref toTarget);
+			if (Vector3.Dot(forward, toTarget) < cosH)
+				return false;
+
+			if (inner != 0.0f)
+			{
+				Vector3 fromAttacker = new(
+					targetCenter.X - attacker.Position.X,
+					0.0f,
+					targetCenter.Z - attacker.Position.Z);
+				CombatActorLocomotion.NormalizeSafe(ref fromAttacker);
+				if (Vector3.Dot(forward, fromAttacker) < 0.0f)
+					return false;
+			}
+		}
+
+		float cosV = slot.CosVerticalAngle;
+		if (cosV > -1.0f && cosV < 1.0f)
+		{
+			Vector3 planar = new(targetCenter.X - refOrigin.X, 0.0f, targetCenter.Z - refOrigin.Z);
+			Vector3 spatial = new(planar.X, targetCenter.Y - slot.Origin.Y, planar.Z);
+			CombatActorLocomotion.NormalizeSafe(ref planar);
+			CombatActorLocomotion.NormalizeSafe(ref spatial);
+			if (Vector3.Dot(planar, spatial) < cosV)
+				return false;
+		}
+
+		return true;
+	}
+
+	private static void RecordMatchedCandidate(TargetLockConeSlot slot, ushort entityId, ushort colliderIndex, float distSq)
+	{
+		float maxSq = slot.MaxMatchedDistanceSquared;
+		if (maxSq < distSq)
+		{
+			maxSq = distSq;
+			slot.MaxMatchedDistanceSquared = distSq;
+		}
+
+		int writeIndex = 0;
+		int count = slot.CandidateCount;
+		if (count < TargetLockConeSlot.MaxCandidates)
+		{
+			writeIndex = count;
+			slot.CandidateCount = count + 1;
+		}
+		else
+		{
+			int idx = 0;
+			while (idx <= count && idx < TargetLockConeSlot.MaxCandidates)
+			{
+				if (maxSq == slot.Candidates[idx].DistanceSquared)
+				{
+					slot.MaxMatchedDistanceSquared = distSq;
+					writeIndex = idx;
+					break;
+				}
+				idx++;
+			}
+		}
+
+		slot.Candidates[writeIndex] = new TargetLockCandidate
+		{
+			EntityId = entityId,
+			ColliderIndex = colliderIndex,
+			DistanceSquared = distSq,
+		};
+	}
+}
