@@ -83,6 +83,52 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitPreparedSlotRequest_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("007B38FC.json");
+		foreach (JsonElement vector in vectors)
+		{
+			ushort id = (ushort)vector.GetProperty("id").GetUInt16();
+			ushort param = (ushort)vector.GetProperty("param").GetUInt16();
+			ushort arg = (ushort)vector.GetProperty("arg").GetUInt16();
+			int busyMask = vector.GetProperty("busyMask").GetInt32();
+			int expectedEax = vector.GetProperty("eax").GetInt32();
+			int[] extra = [0x111, 0x222, 0x333];
+			byte[] slotState = new byte[0x800];
+			byte[]? released = null;
+			byte[]? submitted = null;
+			(int paramSeen, int notifyArgSeen, int[] blockSeen)? prepared = null;
+			int result = SlotRequests.SubmitPreparedSlotRequest(
+				id,
+				param,
+				arg,
+				extra,
+				0x0F99,
+				slot => ((busyMask >> slot) & 1) != 0 ? slotState : null,
+				state => released = state,
+				(paramSeen, notifyArgSeen, blockSeen) => prepared = (paramSeen, notifyArgSeen, blockSeen),
+				record => { submitted = record; return expectedEax; });
+
+			Assert.Equal(expectedEax, result);
+			Assert.NotNull(submitted);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), submitted);
+			Assert.NotNull(prepared);
+			Assert.Equal(param, prepared.Value.paramSeen);
+			Assert.Equal(0x0F99, prepared.Value.notifyArgSeen);
+			Assert.Same(extra, prepared.Value.blockSeen);
+			byte[] expectedRelease = Convert.FromHexString(vector.GetProperty("releaseHex").GetString()!);
+			if (expectedRelease.Any(b => b != 0))
+			{
+				Assert.Same(slotState, released);
+			}
+			else
+			{
+				Assert.Null(released);
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotReleaseRequest_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("007B3790.json");

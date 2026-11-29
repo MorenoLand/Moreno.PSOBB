@@ -129,6 +129,39 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Releases the first busy slot, builds the kind <c>0x69</c>/3 prepared record — id at +4,
+	/// param at +6, 3 at +8, arg at +10 — calls <paramref name="prepareSlot"/> and returns the
+	/// sink's result (<c>0x007B38FC</c>).
+	/// </summary>
+	[Original(0x007B38FC)]
+	public static int SubmitPreparedSlotRequest(ushort id, ushort param, ushort arg, int[] extra, int notifyArg, Func<ushort, byte[]?> findSlot, Action<byte[]> releaseSlot, Action<int, int, int[]> prepareSlot, Func<byte[], int> submit)
+	{
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(releaseSlot);
+		ArgumentNullException.ThrowIfNull(prepareSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		ArgumentNullException.ThrowIfNull(extra);
+		for (ushort slot = 0; slot < 4; slot++)
+		{
+			byte[]? state = findSlot(slot);
+			if (state is not null)
+			{
+				releaseSlot(state);
+				break;
+			}
+		}
+		prepareSlot(param, notifyArg, extra);
+		byte[] record = new byte[12];
+		record[0] = 0x69;
+		record[1] = 3;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(4), id);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(6), param);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(8), 3);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(10), arg);
+		return submit(record);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
