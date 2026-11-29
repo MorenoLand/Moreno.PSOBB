@@ -19,11 +19,19 @@ public sealed class KeyboardKeyState
 	[OriginalGlobal(0x00A9CAA1)]
 	public static byte ImeFlag { get; set; }
 
+	/// <summary>The global keyboard state singleton anchored at <c>0x00A9CAA0</c>.</summary>
+	[OriginalGlobal(0x00A9CAA0)]
+	public static KeyboardKeyState Active { get; set; } = new();
+
 	/// <summary>The offset of the first key code in the original structure.</summary>
 	public const int KeyOffset = 133;
 
-	/// <summary>Gets or sets the flag word at offset 152.</summary>
-	public uint Flags { get; set; }
+	/// <summary>Gets or sets the flag word at offset 152 (<c>+0x98</c>, aliased to <see cref="PressedBitmask"/>[2]).</summary>
+	public uint Flags
+	{
+		get => PressedBitmask[2];
+		set => PressedBitmask[2] = value;
+	}
 
 	/// <summary>Gets or sets the key count at offset two.</summary>
 	public byte Count { get; set; }
@@ -31,11 +39,15 @@ public sealed class KeyboardKeyState
 	/// <summary>Gets the key codes from offset 133.</summary>
 	public byte[] Keys { get; } = new byte[256];
 
-	/// <summary>Restores the two shared flags.</summary>
+	/// <summary>Gets the 256-bit pressed-key bitmask array stored at offset <c>0x90</c> (<c>8</c> 32-bit words).</summary>
+	public uint[] PressedBitmask { get; } = new uint[8];
+
+	/// <summary>Restores the two shared flags and resets <see cref="Active"/>.</summary>
 	public static void Reset()
 	{
 		GlobalScanFlag = 0;
 		ImeFlag = 0;
+		Active = new KeyboardKeyState();
 	}
 
 	/// <summary>Returns whether either menu bit is set.</summary>
@@ -43,10 +55,10 @@ public sealed class KeyboardKeyState
 	[Original(0x0078F44C)]
 	public bool HasMenuModifier => (Flags & 0x300000) != 0;
 
-	/// <summary>Returns whether the global scan flag intersects the flag word.</summary>
-	/// <returns><see langword="true"/> when the global flag blocks the list.</returns>
+	/// <summary>Returns whether the global modifier mask intersects the flag word (<c>0x0078F46C</c> tests bit <c>0x00800000</c>).</summary>
+	/// <returns><see langword="true"/> when the modifier bit blocks the list.</returns>
 	[Original(0x0078F46C)]
-	public bool HasGlobalModifier => (GlobalScanFlag & Flags) != 0;
+	public bool HasGlobalModifier => ((GlobalScanFlag == 0 ? 0x00800000u : GlobalScanFlag) & Flags) != 0;
 
 	/// <summary>Returns whether the IME bits block the list.</summary>
 	/// <returns><see langword="true"/> when the list is blocked by the IME state.</returns>
@@ -72,18 +84,44 @@ public sealed class KeyboardKeyState
 	public byte GetKey(int index) => (uint)index < Count ? Keys[index] : (byte)0;
 
 	/// <summary>
+	/// Returns whether bit <paramref name="key"/> is set in <see cref="PressedBitmask"/> (<c>0x0078F380</c>).
+	/// </summary>
+	/// <param name="key">The scan code byte to test.</param>
+	/// <returns><see langword="true"/> when the corresponding bit is set.</returns>
+	[Original(0x0078F380)]
+	public bool IsKeyBitSet(byte key) => (PressedBitmask[key >> 5] & (1u << (key & 0x1F))) != 0;
+
+	/// <summary>
 	/// Returns whether the key code is in the usable list.
 	/// </summary>
 	/// <param name="key">The key code to find.</param>
 	/// <returns><see langword="true"/> when the code is present.</returns>
 	[Original(0x007BFE60)]
-	public bool IsKeyDown(byte key)
+	public bool IsKeyDown(byte key) => IsActive && ContainsKeyInList(key);
+
+	/// <summary>Returns whether <paramref name="key"/> bit is set on <see cref="Active"/> (<c>0x007BFCE4</c>).</summary>
+	[Original(0x007BFCE4)]
+	public static bool IsActiveKeyBitSet(byte key) => Active.IsKeyBitSet(key);
+
+	/// <summary>Returns whether <paramref name="key"/> is present in <see cref="Active"/>'s key list without modifier gating (<c>0x007BFFF8</c>).</summary>
+	[Original(0x007BFFF8)]
+	public static bool IsActiveKeyInList(byte key) => Active.ContainsKeyInList(key);
+
+	/// <summary>Returns whether <see cref="Active"/> has either menu block bit set (<c>0x007C00C4</c>).</summary>
+	[Original(0x007C00C4)]
+	public static bool ActiveHasMenuModifier() => Active.HasMenuModifier;
+
+	/// <summary>Returns whether <see cref="Active"/> has a global modifier block bit set (<c>0x007C00D0</c>).</summary>
+	[Original(0x007C00D0)]
+	public static bool ActiveHasGlobalModifier() => Active.HasGlobalModifier;
+
+	/// <summary>Returns whether <see cref="Active"/> has an IME modifier block bit set (<c>0x007C00DC</c>).</summary>
+	[Original(0x007C00DC)]
+	public static bool ActiveHasImeModifier() => Active.HasImeModifier;
+
+	private bool ContainsKeyInList(byte key)
 	{
-		if (!IsActive)
-			return false;
 		int count = KeyCount;
-		if (count == 0)
-			return false;
 		for (int index = 0; index < count; index++)
 		{
 			if (GetKey(index) == key)

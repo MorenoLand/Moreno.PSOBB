@@ -67,6 +67,14 @@ public sealed class ControllerButtonState
 	[OriginalGlobal(0x00A0F678)]
 	public static uint AuxiliaryMask1 { get; set; } = 0x00000004;
 
+	/// <summary>Auxiliary mapping mask word 2 (`0x2`) used by <c>0x00708BD4</c>.</summary>
+	[OriginalGlobal(0x00A0F67C)]
+	public static uint AuxiliaryMask2 { get; set; } = 0x00000002;
+
+	/// <summary>Auxiliary mapping mask word 3 (`0x8`) used by <c>0x00708BD4</c>.</summary>
+	[OriginalGlobal(0x00A0F680)]
+	public static uint AuxiliaryMask3 { get; set; } = 0x00000008;
+
 	/// <summary>Repeat-slot mask 12 tested by <c>0x007C09FC</c> and <c>0x007C0EF8</c>.</summary>
 	[OriginalGlobal(0x00A0F684)]
 	public static uint RepeatMask12 { get; set; } = 0x00000020;
@@ -74,6 +82,10 @@ public sealed class ControllerButtonState
 	/// <summary>Repeat-slot mask 13 tested by <c>0x007C09FC</c> and <c>0x007C0EF8</c>.</summary>
 	[OriginalGlobal(0x00A0F688)]
 	public static uint RepeatMask13 { get; set; } = 0x00000080;
+
+	/// <summary>Auxiliary mapping mask word 4 (`0x200`) used by <c>0x00708BD4</c>.</summary>
+	[OriginalGlobal(0x00A0F68C)]
+	public static uint AuxiliaryMask4 { get; set; } = 0x00000200;
 
 	/// <summary>Runtime copy of the six active remapping masks written by <c>0x007C1294</c>.</summary>
 	[OriginalGlobal(0x00AAE948)]
@@ -108,8 +120,11 @@ public sealed class ControllerButtonState
 		SourceBit3 = 0x00000800;
 		AuxiliaryMask0 = 0x00000001;
 		AuxiliaryMask1 = 0x00000004;
+		AuxiliaryMask2 = 0x00000002;
+		AuxiliaryMask3 = 0x00000008;
 		RepeatMask12 = 0x00000020;
 		RepeatMask13 = 0x00000080;
+		AuxiliaryMask4 = 0x00000200;
 		Array.Clear(CopiedMappingMasks);
 	}
 

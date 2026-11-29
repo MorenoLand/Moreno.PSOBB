@@ -1,0 +1,967 @@
+[
+	{
+		"label": "null_profile",
+		"locale": 0,
+		"optionFlags": 0,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			30,
+			81
+		],
+		"listKeys": [
+			31
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": false,
+		"hasCustomArray": true,
+		"outBitmask": 0,
+		"outList": 0,
+		"cacheFlags": 0
+	},
+	{
+		"label": "locale0_custom",
+		"locale": 0,
+		"optionFlags": 0,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			30,
+			33,
+			36,
+			81,
+			41
+		],
+		"listKeys": [
+			31,
+			32,
+			34,
+			35,
+			81
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 66179,
+		"outList": 131622,
+		"cacheFlags": 0
+	},
+	{
+		"label": "locale0_defaults_guard_blocked",
+		"locale": 0,
+		"optionFlags": 50331648,
+		"keyboardFlags": 1048576,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			97,
+			80,
+			75,
+			94,
+			81
+		],
+		"listKeys": [
+			6,
+			93,
+			95,
+			75
+		],
+		"customBindings": [
+			[
+				6,
+				1,
+				30
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 66055,
+		"outList": 131712,
+		"cacheFlags": 0
+	},
+	{
+		"label": "locale0_ime_global_blocks_7_31",
+		"locale": 0,
+		"optionFlags": 0,
+		"keyboardFlags": 142606336,
+		"imeFlag": 1,
+		"globalScanFlag": 8388608,
+		"bitKeys": [
+			30,
+			31,
+			32,
+			41
+		],
+		"listKeys": [
+			31,
+			41
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 513,
+		"outList": 0,
+		"cacheFlags": 0
+	},
+	{
+		"label": "locale1_swap_16_17",
+		"locale": 1,
+		"optionFlags": 8388608,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			37,
+			38,
+			40
+		],
+		"listKeys": [
+			39,
+			32
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 37,
+		"outList": 514,
+		"cacheFlags": 0
+	},
+	{
+		"label": "locale1_no_swap",
+		"locale": 1,
+		"optionFlags": 0,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			37,
+			38,
+			39,
+			40
+		],
+		"listKeys": [
+			38
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 39,
+		"outList": 2,
+		"cacheFlags": 0
+	},
+	{
+		"label": "locale2_custom_table",
+		"locale": 2,
+		"optionFlags": 0,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			33,
+			36,
+			31
+		],
+		"listKeys": [
+			34,
+			35,
+			30
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 589828,
+		"outList": 393217,
+		"cacheFlags": 1
+	},
+	{
+		"label": "locale3_table",
+		"locale": 3,
+		"optionFlags": 0,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			33,
+			31,
+			18,
+			81
+		],
+		"listKeys": [
+			86,
+			34
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 65582,
+		"outList": 131200,
+		"cacheFlags": 2
+	},
+	{
+		"label": "locale4_table",
+		"locale": 4,
+		"optionFlags": 0,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			85,
+			36,
+			30
+		],
+		"listKeys": [
+			84,
+			86,
+			35
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 524321,
+		"outList": 262304,
+		"cacheFlags": 4
+	},
+	{
+		"label": "locale5_table",
+		"locale": 5,
+		"optionFlags": 0,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			33,
+			34,
+			30
+		],
+		"listKeys": [
+			36,
+			31
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 196609,
+		"outList": 524292,
+		"cacheFlags": 8
+	},
+	{
+		"label": "locale6_table",
+		"locale": 6,
+		"optionFlags": 0,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			35,
+			31
+		],
+		"listKeys": [
+			33,
+			36
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 262148,
+		"outList": 589824,
+		"cacheFlags": 8
+	},
+	{
+		"label": "locale7_table",
+		"locale": 7,
+		"optionFlags": 0,
+		"keyboardFlags": 0,
+		"imeFlag": 0,
+		"globalScanFlag": 0,
+		"bitKeys": [
+			8,
+			9,
+			81,
+			30
+		],
+		"listKeys": [
+			8,
+			34,
+			33
+		],
+		"customBindings": [
+			[
+				6,
+				0,
+				30
+			],
+			[
+				7,
+				0,
+				31
+			],
+			[
+				8,
+				0,
+				32
+			],
+			[
+				10,
+				0,
+				33
+			],
+			[
+				11,
+				0,
+				34
+			],
+			[
+				12,
+				0,
+				35
+			],
+			[
+				13,
+				0,
+				36
+			],
+			[
+				15,
+				0,
+				37
+			],
+			[
+				16,
+				0,
+				38
+			],
+			[
+				17,
+				0,
+				39
+			],
+			[
+				19,
+				0,
+				40
+			],
+			[
+				31,
+				0,
+				41
+			]
+		],
+		"hasProfile": true,
+		"hasCustomArray": true,
+		"outBitmask": 163,
+		"outList": 196640,
+		"cacheFlags": 16
+	}
+]

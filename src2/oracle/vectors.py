@@ -1668,6 +1668,7 @@ def main():
     target_lock_vectors(read)
     stage_visibility_vectors(read)
     target_lock_commit_vectors(read)
+    keyboard_action_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -14646,6 +14647,107 @@ def target_lock_commit_vectors(read):
     })
 
     write("007A2290.json", cases)
+
+
+def keyboard_action_vectors(read):
+    """Batch 63: 0x00708BD4 (+ 0x0078F380, 0x007917B8, 0x00791B34, 0x00791B48, 0x007BFCE4, 0x007BFFF8, 0x007C00C4..DC)."""
+    cases = []
+
+    def patch_thunk_6c1bd4(flags_word):
+        # 0x006C1BD4 returns 0x50002000 pointing to client save struct where +0x10 holds flags_word.
+        # Patch client slot table 0x00A95DF8 = 0x50002000 and read 0x006C1BD4: let's provide SysRecord!
+        return [
+            (0x00A95DF8, struct.pack("<I", 0x50002000)),
+            (0x50002000, struct.pack("<IIIIII", 0, 0, 0, 0, flags_word, 0)),
+        ]
+
+    KBD_ADDR = 0x00A9CAA0
+    PROF_PTR = 0x00A9CCCC
+    PROF_OBJ = 0x50003000
+    BIND_ARR = 0x50003400
+    OUT_BIT = 0x50004000
+    OUT_LST = 0x50004004
+
+    def build_kbd_mem(locale, opt_flags, kbd_flags, ime_flag, global_scan_flag, bit_keys, list_keys,
+                      custom_bindings, has_profile=True, has_custom_arr=True, cache_flags=0):
+        kbd = bytearray(0x100)
+        kbd[2] = len(list_keys)
+        for i, k in enumerate(list_keys):
+            kbd[133 + i] = k
+        for k in bit_keys:
+            word = k >> 5
+            bit = k & 31
+            cur = struct.unpack_from("<I", kbd, 0x90 + word * 4)[0]
+            struct.pack_into("<I", kbd, 0x90 + word * 4, cur | (1 << bit))
+        cur_152 = struct.unpack_from("<I", kbd, 152)[0]
+        struct.pack_into("<I", kbd, 152, cur_152 | kbd_flags)
+
+        barr = bytearray(40 * 8)
+        for idx, mod, scan in custom_bindings:
+            struct.pack_into("<II", barr, idx * 8, mod, scan)
+
+        mem = patch_thunk_6c1bd4(opt_flags) + [
+            (KBD_ADDR, bytes(kbd)),
+            (0x00A9CAA1, struct.pack("<B", ime_flag)),
+            (0x009FF3D4, struct.pack("<B", locale)),
+            (0x00A97F20, struct.pack("<B", cache_flags)),
+            (PROF_PTR, struct.pack("<I", PROF_OBJ if has_profile else 0)),
+            (PROF_OBJ, struct.pack("<I", BIND_ARR if has_custom_arr else 0)),
+            (BIND_ARR, bytes(barr)),
+            (0x00A9C4F4, struct.pack("<I", 0)),
+            (OUT_BIT, struct.pack("<I", 0)),
+            (OUT_LST, struct.pack("<I", 0)),
+        ]
+        return mem
+
+    custom_sample = [
+        (6, 0, 0x1E), (7, 0, 0x1F), (8, 0, 0x20),
+        (10, 0, 0x21), (11, 0, 0x22), (12, 0, 0x23), (13, 0, 0x24),
+        (15, 0, 0x25), (16, 0, 0x26), (17, 0, 0x27), (19, 0, 0x28),
+        (31, 0, 0x29),
+    ]
+
+    scenarios = [
+        ("null_profile", 0, 0, 0, 0, 0, [0x1E, 0x51], [0x1F], custom_sample, False, True),
+        ("locale0_custom", 0, 0, 0, 0, 0, [0x1E, 0x21, 0x24, 0x51, 0x29], [0x1F, 0x20, 0x22, 0x23, 0x51], custom_sample, True, True),
+        ("locale0_defaults_guard_blocked", 0, 0x01000000 | 0x02000000, 0x100000, 0, 0, [0x61, 0x50, 0x4B, 0x5E, 0x51], [0x06, 0x5D, 0x5F, 0x4B], [(6, 1, 0x1E)], True, True),
+        ("locale0_ime_global_blocks_7_31", 0, 0, 0x08000000 | 0x00800000, 1, 0x00800000, [0x1E, 0x1F, 0x20, 0x29], [0x1F, 0x29], custom_sample, True, True),
+        ("locale1_swap_16_17", 1, 0x00800000, 0, 0, 0, [0x25, 0x26, 0x28], [0x27, 0x20], custom_sample, True, True),
+        ("locale1_no_swap", 1, 0, 0, 0, 0, [0x25, 0x26, 0x27, 0x28], [0x26], custom_sample, True, True),
+        ("locale2_custom_table", 2, 0, 0, 0, 0, [0x21, 0x24, 0x1F], [0x22, 0x23, 0x1E], custom_sample, True, True),
+        ("locale3_table", 3, 0, 0, 0, 0, [0x21, 0x1F, 0x12, 0x51], [0x56, 0x22], custom_sample, True, True),
+        ("locale4_table", 4, 0, 0, 0, 0, [0x55, 0x24, 0x1E], [0x54, 0x56, 0x23], custom_sample, True, True),
+        ("locale5_table", 5, 0, 0, 0, 0, [0x21, 0x22, 0x1E], [0x24, 0x1F], custom_sample, True, True),
+        ("locale6_table", 6, 0, 0, 0, 0, [0x23, 0x1F], [0x21, 0x24], custom_sample, True, True),
+        ("locale7_table", 7, 0, 0, 0, 0, [0x08, 0x09, 0x51, 0x1E], [0x08, 0x22, 0x21], custom_sample, True, True),
+    ]
+
+    for (label, loc, opt, kflags, ime, gscan, bits, lst, cands, has_prof, has_arr) in scenarios:
+        mem = build_kbd_mem(loc, opt, kflags, ime, gscan, bits, lst, cands, has_prof, has_arr, cache_flags=0)
+        _, _, cap = run(
+            read, 0x00708BD4, 0, [],
+            registers={"eax": OUT_BIT, "edx": OUT_LST},
+            memory=mem,
+            capture=[(OUT_BIT, 4), (OUT_LST, 4), (0x00A97F20, 1)],
+        )
+        cases.append({
+            "label": label,
+            "locale": loc,
+            "optionFlags": opt,
+            "keyboardFlags": kflags,
+            "imeFlag": ime,
+            "globalScanFlag": gscan,
+            "bitKeys": bits,
+            "listKeys": lst,
+            "customBindings": [[i, m, s] for i, m, s in cands],
+            "hasProfile": has_prof,
+            "hasCustomArray": has_arr,
+            "outBitmask": struct.unpack("<I", cap[OUT_BIT])[0],
+            "outList": struct.unpack("<I", cap[OUT_LST])[0],
+            "cacheFlags": cap[0x00A97F20][0],
+        })
+
+    write("00708BD4.json", cases)
 
 
 if __name__ == "__main__":
