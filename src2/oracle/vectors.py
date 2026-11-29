@@ -1674,6 +1674,7 @@ def main():
     map_event_and_random_spawn_vectors(read)
     map_room_wave_generator_vectors(read)
     partner_follow_vectors(read)
+    partner_combat_sensor_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -16052,6 +16053,341 @@ def partner_follow_vectors(read):
         })
 
     write("007B1134.json", cases)
+
+
+def partner_combat_sensor_vectors(read):
+    """Batch 69: PartnerCombatSensor (0x007AF1A8..0x007AFCA8, 0x007ADA38, 0x007B4420, 0x007B298C..0x007B2BC0)."""
+    cases = []
+
+    STATE = 0x50090000
+    OWNER = 0x50091000
+    OWNER_ENT = 0x50092000
+    TARGET = 0x50093000
+    TARGET_ENT = 0x50094000
+    PROBE_ENT = 0x50095000
+    ENM0 = 0x50096000
+    ENM1 = 0x50097000
+    OBJ0 = 0x50098000
+    ENM0_COL = 0x50099000
+    ENM1_COL = 0x50099400
+    OBJ0_COL = 0x50099800
+    PROBE_COL = 0x50099C00
+    SUBCMD_STUB = 0x5009A000
+    SUBCMD_BUF = 0x5009A100
+    SUBCMD_CNT = 0x5009A200
+    ARR_SORT = 0x5009A400
+    VEC_ORIGIN = 0x5009A500
+    TECH_RULES = 0x5009B000
+    MTX_STACK = 0x5009B800
+    FS_BASE_69 = 0x5000EA00
+
+    # Capture 16 bytes from ecx + increment SUBCMD_CNT
+    subcmd_stub = (
+        b"\xFF\x05" + struct.pack("<I", SUBCMD_CNT)
+        + b"\x8B\x01\xA3" + struct.pack("<I", SUBCMD_BUF)
+        + b"\x8B\x41\x04\xA3" + struct.pack("<I", SUBCMD_BUF + 4)
+        + b"\x8B\x41\x08\xA3" + struct.pack("<I", SUBCMD_BUF + 8)
+        + b"\x8B\x41\x0C\xA3" + struct.pack("<I", SUBCMD_BUF + 12)
+        + b"\xC3"
+    )
+
+    def make_collider_entry(local_center, f18, world_center, f28=0):
+        buf = bytearray(0x2C)
+        struct.pack_into("<3f", buf, 0x00, *local_center)
+        struct.pack_into("<I", buf, 0x18, f18)
+        struct.pack_into("<3f", buf, 0x1C, *world_center)
+        struct.pack_into("<I", buf, 0x28, f28)
+        return bytes(buf)
+
+    def make_entity(eid, pos, prev_pos=None, flags=0, task_flags=0, rot_y=0, col_ptr=0, col_cnt=0, hp=100, max_hp=100, tp=50, max_tp=100, opmode=3):
+        ent = bytearray(0x980)
+        struct.pack_into("<H", ent, 0x08, task_flags)
+        struct.pack_into("<H", ent, 0x1C, eid)
+        struct.pack_into("<I", ent, 0x30, flags)
+        struct.pack_into("<3f", ent, 0x38, *pos)
+        struct.pack_into("<3f", ent, 0x44, *(prev_pos if prev_pos else pos))
+        struct.pack_into("<i", ent, 0x60, rot_y)
+        struct.pack_into("<II", ent, 0xA4, col_ptr, col_cnt)
+        struct.pack_into("<hh", ent, 0x2BC, max_hp, max_tp)
+        struct.pack_into("<hh", ent, 0x334, hp, tp)
+        return bytes(ent)
+
+    def make_pmt_rules():
+        rules = bytearray(20 * 12)
+        for tid in range(20):
+            # Byte +0: TP cost = 10, +1: class byte bits = 0xff, +2..3: required etc
+            struct.pack_into("<BB", rules, tid * 12, 10, 0xFF)
+        return bytes(rules)
+
+    # 1. IsTargetableEnemyCollider (0x007B4420)
+    for label, ptr_null, task_fl, ent_fl in [
+        ("targetable_ok", False, 0, 0x20000000),
+        ("targetable_null", True, 0, 0),
+        ("targetable_queued", False, 1, 0),
+        ("targetable_forbidden_2000000", False, 0, 0x02000000),
+        ("targetable_forbidden_40000", False, 0, 0x00040000),
+        ("targetable_forbidden_800", False, 0, 0x00000800),
+    ]:
+        mem = [(ENM0, make_entity(0x1001, (0, 0, 0), flags=ent_fl, task_flags=task_fl)), (FS_BASE_69, bytes(0x20))]
+        res, _, _ = run(read, 0x007B4420, 0, [0 if ptr_null else ENM0], registers={"fpcw": 0x027F}, memory=mem, fs_base=FS_BASE_69)
+        cases.append({
+            "mode": "targetable",
+            "label": label,
+            "isNull": ptr_null,
+            "taskFlags": task_fl,
+            "entityFlags": ent_fl,
+            "expected": res != 0,
+        })
+
+    # 2. UpdateActorMovementFlag (0x007AF628)
+    for label, pos, prev_pos in [
+        ("move_still", (5.0, 0.0, 5.0), (5.2, 0.0, 5.1)),
+        ("move_exceeded", (5.0, 0.0, 5.0), (4.0, 0.0, 5.0)),
+    ]:
+        ow = bytearray(0x120)
+        struct.pack_into("<I", ow, 0x94, OWNER_ENT)
+        mem = [(OWNER, bytes(ow)), (OWNER_ENT, make_entity(1, pos, prev_pos)), (FS_BASE_69, bytes(0x20))]
+        res, _, cap = run(read, 0x007AF628, 0, [], registers={"ecx": OWNER, "fpcw": 0x027F}, memory=mem, capture=[(OWNER + 0x8C, 4)], fs_base=FS_BASE_69)
+        cases.append({
+            "mode": "movement_flag",
+            "label": label,
+            "pos": list(pos), "prevPos": list(prev_pos),
+            "moved": res != 0,
+            "outStateFlags": struct.unpack("<I", cap[OWNER + 0x8C])[0],
+        })
+
+    # 3. MonitorActorHealthAndStatus (0x007AF694)
+    for label, st_fl, aux_fl, eff_fl, hp, max_hp, tp, max_tp in [
+        ("hp_healthy", 0, 0, 0, 90, 100, 80, 100),
+        ("hp_low75_clean", 0, 0, 0x02, 70, 100, 15, 100),
+        ("hp_mid_combat_flag2", 2, 0, 0, 50, 100, 80, 100),
+        ("hp_emergency_10", 2, 0, 0, 10, 100, 0, 100),
+    ]:
+        ow = bytearray(0x120)
+        struct.pack_into("<III", ow, 0x8C, st_fl, aux_fl, OWNER_ENT)
+        mem = [(OWNER, bytes(ow)), (OWNER_ENT, make_entity(1, (0, 0, 0), flags=eff_fl, hp=hp, max_hp=max_hp, tp=tp, max_tp=max_tp)), (FS_BASE_69, bytes(0x20))]
+        res, _, cap = run(read, 0x007AF694, 0, [], registers={"ecx": OWNER, "fpcw": 0x027F}, memory=mem, capture=[(OWNER + 0x8C, 8)], fs_base=FS_BASE_69)
+        cases.append({
+            "mode": "health_status",
+            "label": label,
+            "inStateFlags": st_fl, "inAuxFlags": aux_fl, "effectFlags": eff_fl,
+            "hp": hp, "maxHp": max_hp, "tp": tp, "maxTp": max_tp,
+            "alerted": res != 0,
+            "outStateFlags": struct.unpack_from("<I", cap[OWNER + 0x8C], 0)[0],
+            "outAuxFlags": struct.unpack_from("<I", cap[OWNER + 0x8C], 4)[0],
+        })
+
+    # 4. MonitorHpDamageDrop (0x007AFFC4)
+    for label, prev_hp, cur_hp, max_hp in [
+        ("drop_init", 0, 120, 200),
+        ("drop_healed", 100, 150, 200),
+        ("drop_35pct", 170, 100, 200),
+        ("drop_25pct", 150, 100, 200),
+        ("drop_5pct", 110, 100, 200),
+        ("drop_unchanged", 100, 100, 200),
+    ]:
+        ow = bytearray(0x120)
+        struct.pack_into("<h", ow, 0x88, prev_hp)
+        struct.pack_into("<I", ow, 0x94, OWNER_ENT)
+        mem = [(OWNER, bytes(ow)), (OWNER_ENT, make_entity(1, (0, 0, 0), hp=cur_hp, max_hp=max_hp)), (FS_BASE_69, bytes(0x20))]
+        res, _, cap = run(read, 0x007AFFC4, 0, [], registers={"ecx": OWNER, "fpcw": 0x027F}, memory=mem, capture=[(OWNER + 0x88, 12)], fs_base=FS_BASE_69)
+        cases.append({
+            "mode": "hp_drop",
+            "label": label,
+            "prevHp": prev_hp, "curHp": cur_hp, "maxHp": max_hp,
+            "changed": res != 0,
+            "outPrevHp": struct.unpack_from("<h", cap[OWNER + 0x88], 0)[0],
+            "outAuxFlags": struct.unpack_from("<I", cap[OWNER + 0x88], 8)[0],
+        })
+
+    # 5. SortEnemyThreatEntries (0x007ADA38)
+    raw_unsorted = [(0x1002, 1, 45.0), (0x1001, 0, 10.0), (0x1003, 2, 25.0), (0x1004, 0, 10.0), (0x1005, 1, 5.0)]
+    buf_sort = b"".join(struct.pack("<Iif", eid, ci, dsq) for eid, ci, dsq in raw_unsorted)
+    mem_sort = [(OWNER, bytes(0x80)), (ARR_SORT, buf_sort), (FS_BASE_69, bytes(0x20))]
+    _, _, cap_sort = run(read, 0x007ADA38, 0, [ARR_SORT, 0, len(raw_unsorted) - 1], registers={"ecx": OWNER, "fpcw": 0x027F}, memory=mem_sort, capture=[(ARR_SORT, len(raw_unsorted) * 12)], fs_base=FS_BASE_69)
+    sorted_out = [list(struct.unpack_from("<Iif", cap_sort[ARR_SORT], i * 12)) for i in range(len(raw_unsorted))]
+    cases.append({
+        "mode": "sort_threats",
+        "label": "quicksort_5",
+        "input": [list(x) for x in raw_unsorted],
+        "expected": sorted_out,
+    })
+
+    # 6. ScanHostileColliders (0x007AF2A0) & ScanHostileCollidersForTarget (0x007AFCA8)
+    ow = bytearray(0x120)
+    struct.pack_into("<I", ow, 0x94, OWNER_ENT)
+    enm0_cols = make_collider_entry((0, 0, 0), 0x8000, (10.0, 0.0, 0.0)) + make_collider_entry((0, 0, 0), 0x0001, (2.0, 0.0, 0.0))
+    enm1_cols = make_collider_entry((0, 0, 0), 0x8000, (4.0, 0.0, 0.0))
+    obj0_cols = make_collider_entry((0, 0, 0), 0x8000, (1.0, 0.0, 0.0))
+    mem_scan = [
+        (OWNER, bytes(ow)),
+        (OWNER_ENT, make_entity(0x0001, (0.0, 0.0, 0.0))),
+        (ENM0, make_entity(0x1002, (10.0, 0.0, 0.0), flags=0x20000000, col_ptr=ENM0_COL, col_cnt=2)),
+        (ENM1, make_entity(0x1001, (4.0, 0.0, 0.0), flags=0x20000000, col_ptr=ENM1_COL, col_cnt=1)),
+        (OBJ0, make_entity(0x4001, (1.0, 0.0, 0.0), flags=0x40000000, col_ptr=OBJ0_COL, col_cnt=1)),
+        (ENM0_COL, enm0_cols), (ENM1_COL, enm1_cols), (OBJ0_COL, obj0_cols),
+        (0x00AAD720, struct.pack("<IIII", OWNER_ENT, ENM0, ENM1, OBJ0) + bytes(655 * 4)),
+        (0x00AAE168, struct.pack("<i", 1)),
+        (0x00AAE164, struct.pack("<i", 2)),
+        (0x00AAE160, struct.pack("<i", 1)),
+        (0x00AAE16C, struct.pack("<i", 4)),
+        (0x00AAFC9C, struct.pack("<I", 3)),
+        (VEC_ORIGIN, struct.pack("<3f", 0.0, 0.0, 0.0)),
+        (FS_BASE_69, bytes(0x20)),
+    ]
+    res_all, _, cap_all = run(read, 0x007AFC2C, 0, [u32_from_float(20.0)], registers={"ecx": OWNER, "fpcw": 0x027F}, memory=mem_scan, capture=[(OWNER, 0x90)], fs_base=FS_BASE_69)
+    hits_all = [list(struct.unpack_from("<Iif", cap_all[OWNER], 4 + i * 12)) for i in range(struct.unpack_from("<i", cap_all[OWNER], 0)[0])]
+    res_one, _, cap_one = run(read, 0x007AFC68, 0, [u32_from_float(20.0), 0x1002], registers={"ecx": OWNER, "fpcw": 0x027F}, memory=mem_scan, capture=[(OWNER, 0x90)], fs_base=FS_BASE_69)
+    hits_one = [list(struct.unpack_from("<Iif", cap_one[OWNER], 4 + i * 12)) for i in range(struct.unpack_from("<i", cap_one[OWNER], 0)[0])]
+    cases.append({
+        "mode": "scan_threats",
+        "label": "scan_all_and_target",
+        "allFound": res_all != 0,
+        "allHits": hits_all,
+        "allStateFlags": struct.unpack_from("<I", cap_all[OWNER], 0x8C)[0],
+        "oneFound": res_one != 0,
+        "oneHits": hits_one,
+        "oneStateFlags": struct.unpack_from("<I", cap_one[OWNER], 0x8C)[0],
+    })
+
+    # 7. UpdateOwnerProtectionAndCombat (0x007AF1A8)
+    st7 = bytearray(0xE8)
+    struct.pack_into("<ii", st7, 0x24, 5, 0)
+    struct.pack_into("<II", st7, 0x74, TARGET, OWNER)
+    tg7 = bytearray(0x120)
+    struct.pack_into("<I", tg7, 0x94, TARGET_ENT)
+    mem_prot = list(mem_scan) + [
+        (STATE, bytes(st7)),
+        (TARGET, bytes(tg7)),
+        (TARGET_ENT, make_entity(0x0002, (2.0, 0.0, 0.0), prev_pos=(0.0, 0.0, 0.0), flags=0x01, hp=20, max_hp=100, tp=10, max_tp=100)),
+    ]
+    _, _, cap_prot = run(read, 0x007AF1A8, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem_prot, capture=[(STATE, 0xE8), (TARGET + 0x8C, 8)], fs_base=FS_BASE_69)
+    cases.append({
+        "mode": "owner_protection",
+        "label": "status_and_low_hp_enemy_near",
+        "outActionId": struct.unpack_from("<i", cap_prot[STATE], 0x24)[0],
+        "outFlags": struct.unpack_from("<I", cap_prot[STATE], 0x80)[0],
+        "outRecoveryTick": struct.unpack_from("<h", cap_prot[STATE], 0x70)[0],
+        "outPriorityTick": struct.unpack_from("<h", cap_prot[STATE], 0x6C)[0],
+        "outTargetStateFlags": struct.unpack_from("<I", cap_prot[TARGET + 0x8C], 0)[0],
+        "outTargetAuxFlags": struct.unpack_from("<I", cap_prot[TARGET + 0x8C], 4)[0],
+    })
+
+    # 8. UpdateTargetTrackingAndLock (0x007AF7EC)
+    st8 = bytearray(0xE8)
+    struct.pack_into("<f", st8, 0x38, 25.0)
+    struct.pack_into("<II", st8, 0x74, TARGET, OWNER)
+    struct.pack_into("<iII", st8, 0x7C, 1, 0, 0)
+    struct.pack_into("<3f", st8, 0xDC, 0.0, 0.0, 10.0)
+    ow8 = bytearray(0x120)
+    struct.pack_into("<hH", ow8, 0x88, 100, 1)
+    struct.pack_into("<III", ow8, 0x8C, 0, 0, OWNER_ENT)
+    struct.pack_into("<I", ow8, 0xA8, PROBE_ENT)
+    tg8 = bytearray(0x120)
+    struct.pack_into("<H", tg8, 0x8A, 0x1002)
+    struct.pack_into("<I", tg8, 0x94, TARGET_ENT)
+    probe_col = bytearray(0x2C)
+    struct.pack_into("<I3f", probe_col, 0x18, 0x0007, 0.0, 0.0, 0.0)
+    obj_col8 = make_collider_entry((0, 0, 0), 0x8007, (1.0, 0.0, 0.0), f28=0x3F800000)
+    mem_trk = [
+        (STATE, bytes(st8)),
+        (OWNER, bytes(ow8)),
+        (OWNER_ENT, make_entity(0x0001, (0.0, 0.0, 0.0), prev_pos=(0.0, 0.0, 0.0), hp=60, max_hp=100, tp=80, max_tp=100)),
+        (TARGET, bytes(tg8)),
+        (TARGET_ENT, make_entity(0x0002, (3.0, 0.0, 4.0))),
+        (PROBE_ENT, make_entity(0x0003, (0.0, 0.0, 0.0), col_ptr=PROBE_COL, col_cnt=1)),
+        (PROBE_COL, bytes(probe_col)),
+        (ENM0, make_entity(0x1002, (5.0, 0.0, 0.0), flags=0x20000000, col_ptr=ENM0_COL, col_cnt=1)),
+        (ENM0_COL, make_collider_entry((0, 0, 0), 0x8007, (5.0, 0.0, 0.0))),
+        (OBJ0, make_entity(0x4001, (1.0, 0.0, 0.0), flags=0x40000000, rot_y=0x2000, col_ptr=OBJ0_COL, col_cnt=1)),
+        (OBJ0_COL, obj_col8),
+        (0x00AAD720, struct.pack("<IIII", OWNER_ENT, ENM0, OBJ0, 0) + bytes(655 * 4)),
+        (0x00AAE168, struct.pack("<i", 1)),
+        (0x00AAE164, struct.pack("<i", 1)),
+        (0x00AAE160, struct.pack("<i", 1)),
+        (0x00AAE16C, struct.pack("<i", 3)),
+        (0x00AAFC9C, struct.pack("<I", 3)),
+        (0x00AF0328, struct.pack("<I", MTX_STACK)),
+        (0x00AF0380, struct.pack("<II", 128, 0)),
+        (MTX_STACK, bytes(512)),
+        (FS_BASE_69, bytes(0x20)),
+    ]
+    _, _, cap_trk = run(read, 0x007AF7EC, 0, [], registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem_trk, capture=[(STATE, 0xE8), (OWNER, 0x120)], fs_base=FS_BASE_69)
+    cases.append({
+        "mode": "target_tracking",
+        "label": "obstacle_drop35_idle",
+        "outActionId": struct.unpack_from("<i", cap_trk[STATE], 0x24)[0],
+        "outDistToTarget": struct.unpack_from("<f", cap_trk[STATE], 0x58)[0],
+        "outNavFlags": struct.unpack_from("<I", cap_trk[STATE], 0x80)[0],
+        "outStreak": struct.unpack_from("<b", cap_trk[STATE], 0x8C)[0],
+        "outOwnerFlags": struct.unpack_from("<I", cap_trk[OWNER], 0x8C)[0],
+        "outOwnerAuxFlags": struct.unpack_from("<I", cap_trk[OWNER], 0x90)[0],
+        "outHeadingY": struct.unpack_from("<i", cap_trk[OWNER], 0x98)[0],
+        "outObstacleRotY": struct.unpack_from("<i", cap_trk[OWNER], 0x104)[0],
+    })
+
+    # 9. DispatchFollowSubcommand (0x007B298C), DispatchArriveSubcommand (0x007B29F0), CastPartnerTechnique (0x007B2BC0)
+    for label, call_kind, tech_id, eff_fl, comb_fl in [
+        ("subcmd_follow_40", "follow", 0, 0x100000, 0x1E),
+        ("subcmd_arrive_42", "arrive", 0, 0, 0x1E),
+        ("cast_resta_15", "cast", 15, 0, 0x1E),
+        ("cast_foie_0", "cast", 0, 0, 0x1E),
+        ("cast_foie_blocked", "cast", 0, 0, 0x0),
+    ]:
+        st9 = bytearray(0xE8)
+        struct.pack_into("<II", st9, 0x74, TARGET, OWNER)
+        struct.pack_into("<3f", st9, 0xAC, 12.5, 1.0, -7.25)
+        ow9 = bytearray(0x120)
+        struct.pack_into("<III", ow9, 0x7C, 0x1005, 0, 2)
+        struct.pack_into("<H", ow9, 0x8A, 3)
+        struct.pack_into("<I", ow9, 0x94, OWNER_ENT)
+        tg9 = bytearray(0x120)
+        struct.pack_into("<H", tg9, 0x8A, 1)
+        ow_e9 = bytearray(make_entity(1, (0, 0, 0), flags=eff_fl, hp=100, max_hp=100, tp=80, max_tp=100))
+        struct.pack_into("<I", ow_e9, 0x20, 0)      # StatusFlags clear
+        struct.pack_into("<I", ow_e9, 0x324, 0)     # CombatAction lock clear
+        struct.pack_into("<I", ow_e9, 0x328, comb_fl)
+        struct.pack_into("<I", ow_e9, 0x33C, 0)
+        struct.pack_into("<I", ow_e9, 0x3EC, 3)     # ActionModeId = 3
+        struct.pack_into("<b", ow_e9, 0x961, 0)
+        for tid in range(19):
+            ow_e9[0x460 + 72 + tid] = 4 if tid == tech_id else 0xFF
+            ow_e9[0x460 + 92 + tid] = 29
+            ow_e9[0x460 + 112 + tid] = 29
+        mem9 = [
+            (STATE, bytes(st9)), (OWNER, bytes(ow9)), (OWNER_ENT, bytes(ow_e9)), (TARGET, bytes(tg9)),
+            (SUBCMD_STUB, subcmd_stub), (SUBCMD_BUF, bytes(32)), (SUBCMD_CNT, struct.pack("<I", 0)),
+            (0x008003E0, b"\xE9" + struct.pack("<i", SUBCMD_STUB - (0x008003E0 + 5))),
+            (0x00A954B8, struct.pack("<I", TECH_RULES)),
+            (TECH_RULES, make_pmt_rules()),
+            (0x00A942C0, struct.pack("<I", 0)),
+            (0x00A94290, struct.pack("<I", 0)),
+            (0x00A96520, bytes(0x60)),
+            (0x00A96400, bytes(0x60)),
+            (0x00AAFC9C, struct.pack("<I", 3)),
+            (FS_BASE_69, bytes(0x20)),
+        ]
+        if call_kind == "follow":
+            fn, args = 0x007B298C, []
+        elif call_kind == "arrive":
+            fn, args = 0x007B29F0, []
+        else:
+            fn, args = 0x007B2BC0, [tech_id]
+        _, _, cap9 = run(read, fn, 0, args, registers={"ecx": STATE, "fpcw": 0x027F}, memory=mem9, capture=[(STATE, 0xE8), (SUBCMD_BUF, 16), (SUBCMD_CNT, 4)], fs_base=FS_BASE_69)
+        cases.append({
+            "mode": "subcommand",
+            "label": label,
+            "kind": call_kind,
+            "techId": tech_id,
+            "effFlags": eff_fl,
+            "combatFlags": comb_fl,
+            "dispatchedCount": struct.unpack("<I", cap9[SUBCMD_CNT])[0],
+            "packetHex": cap9[SUBCMD_BUF][: (16 if call_kind == "follow" else 12)].hex(),
+            "outActionId": struct.unpack_from("<i", cap9[STATE], 0x24)[0],
+            "outNavFlags": struct.unpack_from("<I", cap9[STATE], 0x80)[0],
+        })
+
+    write("007AF1A8.json", cases)
 
 
 if __name__ == "__main__":

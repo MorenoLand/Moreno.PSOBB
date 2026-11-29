@@ -9,6 +9,24 @@ namespace PsoBB.Game;
 /// </summary>
 public sealed class PartnerFollowActor
 {
+	/// <summary>Gets the 10-slot sorted threat scan buffer (<c>+0x00..+0x78</c>).</summary>
+	public PartnerThreatList Threats { get; } = new();
+
+	/// <summary>Gets or sets the active target entity identifier (<c>+0x7C</c>).</summary>
+	public uint TargetEntityId { get; set; }
+
+	/// <summary>Gets or sets the target status/slot index (<c>+0x80</c>).</summary>
+	public uint TargetSlotFlags { get; set; }
+
+	/// <summary>Gets or sets the active target collider index (<c>+0x84</c>).</summary>
+	public uint TargetColliderIndex { get; set; }
+
+	/// <summary>Gets or sets the last monitored HP sample for damage drop detection (<c>+0x88</c>).</summary>
+	public short PreviousHp { get; set; }
+
+	/// <summary>Gets or sets the client slot index broadcast in subcommands (<c>+0x8A</c>).</summary>
+	public ushort ClientIndex { get; set; }
+
 	/// <summary>Gets or sets the actor state bitmask (<c>+0x8C</c>, bit <c>0x20</c> triggers obstacle unstick probe).</summary>
 	public uint StateFlags { get; set; }
 
@@ -18,8 +36,23 @@ public sealed class PartnerFollowActor
 	/// <summary>Gets or sets the backing field entity record (<c>+0x94</c>).</summary>
 	public FieldEntityEntry? Entity { get; set; }
 
+	/// <summary>Gets or sets the backing player character record when the actor has HP/TP and palette state (<c>+0x94</c>).</summary>
+	public PlayerCharacter? Character { get; set; }
+
+	/// <summary>Gets or sets the desired steering heading in 16-bit turn units (<c>+0x98</c>).</summary>
+	public int HeadingY { get; set; }
+
 	/// <summary>Gets or sets the local reference point used for flank side selection (<c>+0x9C..+0xA4</c>).</summary>
 	public Vector3 FlankReferencePoint { get; set; }
+
+	/// <summary>Gets or sets the companion collision probe entity updated during target tracking (<c>+0xA8</c>).</summary>
+	public FieldEntityEntry? ProbeEntity { get; set; }
+
+	/// <summary>Gets or sets the matched obstacle collider entry copied from <c>+0xD8..+0x100</c>.</summary>
+	public EntityColliderEntry? MatchedObstacleCollider { get; set; }
+
+	/// <summary>Gets or sets the matched obstacle entity facing angle (<c>+0x104</c>).</summary>
+	public int MatchedObstacleRotationY { get; set; }
 
 	/// <summary>Gets or sets the unstick box half-depth along local Z / ring radius offset (<c>+0xE4</c>).</summary>
 	public float UnstickBoxHalfDepth { get; set; }
@@ -38,6 +71,44 @@ public sealed class PartnerFollowActor
 }
 
 /// <summary>
+/// Single threat entry recorded during hostile collider scanning (<c>12</c> bytes native).
+/// </summary>
+public struct PartnerThreatEntry
+{
+	/// <summary>Entity identifier of the hostile actor (<c>+0x04</c>).</summary>
+	public ushort EntityId;
+
+	/// <summary>Collider primitive index on the entity (<c>+0x08</c>).</summary>
+	public int ColliderIndex;
+
+	/// <summary>Planar squared distance from scan origin to collider world center (<c>+0x0C</c>).</summary>
+	public float DistanceSquared;
+}
+
+/// <summary>
+/// Fixed 10-slot hostile threat table embedded at the head of <see cref="PartnerFollowActor"/> (<c>+0x00..+0x78</c>).
+/// </summary>
+public sealed class PartnerThreatList
+{
+	/// <summary>Maximum number of stored threat entries (<c>10</c>).</summary>
+	public const int Capacity = 10;
+
+	/// <summary>Gets or sets the number of active entries in <see cref="Entries"/> (<c>+0x00</c>).</summary>
+	public int Count { get; set; }
+
+	/// <summary>Gets the 10-slot threat entry array (<c>+0x04..+0x78</c>).</summary>
+	public PartnerThreatEntry[] Entries { get; } = new PartnerThreatEntry[Capacity];
+
+	/// <summary>Resets <see cref="Count"/> to <c>0</c> and fills all slots with <c>(0xFFFF, 0, 0f)</c>.</summary>
+	public void Clear()
+	{
+		Count = 0;
+		for (int i = 0; i < Entries.Length; i++)
+			Entries[i] = new PartnerThreatEntry { EntityId = 0xFFFF, ColliderIndex = 0, DistanceSquared = 0.0f };
+	}
+}
+
+/// <summary>
 /// Mutable follower pathing and line-of-sight steering state (<c>0xE8</c> bytes in native AI objects).
 /// </summary>
 public sealed class PartnerFollowState
@@ -45,14 +116,29 @@ public sealed class PartnerFollowState
 	/// <summary>Gets or sets the current partner action state (<c>+0x24</c>).</summary>
 	public int ActionId { get; set; }
 
+	/// <summary>Gets or sets the hostile combat scan radius passed to range checks (<c>+0x38</c>).</summary>
+	public float ScanRange { get; set; }
+
 	/// <summary>Gets or sets the distance scalar added to the base <c>12.0</c> activation radius (<c>+0x40</c>).</summary>
 	public float ActivationRadiusOffset { get; set; }
+
+	/// <summary>Gets or sets the cached planar squared distance between owner and target (<c>+0x58</c>).</summary>
+	public float PlanarDistanceSquaredToTarget { get; set; }
 
 	/// <summary>Gets or sets the sub-action frame counter cleared on obstacle transitions (<c>+0x5C</c>).</summary>
 	public short ActionTimer { get; set; }
 
 	/// <summary>Gets or sets the active movement frame counter (<c>+0x6A</c>, wraps at <c>300</c>).</summary>
 	public short MoveTimer { get; set; }
+
+	/// <summary>Gets or sets the combat danger timer incremented while allies face close enemies (<c>+0x6C</c>).</summary>
+	public short PriorityTick { get; set; }
+
+	/// <summary>Gets or sets the sustained combat-range streak timer (<c>+0x6E</c>, resets at <c>700</c>).</summary>
+	public short IdleTick { get; set; }
+
+	/// <summary>Gets or sets the status-ailment reaction tick counter (<c>+0x70</c>).</summary>
+	public short RecoveryTick { get; set; }
 
 	/// <summary>Gets or sets the target actor being followed (<c>+0x74</c>).</summary>
 	public PartnerFollowActor? Target { get; set; }
@@ -65,6 +151,9 @@ public sealed class PartnerFollowState
 
 	/// <summary>Gets or sets the navigation state flag bits (<c>+0x80</c>).</summary>
 	public uint NavigationFlags { get; set; }
+
+	/// <summary>Gets or sets non-zero when tracking a locked priority target rather than free-roaming (<c>+0x84</c>).</summary>
+	public int HasPriorityTarget { get; set; }
 
 	/// <summary>Gets or sets the squared planar distance computed by activation gating (<c>+0x88</c>).</summary>
 	public float PlanarDistanceSquaredToOwner { get; set; }
