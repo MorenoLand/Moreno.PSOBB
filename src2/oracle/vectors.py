@@ -17799,6 +17799,53 @@ def slot_request_vectors(read):
         })
     write("006B2FA0.json", destroy_entity_vectors)
 
+    stub_scan_free_arg7 = (b"\x31\xC0\x81\x7C\x24\x04\x07\x00\x00\x00\x75\x05\xB8" + struct.pack("<I", SLOT_A) + b"\xC3")
+
+    def ratio_page(n334, n2bc):
+        buf = bytearray(0x800)
+        struct.pack_into("<h", buf, 0x334, n334)
+        struct.pack_into("<h", buf, 0x2BC, n2bc)
+        return bytes(buf)
+
+    ratio_vectors = []
+    for init_value, arg, stub, page_vals in (
+        (0, 7, stub_scan_free_arg7, (5, 2)),
+        (4, 7, stub_scan_free_arg7, (5, 2)),
+        (2, 7, stub_scan_free_arg7, (5, 2)),
+        (2, 7, stub_scan_free_arg7, (1, 2)),
+        (4, 7, stub_scan_free_arg7, (1, 16)),
+        (4, 7, stub_all_free, (5, 2)),
+    ):
+        page = bytearray(0x800)
+        struct.pack_into("<h", page, 0x334, page_vals[0])
+        struct.pack_into("<h", page, 0x2BC, page_vals[1])
+        table_buf = bytearray(16)
+        struct.pack_into("<i", table_buf, 0, init_value)
+        _, _, cap = run(
+            read, 0x006B309C, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", 0)),
+                (0x00A954D0, struct.pack("<I", arg)),
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (TABLE, bytes(table_buf)),
+                (0x0068D5A8, stub),
+                (SLOT_A, bytes(page)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(TABLE, 4)],
+            fs_base=FS_BASE,
+        )
+        ratio_vectors.append({
+            "initValue": init_value,
+            "arg": arg,
+            "slotFound": stub is not stub_all_free,
+            "word334": page_vals[0],
+            "word2bc": page_vals[1],
+            "result": struct.unpack("<i", cap[TABLE])[0],
+        })
+    write("006B309C.json", ratio_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),

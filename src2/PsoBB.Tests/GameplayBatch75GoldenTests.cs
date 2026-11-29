@@ -568,6 +568,27 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void ComputeSlotRatioFlag_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B309C.json");
+		foreach (JsonElement vector in vectors)
+		{
+			int initValue = vector.GetProperty("initValue").GetInt32();
+			ushort arg = (ushort)vector.GetProperty("arg").GetUInt16();
+			bool slotFound = vector.GetProperty("slotFound").GetBoolean();
+			ushort word334 = (ushort)vector.GetProperty("word334").GetUInt16();
+			ushort word2bc = (ushort)vector.GetProperty("word2bc").GetUInt16();
+			int expectedResult = vector.GetProperty("result").GetInt32();
+			byte[] slot = new byte[0x800];
+			BinaryPrimitives.WriteInt16LittleEndian(slot.AsSpan(0x334), (short)word334);
+			BinaryPrimitives.WriteInt16LittleEndian(slot.AsSpan(0x2BC), (short)word2bc);
+			int[] table = [initValue, 0, 0, 0];
+			SlotRequests.ComputeSlotRatioFlag(0, table, arg, findSlot => slotFound ? slot : null);
+			Assert.Equal(expectedResult, table[0]);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

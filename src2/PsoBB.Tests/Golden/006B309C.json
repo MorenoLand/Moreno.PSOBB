@@ -1,0 +1,50 @@
+[
+	{
+		"initValue": 0,
+		"arg": 7,
+		"slotFound": true,
+		"word334": 5,
+		"word2bc": 2,
+		"result": 0
+	},
+	{
+		"initValue": 4,
+		"arg": 7,
+		"slotFound": true,
+		"word334": 5,
+		"word2bc": 2,
+		"result": 0
+	},
+	{
+		"initValue": 2,
+		"arg": 7,
+		"slotFound": true,
+		"word334": 5,
+		"word2bc": 2,
+		"result": 0
+	},
+	{
+		"initValue": 2,
+		"arg": 7,
+		"slotFound": true,
+		"word334": 1,
+		"word2bc": 2,
+		"result": 0
+	},
+	{
+		"initValue": 4,
+		"arg": 7,
+		"slotFound": true,
+		"word334": 1,
+		"word2bc": 16,
+		"result": 1
+	},
+	{
+		"initValue": 4,
+		"arg": 7,
+		"slotFound": false,
+		"word334": 5,
+		"word2bc": 2,
+		"result": 0
+	}
+]

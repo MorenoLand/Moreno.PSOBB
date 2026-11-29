@@ -536,6 +536,41 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Computes a 0/1 ratio flag into <paramref name="table"/> at <paramref name="index"/>
+	/// (<c>0x006B309C</c>): when the table float is 0 it stays 0; otherwise it becomes the
+	/// reciprocal 1/value and stays 1 only when the resolved slot's signed word ratio
+	/// <c>+0x334 / +0x2BC</c> is below the reciprocal; every other path writes 0.
+	/// </summary>
+	[Original(0x006B309C)]
+	public static void ComputeSlotRatioFlag(int index, int[] table, ushort arg, Func<ushort, byte[]?> findSlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		float value = table[index];
+		if (value == 0f)
+		{
+			table[index] = 0;
+			return;
+		}
+		value = 1f / value;
+		byte[]? slot = findSlot(arg);
+		if (slot is null)
+		{
+			table[index] = 0;
+			return;
+		}
+		short numerator = BinaryPrimitives.ReadInt16LittleEndian(slot.AsSpan(0x334));
+		short denominator = BinaryPrimitives.ReadInt16LittleEndian(slot.AsSpan(0x2BC));
+		float ratio = (float)numerator / (float)denominator;
+		if (ratio >= value)
+		{
+			table[index] = 0;
+			return;
+		}
+		table[index] = 1;
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
