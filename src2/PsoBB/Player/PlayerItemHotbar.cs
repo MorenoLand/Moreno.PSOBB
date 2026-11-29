@@ -167,13 +167,13 @@ public static class PlayerItemHotbar
 		(uint)mode < (uint)OperationModeCategories.Length && OperationModeCategories[mode] == category;
 
 	/// <summary>
-	/// Returns whether <see cref="SoundSelection.OperationMode"/> is an active gameplay mode outside <c>{0, 15, 18, 45}</c> (<c>0x00807D60</c>).
+	/// Returns whether <paramref name="mode"/> is an active gameplay mode outside <c>{0, 15, 18, 45}</c> (<c>0x00807D8C</c>).
 	/// </summary>
-	/// <returns><see langword="true"/> when active gameplay is allowed.</returns>
-	[Original(0x00807D60)]
-	public static bool IsActiveGameplayOperationMode()
+	/// <param name="mode">Operation mode index to check.</param>
+	/// <returns><see langword="true"/> when active gameplay is allowed in <paramref name="mode"/>.</returns>
+	[Original(0x00807D8C)]
+	public static bool IsOperationModeAllowed(int mode)
 	{
-		int mode = SoundSelection.OperationMode;
 		foreach (int blocked in NonGameplayModes)
 		{
 			if (mode == blocked)
@@ -181,6 +181,13 @@ public static class PlayerItemHotbar
 		}
 		return true;
 	}
+
+	/// <summary>
+	/// Returns whether <see cref="SoundSelection.OperationMode"/> is an active gameplay mode outside <c>{0, 15, 18, 45}</c> (<c>0x00807D60</c>).
+	/// </summary>
+	/// <returns><see langword="true"/> when active gameplay is allowed.</returns>
+	[Original(0x00807D60)]
+	public static bool IsActiveGameplayOperationMode() => IsOperationModeAllowed(SoundSelection.OperationMode);
 
 	/// <summary>
 	/// Returns the multiplayer session kind (<c>1</c> local, <c>2</c> battle, or <c>0</c> normal) (<c>0x0078B1C4</c>).

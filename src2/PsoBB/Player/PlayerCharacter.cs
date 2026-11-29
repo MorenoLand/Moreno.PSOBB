@@ -1,7 +1,34 @@
+using PsoBB.Audio;
 using PsoBB.Game;
 using PsoBB.Mathematics;
 
 namespace PsoBB.Player;
+
+/// <summary>
+/// One 4-byte action palette slot binding a category byte, sub-action byte, and state flags.
+/// </summary>
+/// <param name="Category">Action category (1=interact, 2=attack, 3=technique, 4=special/trap, 5=item).</param>
+/// <param name="SubActionId">Sub-action, technique ID, or slot parameter.</param>
+/// <param name="Flags">Slot enable bitmask (bit <c>0</c> = disabled).</param>
+public readonly record struct ActionPaletteEntry(byte Category, byte SubActionId, ushort Flags);
+
+/// <summary>
+/// Dual-page action palette container (<c>+0x538</c> primary / <c>+0x5AC</c> alternate).
+/// </summary>
+public sealed class ActionPaletteBank
+{
+	/// <summary>Number of action slots per palette page.</summary>
+	public const int SlotsPerPage = 14;
+
+	/// <summary>Gets or sets the page selector word (<c>+0x00</c>: zero = front row, non-zero = back row).</summary>
+	public int PageSelector { get; set; }
+
+	/// <summary>Gets the 14 front-page action slots (<c>+0x04..+0x3B</c>).</summary>
+	public ActionPaletteEntry[] FrontEntries { get; } = new ActionPaletteEntry[SlotsPerPage];
+
+	/// <summary>Gets the 14 back-page action slots (<c>+0x3C..+0x73</c>).</summary>
+	public ActionPaletteEntry[] BackEntries { get; } = new ActionPaletteEntry[SlotsPerPage];
+}
 
 /// <summary>
 /// The local player's position, heading, velocity, movement state and animation clock.
@@ -202,6 +229,33 @@ public sealed class PlayerCharacter : IPhotonBlastStats
 	/// <summary>Gets or sets the collider mask word (<c>[+0xA4] + 0x18</c>) checked by <c>0x0068BFA0</c>.</summary>
 	public uint ColliderMaskFlags { get; set; }
 
+	/// <summary>Gets or sets the player action operation mode identifier (<c>+0x3EC</c>) queried by <c>0x0068A3FC</c>.</summary>
+	public int ActionModeId { get; set; }
+
+	/// <summary>Gets the learned &amp; capped technique level tables (<c>+0x460</c>) queried by <c>0x0069A0C4</c>.</summary>
+	public PlayerTechniqueLevels TechniqueLevels { get; } = new();
+
+	/// <summary>Gets or sets the technique palette lock flags (<c>+0x470</c>; bit <c>1 = 0x2</c> blocks casting).</summary>
+	public uint TechniquePaletteFlags { get; set; }
+
+	/// <summary>Gets or sets the action palette selection flags (<c>+0x524</c>; bit <c>1 = 0x2</c> allows alternate bank).</summary>
+	public uint PaletteControlFlags { get; set; }
+
+	/// <summary>Gets the primary action palette bank (<c>+0x538</c>).</summary>
+	public ActionPaletteBank PrimaryPalette { get; } = new();
+
+	/// <summary>Gets the alternate action palette bank (<c>+0x5AC</c>).</summary>
+	public ActionPaletteBank AlternatePalette { get; } = new();
+
+	/// <summary>Gets the 13 equipment item slots stored at <c>+0xDF8</c> and searched by <c>0x0069792C</c>.</summary>
+	public InventoryItemData?[] EquippedItems { get; } = new InventoryItemData?[13];
+
+	/// <summary>Gets or sets an optional paired <see cref="CombatDamageActor"/> used for spatial target cones.</summary>
+	public CombatDamageActor? CombatActor { get; set; }
+
+	/// <summary>Gets or sets an optional spatial <see cref="FieldEntityEntry"/> representing this player.</summary>
+	public FieldEntityEntry? EntityEntry { get; set; }
+
 	/// <summary>Gets the selected animation and its clock.</summary>
 	public PlayerAnimation Animation { get; }
 
@@ -248,6 +302,164 @@ public sealed class PlayerCharacter : IPhotonBlastStats
 	{
 		CollisionFlags &= ~PlayerCollisionFlags.Blocked;
 		StuckCounter = 0;
+	}
+
+	/// <summary>Returns whether <see cref="SoundSelection.OperationMode"/> belongs to category 13 (<c>0x00688B34</c>).</summary>
+	[Original(0x00688B34)]
+	public static bool IsOperationModeCategory13Active() =>
+		PlayerItemHotbar.IsOperationModeCategory13(SoundSelection.CurrentMode());
+
+	/// <summary>Returns whether lobby mode is active alongside local co-op session kind 1 (<c>0x00688B8C</c>).</summary>
+	[Original(0x00688B8C)]
+	public static bool IsOfflineBattleLobbyBlocked() =>
+		PlayerItemHotbar.LobbyModeEnableFlag == 1 && PlayerItemHotbar.GetMultiplayerSessionKind() == 1;
+
+	/// <summary>Clears the target-lock suppression flag bit (<c>0x1000</c>) on <see cref="StatusFlags"/> (<c>0x00688BAC</c>).</summary>
+	[Original(0x00688BAC)]
+	public void ClearLockBanFlag() => StatusFlags &= ~0x1000u;
+
+	/// <summary>Sets the target-lock suppression flag bit (<c>0x1000</c>) on <see cref="StatusFlags"/> (<c>0x00688BC0</c>).</summary>
+	[Original(0x00688BC0)]
+	public void SetLockBanFlag() => StatusFlags |= 0x1000u;
+
+	/// <summary>
+	/// Evaluates battle/lobby/operation-mode lock eligibility and updates bit <c>0x1000</c> on
+	/// <see cref="StatusFlags"/> accordingly (<c>0x00688B44</c>).
+	/// </summary>
+	/// <returns><see langword="true"/> when active target locking is allowed; otherwise <see langword="false"/>.</returns>
+	[Original(0x00688B44)]
+	public bool EvaluateLockBanState()
+	{
+		if (TechniqueStatCalculator.IsBattleModeActive()
+			|| IsOfflineBattleLobbyBlocked()
+			|| PlayerItemHotbar.IsCurrentOperationModeCategory11()
+			|| !PlayerItemHotbar.IsActiveGameplayOperationMode())
+		{
+			SetLockBanFlag();
+			return false;
+		}
+
+		ClearLockBanFlag();
+		return true;
+	}
+
+	/// <summary>Returns whether bit <c>0x100</c> of <see cref="StatusFlags"/> suppresses target-lock updates (<c>0x00689410</c>).</summary>
+	[Original(0x00689410)]
+	public bool IsTargetLockSuppressed() => (StatusFlags & 0x100u) != 0;
+
+	/// <summary>Returns whether bit <c>0x2000000</c> of <see cref="EffectFlags"/> forces lockout (<c>0x00689B44</c>).</summary>
+	[Original(0x00689B44)]
+	public bool HasForceLockoutEffect() => (EffectFlags & 0x2000000u) != 0;
+
+	/// <summary>Returns whether <see cref="ActionModeId"/> permits active palette execution (<c>0x0068A3FC</c>).</summary>
+	[Original(0x0068A3FC)]
+	public bool CanUseActionMode() => PlayerItemHotbar.IsOperationModeAllowed(ActionModeId);
+
+	/// <summary>Selects the active <see cref="ActionPaletteBank"/> (<c>0x0068AA24</c>).</summary>
+	[Original(0x0068AA24)]
+	public ActionPaletteBank GetActiveActionPalette() =>
+		(PaletteControlFlags & 2u) != 0 && AlternatePalette.PageSelector != 0
+			? AlternatePalette
+			: PrimaryPalette;
+
+	/// <summary>Reads the category byte from the active palette slot at <paramref name="slotIndex"/> (<c>0x0068AA04</c>).</summary>
+	[Original(0x0068AA04)]
+	public byte GetPaletteSlotCategory(int slotIndex) => GetSelectedPaletteEntry(slotIndex).Category;
+
+	/// <summary>Reads the sub-action byte from the active palette slot at <paramref name="slotIndex"/> (<c>0x0068AA6C</c>).</summary>
+	[Original(0x0068AA6C)]
+	public byte GetPaletteSlotSubAction(int slotIndex) => GetSelectedPaletteEntry(slotIndex).SubActionId;
+
+	/// <summary>Returns whether the active palette slot at <paramref name="slotIndex"/> is enabled (<c>0x0068CE28</c>).</summary>
+	[Original(0x0068CE28)]
+	public bool IsPaletteSlotEnabled(int slotIndex) => (GetSelectedPaletteEntry(slotIndex).Flags & 1u) == 0;
+
+	/// <summary>Returns whether <see cref="TargetLockBank"/> is attached and active (bit <c>0</c> clear) (<c>0x0068AABC</c>).</summary>
+	[Original(0x0068AABC)]
+	public bool HasUnlockedTargetLockBank() =>
+		TargetLockBank is not null && (TargetLockBank.BankFlags & 1u) == 0;
+
+	/// <summary>Returns whether status flags, action lock, and <see cref="ActionModeId"/> allow combat input (<c>0x00699510</c>).</summary>
+	[Original(0x00699510)]
+	public bool CanActWithActiveMode()
+	{
+		if ((EffectFlags & 0x20006u) != 0
+			|| (EffectFlags & 0x2000000u) != 0
+			|| (StatusFlags & 2u) != 0
+			|| (CombatStateFlags & 0x548000u) != 0)
+		{
+			return false;
+		}
+
+		if (ActionId == 1 && (IsTargetLockSuppressed() || !HasUnlockedTargetLockBank()))
+			return false;
+
+		return CanUseActionMode();
+	}
+
+	/// <summary>Checks whether palette category <paramref name="actionCategory"/> is executable (<c>0x006994D4</c>).</summary>
+	[Original(0x006994D4)]
+	public bool CanExecutePaletteAction(int actionCategory)
+	{
+		if (actionCategory == 2)
+		{
+			InventoryItemData? weapon = PlayerStatusController.GetEquipmentSlot(EquippedItems, 6u);
+			if (weapon is null || !weapon.HasAttackSuppressionFlags())
+				return false;
+		}
+
+		return CanActWithActiveMode();
+	}
+
+	/// <summary>
+	/// Validates palette flags, learned technique state, action mode, and TP cost for casting
+	/// <paramref name="techniqueId"/> (<c>0x0069A0C4</c>).
+	/// </summary>
+	[Original(0x0069A0C4)]
+	public bool CanCastPaletteTechnique(int techniqueId)
+	{
+		if ((TechniquePaletteFlags & 2u) != 0
+			|| (EffectFlags & 0x20006u) != 0
+			|| (EffectFlags & 0x2000000u) != 0
+			|| (CombatStateFlags & 0x11Eu) == 0)
+		{
+			return false;
+		}
+
+		if (techniqueId == 0x0E)
+		{
+			if (!PlayerItemHotbar.CanActivateAndroidTrapFeature(this))
+				return false;
+		}
+		else if (techniqueId == 0x11 && IsOfflineBattleLobbyBlocked())
+		{
+			return false;
+		}
+
+		short techShort = (short)techniqueId;
+		if (TechniqueStatCalculator.IsTechniqueUnlearned(TechniqueLevels, techShort) || !CanUseActionMode())
+			return false;
+
+		int effLevel = TechniqueStatCalculator.ResolveEffectiveTechniqueLevel(TechniqueLevels, techShort);
+		TechniqueStatBlock stats = TechniqueStatCalculator.CalculateStatsForEntity(techniqueId, effLevel, (ushort)PlayerIndex);
+		return CurrentTp >= stats.TpCost;
+	}
+
+	/// <summary>Validates both active lock state and <see cref="CanCastPaletteTechnique"/> (<c>0x0069A088</c>).</summary>
+	[Original(0x0069A088)]
+	public bool CanUsePaletteTechnique(int techniqueId)
+	{
+		if (ActionId == 1 && (IsTargetLockSuppressed() || !HasUnlockedTargetLockBank()))
+			return false;
+
+		return CanCastPaletteTechnique(techniqueId);
+	}
+
+	private ActionPaletteEntry GetSelectedPaletteEntry(int slotIndex)
+	{
+		ActionPaletteBank palette = GetActiveActionPalette();
+		ActionPaletteEntry[] entries = palette.PageSelector == 0 ? palette.FrontEntries : palette.BackEntries;
+		return entries[slotIndex];
 	}
 
 	internal void SetMoving(PlayerMovementState state, float speed)

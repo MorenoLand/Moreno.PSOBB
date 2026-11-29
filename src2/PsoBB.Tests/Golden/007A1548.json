@@ -1,0 +1,832 @@
+[
+	{
+		"mode": "eval_ban",
+		"label": "ban_allowed",
+		"opMode": 3,
+		"battle": 0,
+		"lobby": 0,
+		"localMulti": 0,
+		"initStatus": 4096,
+		"allowed": true,
+		"outStatus": 0
+	},
+	{
+		"mode": "eval_ban",
+		"label": "ban_battle",
+		"opMode": 3,
+		"battle": 1,
+		"lobby": 0,
+		"localMulti": 0,
+		"initStatus": 0,
+		"allowed": false,
+		"outStatus": 4096
+	},
+	{
+		"mode": "eval_ban",
+		"label": "ban_lobby_coop",
+		"opMode": 3,
+		"battle": 0,
+		"lobby": 1,
+		"localMulti": 1,
+		"initStatus": 0,
+		"allowed": false,
+		"outStatus": 4096
+	},
+	{
+		"mode": "eval_ban",
+		"label": "ban_nongameplay",
+		"opMode": 0,
+		"battle": 0,
+		"lobby": 0,
+		"localMulti": 0,
+		"initStatus": 0,
+		"allowed": false,
+		"outStatus": 4096
+	},
+	{
+		"mode": "predicate",
+		"label": "act_cat1_ok",
+		"kind": "action",
+		"arg": 1,
+		"actionId": 0,
+		"statusFlags": 0,
+		"effectFlags": 0,
+		"combatFlags": 0,
+		"tp": 100,
+		"techLevel": 0,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": true
+	},
+	{
+		"mode": "predicate",
+		"label": "act_cat2_with_wep_flag",
+		"kind": "action",
+		"arg": 2,
+		"actionId": 0,
+		"statusFlags": 0,
+		"effectFlags": 0,
+		"combatFlags": 0,
+		"tp": 100,
+		"techLevel": 0,
+		"weaponFlags": 4194304,
+		"weaponSound": 0,
+		"hasWeapon": true,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": true
+	},
+	{
+		"mode": "predicate",
+		"label": "act_cat2_no_wep",
+		"kind": "action",
+		"arg": 2,
+		"actionId": 0,
+		"statusFlags": 0,
+		"effectFlags": 0,
+		"combatFlags": 0,
+		"tp": 100,
+		"techLevel": 0,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": false
+	},
+	{
+		"mode": "predicate",
+		"label": "act_cat2_unsuppressed_wep",
+		"kind": "action",
+		"arg": 2,
+		"actionId": 0,
+		"statusFlags": 0,
+		"effectFlags": 0,
+		"combatFlags": 0,
+		"tp": 100,
+		"techLevel": 0,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": true,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": false
+	},
+	{
+		"mode": "predicate",
+		"label": "act_action1_locked_ban",
+		"kind": "action",
+		"arg": 1,
+		"actionId": 1,
+		"statusFlags": 256,
+		"effectFlags": 0,
+		"combatFlags": 0,
+		"tp": 100,
+		"techLevel": 0,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": false
+	},
+	{
+		"mode": "predicate",
+		"label": "tech_foie_ok",
+		"kind": "tech",
+		"arg": 0,
+		"actionId": 0,
+		"statusFlags": 0,
+		"effectFlags": 0,
+		"combatFlags": 30,
+		"tp": 100,
+		"techLevel": 5,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": true
+	},
+	{
+		"mode": "predicate",
+		"label": "tech_foie_unlearned",
+		"kind": "tech",
+		"arg": 0,
+		"actionId": 0,
+		"statusFlags": 0,
+		"effectFlags": 0,
+		"combatFlags": 30,
+		"tp": 100,
+		"techLevel": 255,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": false
+	},
+	{
+		"mode": "predicate",
+		"label": "tech_foie_no_tp",
+		"kind": "tech",
+		"arg": 0,
+		"actionId": 0,
+		"statusFlags": 0,
+		"effectFlags": 0,
+		"combatFlags": 30,
+		"tp": 0,
+		"techLevel": 5,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": false
+	},
+	{
+		"mode": "predicate",
+		"label": "tech_ryuker_trap_ok",
+		"kind": "tech",
+		"arg": 14,
+		"actionId": 0,
+		"statusFlags": 0,
+		"effectFlags": 0,
+		"combatFlags": 30,
+		"tp": 200,
+		"techLevel": 0,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": true
+	},
+	{
+		"mode": "predicate",
+		"label": "tech_ryuker_blocked",
+		"kind": "tech",
+		"arg": 14,
+		"actionId": 0,
+		"statusFlags": 4096,
+		"effectFlags": 0,
+		"combatFlags": 30,
+		"tp": 200,
+		"techLevel": 0,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": false
+	},
+	{
+		"mode": "predicate",
+		"label": "tech_anti_lobby_blocked",
+		"kind": "tech",
+		"arg": 17,
+		"actionId": 0,
+		"statusFlags": 0,
+		"effectFlags": 0,
+		"combatFlags": 30,
+		"tp": 200,
+		"techLevel": 3,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 1,
+		"localMulti": 1,
+		"colMask": 0,
+		"expected": false
+	},
+	{
+		"mode": "predicate",
+		"label": "tech_action1_suppressed",
+		"kind": "tech",
+		"arg": 0,
+		"actionId": 1,
+		"statusFlags": 256,
+		"effectFlags": 0,
+		"combatFlags": 30,
+		"tp": 100,
+		"techLevel": 5,
+		"weaponFlags": 0,
+		"weaponSound": 0,
+		"hasWeapon": false,
+		"bankFlags": 0,
+		"trapState": 2,
+		"lobby": 0,
+		"localMulti": 0,
+		"colMask": 0,
+		"expected": false
+	},
+	{
+		"mode": "cone_orchestrator",
+		"label": "rebuild_bank_disabled",
+		"useUpdate": false,
+		"opMode": 3,
+		"cutscene": 0,
+		"bankFlags": 1,
+		"statusFlags": 0,
+		"defaultFlags": 1,
+		"defaultCategory": 0,
+		"defaultSub": 0,
+		"paletteCtrl": 0,
+		"altSelector": 0,
+		"scene": 3,
+		"slots": [
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			}
+		],
+		"pairs": [
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			]
+		],
+		"prevEntity": 0,
+		"prevCol": 0,
+		"primEntity": 4660,
+		"currLockDist": 55.0
+	},
+	{
+		"mode": "cone_orchestrator",
+		"label": "rebuild_cutscene",
+		"useUpdate": false,
+		"opMode": 3,
+		"cutscene": 1,
+		"bankFlags": 0,
+		"statusFlags": 0,
+		"defaultFlags": 1,
+		"defaultCategory": 0,
+		"defaultSub": 0,
+		"paletteCtrl": 0,
+		"altSelector": 0,
+		"scene": 3,
+		"slots": [
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			}
+		],
+		"pairs": [
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			]
+		],
+		"prevEntity": 0,
+		"prevCol": 0,
+		"primEntity": 4660,
+		"currLockDist": 55.0
+	},
+	{
+		"mode": "cone_orchestrator",
+		"label": "rebuild_default_cone_gameplay",
+		"useUpdate": false,
+		"opMode": 3,
+		"cutscene": 0,
+		"bankFlags": 0,
+		"statusFlags": 256,
+		"defaultFlags": 0,
+		"defaultCategory": 1,
+		"defaultSub": 0,
+		"paletteCtrl": 0,
+		"altSelector": 0,
+		"scene": 3,
+		"slots": [
+			{
+				"cat": 1,
+				"sub": 0,
+				"flags": 0,
+				"maxTargets": 1,
+				"outerRadius": 15.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			}
+		],
+		"pairs": [
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			]
+		],
+		"prevEntity": 0,
+		"prevCol": 0,
+		"primEntity": 4660,
+		"currLockDist": 55.0
+	},
+	{
+		"mode": "cone_orchestrator",
+		"label": "rebuild_default_cat13_trap10",
+		"useUpdate": false,
+		"opMode": 35,
+		"cutscene": 0,
+		"bankFlags": 0,
+		"statusFlags": 256,
+		"defaultFlags": 0,
+		"defaultCategory": 4,
+		"defaultSub": 10,
+		"paletteCtrl": 0,
+		"altSelector": 0,
+		"scene": 3,
+		"slots": [
+			{
+				"cat": 4,
+				"sub": 10,
+				"flags": 0,
+				"maxTargets": 10,
+				"outerRadius": 60.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			}
+		],
+		"pairs": [
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			],
+			[
+				0,
+				0
+			]
+		],
+		"prevEntity": 0,
+		"prevCol": 0,
+		"primEntity": 4660,
+		"currLockDist": 55.0
+	},
+	{
+		"mode": "cone_orchestrator",
+		"label": "rebuild_sorted_alternate_palette",
+		"useUpdate": false,
+		"opMode": 3,
+		"cutscene": 0,
+		"bankFlags": 0,
+		"statusFlags": 0,
+		"defaultFlags": 1,
+		"defaultCategory": 0,
+		"defaultSub": 0,
+		"paletteCtrl": 2,
+		"altSelector": 1,
+		"scene": 3,
+		"slots": [
+			{
+				"cat": 1,
+				"sub": 0,
+				"flags": 0,
+				"maxTargets": 1,
+				"outerRadius": 15.0
+			},
+			{
+				"cat": 5,
+				"sub": 4,
+				"flags": 0,
+				"maxTargets": 10,
+				"outerRadius": 160.0
+			},
+			{
+				"cat": 4,
+				"sub": 9,
+				"flags": 0,
+				"maxTargets": 1,
+				"outerRadius": 100.0
+			},
+			{
+				"cat": 3,
+				"sub": 10,
+				"flags": 0,
+				"maxTargets": 10,
+				"outerRadius": 60.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			}
+		],
+		"pairs": [
+			[
+				0,
+				1
+			],
+			[
+				0,
+				5
+			],
+			[
+				1,
+				4
+			],
+			[
+				7,
+				2
+			],
+			[
+				15,
+				3
+			],
+			[
+				21,
+				0
+			]
+		],
+		"prevEntity": 0,
+		"prevCol": 0,
+		"primEntity": 4660,
+		"currLockDist": 55.0
+	},
+	{
+		"mode": "cone_orchestrator",
+		"label": "update_full_rollover",
+		"useUpdate": true,
+		"opMode": 3,
+		"cutscene": 0,
+		"bankFlags": 0,
+		"statusFlags": 0,
+		"defaultFlags": 1,
+		"defaultCategory": 0,
+		"defaultSub": 0,
+		"paletteCtrl": 2,
+		"altSelector": 1,
+		"scene": 3,
+		"slots": [
+			{
+				"cat": 1,
+				"sub": 0,
+				"flags": 0,
+				"maxTargets": 1,
+				"outerRadius": 15.0
+			},
+			{
+				"cat": 5,
+				"sub": 4,
+				"flags": 0,
+				"maxTargets": 10,
+				"outerRadius": 160.0
+			},
+			{
+				"cat": 4,
+				"sub": 9,
+				"flags": 0,
+				"maxTargets": 1,
+				"outerRadius": 100.0
+			},
+			{
+				"cat": 3,
+				"sub": 10,
+				"flags": 0,
+				"maxTargets": 10,
+				"outerRadius": 60.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			},
+			{
+				"cat": 0,
+				"sub": 0,
+				"flags": 1,
+				"maxTargets": 0,
+				"outerRadius": 0.0
+			}
+		],
+		"pairs": [
+			[
+				0,
+				1
+			],
+			[
+				0,
+				5
+			],
+			[
+				1,
+				4
+			],
+			[
+				7,
+				2
+			],
+			[
+				15,
+				3
+			],
+			[
+				21,
+				0
+			]
+		],
+		"prevEntity": 4660,
+		"prevCol": 3,
+		"primEntity": 65535,
+		"currLockDist": 640000.0
+	}
+]

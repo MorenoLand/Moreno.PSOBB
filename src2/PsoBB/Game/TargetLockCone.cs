@@ -244,6 +244,15 @@ public sealed class PlayerSlotBinding
 }
 
 /// <summary>
+/// Per-player controller header passed to <see cref="TargetLockCone.UpdatePlayerTargetLockCones"/> (<c>+0x1C</c>).
+/// </summary>
+public sealed class PlayerTargetLockController
+{
+	/// <summary>Gets or sets the zero-based player slot index (<c>+0x1C</c>).</summary>
+	public ushort PlayerSlot { get; set; }
+}
+
+/// <summary>
 /// Manages a player's 14 target lock-on cone slots and active primary/auto-lock tracking (<c>+0x45C</c>).
 /// </summary>
 public sealed class PlayerTargetLockBank
@@ -254,11 +263,17 @@ public sealed class PlayerTargetLockBank
 	/// <summary>Empty entity / slot sentinel matching original <c>0xFFFF</c>.</summary>
 	public const ushort InvalidId = 0xFFFF;
 
-	/// <summary>Bank behavior flags (<c>+0x1C</c>; bit <c>1 = 0x2</c> bypasses per-part lock masks and forces commit bit 1).</summary>
+	/// <summary>Bank behavior flags (<c>+0x1C</c>; bit <c>0 = 0x1</c> disables rebuild, bit <c>1 = 0x2</c> forces commit bit 1).</summary>
 	public uint BankFlags { get; set; }
 
 	/// <summary>Owning player slot index (<c>+0x20</c>).</summary>
 	public ushort PlayerSlot { get; set; }
+
+	/// <summary>Number of priority-sorted action palette slots tracked by <c>0x007A1728</c> (<c>+0x24</c>).</summary>
+	public int PriorityPairCount { get; set; }
+
+	/// <summary>Priority/slot scratch array allocated by the player bank (<c>+0x28</c>).</summary>
+	public (short Priority, short SlotIndex)[]? PriorityPairs { get; set; }
 
 	/// <summary>The 14 ordered target lock cone slots (<c>+0x84</c>).</summary>
 	public TargetLockConeSlot[] Slots { get; } = CreateSlots();
@@ -284,11 +299,17 @@ public sealed class PlayerTargetLockBank
 	/// <summary>Previous tick's locked target entity ID (<c>+0x1094</c>).</summary>
 	public ushort PreviousEntityId { get; set; } = InvalidId;
 
+	/// <summary>Previous tick's locked target collider index (<c>+0x1096</c>).</summary>
+	public ushort PreviousColliderIndex { get; set; }
+
 	/// <summary>Forced / sticky auto-lock target entity ID (<c>+0x1098</c>, <c>0xFFFF</c> when unused).</summary>
 	public ushort AutoLockEntityId { get; set; } = InvalidId;
 
 	/// <summary>Forced / sticky auto-lock target collider index (<c>+0x109A</c>).</summary>
 	public ushort AutoLockColliderIndex { get; set; }
+
+	/// <summary>Nearest probe collider index cleared at frame start (<c>+0x10A0</c>).</summary>
+	public int CurrentProbeColliderIndex { get; set; }
 
 	/// <summary>Previous frame's probe target word (<c>+0x10A4</c>).</summary>
 	public ushort PreviousLockWord { get; set; } = InvalidId;
@@ -302,8 +323,31 @@ public sealed class PlayerTargetLockBank
 	/// <summary>Current frame's nearest probe squared distance (<c>+0x10AC</c>).</summary>
 	public float CurrentLockDistanceSquared { get; set; } = 640000.0f;
 
+	/// <summary>Default single-cone fallback category (<c>+0x10B4</c>).</summary>
+	public byte DefaultCategory { get; set; }
+
+	/// <summary>Default single-cone fallback sub-action (<c>+0x10B5</c>).</summary>
+	public byte DefaultSubAction { get; set; }
+
+	/// <summary>Default single-cone fallback flags (<c>+0x10B6</c>; bit <c>0</c> disables override).</summary>
+	public ushort DefaultConeFlags { get; set; }
+
 	/// <summary>Optional callback invoked when a new visual lock marker task is spawned by <c>0x007A2548</c>.</summary>
 	public Action<TargetLockMarkerRequest>? OnSpawnMarker { get; set; }
+
+	internal NearestTargetProbeHit ToProbeHit() => new()
+	{
+		ColliderIndex = CurrentProbeColliderIndex,
+		EntityId = CurrentLockWord,
+		DistanceSquared = CurrentLockDistanceSquared,
+	};
+
+	internal void ApplyProbeHit(in NearestTargetProbeHit hit)
+	{
+		CurrentProbeColliderIndex = hit.ColliderIndex;
+		CurrentLockWord = hit.EntityId;
+		CurrentLockDistanceSquared = hit.DistanceSquared;
+	}
 
 	private static TargetLockConeSlot[] CreateSlots()
 	{
@@ -973,5 +1017,197 @@ public static class TargetLockCone
 		}
 
 		return bank.PrimaryEntityId != PlayerTargetLockBank.InvalidId ? 1 : 2;
+	}
+
+	/// <summary>
+	/// Evaluates <paramref name="candidate"/> against all active cone slots across party slots <c>0..3</c> (<c>0x006946A8</c>).
+	/// </summary>
+	/// <param name="candidate">Candidate spatial entity to test against each player's enabled cone slots.</param>
+	[Original(0x006946A8)]
+	public static void BroadcastTargetProbe(FieldEntityEntry? candidate)
+	{
+		if (candidate is null)
+			return;
+
+		for (int slotIdx = 0; slotIdx < 4; slotIdx++)
+		{
+			PlayerCharacter? player = PlayerCharacter.Slots[slotIdx];
+			PlayerTargetLockBank? bank = player?.TargetLockBank;
+			if (player is null || bank is null)
+				continue;
+
+			NearestTargetProbeHit probe = bank.ToProbeHit();
+			for (int i = 0; i < PlayerTargetLockBank.SlotCount; i++)
+			{
+				TargetLockConeSlot cone = bank.Slots[i];
+				if ((cone.SlotFlags & 1u) == 0)
+					EvaluateEntityForTargetCone(cone, candidate, player.EntityEntry, ref probe);
+			}
+			bank.ApplyProbeHit(in probe);
+		}
+	}
+
+	/// <summary>
+	/// Scores and sorts active palette slots and reconfigures target-lock cone slots on <paramref name="bank"/> (<c>0x007A1728</c>).
+	/// </summary>
+	/// <param name="bank">Player target lock-on cone bank to configure.</param>
+	[Original(0x007A1728)]
+	public static void RebuildActionPaletteCones(PlayerTargetLockBank bank)
+	{
+		ArgumentNullException.ThrowIfNull(bank);
+		if ((bank.BankFlags & 1u) != 0 || Rendering.FieldCameraController.CutsceneCameraActive != 0)
+			return;
+
+		PlayerCharacter? player = PlayerCharacter.GetSlot(bank.PlayerSlot);
+		CombatDamageActor? actor = player is null ? null : ResolveCombatActor(player);
+
+		if (player is not null && player.IsTargetLockSuppressed() && (bank.DefaultConeFlags & 1u) == 0)
+		{
+			byte defaultCat = bank.DefaultCategory;
+			byte defaultSub = bank.DefaultSubAction;
+			if (PlayerItemHotbar.IsActiveGameplayOperationMode()
+				|| (PlayerCharacter.IsOperationModeCategory13Active() && defaultCat == 4 && defaultSub == 0x0A))
+			{
+				ConfigureTargetCone(actor, bank.Slots, 0, defaultCat, defaultSub);
+			}
+			return;
+		}
+
+		int pairCount = bank.PriorityPairCount;
+		(short Priority, short SlotIndex)[]? pairs = bank.PriorityPairs;
+		if (player is null)
+			return;
+
+		if (pairCount > 0 && pairs is not null)
+		{
+			for (int i = 0; i < pairCount; i++)
+			{
+				byte cat = player.GetPaletteSlotCategory(i);
+				byte sub = player.GetPaletteSlotSubAction(i);
+				short priority = ComputePaletteSlotPriority(player, i, cat, sub);
+				pairs[i] = (priority, (short)i);
+			}
+
+			for (int end = pairCount - 1; end > 0; end--)
+			{
+				for (int j = 0; j < end; j++)
+				{
+					if (pairs[j].Priority > pairs[j + 1].Priority)
+						(pairs[j], pairs[j + 1]) = (pairs[j + 1], pairs[j]);
+				}
+			}
+		}
+
+		if (pairs is null)
+			return;
+
+		int activeConeIndex = 0;
+		for (int i = 0; i < pairCount; i++)
+		{
+			if (pairs[i].Priority == 0)
+				continue;
+
+			int slotIndex = pairs[i].SlotIndex;
+			ConfigureTargetCone(
+				actor,
+				bank.Slots,
+				activeConeIndex,
+				player.GetPaletteSlotCategory(slotIndex),
+				player.GetPaletteSlotSubAction(slotIndex));
+			activeConeIndex++;
+		}
+	}
+
+	/// <summary>
+	/// Resets per-frame target-lock state for <paramref name="controller"/>'s player, rebuilds active cones,
+	/// and broadcasts lock probing across active party members (<c>0x007A1548</c>).
+	/// </summary>
+	/// <param name="controller">Player lock controller identifying the target player slot (<c>+0x1C</c>).</param>
+	[Original(0x007A1548)]
+	public static void UpdatePlayerTargetLockCones(PlayerTargetLockController controller)
+	{
+		ArgumentNullException.ThrowIfNull(controller);
+		PlayerCharacter? player = PlayerCharacter.GetSlot(controller.PlayerSlot);
+		PlayerTargetLockBank? bank = player?.TargetLockBank;
+		if (player is null || bank is null)
+			return;
+
+		bank.CurrentProbeColliderIndex = 0;
+		bank.PreviousActionCategory = bank.PrimaryActionCategory;
+		bank.PreviousSubActionId = bank.PrimarySubActionId;
+		bank.PreviousLockDistanceSquared = 0.0f;
+		bank.PreviousLockWord = PlayerTargetLockBank.InvalidId;
+		bank.CurrentLockDistanceSquared = 640000.0f;
+		bank.CurrentLockWord = PlayerTargetLockBank.InvalidId;
+		bank.PreviousEntityId = bank.PrimaryEntityId;
+		bank.PreviousColliderIndex = bank.PrimaryColliderIndex;
+		bank.PrimaryEntityId = PlayerTargetLockBank.InvalidId;
+
+		for (int i = 0; i < PlayerTargetLockBank.SlotCount; i++)
+			bank.Slots[i].SlotFlags |= 1;
+
+		RebuildActionPaletteCones(bank);
+
+		if (SceneManager.GetCurrentScene() != 0x0Bu)
+		{
+			BroadcastTargetProbe(player.EntityEntry);
+			return;
+		}
+
+		for (int i = 0; i < PlayerCharacter.MaximumSlots; i++)
+		{
+			PlayerCharacter? slotPlayer = PlayerCharacter.Slots[i];
+			if (slotPlayer is not null && !slotPlayer.HasForceLockoutEffect())
+				BroadcastTargetProbe(slotPlayer.EntityEntry);
+		}
+	}
+
+	private static short ComputePaletteSlotPriority(PlayerCharacter player, int slotIndex, byte category, byte subAction)
+	{
+		switch (category)
+		{
+			case 1:
+				return player.IsPaletteSlotEnabled(0) ? (short)1 : (short)0;
+
+			case 2:
+				return player.CanExecutePaletteAction(subAction) ? (short)2 : (short)0;
+
+			case 3:
+				return player.CanUsePaletteTechnique(subAction)
+					? TechniqueStatCalculator.PaletteTechniquePriorities[subAction]
+					: (short)0;
+
+			case 4:
+				return player.IsPaletteSlotEnabled(slotIndex)
+					&& PlayerItemHotbar.IsActiveGameplayOperationMode()
+					&& (player.CombatStateFlags & 0x43001Eu) != 0
+					&& (subAction == 9 || subAction == 10)
+					? (short)15
+					: (short)0;
+
+			case 5:
+				return unchecked((sbyte)(subAction + 3));
+
+			default:
+				return 0;
+		}
+	}
+
+	private static CombatDamageActor ResolveCombatActor(PlayerCharacter player)
+	{
+		if (player.CombatActor is { } existing)
+			return existing;
+
+		CombatDamageActor actor = new()
+		{
+			EntityId = (ushort)player.PlayerIndex,
+			ActionState = player.ActionId,
+			DefaultHitOrigin = player.Position,
+		};
+		Array.Copy(player.EquippedItems, actor.EquippedItems, player.EquippedItems.Length);
+		Array.Copy(player.TechniqueLevels.LearnedLevels, actor.TechniqueLevels.LearnedLevels, TechniqueStatCalculator.TechniqueCount);
+		Array.Copy(player.TechniqueLevels.ClassMaxLevels, actor.TechniqueLevels.ClassMaxLevels, TechniqueStatCalculator.TechniqueCount);
+		Array.Copy(player.TechniqueLevels.BoostedLevels, actor.TechniqueLevels.BoostedLevels, TechniqueStatCalculator.TechniqueCount);
+		return actor;
 	}
 }

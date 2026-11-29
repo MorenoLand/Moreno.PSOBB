@@ -1670,6 +1670,7 @@ def main():
     target_lock_commit_vectors(read)
     keyboard_action_vectors(read)
     swatch_beat_and_sound_test_vectors(read)
+    action_palette_target_lock_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -14972,6 +14973,309 @@ def swatch_beat_and_sound_test_vectors(read):
         })
 
     write("0077BB68.json", cases)
+
+
+def action_palette_target_lock_vectors(read):
+    """Batch 65: 0x007A1548, 0x007A1728, 0x006946A8, and action palette/predicate suite."""
+    cases = []
+    f32 = u32_from_float
+    FS_BASE_65 = 0x5000E400
+    CTRL = 0x50030000
+    PLAYER0 = 0x50031000
+    PLAYER1 = 0x50033000
+    BANK0 = 0x50035000
+    BANK1 = 0x50037000
+    PAIRS = 0x50039000
+    ITEM6 = 0x5003A000
+    NODE6 = 0x5003A400
+    WVT = 0x5003A800
+    WEP_ZERO = 0x5003AA00
+    COL0 = 0x5003B000
+    COL1 = 0x5003B800
+    ENTS0 = 0x5003C000
+    ENTS1 = 0x5003C800
+    PMT_BASE = 0x5003D000
+    PMT_RULES = 0x5003D200
+    PMT_OV_HDR = 0x5003F000
+    PMT_OVS = 0x5003F100
+
+    empty_boosts = b"".join(struct.pack("<hHf", -1, 0, 0.0) for _ in range(12 * 9))
+    rules_buf = bytearray(250 * 20)
+    struct.pack_into("<2f3i", rules_buf, 0, 15.0, 0.0, 0x2000, 0x2000, 1)
+    struct.pack_into("<2f3i", rules_buf, 5 * 20, 45.0, 5.0, 0x1000, 0x2000, 3)
+    pmt_hdr = bytearray(128)
+    struct.pack_into("<I", pmt_hdr, 28, PMT_RULES)
+    struct.pack_into("<I", pmt_hdr, 88, PMT_OV_HDR)
+    ov_hdr = struct.pack("<II", 1, PMT_OVS)
+    ovs_buf = struct.pack("<4B", 5, 255, 2, 0)
+    zero_stub = b"\x31\xC0\xC3"
+
+    def make_player_bytes(
+        entity_id=0,
+        pos=(0.0, 0.0, 0.0),
+        yaw=0,
+        ent_flags=0x20000001,
+        eff_flags=0,
+        combat_flags=0x1E,
+        action_id=0,
+        tp=100,
+        status_flags=0,
+        action_mode=3,
+        bank_ptr=0,
+        tech_flags=0,
+        learned_techs=None,
+        pal_ctrl=0,
+        pri_sel=0,
+        pri_front=None,
+        pri_back=None,
+        alt_sel=0,
+        alt_front=None,
+        alt_back=None,
+        trap_state=2,
+        collider_ptr=0,
+        weapon_node_ptr=0,
+    ):
+        p = bytearray(0x1000)
+        struct.pack_into("<H", p, 0x1C, entity_id)
+        struct.pack_into("<I", p, 0x30, eff_flags)
+        struct.pack_into("<3f", p, 0x38, *pos)
+        struct.pack_into("<i", p, 0x4C, yaw)
+        struct.pack_into("<I", p, 0xA4, collider_ptr)
+        struct.pack_into("<I", p, 0x328, combat_flags)
+        struct.pack_into("<h", p, 0x32C, action_id)
+        struct.pack_into("<h", p, 0x336, tp)
+        struct.pack_into("<I", p, 0x33C, status_flags)
+        struct.pack_into("<I", p, 0x3EC, action_mode)
+        struct.pack_into("<I", p, 0x45C, bank_ptr)
+        struct.pack_into("<I", p, 0x470, tech_flags)
+        for tid in range(19):
+            lv = 0xFF if learned_techs is None else learned_techs.get(tid, 0xFF)
+            p[0x460 + 72 + tid] = lv
+            p[0x460 + 92 + tid] = 29
+            p[0x460 + 112 + tid] = 29
+        struct.pack_into("<I", p, 0x524, pal_ctrl)
+        struct.pack_into("<i", p, 0x538, pri_sel)
+        if pri_front:
+            for idx, (c, s, f) in enumerate(pri_front):
+                struct.pack_into("<BBH", p, 0x538 + 4 + idx * 4, c, s, f)
+        if pri_back:
+            for idx, (c, s, f) in enumerate(pri_back):
+                struct.pack_into("<BBH", p, 0x538 + 0x3C + idx * 4, c, s, f)
+        struct.pack_into("<i", p, 0x5AC, alt_sel)
+        if alt_front:
+            for idx, (c, s, f) in enumerate(alt_front):
+                struct.pack_into("<BBH", p, 0x5AC + 4 + idx * 4, c, s, f)
+        if alt_back:
+            for idx, (c, s, f) in enumerate(alt_back):
+                struct.pack_into("<BBH", p, 0x5AC + 0x3C + idx * 4, c, s, f)
+        struct.pack_into("<i", p, 0x710, trap_state)
+        struct.pack_into("<I", p, 0xDF8 + 6 * 4, weapon_node_ptr)
+        struct.pack_into("<I", p, 0x1000 - 4, 0)
+        return bytes(p)
+
+    def make_shared_mem(
+        op_mode=3,
+        battle_flag=0,
+        lobby_flag=0,
+        local_multi=0,
+        scene=3,
+        cutscene=0,
+        slots=None,
+        weapon_flags=0x400000,
+        weapon_snd=0,
+        weapon_sub=5,
+        col0_mask=0,
+    ):
+        slot_ptrs = bytearray(12 * 4)
+        if slots:
+            for i, ptr in slots.items():
+                struct.pack_into("<I", slot_ptrs, i * 4, ptr)
+        wep = bytearray(0x220)
+        struct.pack_into("<I", wep, 0, WVT)
+        wep[0xF3] = weapon_sub
+        struct.pack_into("<I", wep, 0x1DC, weapon_flags)
+        wep[0x1F6] = weapon_snd
+        wvt = bytearray(200)
+        struct.pack_into("<I", wvt, 132, WEP_ZERO)
+        struct.pack_into("<I", wvt, 164, WEP_ZERO)
+        node = bytearray(32)
+        struct.pack_into("<II", node, 4, 0x00A943BC, ITEM6)
+        col = bytearray(0x40)
+        struct.pack_into("<I", col, 0x18, col0_mask)
+        return [
+            (0x00AAFC9C, struct.pack("<I", op_mode)),
+            (0x00A942C0, struct.pack("<I", battle_flag)),
+            (0x00A94290, struct.pack("<I", battle_flag)),
+            (0x00A942A0, struct.pack("<i", battle_flag)),
+            (0x00A95624, struct.pack("<i", lobby_flag)),
+            (0x00A49510, struct.pack("<i", local_multi)),
+            (0x00AAB384, struct.pack("<I", scene)),
+            (0x00A48A9C, struct.pack("<i", cutscene)),
+            (0x00A94254, bytes(slot_ptrs)),
+            (0x00A96520, empty_boosts),
+            (0x00A96400, empty_boosts),
+            (0x00A96650, bytes(44)),
+            (0x00AAB4C0, bytes(16)),
+            (0x00AAB4F0, bytes(16)),
+            (0x00A8DC94, struct.pack("<I", PMT_BASE)),
+            (PMT_BASE, bytes(pmt_hdr)),
+            (PMT_RULES, bytes(rules_buf)),
+            (PMT_OV_HDR, ov_hdr),
+            (PMT_OVS, ovs_buf),
+            (ITEM6, bytes(wep)),
+            (NODE6, bytes(node)),
+            (WVT, bytes(wvt)),
+            (WEP_ZERO, zero_stub),
+            (COL0, bytes(col)),
+            (FS_BASE_65, bytes(0x20)),
+        ]
+
+    # 1. EvaluateLockBanState (0x00688B44)
+    for label, op_m, b_flg, l_flg, loc_m, init_st in [
+        ("ban_allowed", 3, 0, 0, 0, 0x1000),
+        ("ban_battle", 3, 1, 0, 0, 0),
+        ("ban_lobby_coop", 3, 0, 1, 1, 0),
+        ("ban_nongameplay", 0, 0, 0, 0, 0),
+    ]:
+        pbytes = make_player_bytes(status_flags=init_st)
+        mem = make_shared_mem(op_mode=op_m, battle_flag=b_flg, lobby_flag=l_flg, local_multi=loc_m) + [(PLAYER0, pbytes)]
+        ret, _, cap = run(read, 0x00688B44, 0, [], registers={"ecx": PLAYER0}, memory=mem, capture=[(PLAYER0, 0x344)], fs_base=FS_BASE_65)
+        cases.append({
+            "mode": "eval_ban",
+            "label": label,
+            "opMode": op_m,
+            "battle": b_flg,
+            "lobby": l_flg,
+            "localMulti": loc_m,
+            "initStatus": init_st,
+            "allowed": ret != 0,
+            "outStatus": struct.unpack_from("<I", cap[PLAYER0], 0x33C)[0],
+        })
+
+    # 2. CanExecutePaletteAction (0x006994D4) & CanUsePaletteTechnique (0x0069A088)
+    for label, kind, arg, act_id, st_fl, eff_fl, comb_fl, tp, tech_lv, wep_fl, wep_snd, has_wep, bank_fl, trap_st, lobby_f, loc_m, col_m in [
+        ("act_cat1_ok", "action", 1, 0, 0, 0, 0, 100, 0, 0, 0, False, 0, 2, 0, 0, 0),
+        ("act_cat2_with_wep_flag", "action", 2, 0, 0, 0, 0, 100, 0, 0x400000, 0, True, 0, 2, 0, 0, 0),
+        ("act_cat2_no_wep", "action", 2, 0, 0, 0, 0, 100, 0, 0, 0, False, 0, 2, 0, 0, 0),
+        ("act_cat2_unsuppressed_wep", "action", 2, 0, 0, 0, 0, 100, 0, 0, 0, True, 0, 2, 0, 0, 0),
+        ("act_action1_locked_ban", "action", 1, 1, 0x100, 0, 0, 100, 0, 0, 0, False, 0, 2, 0, 0, 0),
+        ("tech_foie_ok", "tech", 0, 0, 0, 0, 0x1E, 100, 5, 0, 0, False, 0, 2, 0, 0, 0),
+        ("tech_foie_unlearned", "tech", 0, 0, 0, 0, 0x1E, 100, 0xFF, 0, 0, False, 0, 2, 0, 0, 0),
+        ("tech_foie_no_tp", "tech", 0, 0, 0, 0, 0x1E, 0, 5, 0, 0, False, 0, 2, 0, 0, 0),
+        ("tech_ryuker_trap_ok", "tech", 0x0E, 0, 0, 0, 0x1E, 200, 0, 0, 0, False, 0, 2, 0, 0, 0),
+        ("tech_ryuker_blocked", "tech", 0x0E, 0, 0x1000, 0, 0x1E, 200, 0, 0, 0, False, 0, 2, 0, 0, 0),
+        ("tech_anti_lobby_blocked", "tech", 0x11, 0, 0, 0, 0x1E, 200, 3, 0, 0, False, 0, 2, 1, 1, 0),
+        ("tech_action1_suppressed", "tech", 0, 1, 0x100, 0, 0x1E, 100, 5, 0, 0, False, 0, 2, 0, 0, 0),
+    ]:
+        lmap = {arg: tech_lv} if kind == "tech" else {}
+        bank_b = bytearray(0x10C0)
+        struct.pack_into("<I", bank_b, 0x1C, bank_fl)
+        pbytes = make_player_bytes(
+            eff_flags=eff_fl, combat_flags=comb_fl, action_id=act_id, tp=tp, status_flags=st_fl,
+            action_mode=3, bank_ptr=BANK0, learned_techs=lmap, trap_state=trap_st,
+            collider_ptr=COL0, weapon_node_ptr=(ITEM6 if has_wep else 0),
+        )
+        mem = make_shared_mem(
+            lobby_flag=lobby_f, local_multi=loc_m, weapon_flags=wep_fl, weapon_snd=wep_snd, col0_mask=col_m
+        ) + [(PLAYER0, pbytes), (BANK0, bytes(bank_b))]
+        fn_addr = 0x006994D4 if kind == "action" else 0x0069A088
+        ret, _, _ = run(read, fn_addr, 0, [arg], registers={"ecx": PLAYER0}, memory=mem, fs_base=FS_BASE_65)
+        cases.append({
+            "mode": "predicate",
+            "label": label,
+            "kind": kind,
+            "arg": arg,
+            "actionId": act_id,
+            "statusFlags": st_fl,
+            "effectFlags": eff_fl,
+            "combatFlags": comb_fl,
+            "tp": tp,
+            "techLevel": tech_lv,
+            "weaponFlags": wep_fl,
+            "weaponSound": wep_snd,
+            "hasWeapon": has_wep,
+            "bankFlags": bank_fl,
+            "trapState": trap_st,
+            "lobby": lobby_f,
+            "localMulti": loc_m,
+            "colMask": col_m,
+            "expected": ret != 0,
+        })
+
+    # 3. RebuildActionPaletteCones (0x007A1728) & UpdatePlayerTargetLockCones (0x007A1548)
+    for label, use_update, op_m, cutscene, bank_fl, st_fl, def_flags, def_cat, def_sub, pal_ctrl, alt_sel, scene in [
+        ("rebuild_bank_disabled", False, 3, 0, 1, 0, 1, 0, 0, 0, 0, 3),
+        ("rebuild_cutscene", False, 3, 1, 0, 0, 1, 0, 0, 0, 0, 3),
+        ("rebuild_default_cone_gameplay", False, 3, 0, 0, 0x100, 0, 1, 0, 0, 0, 3),
+        ("rebuild_default_cat13_trap10", False, 35, 0, 0, 0x100, 0, 4, 10, 0, 0, 3),
+        ("rebuild_sorted_alternate_palette", False, 3, 0, 0, 0, 1, 0, 0, 2, 1, 3),
+        ("update_full_rollover", True, 3, 0, 0, 0, 1, 0, 0, 2, 1, 3),
+    ]:
+        # Palette slots: [0]=cat3 sub10(Shifta pri 21), [1]=cat2 sub0(Attack pri 2), [2]=cat5 sub4(item pri 7),
+        # [3]=cat4 sub9(trap pri 15), [4]=cat1 sub0(interact pri 1), [5]=cat3 sub0(unlearned Foie pri 0)
+        alt_back = [(3, 10, 0), (2, 0, 0), (5, 4, 0), (4, 9, 0), (1, 0, 0), (3, 0, 0)]
+        bank_b = bytearray(0x10C0)
+        struct.pack_into("<I", bank_b, 0x1C, bank_fl)
+        struct.pack_into("<H", bank_b, 0x20, 0)
+        struct.pack_into("<i", bank_b, 0x24, 6)
+        struct.pack_into("<I", bank_b, 0x28, PAIRS)
+        for s_i in range(14):
+            struct.pack_into("<BBH", bank_b, 0x84 + s_i * 292, 0, 0, 1)
+        struct.pack_into("<BBHHH", bank_b, 0x1088, 2, 5, 0, 0x1234, 3)
+        struct.pack_into("<HHff", bank_b, 0x10A4, 0x2222, 0x3333, 0.0, 55.0)
+        struct.pack_into("<BBH", bank_b, 0x10B4, def_cat, def_sub, def_flags)
+
+        pbytes = make_player_bytes(
+            entity_id=0, status_flags=st_fl, combat_flags=0x43001E, action_mode=3, bank_ptr=BANK0,
+            learned_techs={10: 5}, pal_ctrl=pal_ctrl, alt_sel=alt_sel, alt_back=alt_back,
+            collider_ptr=COL0, weapon_node_ptr=ITEM6,
+        )
+        ctrl_b = bytearray(0x20)
+        struct.pack_into("<H", ctrl_b, 0x1C, 0)
+        mem = make_shared_mem(op_mode=op_m, cutscene=cutscene, scene=scene, slots={0: PLAYER0}) + [
+            (PLAYER0, pbytes), (BANK0, bytes(bank_b)), (PAIRS, bytes(24)), (CTRL, bytes(ctrl_b)),
+        ]
+        if use_update:
+            _, _, cap = run(
+                read, 0x007A1548, 0, [], registers={"ecx": CTRL, "fpcw": 0x027F},
+                memory=mem, capture=[(BANK0, 0x10C0), (PAIRS, 24)], fs_base=FS_BASE_65,
+            )
+        else:
+            _, _, cap = run(
+                read, 0x007A1728, 0, [], registers={"ecx": BANK0, "fpcw": 0x027F},
+                memory=mem, capture=[(BANK0, 0x10C0), (PAIRS, 24)], fs_base=FS_BASE_65,
+            )
+        bout = cap[BANK0]
+        slot_summaries = []
+        for s_i in range(6):
+            base = 0x84 + s_i * 292
+            cat_b, sub_b, fl_w, max_t = struct.unpack_from("<BBHi", bout, base)
+            outer_r = struct.unpack_from("<f", bout, base + 0x28)[0]
+            slot_summaries.append({"cat": cat_b, "sub": sub_b, "flags": fl_w, "maxTargets": max_t, "outerRadius": outer_r})
+        pairs_out = [list(struct.unpack_from("<hh", cap[PAIRS], i * 4)) for i in range(6)]
+        cases.append({
+            "mode": "cone_orchestrator",
+            "label": label,
+            "useUpdate": use_update,
+            "opMode": op_m,
+            "cutscene": cutscene,
+            "bankFlags": bank_fl,
+            "statusFlags": st_fl,
+            "defaultFlags": def_flags,
+            "defaultCategory": def_cat,
+            "defaultSub": def_sub,
+            "paletteCtrl": pal_ctrl,
+            "altSelector": alt_sel,
+            "scene": scene,
+            "slots": slot_summaries,
+            "pairs": pairs_out,
+            "prevEntity": struct.unpack_from("<H", bout, 0x1094)[0],
+            "prevCol": struct.unpack_from("<H", bout, 0x1096)[0],
+            "primEntity": struct.unpack_from("<H", bout, 0x108C)[0],
+            "currLockDist": struct.unpack_from("<f", bout, 0x10AC)[0],
+        })
+
+    write("007A1548.json", cases)
 
 
 if __name__ == "__main__":

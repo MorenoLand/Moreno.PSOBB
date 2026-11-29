@@ -45,6 +45,12 @@ public sealed class InventoryItemData : GameTask
 
 	/// <summary>Gets or sets an optional callback returning fallback pattern byte <c>+0xA4</c> (<c>+164</c>) when <see cref="SubType"/> &gt;= <c>0xED</c>.</summary>
 	public Func<int, byte>? GetFallbackTargetingPattern { get; set; }
+
+	/// <summary>
+	/// Returns whether weapon/equipment suppression bits (<c>0x400020</c>) or a non-zero sound category are set (<c>0x005E9534</c>).
+	/// </summary>
+	[Original(0x005E9534)]
+	public bool HasAttackSuppressionFlags() => (EquipmentFlags & 0x400020u) != 0 || WeaponSoundCategory != 0;
 }
 
 /// <summary>

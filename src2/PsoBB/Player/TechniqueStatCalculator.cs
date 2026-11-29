@@ -214,6 +214,13 @@ public static class TechniqueStatCalculator
 	[OriginalGlobal(0x00A9664C)]
 	public static float Scalar664C { get; set; } = 1.5f;
 
+	/// <summary>Gets the palette cone target priority values per technique ID (<c>0x009FF674</c>).</summary>
+	[OriginalGlobal(0x009FF674)]
+	public static IReadOnlyList<sbyte> PaletteTechniquePriorities { get; } =
+	[
+		3, 8, 11, 5, 10, 13, 4, 9, 12, 7, 21, 22, 19, 20, 0, 16, 17, 14, 6,
+	];
+
 	/// <summary>Gets the active scaled technique stat block at <c>0x00A96650</c>.</summary>
 	[OriginalGlobal(0x00A96650)]
 	public static TechniqueStatBlock CurrentStats { get; } = new();
@@ -321,6 +328,13 @@ public static class TechniqueStatCalculator
 			return false;
 		return level <= (byte)GetCappedBoostedTechniqueLevel(levels, techniqueId);
 	}
+
+	/// <summary>
+	/// Returns whether <paramref name="techniqueId"/> resolves to unlearned (<c>0xFF</c>) (<c>0x006AD158</c>).
+	/// </summary>
+	[Original(0x006AD158)]
+	public static bool IsTechniqueUnlearned(PlayerTechniqueLevels levels, short techniqueId) =>
+		(byte)ResolveEffectiveTechniqueLevel(levels, techniqueId) == 0xFF;
 
 	/// <summary>
 	/// Resolves the effective usable technique level for <paramref name="techniqueId"/> (<c>0x006AD17C</c>).
