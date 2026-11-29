@@ -17566,6 +17566,45 @@ def slot_request_vectors(read):
         })
     write("006B27B4_006B2C38.json", table_wrapper_vectors)
 
+    SLOT_PAGE = SLOT_A
+
+    def state_table():
+        t = bytearray(16)
+        struct.pack_into("<4i", t, 0, 10, -1, 20, 0x0005)
+        return bytes(t)
+
+    state_vectors = []
+    table_bytes = state_table()
+    for stub, slot_flags, submit_expected in (
+        (stub_slot5_obj, 0x00100000, 90),
+        (stub_slot5_obj, 0, 90),
+        (stub_all_free, 0, 0),
+    ):
+        page = bytearray(0x800)
+        struct.pack_into("<I", page, 0x30, slot_flags)
+        _, _, cap = run(
+            read, 0x006B2DB8, 0, [0],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (TABLE, table_bytes),
+                (0x0068D5A8, stub),
+                (0x008003E0, stub_submit),
+                (SLOT_PAGE, bytes(page)),
+                (RET_CELL, bytes(4)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(ESP - 0x1C, 16), (RET_CELL, 4)],
+            fs_base=FS_BASE,
+        )
+        state_vectors.append({
+            "slotFound": stub is not stub_all_free,
+            "slotFlags": slot_flags,
+            "eax": struct.unpack("<I", cap[RET_CELL])[0],
+            "recordHex": bytes(cap[ESP - 0x1C]).hex(),
+        })
+    write("006B2DB8.json", state_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),

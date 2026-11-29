@@ -396,6 +396,41 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
+		int[] table = [10, -1, 20, 5];
+		foreach (JsonElement vector in vectors)
+		{
+			bool slotFound = vector.GetProperty("slotFound").GetBoolean();
+			int expectedEax = vector.GetProperty("eax").GetInt32();
+			byte[] slot = new byte[0x800];
+			BinaryPrimitives.WriteInt32LittleEndian(slot.AsSpan(0x30), vector.GetProperty("slotFlags").GetInt32());
+			byte[]? submitted = null;
+			int result = SlotRequests.SubmitSlotStateFromTable(
+				0,
+				table,
+				findSlot => slotFound ? slot : null,
+				record => { submitted = record; return 90; });
+
+			Assert.Equal(expectedEax, result);
+			if (!slotFound)
+			{
+				Assert.Null(submitted);
+				continue;
+			}
+			Assert.NotNull(submitted);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), submitted);
+			ushort expectedSelector = BinaryPrimitives.ReadUInt16LittleEndian(submitted.AsSpan(2));
+			Assert.Equal((ushort)table[3], expectedSelector);
+			Assert.Equal((float)table[0], BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(submitted.AsSpan(4))));
+			Assert.Equal((float)table[2], BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(submitted.AsSpan(8))));
+			int expectedFlags = (vector.GetProperty("slotFlags").GetInt32() & 0x100000) != 0 ? 8 : 0;
+			Assert.Equal(expectedFlags, BinaryPrimitives.ReadInt32LittleEndian(submitted.AsSpan(12)));
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotReleaseRequest_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("007B3790.json");

@@ -387,6 +387,35 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Loads a float pair and a selector word from <paramref name="table"/> at
+	/// <paramref name="index"/> (dword stride: +0, +8, +0xC), resolves the selector through
+	/// <paramref name="findSlot"/> and builds the kind <c>0x40</c>/4 record with a flags dword from
+	/// the slot's <c>+0x30</c> bit <c>0x100000</c> (<c>0x006B2DB8</c>); returns the sink's result,
+	/// or 0 when the slot is absent.
+	/// </summary>
+	[Original(0x006B2DB8)]
+	public static int SubmitSlotStateFromTable(byte index, int[] table, Func<ushort, byte[]?> findSlot, Func<byte[], int> submit)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		int baseIndex = index;
+		ushort selector = (ushort)table[baseIndex + 3];
+		byte[]? slot = findSlot(selector);
+		if (slot is null)
+			return 0;
+		byte[] record = new byte[16];
+		record[0] = 0x40;
+		record[1] = 4;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), selector);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(4), table[baseIndex]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(8), table[baseIndex + 2]);
+		int flags = BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(0x30));
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(12), (flags & 0x100000) != 0 ? 8 : 0);
+		return submit(record);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
