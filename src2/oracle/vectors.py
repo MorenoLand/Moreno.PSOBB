@@ -17122,6 +17122,18 @@ def partner_ai_member_vectors(read):
 def slot_request_vectors(read):
     """Batch 75: slot-request builders 0x007B3714 and 0x007B3D2C."""
     FS_BASE = 0x40106000
+    def entity_page():
+        buf = bytearray(0x800)
+        struct.pack_into("<i", buf, 0x38, 1000)
+        struct.pack_into("<i", buf, 0x3C, 2000)
+        struct.pack_into("<i", buf, 0x40, 3000)
+        return bytes(buf)
+
+    def entity_page_patched():
+        buf = bytearray(entity_page())
+        struct.pack_into("<I", buf, 0, VTBL)
+        struct.pack_into("<h", buf, 0x32C, 3)
+        return bytes(buf)
     ESP = STACK - 0x40
     SLOT_A = 0x4010E000
     CAPT = 0x40110000
@@ -17689,6 +17701,7 @@ def slot_request_vectors(read):
                 (TABLE2, bytes(table2)),
                 (0x0050A984, create_stub),
                 (0x00508EFC, stub_508efc),
+                (SLOT_A, entity_page_patched()),
                 (OBJ, bytes(4)),
                 (MARK4, bytes(16)),
                 (MARK5, bytes(8)),
@@ -17707,19 +17720,6 @@ def slot_request_vectors(read):
     write("006B2EA8_006B2EE8.json", create_vectors)
 
     stub_7b4d18 = (b"\x31\xC0\x81\x7C\x24\x04\x07\x00\x00\x00\x75\x05\xB8" + struct.pack("<I", SLOT_A) + b"\xC3")
-
-    def entity_page():
-        buf = bytearray(0x800)
-        struct.pack_into("<i", buf, 0x38, 1000)
-        struct.pack_into("<i", buf, 0x3C, 2000)
-        struct.pack_into("<i", buf, 0x40, 3000)
-        return bytes(buf)
-
-    def entity_page_patched():
-        buf = bytearray(entity_page())
-        struct.pack_into("<I", buf, 0, VTBL)
-        struct.pack_into("<h", buf, 0x32C, 3)
-        return bytes(buf)
 
     entity_table = bytearray(16)
     struct.pack_into("<4i", entity_table, 0, 0x0005, 0x1234, 0x0007, 100)
@@ -17752,6 +17752,52 @@ def slot_request_vectors(read):
             "createHex": bytes(cap[MARK4]).hex(),
         })
     write("006B2F38.json", entity_vectors)
+
+    stub_50a984_d = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
+                     + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", MARK4 + 4)
+                     + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", MARK4 + 8)
+                     + b"\x8B\x44\x24\x10\xA3" + struct.pack("<I", MARK4 + 12)
+                     + b"\xB8" + struct.pack("<I", OBJ) + b"\xC3")
+    stub_50a984_d_null = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
+                          + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", MARK4 + 4)
+                          + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", MARK4 + 8)
+                          + b"\x8B\x44\x24\x10\xA3" + struct.pack("<I", MARK4 + 12)
+                          + b"\x31\xC0\xC3")
+
+    entity_table_d = bytearray(16)
+    struct.pack_into("<4i", entity_table_d, 0, 0x0005, 0x1234, 0x0007, 100)
+
+    destroy_entity_vectors = []
+    for find_ok, create_stub, create_called in (
+        (True, stub_50a984_d, True),
+        (True, stub_50a984_d_null, False),
+        (False, stub_50a984_d, False),
+    ):
+        _, _, cap = run(
+            read, 0x006B2FA0, 0, [0],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (TABLE, bytes(entity_table_d)),
+                (0x007B4D18, stub_7b4d18 if find_ok else stub_all_free),
+                (0x0050A984, create_stub),
+                (0x00508EFC, stub_508efc),
+                (SLOT_A, entity_page_patched()),
+                (OBJ, bytes(4)),
+                (MARK4, bytes(16)),
+                (MARK5, bytes(8)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(MARK4, 16), (MARK5, 8)],
+            fs_base=FS_BASE,
+        )
+        destroy_entity_vectors.append({
+            "entityFound": find_ok,
+            "created": create_called,
+            "createHex": bytes(cap[MARK4]).hex(),
+            "destroyHex": bytes(cap[MARK5]).hex(),
+        })
+    write("006B2FA0.json", destroy_entity_vectors)
 
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (

@@ -504,6 +504,38 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Same entity-table create as <see cref="CreateSlotObjectFromEntityTable"/> — movsx word id at
+	/// +0, dword arg at +4, entity word at +8, float addend at +0xC — and destroys the created
+	/// object through <paramref name="destroyObject"/> with the 0x40 size tag when non-null
+	/// (<c>0x006B2FA0</c>).
+	/// </summary>
+	[Original(0x006B2FA0)]
+	public static void CreateDestroySlotObjectFromEntityTable(byte index, int[] table, Func<ushort, byte[]?> findEntity, Func<int[], int, int, int, object?> createObject, Action<object, int> destroyObject)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findEntity);
+		ArgumentNullException.ThrowIfNull(createObject);
+		ArgumentNullException.ThrowIfNull(destroyObject);
+		short id = (short)table[index];
+		int arg4 = table[index + 1];
+		ushort entityId = (ushort)table[index + 2];
+		float addend = table[index + 3];
+		byte[]? entity = findEntity(entityId);
+		if (entity is null)
+			return;
+		int[] block =
+		[
+			BinaryPrimitives.ReadInt32LittleEndian(entity.AsSpan(0x38)),
+			BinaryPrimitives.ReadInt32LittleEndian(entity.AsSpan(0x3C)),
+			BinaryPrimitives.ReadInt32LittleEndian(entity.AsSpan(0x40)),
+		];
+		block[1] = BitConverter.SingleToInt32Bits(BitConverter.Int32BitsToSingle(block[1]) + addend);
+		object? created = createObject(block, id, 0, arg4);
+		if (created is not null)
+			destroyObject(created, 0x40);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

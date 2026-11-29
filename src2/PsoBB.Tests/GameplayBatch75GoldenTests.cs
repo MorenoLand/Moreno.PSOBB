@@ -523,6 +523,51 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void CreateDestroySlotObjectFromEntityTable_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B2FA0.json");
+		int[] table = [0x0005, 0x1234, 0x0007, 100];
+		byte[] entity = new byte[0x800];
+		BinaryPrimitives.WriteInt32LittleEndian(entity.AsSpan(0x38), 1000);
+		BinaryPrimitives.WriteInt32LittleEndian(entity.AsSpan(0x3C), 2000);
+		BinaryPrimitives.WriteInt32LittleEndian(entity.AsSpan(0x40), 3000);
+		foreach (JsonElement vector in vectors)
+		{
+			bool entityFound = vector.GetProperty("entityFound").GetBoolean();
+			bool created = vector.GetProperty("created").GetBoolean();
+			byte[] context = new byte[4];
+			object? destroyedObject = null;
+			int destroyedSize = 0;
+			SlotRequests.CreateDestroySlotObjectFromEntityTable(
+				0,
+				table,
+				findEntity => entityFound ? entity : null,
+				(blockSeen, idSeen, zeroSeen, arg4Seen) =>
+				{
+					Assert.Equal((short)table[0], (short)idSeen);
+					Assert.Equal(0, zeroSeen);
+					Assert.Equal(table[1], arg4Seen);
+					return created ? context : null;
+				},
+				(destroyedObjectSeen, destroyedSizeSeen) => { destroyedObject = destroyedObjectSeen; destroyedSize = destroyedSizeSeen; });
+
+			byte[] expectedDestroy = Convert.FromHexString(vector.GetProperty("destroyHex").GetString()!);
+			if (created)
+			{
+				Assert.True(entityFound);
+				Assert.Same(context, destroyedObject);
+				Assert.Equal(0x40, destroyedSize);
+			}
+			else
+			{
+				Assert.Null(destroyedObject);
+				Assert.Equal(0, destroyedSize);
+			}
+			Assert.Equal(expectedDestroy.Any(b => b != 0), created);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
