@@ -38,6 +38,43 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSlotReleaseRequest_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("007B3790.json");
+		foreach (JsonElement vector in vectors)
+		{
+			ushort id = (ushort)vector.GetProperty("id").GetUInt16();
+			ushort param = (ushort)vector.GetProperty("param").GetUInt16();
+			ushort arg = (ushort)vector.GetProperty("arg").GetUInt16();
+			int busyMask = vector.GetProperty("busyMask").GetInt32();
+			int expectedEax = vector.GetProperty("eax").GetInt32();
+			byte[] slotState = new byte[0x800];
+			byte[]? released = null;
+			byte[]? submitted = null;
+			int result = SlotRequests.SubmitSlotReleaseRequest(
+				id,
+				param,
+				arg,
+				slot => ((busyMask >> slot) & 1) != 0 ? slotState : null,
+				state => released = state,
+				record => { submitted = record; return expectedEax; });
+
+			Assert.Equal(expectedEax, result);
+			Assert.NotNull(submitted);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), submitted);
+			byte[] expectedRelease = Convert.FromHexString(vector.GetProperty("releaseHex").GetString()!);
+			if (expectedRelease.Any(b => b != 0))
+			{
+				Assert.Same(slotState, released);
+			}
+			else
+			{
+				Assert.Null(released);
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitFacingRequest_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("007B3D2C.json");

@@ -1,0 +1,29 @@
+[
+	{
+		"id": 39321,
+		"param": 43690,
+		"arg": 48059,
+		"busyMask": 0,
+		"eax": 90,
+		"recordHex": "690300009999aaaa0300bbbb",
+		"releaseHex": "00000000"
+	},
+	{
+		"id": 52428,
+		"param": 56797,
+		"arg": 61166,
+		"busyMask": 2,
+		"eax": 90,
+		"recordHex": "69030000ccccdddd0300eeee",
+		"releaseHex": "00e01040"
+	},
+	{
+		"id": 4660,
+		"param": 22136,
+		"arg": 39612,
+		"busyMask": 15,
+		"eax": 90,
+		"recordHex": "69030000341278560300bc9a",
+		"releaseHex": "01000000"
+	}
+]

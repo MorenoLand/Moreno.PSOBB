@@ -17211,6 +17211,41 @@ def slot_request_vectors(read):
         })
     write("007B3D2C.json", facing_vectors)
 
+    MARK = 0x40113000
+    stub_release = b"\x89\x0D" + struct.pack("<I", MARK) + b"\x31\xC0\xC3"
+    stub_busy1 = (b"\x31\xC0\x83\x7C\x24\x04\x01\x74\x05\xB8" + struct.pack("<I", SLOT_A) + b"\xC3")
+
+    release_vectors = []
+    for ident, param, arg, stub, busy_mask in (
+        (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),
+        (0xCCCC, 0xDDDD, 0xEEEE, stub_busy1, 0x2),
+        (0x1234, 0x5678, 0x9ABC, stub_all_busy, 0xF),
+    ):
+        _, _, cap = run(
+            read, 0x007B3790, 0, [ident, param, arg],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x0068D5A8, stub),
+                (0x00690534, stub_release),
+                (0x008003E0, stub_submit),
+                (RET_CELL, bytes(4)),
+                (MARK, bytes(4)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(ESP - 0x10, 12), (MARK, 4), (RET_CELL, 4)],
+            fs_base=FS_BASE,
+        )
+        release_vectors.append({
+            "id": ident,
+            "param": param,
+            "arg": arg,
+            "busyMask": busy_mask,
+            "eax": struct.unpack("<I", cap[RET_CELL])[0],
+            "recordHex": bytes(cap[ESP - 0x10]).hex(),
+            "releaseHex": bytes(cap[MARK]).hex(),
+        })
+    write("007B3790.json", release_vectors)
+
 
 if __name__ == "__main__":
     main()
