@@ -83,6 +83,7 @@ public sealed class AngleTests
 		Dictionary<string, int> expected = new()
 		{
 			["Difference"] = 0x007A9018,
+			["SignedDifference"] = 0x007A900C,
 			["StepTowards"] = 0x007A8C74,
 			["Midpoint"] = 0x007A8CB8,
 			["SmoothedMidpoint"] = 0x007A8CD0,

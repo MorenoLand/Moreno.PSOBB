@@ -27,11 +27,20 @@ public sealed class FieldEntityEntry
 	/// <summary>Gets or sets the entity descriptor flags (<c>+0x30</c>).</summary>
 	public uint Flags { get; set; }
 
+	/// <summary>Gets or sets the entity subtype/group tag (<c>+0x28</c>).</summary>
+	public ushort GroupId { get; set; }
+
 	/// <summary>Gets or sets the entity world position (<c>+0x38..+0x40</c>).</summary>
 	public PsoBB.Mathematics.Vector3 Position { get; set; }
 
+	/// <summary>Gets or sets the entity previous world position (<c>+0x44..+0x4C</c>).</summary>
+	public PsoBB.Mathematics.Vector3 PreviousPosition { get; set; }
+
 	/// <summary>Gets or sets the entity Y-axis facing angle in 16-bit turn units (<c>+0x60</c>).</summary>
 	public int RotationY { get; set; }
+
+	/// <summary>Gets or sets the cached ground collision sectors (<c>+0x90</c>), or <see langword="null"/> to query all sectors.</summary>
+	public List<PsoBB.Game.CollisionSector>? CachedCollisionSectors { get; set; }
 
 	/// <summary>Gets or sets the entity target aim-point vector (<c>+0x300..+0x308</c>).</summary>
 	public PsoBB.Mathematics.Vector3 AimPoint { get; set; }
@@ -51,10 +60,21 @@ public static class FieldEntityRegistry
 	/// <summary>Number of slots in the transient entity hit buffer at <c>0x00AAD6E0</c>.</summary>
 	public const int HitBufferCapacity = 16;
 
+	/// <summary>Number of slots in the transient collider-pair hit buffer at <c>0x00AAD660</c>.</summary>
+	public const int HitPairCapacity = 16;
+
 	private const ushort InvalidEntityId = 0xFFFF;
 	private const ushort FirstEnemyEntityId = 0x1000;
 	private const ushort FirstObjectEntityId = 0x4000;
 	private const ushort KindMask = 0x5000;
+
+	/// <summary>Gets the fixed 16-slot collider-pair hit buffer filled by <c>0x007B8D90</c> (<c>0x00AAD660</c>).</summary>
+	[OriginalGlobal(0x00AAD660)]
+	public static (FieldEntityEntry? Entity, int ColliderIndex)[] HitPairs { get; } = new (FieldEntityEntry?, int)[HitPairCapacity];
+
+	/// <summary>Gets or sets the active entry count in <see cref="HitPairs"/> (<c>0x00AAE15C</c>).</summary>
+	[OriginalGlobal(0x00AAE15C)]
+	public static int HitPairCount { get; set; }
 
 	/// <summary>Gets the fixed 16-slot entity hit buffer cleared between sweeps (<c>0x00AAD6E0</c>).</summary>
 	[OriginalGlobal(0x00AAD6E0)]

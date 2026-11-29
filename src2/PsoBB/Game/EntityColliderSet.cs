@@ -1,8 +1,27 @@
 using PsoBB.Game.Tasks;
 using PsoBB.Mathematics;
+using PsoBB.Net;
 using PsoBB.Player;
 
 namespace PsoBB.Game;
+
+/// <summary>
+/// Query volume descriptor passed to <see cref="EntityColliderSet.SweepQueryColliders"/> (<c>0x007B8D90</c>).
+/// </summary>
+public sealed class EntityQueryVolume
+{
+	/// <summary>Gets or sets the query collider primitive array (<c>+0x00</c>).</summary>
+	public EntityColliderEntry[]? Entries { get; set; }
+
+	/// <summary>Gets or sets the active entry count (<c>+0x04</c>).</summary>
+	public int EntryCount { get; set; }
+
+	/// <summary>Gets or sets the query world origin (<c>+0x08..+0x10</c>).</summary>
+	public Vector3 Position { get; set; }
+
+	/// <summary>Gets or sets the query Y-axis facing angle in 16-bit turn units (<c>+0x14</c>).</summary>
+	public int RotationY { get; set; }
+}
 
 /// <summary>
 /// A single 44-byte collision primitive entry attached to an entity collider array.
@@ -111,11 +130,36 @@ public static class EntityColliderSet
 	];
 
 	private const float EnemyScanMaxPlanarDistanceSquared = 10000.0f;
+	private const float QuerySweepMaxPlanarDistanceSquared = 40000.0f;
 	private const float BoxColliderHalfHeight = 50.0f;
+	private const float PushOutFloorProbeOffsetY = 10.0f;
+	private const float BoxPushPrimaryStep = 0.1f;
+	private const float BoxPushSecondaryStep = 0.010000001f;
+	private const float SpherePushScale = 0.25f;
+	private const float MinPushOutOffsetSquared = 1e-5f;
+	private const float MinPushOutDisplacementSquared = 1e-10f;
+	private const double TwoPiApprox = 6.283184051513672;
+	private const ushort PushOutFallbackMaxAngleDelta = 12288;
+	private const uint EntityIgnoreSourceFlag = 0x800u;
+	private const uint EntityIgnoreTargetMask = 0x80000800u;
+	private const uint NpcPushHitBit = 0x80000u;
+	private const uint NpcPushResolvedBit = 0x400000u;
 	private const uint ColliderHitSourceBit = 0x100000u;
+	private const uint EnemyPushResolvedBit = 0x800000u;
+	private const uint ObjectPushResolvedMask = 0x1200000u;
+	private const uint BoxSlideOnlyBit = 0x20000000u;
 	private const uint ColliderHitTargetBit = 0x4000000u;
 	private const ushort FirstEnemyId = 0x1000;
 	private const ushort FirstObjectId = 0x4000;
+
+	private static readonly (uint SelfBit, uint TargetBit)[] PushExclusionPairs =
+	[
+		(0x2000u, 0x100u),
+		(0x4000u, 0x200u),
+		(0x8000u, 0x400u),
+		(0x10000u, 0x800u),
+		(0x40000u, 0x1000u),
+	];
 
 	/// <summary>
 	/// Updates the world-space center of every collider entry attached to <paramref name="state"/>
@@ -194,45 +238,354 @@ public static class EntityColliderSet
 					continue;
 
 				entryB.WorldCenter = Vector3.Add(targetRotation.TransformDirection(entryB.LocalCenter), target.Position);
-
-				if (entryA.Field14 != 1u)
-				{
-					Vector3 centerA = new(entryA.WorldCenter.X, 0.0f, entryA.WorldCenter.Z);
-					float radiusA = BitConverter.UInt32BitsToSingle(entryA.Field0C);
-					if (entryB.Field14 == 1u)
-					{
-						BuildWorldBoxCorners(entryB, targetRotation, boxB);
-						if (BoundingVolume.HexahedronIntersectsSphere(boxB, centerA, radiusA))
-							return entryB;
-					}
-					else
-					{
-						Vector3 centerB = new(entryB.WorldCenter.X, 0.0f, entryB.WorldCenter.Z);
-						float radiusB = BitConverter.UInt32BitsToSingle(entryB.Field0C);
-						if (BoundingVolume.SpheresIntersect(centerA, radiusA, centerB, radiusB))
-							return entryB;
-					}
-				}
-				else if (entryB.Field14 == 1u)
-				{
-					BuildWorldBoxCorners(entryA, sourceRotation, boxA);
-					BuildWorldBoxCorners(entryB, targetRotation, boxB);
-					if (BoundingVolume.HexahedraIntersect(boxA, boxB))
-						return entryB;
-				}
-				else
-				{
-					BuildWorldBoxCorners(entryA, sourceRotation, boxA);
-					Vector3 centerB = new(entryB.WorldCenter.X, 0.0f, entryB.WorldCenter.Z);
-					float radiusB = BitConverter.UInt32BitsToSingle(entryB.Field0C);
-					if (BoundingVolume.HexahedronIntersectsSphere(boxA, centerB, radiusB))
-						return entryB;
-				}
+				if (EntriesGeometricOverlap(entryA, sourceRotation, boxA, entryB, targetRotation, boxB))
+					return entryB;
 			}
 		}
 
 		return null;
 	}
+
+	/// <summary>
+	/// Tests whether <paramref name="self"/> intersects <paramref name="target"/> within
+	/// <paramref name="maxDistanceSquared"/> planar distance, recording hits without setting target hit flags (<c>0x007B65B4</c>).
+	/// </summary>
+	/// <param name="self">Source field entity.</param>
+	/// <param name="target">Candidate target entity.</param>
+	/// <param name="maxDistanceSquared">Maximum planar squared distance threshold.</param>
+	/// <returns>The first intersecting target collider entry, or <see langword="null"/>.</returns>
+	[Original(0x007B65B4)]
+	public static EntityColliderEntry? CheckEntityCollisionWithinDistanceSquared(
+		FieldEntityEntry self,
+		FieldEntityEntry? target,
+		float maxDistanceSquared) =>
+		CheckSingleEntityCollisionCore(self, target, maxDistanceSquared, markHitTarget: false);
+
+	/// <summary>
+	/// Tests whether <paramref name="self"/> intersects <paramref name="target"/> within
+	/// <paramref name="maxRadius"/> planar distance, recording hits and setting <c>0x04000000</c> on hit (<c>0x007B8338</c>).
+	/// </summary>
+	/// <param name="self">Source field entity.</param>
+	/// <param name="target">Candidate target entity.</param>
+	/// <param name="maxRadius">Maximum planar radius threshold.</param>
+	/// <returns>The first intersecting target collider entry, or <see langword="null"/>.</returns>
+	[Original(0x007B8338)]
+	public static EntityColliderEntry? CheckEntityCollisionWithinRadius(
+		FieldEntityEntry self,
+		FieldEntityEntry? target,
+		float maxRadius) =>
+		CheckSingleEntityCollisionCore(self, target, maxRadius * maxRadius, markHitTarget: true);
+
+	/// <summary>
+	/// Scans active NPC/player entries (<c>0..NpcCount-1</c>) within <paramref name="maxRadius"/>, recording
+	/// hits and updating both source (<c>0x80000</c>) and target (<c>0x04000000</c>) collider flags (<c>0x007B8618</c>).
+	/// </summary>
+	/// <param name="self">Source field entity.</param>
+	/// <param name="maxRadius">Maximum planar radius threshold.</param>
+	[Original(0x007B8618)]
+	public static void ScanNpcCollisionsWithinRadius(FieldEntityEntry self, float maxRadius)
+	{
+		EntityColliderState? state = self.ColliderState;
+		EntityColliderEntry[]? entries = state?.Entries;
+		if (entries is null || state!.EntryCount <= 0)
+			return;
+
+		entries[0].Field18 &= ~NpcPushHitBit;
+		float maxDistanceSquared = maxRadius * maxRadius;
+		int limit = FieldEntityRegistry.NpcCount;
+		for (int i = 0; i < limit; i++)
+		{
+			FieldEntityEntry? candidate = FieldEntityRegistry.Entities[i];
+			if (candidate is null)
+				continue;
+
+			EntityColliderEntry? hitEntry = CheckSingleEntityCollisionCore(self, candidate, maxDistanceSquared, markHitTarget: true);
+			if (hitEntry is not null)
+				entries[0].Field18 |= NpcPushHitBit;
+		}
+	}
+
+	/// <summary>
+	/// Sweeps NPC/player entries (<c>0..NpcCount-1</c>) against <paramref name="self"/>, resolves push-out
+	/// separation, and transforms world centers when no push hit occurred (<c>0x007B6894</c>).
+	/// </summary>
+	/// <param name="self">Source field entity.</param>
+	[Original(0x007B6894)]
+	public static void ScanNpcCollisionsAndPushOut(FieldEntityEntry self)
+	{
+		EntityColliderState? state = self.ColliderState;
+		EntityColliderEntry[]? entries = state?.Entries;
+		if (entries is null || state!.EntryCount <= 0)
+			return;
+
+		entries[0].Field18 &= ~(NpcPushHitBit | NpcPushResolvedBit);
+		int count = FieldEntityRegistry.NpcCount;
+		for (int i = 0; i < count; i++)
+		{
+			FieldEntityEntry? candidate = FieldEntityRegistry.Entities[i];
+			if (candidate is null || candidate.EntityId >= FirstEnemyId)
+				continue;
+
+			EntityColliderEntry? hitEntry = CheckSingleEntityCollisionCore(self, candidate, EnemyScanMaxPlanarDistanceSquared, markHitTarget: false);
+			if (hitEntry is null)
+				continue;
+
+			entries[0].Field18 |= NpcPushHitBit;
+			if (!ShouldSkipPushOut(entries[0].Field18, hitEntry.Field18))
+			{
+				bool pushed = hitEntry.Field14 != 0
+					? ResolveBoxPushOut(self, candidate, hitEntry)
+					: ResolveSpherePushOut(self, hitEntry);
+				if (pushed)
+					entries[0].Field18 |= NpcPushResolvedBit;
+			}
+		}
+
+		if ((entries[0].Field18 & (NpcPushHitBit | NpcPushResolvedBit)) == 0
+			&& (state.OwnerTask?.AllParentsUnqueuedForDestruction() ?? true))
+		{
+			state.Position = self.Position;
+			state.RotationY = self.RotationY;
+			TransformEntriesCore(state);
+		}
+	}
+
+	/// <summary>
+	/// Sweeps enemy entries (<c>NpcCount..NpcCount+EnemyCount-1</c>) against <paramref name="self"/> and
+	/// resolves push-out separation for friendly/matching-group actors (<c>0x007B798C</c>).
+	/// </summary>
+	/// <param name="self">Source field entity.</param>
+	[Original(0x007B798C)]
+	public static void ScanEnemyCollisionsAndPushOut(FieldEntityEntry self) =>
+		SweepCategoryAndPushOut(
+			self,
+			FieldEntityRegistry.NpcCount,
+			FieldEntityRegistry.NpcCount + FieldEntityRegistry.EnemyCount,
+			ColliderHitSourceBit | EnemyPushResolvedBit,
+			ColliderHitSourceBit,
+			EnemyPushResolvedBit,
+			requireSameGroupUnlessNpc: true);
+
+	/// <summary>
+	/// Sweeps world object entries (<c>NpcCount+EnemyCount..EntityCount-1</c>) against <paramref name="self"/>
+	/// and resolves push-out separation (<c>0x007B7E9C</c>).
+	/// </summary>
+	/// <param name="self">Source field entity.</param>
+	[Original(0x007B7E9C)]
+	public static void ScanObjectCollisionsAndPushOut(FieldEntityEntry self) =>
+		SweepCategoryAndPushOut(
+			self,
+			FieldEntityRegistry.NpcCount + FieldEntityRegistry.EnemyCount,
+			FieldEntityRegistry.EntityCount,
+			ObjectPushResolvedMask,
+			0u,
+			ObjectPushResolvedMask,
+			requireSameGroupUnlessNpc: false);
+
+	/// <summary>
+	/// Resolves actor-vs-box collider push-out by probing stepped ground offsets along the blocker's local axes
+	/// or snapping back to <see cref="FieldEntityEntry.PreviousPosition"/> when facing away (<c>0x007B6E14</c>).
+	/// </summary>
+	/// <param name="actor">The actor being pushed.</param>
+	/// <param name="blocker">The blocking entity.</param>
+	/// <param name="colliderEntry">The intersecting box collider entry on <paramref name="blocker"/>.</param>
+	/// <returns><see langword="true"/> if actor position was adjusted or handled; otherwise <see langword="false"/>.</returns>
+	[Original(0x007B6E14)]
+	public static bool ResolveBoxPushOut(FieldEntityEntry actor, FieldEntityEntry? blocker, EntityColliderEntry? colliderEntry)
+	{
+		if (blocker is null || colliderEntry is null)
+			return false;
+
+		Vector3 delta = Vector3.Subtract(actor.PreviousPosition, colliderEntry.WorldCenter);
+		if (GamePacketHandlers.LobbyMenuUseDeclaredCount != 0 && actor.EntityId < FirstEnemyId)
+		{
+			EntityColliderEntry[]? actorEntries = actor.ColliderState?.Entries;
+			float selfRadius = actorEntries is not null && actorEntries.Length > 0
+				? BitConverter.UInt32BitsToSingle(actorEntries[0].Field0C)
+				: 0.0f;
+			float halfZ = BitConverter.UInt32BitsToSingle(colliderEntry.Field0C);
+			float halfX = BitConverter.UInt32BitsToSingle(colliderEntry.Field10);
+			float boundX = selfRadius + halfX * halfX;
+			float boundZ = selfRadius + halfZ * halfZ;
+
+			Vector3 localDelta = Matrix4x4.Identity.RotateY(-blocker.RotationY).TransformDirection(delta);
+			float remX = boundX - localDelta.X * localDelta.X;
+			float remZ = boundZ - localDelta.Z * localDelta.Z;
+			float horizSq = localDelta.X * localDelta.X + localDelta.Z * localDelta.Z;
+			bool adjusted = false;
+
+			if (horizSq < MinPushOutOffsetSquared)
+			{
+				if (TryPushOutStep(actor, new Vector3(0.0f, 0.0f, BoxPushPrimaryStep), actor.RotationY))
+					return true;
+			}
+			else if ((colliderEntry.Field18 & BoxSlideOnlyBit) != 0)
+			{
+				Vector3 step = halfZ >= halfX
+					? new Vector3(localDelta.X > 0.0f ? BoxPushPrimaryStep : -BoxPushPrimaryStep, 0.0f, 0.0f)
+					: new Vector3(0.0f, 0.0f, localDelta.Z > 0.0f ? BoxPushPrimaryStep : -BoxPushPrimaryStep);
+				if (TryPushOutStep(actor, step, blocker.RotationY))
+					return true;
+			}
+			else
+			{
+				if (remX >= remZ)
+				{
+					if (TryPushOutStep(actor, new Vector3(0.0f, 0.0f, localDelta.Z >= 0.0f ? BoxPushPrimaryStep : -BoxPushPrimaryStep), blocker.RotationY))
+						adjusted = true;
+					Vector3 minor = new(localDelta.X >= 0.0f ? BoxPushSecondaryStep : -BoxPushSecondaryStep, 0.0f, 0.0f);
+					if (TryPushOutStep(actor, minor, blocker.RotationY))
+						return true;
+				}
+				else
+				{
+					if (TryPushOutStep(actor, new Vector3(localDelta.X >= 0.0f ? BoxPushPrimaryStep : -BoxPushPrimaryStep, 0.0f, 0.0f), blocker.RotationY))
+						adjusted = true;
+					Vector3 minor = new(0.0f, 0.0f, localDelta.Z >= 0.0f ? BoxPushSecondaryStep : -BoxPushSecondaryStep);
+					if (TryPushOutStep(actor, minor, blocker.RotationY))
+						return true;
+				}
+
+				if (adjusted)
+					return true;
+			}
+		}
+
+		return TryFallbackFloorSnap(actor, delta);
+	}
+
+	/// <summary>
+	/// Resolves actor-vs-sphere collider push-out by sliding tangentially or snapping back to
+	/// <see cref="FieldEntityEntry.PreviousPosition"/> when facing away (<c>0x007B7704</c>).
+	/// </summary>
+	/// <param name="actor">The actor being pushed.</param>
+	/// <param name="colliderEntry">The intersecting sphere collider entry.</param>
+	/// <returns><see langword="true"/> if actor position was adjusted or handled; otherwise <see langword="false"/>.</returns>
+	[Original(0x007B7704)]
+	public static bool ResolveSpherePushOut(FieldEntityEntry actor, EntityColliderEntry colliderEntry)
+	{
+		if (actor.Position.PlanarDistanceSquared(actor.PreviousPosition) < MinPushOutDisplacementSquared)
+			return false;
+
+		Vector3 toCollider = Vector3.Subtract(colliderEntry.WorldCenter, actor.PreviousPosition);
+		int headingToCollider = FloatingPointMath.TruncateToInt32(Math.Atan2(toCollider.X, toCollider.Z) * 65536.0 / TwoPiApprox);
+		ushort deltaAngle = unchecked((ushort)Angle.SignedDifference((short)headingToCollider, (short)actor.RotationY));
+		int tangentAngle;
+		if (deltaAngle < 0x4000)
+			tangentAngle = 0x4000;
+		else if (deltaAngle < 0xC000)
+			return false;
+		else
+			tangentAngle = 0xC000;
+
+		if (actor.EntityId >= FirstEnemyId)
+		{
+			Vector3 rotated = Matrix4x4.Identity.RotateY(tangentAngle).TransformDirection(toCollider);
+			if (rotated.X * rotated.X + rotated.Z * rotated.Z > MinPushOutOffsetSquared)
+			{
+				Vector3 planarDir = new(rotated.X, 0.0f, rotated.Z);
+				Vector3.Normalize(ref planarDir);
+				Vector3 probeTarget = Vector3.Add(
+					new Vector3(planarDir.X * SpherePushScale, 0.0f, planarDir.Z * SpherePushScale),
+					actor.PreviousPosition);
+				if (TryProbeFloorAt(actor, new Vector3(probeTarget.X, probeTarget.Y + PushOutFloorProbeOffsetY, probeTarget.Z), out Vector3 hitPos))
+				{
+					actor.Position = hitPos;
+					return true;
+				}
+			}
+		}
+
+		Vector3 fallbackProbe = new(
+			actor.PreviousPosition.X,
+			actor.PreviousPosition.Y + PushOutFloorProbeOffsetY,
+			actor.PreviousPosition.Z);
+		if (TryProbeFloorAt(actor, fallbackProbe, out Vector3 snappedPos))
+		{
+			actor.PreviousPosition = snappedPos;
+			actor.Position = snappedPos;
+		}
+
+		return true;
+	}
+
+	/// <summary>
+	/// Transforms <paramref name="query"/> world centers and records matching <see cref="FieldEntityRegistry.HitPairs"/>
+	/// across the entity slice <c>[startIndex, startIndex + count)</c> (<c>0x007B8D90</c>).
+	/// </summary>
+	/// <param name="query">The query volume descriptor.</param>
+	/// <param name="startIndex">First index in <see cref="FieldEntityRegistry.Entities"/> to scan.</param>
+	/// <param name="count">Number of consecutive entity slots to test.</param>
+	[Original(0x007B8D90)]
+	public static void SweepQueryColliders(EntityQueryVolume? query, int startIndex, int count)
+	{
+		EntityColliderEntry[]? queryEntries = query?.Entries;
+		if (query is null || queryEntries is null || query.EntryCount <= 0)
+			return;
+
+		float sinY = (float)FixedPointTrigonometry.Sine(query.RotationY);
+		float cosY = (float)FixedPointTrigonometry.Cosine(query.RotationY);
+		Matrix4x4 queryRotation = Matrix4x4.Identity.RotateY(query.RotationY);
+		Span<Vector3> boxA = stackalloc Vector3[8];
+		Span<Vector3> boxB = stackalloc Vector3[8];
+
+		for (int i = 0; i < query.EntryCount; i++)
+		{
+			EntityColliderEntry entryA = queryEntries[i];
+			entryA.WorldCenter = new Vector3(
+				entryA.LocalCenter.X * sinY + query.Position.X,
+				query.Position.Y + entryA.LocalCenter.Y,
+				entryA.LocalCenter.Z * cosY + query.Position.Z);
+
+			if (entryA.Field14 == 1u)
+				BuildWorldBoxCorners(entryA, queryRotation, boxA);
+
+			for (int offset = 0; offset < count; offset++)
+			{
+				FieldEntityEntry? candidate = FieldEntityRegistry.Entities[startIndex + offset];
+				if (candidate is null || (candidate.Flags & EntityIgnoreTargetMask) != 0)
+					continue;
+
+				EntityColliderState? candidateState = candidate.ColliderState;
+				EntityColliderEntry[]? candidateEntries = candidateState?.Entries;
+				if (candidateEntries is null || candidateState!.EntryCount <= 0)
+					continue;
+
+				if (query.Position.PlanarDistanceSquared(candidate.Position) >= QuerySweepMaxPlanarDistanceSquared)
+					continue;
+
+				Matrix4x4 candidateRotation = Matrix4x4.Identity.RotateY(candidate.RotationY);
+				for (int j = 0; j < candidateState.EntryCount; j++)
+				{
+					EntityColliderEntry entryB = candidateEntries[j];
+					if (!MasksAllowIntersection(entryA.Field18, entryB.Field18))
+						continue;
+
+					entryB.WorldCenter = Vector3.Add(candidateRotation.TransformDirection(entryB.LocalCenter), candidate.Position);
+					if (EntriesGeometricOverlap(entryA, queryRotation, boxA, entryB, candidateRotation, boxB))
+						RecordHitPair(candidate, j);
+				}
+			}
+		}
+	}
+
+	/// <summary>Sweeps world object entities using <see cref="SweepQueryColliders"/> (<c>0x007B8D60</c>).</summary>
+	/// <param name="query">The query volume descriptor.</param>
+	[Original(0x007B8D60)]
+	public static void SweepQueryObjectColliders(EntityQueryVolume? query) =>
+		SweepQueryColliders(query, FieldEntityRegistry.NpcCount + FieldEntityRegistry.EnemyCount, FieldEntityRegistry.ObjectCount);
+
+	/// <summary>Sweeps enemy entities using <see cref="SweepQueryColliders"/> (<c>0x007B976C</c>).</summary>
+	/// <param name="query">The query volume descriptor.</param>
+	[Original(0x007B976C)]
+	public static void SweepQueryEnemyColliders(EntityQueryVolume? query) =>
+		SweepQueryColliders(query, FieldEntityRegistry.NpcCount, FieldEntityRegistry.EnemyCount);
+
+	/// <summary>Sweeps NPC/player entities using <see cref="SweepQueryColliders"/> (<c>0x007B9788</c>).</summary>
+	/// <param name="query">The query volume descriptor.</param>
+	[Original(0x007B9788)]
+	public static void SweepQueryNpcColliders(EntityQueryVolume? query) =>
+		SweepQueryColliders(query, 0, FieldEntityRegistry.NpcCount);
 
 	/// <summary>
 	/// Scans active enemy entries (<c>0x1000..0x3FFF</c>) in <see cref="FieldEntityRegistry"/> for collider
@@ -334,6 +687,196 @@ public static class EntityColliderSet
 		destination[5] = Vector3.Add(rotation.TransformDirection(new Vector3(-hx, -BoxColliderHalfHeight, -hz)), worldXz);
 		destination[6] = Vector3.Add(rotation.TransformDirection(new Vector3(hx, -BoxColliderHalfHeight, -hz)), worldXz);
 		destination[7] = Vector3.Add(rotation.TransformDirection(new Vector3(hx, -BoxColliderHalfHeight, hz)), worldXz);
+	}
+
+	private static EntityColliderEntry? CheckSingleEntityCollisionCore(
+		FieldEntityEntry self,
+		FieldEntityEntry? target,
+		float maxDistanceSquared,
+		bool markHitTarget)
+	{
+		if (target is null || ReferenceEquals(target, self)
+			|| (self.Flags & EntityIgnoreSourceFlag) != 0
+			|| (target.Flags & EntityIgnoreTargetMask) != 0)
+		{
+			return null;
+		}
+
+		if (self.Position.PlanarDistanceSquared(target.Position) > maxDistanceSquared)
+			return null;
+
+		EntityColliderState? sourceState = self.ColliderState;
+		EntityColliderState? targetState = target.ColliderState;
+		if (sourceState is null || targetState is null)
+			return null;
+
+		sourceState.Position = self.Position;
+		sourceState.RotationY = self.RotationY;
+		targetState.Position = target.Position;
+		targetState.RotationY = target.RotationY;
+
+		EntityColliderEntry? hitEntry = FindIntersectingEntry(sourceState, targetState);
+		if (hitEntry is null)
+			return null;
+
+		RecordHitEntity(target);
+		if (markHitTarget)
+			hitEntry.Field18 |= ColliderHitTargetBit;
+		return hitEntry;
+	}
+
+	private static void SweepCategoryAndPushOut(
+		FieldEntityEntry self,
+		int startIndex,
+		int endIndexExclusive,
+		uint clearMask,
+		uint hitBit,
+		uint resolvedBit,
+		bool requireSameGroupUnlessNpc)
+	{
+		EntityColliderState? state = self.ColliderState;
+		EntityColliderEntry[]? entries = state?.Entries;
+		if (entries is null || state!.EntryCount <= 0)
+			return;
+
+		entries[0].Field18 &= ~clearMask;
+		for (int i = startIndex; i < endIndexExclusive; i++)
+		{
+			FieldEntityEntry? candidate = FieldEntityRegistry.Entities[i];
+			if (candidate is null)
+				continue;
+			if (requireSameGroupUnlessNpc && self.EntityId >= FirstEnemyId && self.GroupId != candidate.GroupId)
+				continue;
+
+			EntityColliderEntry? hitEntry = CheckSingleEntityCollisionCore(self, candidate, EnemyScanMaxPlanarDistanceSquared, markHitTarget: false);
+			if (hitEntry is null)
+				continue;
+
+			if (hitBit != 0)
+				entries[0].Field18 |= hitBit;
+
+			if (!ShouldSkipPushOut(entries[0].Field18, hitEntry.Field18))
+			{
+				bool pushed = hitEntry.Field14 != 0
+					? ResolveBoxPushOut(self, candidate, hitEntry)
+					: ResolveSpherePushOut(self, hitEntry);
+				if (pushed)
+					entries[0].Field18 |= resolvedBit;
+			}
+		}
+	}
+
+	private static bool EntriesGeometricOverlap(
+		EntityColliderEntry entryA,
+		Matrix4x4 rotationA,
+		Span<Vector3> boxA,
+		EntityColliderEntry entryB,
+		Matrix4x4 rotationB,
+		Span<Vector3> boxB)
+	{
+		if (entryA.Field14 != 1u)
+		{
+			Vector3 centerA = new(entryA.WorldCenter.X, 0.0f, entryA.WorldCenter.Z);
+			float radiusA = BitConverter.UInt32BitsToSingle(entryA.Field0C);
+			if (entryB.Field14 == 1u)
+			{
+				BuildWorldBoxCorners(entryB, rotationB, boxB);
+				return BoundingVolume.HexahedronIntersectsSphere(boxB, centerA, radiusA);
+			}
+
+			Vector3 centerB = new(entryB.WorldCenter.X, 0.0f, entryB.WorldCenter.Z);
+			float radiusB = BitConverter.UInt32BitsToSingle(entryB.Field0C);
+			return BoundingVolume.SpheresIntersect(centerA, radiusA, centerB, radiusB);
+		}
+
+		BuildWorldBoxCorners(entryA, rotationA, boxA);
+		if (entryB.Field14 == 1u)
+		{
+			BuildWorldBoxCorners(entryB, rotationB, boxB);
+			return BoundingVolume.HexahedraIntersect(boxA, boxB);
+		}
+
+		Vector3 sphereCenterB = new(entryB.WorldCenter.X, 0.0f, entryB.WorldCenter.Z);
+		float sphereRadiusB = BitConverter.UInt32BitsToSingle(entryB.Field0C);
+		return BoundingVolume.HexahedronIntersectsSphere(boxA, sphereCenterB, sphereRadiusB);
+	}
+
+	private static bool ShouldSkipPushOut(uint selfFlags, uint hitFlags)
+	{
+		for (int i = 0; i < PushExclusionPairs.Length; i++)
+		{
+			(uint a, uint b) = PushExclusionPairs[i];
+			if (((selfFlags & a) != 0 && (hitFlags & b) != 0) || ((selfFlags & b) != 0 && (hitFlags & a) != 0))
+				return true;
+		}
+
+		return false;
+	}
+
+	private static bool TryPushOutStep(FieldEntityEntry actor, Vector3 localOffset, int rotationY)
+	{
+		Vector3 rotated = Matrix4x4.Identity.RotateY(rotationY).TransformDirection(localOffset);
+		Vector3 probeOrigin = new(
+			rotated.X + actor.Position.X,
+			rotated.Y + actor.Position.Y + PushOutFloorProbeOffsetY,
+			rotated.Z + actor.Position.Z);
+		if (!TryProbeFloorAt(actor, probeOrigin, out Vector3 hitPos))
+			return false;
+
+		actor.Position = hitPos;
+		return true;
+	}
+
+	private static bool TryFallbackFloorSnap(FieldEntityEntry actor, Vector3 deltaFromCollider)
+	{
+		int heading = FloatingPointMath.TruncateToInt32(Math.Atan2(deltaFromCollider.X, deltaFromCollider.Z) * 65536.0 / TwoPiApprox);
+		if (Angle.Difference((ushort)heading, (ushort)actor.RotationY) < PushOutFallbackMaxAngleDelta)
+			return false;
+
+		Vector3 fallbackProbe = new(
+			actor.PreviousPosition.X,
+			actor.PreviousPosition.Y + PushOutFloorProbeOffsetY,
+			actor.PreviousPosition.Z);
+		if (TryProbeFloorAt(actor, fallbackProbe, out Vector3 snappedPos))
+		{
+			actor.PreviousPosition = snappedPos;
+			actor.Position = snappedPos;
+		}
+
+		return true;
+	}
+
+	private static bool TryProbeFloorAt(FieldEntityEntry actor, Vector3 probeOrigin, out Vector3 hitPosition)
+	{
+		uint mask = FieldEntityRegistry.ClassifyEntityKind(actor.EntityId) != 0 ? 21u : 85u;
+		GroundHitSlot[]? hits = actor.CachedCollisionSectors is not null
+			? GroundCollisionTracer.QueryCachedOrAllSectors(probeOrigin, actor.CachedCollisionSectors, mask)
+			: GroundCollisionTracer.QueryAllSectors(probeOrigin, mask);
+		if (hits is not null)
+		{
+			hitPosition = hits[0].Position;
+			return true;
+		}
+
+		hitPosition = default;
+		return false;
+	}
+
+	private static void RecordHitPair(FieldEntityEntry candidate, int colliderIndex)
+	{
+		int count = FieldEntityRegistry.HitPairCount;
+		if ((uint)count >= FieldEntityRegistry.HitPairCapacity)
+			return;
+
+		for (int i = 0; i < count; i++)
+		{
+			(FieldEntityEntry? existingEntity, int existingIndex) = FieldEntityRegistry.HitPairs[i];
+			if (ReferenceEquals(existingEntity, candidate) && existingIndex == colliderIndex)
+				return;
+		}
+
+		FieldEntityRegistry.HitPairs[count] = (candidate, colliderIndex);
+		FieldEntityRegistry.HitPairCount = count + 1;
 	}
 
 	private static void TransformEntriesCore(EntityColliderState state)

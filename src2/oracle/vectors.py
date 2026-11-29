@@ -1663,6 +1663,7 @@ def main():
     combat_targeting_and_poison_vectors(read)
     locomotion_and_hud_queue_vectors(read)
     actor_navigation_vectors(read)
+    entity_collider_sweep_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -13515,6 +13516,259 @@ def actor_navigation_vectors(read):
         })
 
     write("007726D0.json", cases)
+
+
+def entity_collider_sweep_vectors(read):
+    # Batch 58: EntityColliderSet spatial sweeps & push-outs (0x007B65B4..0x007B9788) + Angle.SignedDifference (0x007A900C)
+    ACTOR_A = 0x40130000
+    ACTOR_B = 0x40131000
+    ACTOR_C = 0x40132000
+    COL_A = 0x40134000
+    COL_B = 0x40134400
+    COL_C = 0x40134800
+    QUERY = 0x40135000
+    Q_COLS = 0x40135400
+    PROBE_STUB = 0x40136000
+    PROBE_HIT_ADDR = 0x40136100
+    PROBE_FLAG = 0x40136120
+    MTX_STACK = 0x40137000
+    FS_BASE_58 = 0x40138000
+
+    # cdecl QueryAllSectors (0x00780630) stub: returns flat floor contact (probe.X, PROBE_HIT_ADDR.Y, probe.Z) when [PROBE_FLAG] != 0
+    probe_stub = (
+        b"\xA1" + struct.pack("<I", PROBE_FLAG) +
+        b"\x85\xC0" +
+        b"\x74\x19" +
+        b"\x8B\x54\x24\x04" +
+        b"\x8B\x02" +
+        b"\xA3" + struct.pack("<I", PROBE_HIT_ADDR) +
+        b"\x8B\x42\x08" +
+        b"\xA3" + struct.pack("<I", PROBE_HIT_ADDR + 8) +
+        b"\xB8" + struct.pack("<I", 0x00A9BC84) +
+        b"\xC3" +
+        b"\x33\xC0" +
+        b"\xC3"
+    )
+
+    f32 = lambda v: struct.unpack("<I", struct.pack("<f", v))[0]
+
+    def pack_collider(local_pos, field0c_f, field10_f, field14_u, field18_u):
+        buf = bytearray(44)
+        struct.pack_into("<3f", buf, 0, *local_pos)
+        struct.pack_into("<ffII", buf, 12, field0c_f, field10_f, field14_u, field18_u)
+        return bytes(buf)
+
+    def pack_actor(entity_id, group_id, flags, pos, prev_pos, rot_y, col_ptr, col_count):
+        buf = bytearray(176)
+        struct.pack_into("<H", buf, 28, entity_id)
+        struct.pack_into("<H", buf, 40, group_id)
+        struct.pack_into("<I", buf, 48, flags)
+        struct.pack_into("<3f", buf, 56, *pos)
+        struct.pack_into("<3f", buf, 68, *prev_pos)
+        struct.pack_into("<i", buf, 96, rot_y)
+        struct.pack_into("<II", buf, 164, col_ptr, col_count)
+        return bytes(buf)
+
+    def base_mem(probe_hit_pos, probe_enabled):
+        return [
+            (PROBE_STUB, probe_stub),
+            (PROBE_HIT_ADDR, struct.pack("<3f3fI", *probe_hit_pos, 0.0, 1.0, 0.0, 1)),
+            (PROBE_FLAG, struct.pack("<I", probe_enabled)),
+            (0x00A9BC84, struct.pack("<II", 1, PROBE_HIT_ADDR)),
+            (0x00780630, b"\xE9" + struct.pack("<i", PROBE_STUB - (0x00780630 + 5))),
+            (0x009F9860, struct.pack("<I", 1)),
+            (MTX_STACK, bytes(512)),
+            (0x00AF0328, struct.pack("<I", MTX_STACK)),
+            (0x00AF0380, struct.pack("<II", 128, 0)),
+            (0x00AEB400, bytes(0x200)),
+            (0x00AC9D00, bytes(0x400)),
+            (0x00AAB4F0, bytes(16)),
+            (0x00AAD6E0, bytes(64)),
+            (0x00AAD660, bytes(128)),
+            (0x00AAE15C, struct.pack("<I", 0)),
+            (0x00AAD720, bytes(659 * 4)),
+            (FS_BASE_58, bytes(0x20)),
+        ]
+
+    # 1. Angle.SignedDifference (0x007A900C)
+    cases = []
+    for t, c in [(1000, 3000), (-1000, 30000), (30000, -30000), (0, -32768)]:
+        res, _, _ = run(read, 0x007A900C, 0, [t & 0xFFFF, c & 0xFFFF], registers={"fpcw": 0x027F},
+                        memory=[(FS_BASE_58, bytes(0x20))], fs_base=FS_BASE_58)
+        sres = res - 0x100000000 if (res & 0x80000000) else res
+        cases.append({"label": f"signed_delta_{t}_{c}", "mode": "signed_delta", "target": t, "current": c, "expected": sres})
+
+    # 2. CheckDistanceSq (0x007B65B4) & CheckRadius (0x007B8338)
+    for label, fn_addr, limit_val, hit_expected in [
+        ("check_dist_sq_hit", 0x007B65B4, 100.0, 1),
+        ("check_dist_sq_miss", 0x007B65B4, 5.0, 0),
+        ("check_radius_hit", 0x007B8338, 10.0, 1),
+        ("check_radius_miss", 0x007B8338, 2.0, 0),
+    ]:
+        mem = base_mem((0.0, 0.0, 0.0), 0)
+        mem.append((ACTOR_A, pack_actor(0x0001, 1, 0, (0, 0, 0), (0, 0, 0), 0, COL_A, 1)))
+        mem.append((ACTOR_B, pack_actor(0x1001, 1, 0, (4, 0, 0), (4, 0, 0), 0, COL_B, 1)))
+        mem.append((COL_A, pack_collider((0, 0, 0), 3.0, 0.0, 0, 0x0007)))
+        mem.append((COL_B, pack_collider((0, 0, 0), 3.0, 0.0, 0, 0x0007)))
+        res, _, cap = run(read, fn_addr, 0, [ACTOR_B, f32(limit_val)], registers={"ecx": ACTOR_A, "fpcw": 0x027F},
+                          memory=mem, capture=[(COL_B, 44), (0x00AAD6E0, 16)], fs_base=FS_BASE_58)
+        cases.append({
+            "label": label, "mode": "pair_check", "hit": 1 if res != 0 else 0,
+            "bField18": struct.unpack_from("<I", cap[COL_B], 24)[0],
+            "hitEntity0": struct.unpack_from("<I", cap[0x00AAD6E0], 0)[0] == ACTOR_B,
+            "limit": limit_val, "fn": f"0x{fn_addr:08X}",
+        })
+
+    # 3. ScanNpcCollisionsWithinRadius (0x007B8618)
+    mem = base_mem((0.0, 0.0, 0.0), 0)
+    mem.append((ACTOR_A, pack_actor(0x1001, 1, 0, (0, 0, 0), (0, 0, 0), 0, COL_A, 1)))
+    mem.append((ACTOR_B, pack_actor(0x0001, 1, 0, (4, 0, 0), (4, 0, 0), 0, COL_B, 1)))
+    mem.append((COL_A, pack_collider((0, 0, 0), 3.0, 0.0, 0, 0x0007)))
+    mem.append((COL_B, pack_collider((0, 0, 0), 3.0, 0.0, 0, 0x0007)))
+    mem.append((0x00AAD720, struct.pack("<I", ACTOR_B)))
+    mem.append((0x00AAE168, struct.pack("<I", 1)))
+    _, _, cap = run(read, 0x007B8618, 0, [f32(10.0)], registers={"ecx": ACTOR_A, "fpcw": 0x027F},
+                    memory=mem, capture=[(COL_A, 44), (COL_B, 44), (0x00AAD6E0, 16)], fs_base=FS_BASE_58)
+    cases.append({
+        "label": "scan_npcs_radius", "mode": "scan_radius",
+        "aField18": struct.unpack_from("<I", cap[COL_A], 24)[0],
+        "bField18": struct.unpack_from("<I", cap[COL_B], 24)[0],
+        "hitEntity0": struct.unpack_from("<I", cap[0x00AAD6E0], 0)[0] == ACTOR_B,
+    })
+
+    # 4. Direct ResolveBoxPushOut (0x007B6E14) & ResolveSpherePushOut (0x007B7704)
+    push_specs = [
+        ("box_push_slide_x", 0x007B6E14, 0x0001, (2.0, 0.0, 2.0), (1.0, 0.0, 0.5), 0, 0x0001, (0.0, 0.0, 0.0), 0, (4.0, 5.0, 1, 0x20000007), (7.5, 0.0, 9.5), 1),
+        ("box_push_dual_axis", 0x007B6E14, 0x0001, (2.0, 0.0, 2.0), (0.5, 0.0, 3.0), 0, 0x0001, (0.0, 0.0, 0.0), 0, (4.0, 4.0, 1, 0x00000007), (8.25, 1.0, 4.5), 1),
+        ("box_push_fallback_snap", 0x007B6E14, 0x1001, (2.0, 0.0, 2.0), (0.0, 0.0, -5.0), 0, 0x4000, (0.0, 0.0, 0.0), 0, (4.0, 4.0, 1, 0x00000007), (1.25, 0.0, -3.5), 1),
+        ("box_push_angle_skip", 0x007B6E14, 0x1001, (2.0, 0.0, 2.0), (0.0, 0.0, -5.0), 0, 0x4000, (0.0, 0.0, 0.0), 0x8000, (4.0, 4.0, 1, 0x00000007), (1.25, 0.0, -3.5), 1),
+        ("sphere_push_tangent_enemy", 0x007B7704, 0x1001, (0.0, 0.0, 1.0), (0.0, 0.0, 0.0), 2000, 0x1002, (0.0, 0.0, 5.0), 0, (3.0, 0.0, 0, 0x0007), (6.0, 0.0, 2.0), 1),
+        ("sphere_push_deadband_skip", 0x007B7704, 0x1001, (0.0, 0.0, 1.0), (0.0, 0.0, 0.0), 0x8000, 0x1002, (0.0, 0.0, 5.0), 0, (3.0, 0.0, 0, 0x0007), (6.0, 0.0, 2.0), 1),
+        ("sphere_push_npc_fallback", 0x007B7704, 0x0001, (0.0, 0.0, 1.0), (0.0, 0.0, 0.0), 1000, 0x1002, (0.0, 0.0, 5.0), 0, (3.0, 0.0, 0, 0x0007), (3.5, 0.25, 4.5), 1),
+    ]
+    for (label, fn_addr, eid_a, pos_a, prev_a, rot_a, eid_b, pos_b, rot_b, col_b_spec, probe_pos, probe_on) in push_specs:
+        mem = base_mem(probe_pos, probe_on)
+        mem.append((ACTOR_A, pack_actor(eid_a, 1, 0, pos_a, prev_a, rot_a, COL_A, 1)))
+        mem.append((ACTOR_B, pack_actor(eid_b, 1, 0, pos_b, pos_b, rot_b, COL_B, 1)))
+        mem.append((COL_A, pack_collider((0, 0, 0), 2.0, 0.0, 0, 0x0007)))
+        col_b_bytes = bytearray(pack_collider((0, 0, 0), col_b_spec[0], col_b_spec[1], col_b_spec[2], col_b_spec[3]))
+        struct.pack_into("<3f", col_b_bytes, 28, *pos_b)
+        mem.append((COL_B, bytes(col_b_bytes)))
+        args = [ACTOR_B, COL_B]
+        res, _, cap = run(read, fn_addr, 0, args, registers={"ecx": ACTOR_A, "fpcw": 0x027F},
+                          memory=mem, capture=[(ACTOR_A, 100)], fs_base=FS_BASE_58)
+        cases.append({
+            "label": label, "mode": "push_out", "fn": f"0x{fn_addr:08X}",
+            "eidA": eid_a, "posA": list(pos_a), "prevA": list(prev_a), "rotA": rot_a,
+            "eidB": eid_b, "posB": list(pos_b), "rotB": rot_b,
+            "colB": [col_b_spec[0], col_b_spec[1], col_b_spec[2], col_b_spec[3]],
+            "probePos": list(probe_pos),
+            "result": res & 0xFFFFFFFF,
+            "endPos": list(struct.unpack_from("<3f", cap[ACTOR_A], 56)),
+            "endPrevPos": list(struct.unpack_from("<3f", cap[ACTOR_A], 68)),
+        })
+
+    # 5. Category push scans: ScanNpcCollisionsAndPushOut (0x007B6894), ScanEnemy (0x007B798C), ScanObject (0x007B7E9C)
+    # 5a: ScanNpcCollisionsAndPushOut with excluded pair -> transforms own entries
+    mem = base_mem((7.5, 0.0, 9.5), 1)
+    mem.append((ACTOR_A, pack_actor(0x0001, 1, 0, (10, 0, 5), (10, 0, 5), 0x4000, COL_A, 1)))
+    mem.append((ACTOR_B, pack_actor(0x0002, 1, 0, (12, 0, 5), (12, 0, 5), 0, COL_B, 1)))
+    mem.append((COL_A, pack_collider((1, 0, 0), 3.0, 0.0, 0, 0x2007)))
+    mem.append((COL_B, pack_collider((0, 0, 0), 3.0, 0.0, 0, 0x0107)))
+    mem.append((0x00AAD720, struct.pack("<I", ACTOR_B)))
+    mem.append((0x00AAE168, struct.pack("<I", 1)))
+    _, _, cap = run(read, 0x007B6894, 0, [], registers={"ecx": ACTOR_A, "fpcw": 0x027F},
+                    memory=mem, capture=[(COL_A, 44), (ACTOR_A, 100)], fs_base=FS_BASE_58)
+    cases.append({
+        "label": "scan_npcs_push_excluded", "mode": "category_push",
+        "aField18": struct.unpack_from("<I", cap[COL_A], 24)[0],
+        "aWorldCenter": list(struct.unpack_from("<3f", cap[COL_A], 28)),
+        "endPos": list(struct.unpack_from("<3f", cap[ACTOR_A], 56)),
+    })
+
+    # 5b: ScanNpcCollisionsAndPushOut with NO hit -> trailing transform runs
+    mem = base_mem((0.0, 0.0, 0.0), 0)
+    mem.append((ACTOR_A, pack_actor(0x0001, 1, 0, (10, 0, 5), (10, 0, 5), 0x4000, COL_A, 1)))
+    mem.append((COL_A, pack_collider((0, 0, 2), 3.0, 0.0, 0, 0x0007)))
+    _, _, cap = run(read, 0x007B6894, 0, [], registers={"ecx": ACTOR_A, "fpcw": 0x027F},
+                    memory=mem, capture=[(COL_A, 44)], fs_base=FS_BASE_58)
+    cases.append({
+        "label": "scan_npcs_no_hit_transforms", "mode": "category_push",
+        "aField18": struct.unpack_from("<I", cap[COL_A], 24)[0],
+        "aWorldCenter": list(struct.unpack_from("<3f", cap[COL_A], 28)),
+        "endPos": [10.0, 0.0, 5.0],
+    })
+
+    # 5c: ScanEnemyCollisionsAndPushOut (0x007B798C) & ScanObjectCollisionsAndPushOut (0x007B7E9C)
+    mem = base_mem((6.0, 0.0, 2.0), 1)
+    mem.append((ACTOR_A, pack_actor(0x1001, 5, 0, (0, 0, 1), (0, 0, 0), 2000, COL_A, 1)))
+    mem.append((ACTOR_B, pack_actor(0x1002, 5, 0, (0, 0, 2), (0, 0, 2), 0, COL_B, 1)))
+    mem.append((ACTOR_C, pack_actor(0x4001, 9, 0, (0, 0, 3), (0, 0, 3), 0, COL_C, 1)))
+    mem.append((COL_A, pack_collider((0, 0, 0), 4.0, 0.0, 0, 0x0007)))
+    mem.append((COL_B, pack_collider((0, 0, 0), 4.0, 0.0, 0, 0x0007)))
+    mem.append((COL_C, pack_collider((0, 0, 0), 4.0, 2.0, 1, 0x0007)))
+    mem.append((0x00AAD720, struct.pack("<II", ACTOR_B, ACTOR_C)))
+    mem.append((0x00AAE160, struct.pack("<I", 1)))
+    mem.append((0x00AAE164, struct.pack("<I", 1)))
+    mem.append((0x00AAE168, struct.pack("<I", 0)))
+    mem.append((0x00AAE16C, struct.pack("<I", 2)))
+    _, _, cap_e = run(read, 0x007B798C, 0, [], registers={"ecx": ACTOR_A, "fpcw": 0x027F},
+                      memory=mem, capture=[(COL_A, 44), (ACTOR_A, 100)], fs_base=FS_BASE_58)
+    _, _, cap_o = run(read, 0x007B7E9C, 0, [], registers={"ecx": ACTOR_A, "fpcw": 0x027F},
+                      memory=mem, capture=[(COL_A, 44), (ACTOR_A, 100)], fs_base=FS_BASE_58)
+    cases.append({
+        "label": "scan_enemies_push", "mode": "category_push",
+        "aField18": struct.unpack_from("<I", cap_e[COL_A], 24)[0],
+        "aWorldCenter": [0.0, 0.0, 0.0],
+        "endPos": list(struct.unpack_from("<3f", cap_e[ACTOR_A], 56)),
+    })
+    cases.append({
+        "label": "scan_objects_push", "mode": "category_push",
+        "aField18": struct.unpack_from("<I", cap_o[COL_A], 24)[0],
+        "aWorldCenter": [0.0, 0.0, 0.0],
+        "endPos": list(struct.unpack_from("<3f", cap_o[ACTOR_A], 56)),
+    })
+
+    # 6. SweepQueryColliders (0x007B8D90) + wrappers (0x007B8D60, 0x007B976C, 0x007B9788)
+    qbuf = bytearray(24)
+    struct.pack_into("<II3fi", qbuf, 0, Q_COLS, 2, 10.0, 1.0, 20.0, 0x2000)
+    qcols = (
+        pack_collider((2.0, 0.5, 4.0), 5.0, 5.0, 1, 0x0007) +
+        pack_collider((1.0, -1.0, 3.0), 6.0, 0.0, 0, 0x0007)
+    )
+    mem = base_mem((0.0, 0.0, 0.0), 0)
+    mem.append((QUERY, bytes(qbuf)))
+    mem.append((Q_COLS, qcols))
+    mem.append((ACTOR_A, pack_actor(0x0001, 1, 0, (12, 1, 22), (12, 1, 22), 0, COL_A, 1)))
+    mem.append((ACTOR_B, pack_actor(0x1001, 1, 0, (13, 1, 23), (13, 1, 23), 0, COL_B, 1)))
+    mem.append((ACTOR_C, pack_actor(0x4001, 1, 0, (11, 1, 21), (11, 1, 21), 0x1000, COL_C, 1)))
+    mem.append((COL_A, pack_collider((0, 0, 0), 3.0, 0.0, 0, 0x0007)))
+    mem.append((COL_B, pack_collider((0, 0, 0), 3.0, 3.0, 1, 0x0007)))
+    mem.append((COL_C, pack_collider((0, 0, 0), 4.0, 0.0, 0, 0x0007)))
+    mem.append((0x00AAD720, struct.pack("<III", ACTOR_A, ACTOR_B, ACTOR_C)))
+    mem.append((0x00AAE168, struct.pack("<I", 1)))
+    mem.append((0x00AAE164, struct.pack("<I", 1)))
+    mem.append((0x00AAE160, struct.pack("<I", 1)))
+    mem.append((0x00AAE16C, struct.pack("<I", 3)))
+
+    for label, fn_addr in [("sweep_npcs", 0x007B9788), ("sweep_enemies", 0x007B976C), ("sweep_objects", 0x007B8D60)]:
+        _, _, cap = run(read, fn_addr, 0, [QUERY], registers={"fpcw": 0x027F},
+                        memory=mem, capture=[(Q_COLS, 88), (0x00AAE15C, 4), (0x00AAD660, 24)], fs_base=FS_BASE_58)
+        pair_count = struct.unpack_from("<I", cap[0x00AAE15C], 0)[0]
+        pairs = []
+        for idx in range(pair_count):
+            ptr, cidx = struct.unpack_from("<Ii", cap[0x00AAD660], idx * 8)
+            tag = 0 if ptr == ACTOR_A else (1 if ptr == ACTOR_B else (2 if ptr == ACTOR_C else -1))
+            pairs.append([tag, cidx])
+        cases.append({
+            "label": label, "mode": "query_sweep",
+            "q0World": list(struct.unpack_from("<3f", cap[Q_COLS], 28)),
+            "q1World": list(struct.unpack_from("<3f", cap[Q_COLS], 44 + 28)),
+            "pairCount": pair_count,
+            "pairs": pairs,
+        })
+
+    write("007B8D90.json", cases)
 
 
 if __name__ == "__main__":

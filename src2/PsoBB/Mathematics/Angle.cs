@@ -21,6 +21,16 @@ public static class Angle
 	}
 
 	/// <summary>
+	/// Returns the signed wrapped difference between two 16-bit turn values (<c>current - target</c>).
+	/// </summary>
+	/// <param name="target">The reference turn value.</param>
+	/// <param name="current">The current turn value.</param>
+	/// <returns>The signed 16-bit turn delta.</returns>
+	[Original(0x007A900C)]
+	public static short SignedDifference(short target, short current) =>
+		unchecked((short)(current - target));
+
+	/// <summary>
 	/// Moves a turn value toward a target by at most the given step, returning the target when it
 	/// lies inside the step.
 	/// </summary>
