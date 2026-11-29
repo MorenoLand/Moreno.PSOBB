@@ -212,10 +212,11 @@ public static class SlotRequests
 	/// <summary>
 	/// Sets bit 2 of the context word at <c>+8</c>, submits the release request as
 	/// <see cref="SubmitSlotReleaseRequest"/> with param 1 (<c>0x006B2768</c>) and clears bit 2
-	/// again; a null context skips only the flag toggles.
+	/// again; a null context skips only the flag toggles. Returns the cleared flags word when a
+	/// context is present, otherwise the sink's result.
 	/// </summary>
 	[Original(0x006B2768)]
-	public static void SubmitSlotReleaseFromGlobals(ushort id, ushort arg, byte[]? context, Func<ushort, byte[]?> findSlot, Action<byte[]> releaseSlot, Func<byte[], int> submit)
+	public static int SubmitSlotReleaseFromGlobals(ushort id, ushort arg, byte[]? context, Func<ushort, byte[]?> findSlot, Action<byte[]> releaseSlot, Func<byte[], int> submit)
 	{
 		ArgumentNullException.ThrowIfNull(findSlot);
 		ArgumentNullException.ThrowIfNull(releaseSlot);
@@ -225,12 +226,14 @@ public static class SlotRequests
 			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
 			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags | 0x0004));
 		}
-		SubmitSlotReleaseRequest(id, 1, arg, findSlot, releaseSlot, submit);
+		int result = SubmitSlotReleaseRequest(id, 1, arg, findSlot, releaseSlot, submit);
 		if (context is not null)
 		{
 			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
 			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags & 0xFFFB));
+			return BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
 		}
+		return result;
 	}
 
 	/// <summary>Angle-units-per-degree scale at <c>0x969978</c> (<c>65536</c>).</summary>
@@ -242,7 +245,8 @@ public static class SlotRequests
 	/// <summary>
 	/// Loads six dwords from <paramref name="table"/> at <paramref name="index"/> — three become the
 	/// float block, one the truncated angle, one the id and one the param — toggles context bit 2
-	/// around <see cref="SubmitSlotUseRequest"/> (<c>0x006B2B90</c>).
+	/// around <see cref="SubmitSlotUseRequest"/> (<c>0x006B2B90</c>). Returns the cleared flags word
+	/// when a context is present, otherwise the notify result.
 	/// </summary>
 	[Original(0x006B2B90)]
 	public static int SubmitSlotUseFromTable(byte index, int[] table, byte[]? context, int busyFlag, Func<ushort, byte[]?> findSlot, Action<int, int, int[]> prepareSlot, Func<byte[], int> submit, Func<int, int[], int, int> notifySlot)
@@ -272,6 +276,112 @@ public static class SlotRequests
 		{
 			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
 			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags & 0xFFFB));
+			return BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+		}
+		return result;
+	}
+
+	/// <summary>
+	/// Loads seven dwords from <paramref name="table"/> at <paramref name="index"/> — three become
+	/// the float block, one the truncated angle (the notify arg), one the id, one the param (low16)
+	/// and one the arg — toggles context bit 2 around <see cref="SubmitPreparedSlotRequest"/>
+	/// (<c>0x006B27B4</c>). Returns the cleared flags word when a context is present, otherwise the
+	/// sink's result.
+	/// </summary>
+	[Original(0x006B27B4)]
+	public static int SubmitPreparedSlotRequestFromTable(byte index, int[] table, byte[]? context, Func<ushort, byte[]?> findSlot, Action<byte[]> releaseSlot, Action<int, int, int[]> prepareSlot, Func<byte[], int> submit)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(releaseSlot);
+		ArgumentNullException.ThrowIfNull(prepareSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		int baseIndex = index;
+		int[] extra =
+		[
+			BitConverter.SingleToInt32Bits((float)table[baseIndex]),
+			BitConverter.SingleToInt32Bits((float)table[baseIndex + 1]),
+			BitConverter.SingleToInt32Bits((float)table[baseIndex + 2]),
+		];
+		int angle = (int)((double)(float)table[baseIndex + 3] * TableAngleScale / TableAngleDegrees);
+		ushort id = (ushort)table[baseIndex + 4];
+		int arg = table[baseIndex + 5];
+		ushort param = (ushort)table[baseIndex + 6];
+		if (context is not null)
+		{
+			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags | 0x0004));
+		}
+		int result = SubmitPreparedSlotRequest(id, param, (ushort)arg, extra, angle, findSlot, releaseSlot, prepareSlot, submit);
+		if (context is not null)
+		{
+			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags & 0xFFFB));
+			return BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+		}
+		return result;
+	}
+
+	/// <summary>
+	/// Builds the kind <c>0x69</c>/3 direct record — id at +4, param at +6, 0 at +8, arg at +10 —
+	/// calls <paramref name="prepareSlot"/> and submits it (<c>0x007B3894</c>), then returns
+	/// <paramref name="notifySlot"/>'s result.
+	/// </summary>
+	[Original(0x007B3894)]
+	public static int SubmitDirectSlotRequest(ushort id, ushort param, ushort arg, int[] block, int arg5, Action<int, int, int[]> prepareSlot, Func<byte[], int> submit, Func<int, int[], int, int> notifySlot)
+	{
+		ArgumentNullException.ThrowIfNull(block);
+		ArgumentNullException.ThrowIfNull(prepareSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		ArgumentNullException.ThrowIfNull(notifySlot);
+		prepareSlot(param, arg5, block);
+		byte[] record = new byte[12];
+		record[0] = 0x69;
+		record[1] = 3;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(4), id);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(6), param);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(10), arg);
+		submit(record);
+		return notifySlot(param, block, arg5);
+	}
+
+	/// <summary>
+	/// Loads seven dwords from <paramref name="table"/> at <paramref name="index"/> — three become
+	/// the float block, one the truncated angle (the notify arg), one the id, one the param (low16)
+	/// and one the arg — toggles context bit 2 around <see cref="SubmitDirectSlotRequest"/>
+	/// (<c>0x006B2C38</c>). Returns the cleared flags word when a context is present, otherwise the
+	/// notify result.
+	/// </summary>
+	[Original(0x006B2C38)]
+	public static int SubmitDirectSlotRequestFromTable(byte index, int[] table, byte[]? context, Func<ushort, byte[]?> findSlot, Action<int, int, int[]> prepareSlot, Func<byte[], int> submit, Func<int, int[], int, int> notifySlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(prepareSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		ArgumentNullException.ThrowIfNull(notifySlot);
+		int baseIndex = index;
+		int[] extra =
+		[
+			BitConverter.SingleToInt32Bits((float)table[baseIndex]),
+			BitConverter.SingleToInt32Bits((float)table[baseIndex + 1]),
+			BitConverter.SingleToInt32Bits((float)table[baseIndex + 2]),
+		];
+		int angle = (int)((double)(float)table[baseIndex + 3] * TableAngleScale / TableAngleDegrees);
+		ushort id = (ushort)table[baseIndex + 4];
+		ushort param = (ushort)table[baseIndex + 5];
+		int arg = table[baseIndex + 6];
+		if (context is not null)
+		{
+			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags | 0x0004));
+		}
+		int result = SubmitDirectSlotRequest(id, param, (ushort)arg, extra, angle, prepareSlot, submit, notifySlot);
+		if (context is not null)
+		{
+			ushort flags = BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
+			BinaryPrimitives.WriteUInt16LittleEndian(context.AsSpan(8), (ushort)(flags & 0xFFFB));
+			return BinaryPrimitives.ReadUInt16LittleEndian(context.AsSpan(8));
 		}
 		return result;
 	}

@@ -17495,6 +17495,77 @@ def slot_request_vectors(read):
         })
     write("006B2B90.json", table_vectors)
 
+    stub_release = b"\x89\x0D" + struct.pack("<I", MARK) + b"\xC3"
+
+    def wrapper_table():
+        t = bytearray(56)
+        vals = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+        for i, val in enumerate(vals):
+            struct.pack_into("<i", t, i * 4, val)
+        return bytes(t)
+
+    table_bytes = wrapper_table()
+
+    table_wrapper_vectors = []
+    for entry, index, init_word, ctx_present in (
+        (0x006B27B4, 0, 0, True),
+        (0x006B27B4, 7, 0xFFFB, True),
+        (0x006B27B4, 0, 0, False),
+        (0x006B2C38, 0, 0, True),
+        (0x006B2C38, 7, 0xFFFB, True),
+        (0x006B2C38, 0, 0, False),
+    ):
+        ctx = bytearray(0x100)
+        struct.pack_into("<H", ctx, 8, init_word)
+        _, _, cap = run(
+            read, entry, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", TABLE)),
+                (TABLE, table_bytes),
+                (0x00A95AA8, struct.pack("<I", CTX if ctx_present else 0)),
+                (0x0068D5A8, stub_all_free),
+                (0x00690534, stub_release),
+                (0x006905D4, stub_6905d4),
+                (VTBL, vtable_ptr),
+                (STUB_PAGE, stub_vtbl0),
+                slot_page_ex(SLOT_A, 3, VTBL),
+                (0x006986AC, stub_6986ac),
+                (0x00688EE4, stub_688ee4),
+                (0x008003E0, stub_submit),
+                (RET_CELL, bytes(4)),
+                (MARK, bytes(4)),
+                (MARK1, bytes(4)),
+                (MARK2, bytes(4)),
+                (MARK3, bytes(4)),
+                (CAPT2, bytes(20)),
+                (CAPT3, bytes(12)),
+                (EAX_CELL, bytes(4)),
+                (CTX, bytes(ctx)),
+                (FS_BASE, bytes(8)),
+            ],
+            capture=[(RET_CELL, 4), (MARK, 4), (MARK1, 4), (MARK2, 4), (MARK3, 4), (CAPT2, 20), (CAPT3, 12), (EAX_CELL, 4), (CTX + 8, 2), (ESP - 0x60, 12), (ESP - 0x5C, 12)],
+            fs_base=FS_BASE,
+        )
+        record_hex = bytes(cap[ESP - 0x60 if entry == 0x006B27B4 else ESP - 0x5C]).hex()
+        table_wrapper_vectors.append({
+            "entry": entry,
+            "index": index,
+            "recordHex": record_hex,
+            "ctxPresent": ctx_present,
+            "initWord": init_word,
+            "eaxCell": struct.unpack("<I", cap[EAX_CELL])[0],
+            "retCellHex": bytes(cap[RET_CELL]).hex(),
+            "releaseHex": bytes(cap[MARK]).hex(),
+            "resetHex": bytes(cap[MARK1]).hex(),
+            "closeSlotHex": bytes(cap[MARK2]).hex(),
+            "closeArgHex": bytes(cap[MARK3]).hex(),
+            "prepHex": bytes(cap[CAPT2]).hex(),
+            "notifyHex": bytes(cap[CAPT3]).hex(),
+            "finalWordHex": bytes(cap[CTX + 8]).hex(),
+        })
+    write("006B27B4_006B2C38.json", table_wrapper_vectors)
+
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
         (0x9999, 0xAAAA, 0xBBBB, stub_all_free, 0),
