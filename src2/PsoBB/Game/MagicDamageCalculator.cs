@@ -236,6 +236,27 @@ public sealed class CombatDamageActor
 	/// <summary>Gets or sets the attached PRNG state (<c>+0x168</c> = <c>this + 90</c> dwords) read by <c>0x007751B0</c>.</summary>
 	public PrcCipher? CombatPrng { get; set; }
 
+	/// <summary>Gets or sets primary collider entry flags (<c>[+0xA4] + 0x18</c>) inspected by <c>0x00693844</c>.</summary>
+	public uint PrimaryColliderFlags { get; set; }
+
+	/// <summary>Gets or sets the wall-slide lookahead target vector (<c>+0x404..+0x40C</c> = <c>1028</c>).</summary>
+	public Vector3 LookaheadTarget { get; set; }
+
+	/// <summary>Gets or sets the forward movement step speed (<c>+0x6B8</c> = <c>1720</c>).</summary>
+	public float ForwardStepSpeed { get; set; }
+
+	/// <summary>Gets or sets navigation/boundary state flags (<c>+0x33C</c> = <c>828</c>).</summary>
+	public uint NavigationFlags { get; set; }
+
+	/// <summary>Gets or sets minimum squared planar distance from <see cref="BoundaryAnchor"/> (<c>+0x810</c> = <c>2064</c>).</summary>
+	public float BoundaryMinDistanceSquared { get; set; }
+
+	/// <summary>Gets or sets boundary anchor coordinates (<c>+0x814..+0x81C</c> = <c>2068..2072</c>).</summary>
+	public Vector3 BoundaryAnchor { get; set; }
+
+	/// <summary>Optional virtual movement-position validation hook (<c>vtable + 60</c>) invoked by <c>0x00693844</c>.</summary>
+	public Func<CombatDamageActor, Vector3, bool>? OnValidateMovePosition { get; set; }
+
 	/// <summary>Gets or sets the optional battle-mode score tracker allocated for this actor.</summary>
 	public BattleScoreTracker? BattleScore { get; set; }
 

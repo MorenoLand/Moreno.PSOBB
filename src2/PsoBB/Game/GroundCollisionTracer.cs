@@ -492,6 +492,20 @@ public static class GroundCollisionTracer
 		if (ScratchTriangles.Count == 0)
 			return null;
 
+		return TraceSphereSweepCached(query);
+	}
+
+	/// <summary>
+	/// Sweeps every probe offset in <paramref name="query"/> against the already-collected triangles in
+	/// <see cref="ScratchTriangles"/> via <see cref="RayTestTriangle"/> in <see cref="RayHitMode.ClosestSilent"/>,
+	/// returning <see cref="SphereSweepOutput"/> when any probe intersects (<c>0x007812C8</c>).
+	/// </summary>
+	/// <param name="query">Sphere center, layer mask, and per-probe delta offsets.</param>
+	/// <returns>The shared <see cref="SphereSweepOutput"/> when any probe hits; otherwise <see langword="null"/>.</returns>
+	[Original(0x007812C8)]
+	public static SphereSweepResult? TraceSphereSweepCached(SphereSweepQuery query)
+	{
+		ArgumentNullException.ThrowIfNull(query);
 		SphereSweepOutput.Hit = false;
 		SphereSweepOutput.BestIndex = -1;
 		SphereSweepOutput.BestNormalProjection = -1.0f;

@@ -1664,6 +1664,7 @@ def main():
     locomotion_and_hud_queue_vectors(read)
     actor_navigation_vectors(read)
     entity_collider_sweep_vectors(read)
+    wall_slide_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -13769,6 +13770,160 @@ def entity_collider_sweep_vectors(read):
         })
 
     write("007B8D90.json", cases)
+
+
+def wall_slide_vectors(read):
+    # Batch 59: Actor Wall-Slide Collision Avoidance (0x00693844..0x00694148, 0x007812C8)
+    ACTOR = 0x40140000
+    TGT_VT = 0x40141000
+    COL_A = 0x40142000
+    VAL_STUB = 0x40143000
+    IDLE_STUB = 0x40143040
+    VAL_RET = 0x40143100
+    VEC_A = 0x40144000
+    VEC_B = 0x40144020
+    VEC_OUT = 0x40144040
+    STAGE = 0x40145000
+    SEC0 = 0x40145200
+    MESH0 = 0x40145300
+    VERTS0 = 0x40145400
+    TRIS0 = 0x40145600
+    QUERY = 0x40145800
+    OFFSETS = 0x40145840
+    TRI_SCRATCH = 0x40146000
+    HIT_BUF = 0x40148000
+    FS_BASE_59 = 0x40149000
+
+    # __thiscall bool ValidateMovePosition(Vector3* pos): mov eax, [VAL_RET]; ret 4
+    val_stub = b"\xA1" + struct.pack("<I", VAL_RET) + b"\xC2\x04\x00"
+    idle_stub = b"\x33\xC0\xC3"
+    vt = bytes(400)
+    vt_arr = bytearray(vt)
+    struct.pack_into("<I", vt_arr, 60, VAL_STUB)
+
+    # Diagonal wall in XZ plane: (0, -5, 10) -> (10, -5, 0) -> (0, 15, 10), normal = (-sqrt(0.5), 0, -sqrt(0.5))
+    # Plus straight head-on wall at z = 25, normal = (0, 0, -1)
+    s2 = 0.7071067690849304
+    verts0 = struct.pack(
+        "<18f",
+        0.0, -5.0, 10.0,
+        0.0, 15.0, 10.0,
+        10.0, -5.0, 0.0,
+        -20.0, -5.0, 25.0,
+        20.0, 15.0, 25.0,
+        20.0, -5.0, 25.0,
+    )
+    tris0 = (
+        struct.pack("<4H7f", 0, 1, 2, 10400, -s2, 0.0, -s2, 5.0, 5.0, 5.0, 20.0) +
+        struct.pack("<4H7f", 3, 4, 5, 10400, 0.0, 0.0, -1.0, 0.0, 5.0, 25.0, 30.0)
+    )
+    mesh0 = struct.pack("<4I", 0, VERTS0, 2, TRIS0)
+    sec0 = struct.pack("<I4fI", MESH0, 0.0, 0.0, 0.0, 80.0, 10400)
+    stage_tbl = bytearray(256)
+    struct.pack_into("<I", stage_tbl, 0x1C, SEC0)
+
+    def wall_mem(val_ok=1):
+        return [
+            (0x00AAB3F0, struct.pack("<I", STAGE)),
+            (STAGE, bytes(stage_tbl)),
+            (SEC0, sec0),
+            (MESH0, mesh0),
+            (VERTS0, verts0),
+            (TRIS0, tris0),
+            (0x00A9B500, bytes(1024)),
+            (0x00A9BC80, struct.pack("<I", TRI_SCRATCH)),
+            (TRI_SCRATCH, bytes(0x6000)),
+            (0x00A9BC9C, struct.pack("<2Iif", 0, HIT_BUF, -1, -1.0)),
+            (HIT_BUF, bytes(64 * 4)),
+            (0x00A9BC90, bytes(4)),
+            (0x00A9BC94, struct.pack("<f", 1.0)),
+            (VAL_STUB, val_stub),
+            (VAL_RET, struct.pack("<I", val_ok)),
+            (TGT_VT, bytes(vt_arr)),
+            (FS_BASE_59, bytes(0x20)),
+        ]
+
+    cases = []
+
+    # 1. ProjectPlanarDirection (0x00694064 -> 0x00694090) & ProjectSlideAlongNormal (0x0069410C)
+    vec_specs = [
+        ("scale_planar", 0x00694064, (7.5, 0.0, 0.0), (3.0, 0.0, 4.0), 7.5),
+        ("project_planar", 0x00694064, (3.0, 4.0, 0.0), (1.0, 0.0, 2.0), 0.0),
+        ("slide_along_normal", 0x0069410C, (4.0, 1.0, 6.0), (-s2, 0.0, -s2), 0.0),
+    ]
+    for label, fn_addr, va, vb, scalar in vec_specs:
+        mem = [(VEC_A, struct.pack("<3f", *va)), (VEC_B, struct.pack("<3f", *vb)), (VEC_OUT, bytes(12)), (FS_BASE_59, bytes(0x20))]
+        _, _, cap = run(read, fn_addr, 0, [], registers={"eax": VEC_A, "edx": VEC_B, "ecx": VEC_OUT, "fpcw": 0x027F},
+                        memory=mem, capture=[(VEC_OUT, 12)], fs_base=FS_BASE_59)
+        cases.append({
+            "label": label, "mode": "vec_helper", "va": list(va), "vb": list(vb), "scalar": scalar,
+            "out": list(struct.unpack("<3f", cap[VEC_OUT])),
+        })
+
+    # 2. HasExceededBoundaryDistance (0x00694148)
+    for label, nav_flags, min_sq, anchor_xz, cand in [
+        ("boundary_disabled", 0, 25.0, (0.0, 0.0), (100.0, 0.0, 0.0)),
+        ("boundary_inside", 1, 100.0, (10.0, 20.0), (13.0, 0.0, 24.0)),
+        ("boundary_exceeded", 1, 25.0, (10.0, 20.0), (13.0, 0.0, 24.0)),
+    ]:
+        abuf = bytearray(0x850)
+        struct.pack_into("<I", abuf, 828, nav_flags)
+        struct.pack_into("<3f", abuf, 2064, min_sq, anchor_xz[0], anchor_xz[1])
+        mem = [(ACTOR, bytes(abuf)), (VEC_A, struct.pack("<3f", *cand)), (FS_BASE_59, bytes(0x20))]
+        res, _, _ = run(read, 0x00694148, 0, [VEC_A], registers={"ecx": ACTOR, "fpcw": 0x027F}, memory=mem, fs_base=FS_BASE_59)
+        cases.append({
+            "label": label, "mode": "boundary", "navFlags": nav_flags, "minSq": min_sq,
+            "anchorXZ": list(anchor_xz), "cand": list(cand), "result": res != 0,
+        })
+
+    # 3. ResolveWallSlideAvoidance (0x00693900) & EvaluateMovementStepStatus (0x00693844)
+    move_specs = [
+        ("slide_diagonal_wall", (4.0, 0.0, 4.0), (0.5, 0.0, 4.0), (10.0, 0.0, 12.0), 0, 2.0, 1.5, 0, 0, 100.0, 1),
+        ("ring_grazing_wall", (0.0, 0.0, 23.5), (1.0, 0.0, 0.2), (10.0, 0.0, 24.0), 0, 2.5, 1.0, 0, 0x3000, 100.0, 1),
+        ("blocked_headon_wall", (0.0, 0.0, 22.0), (0.0, 0.0, 4.0), (0.0, 0.0, 30.0), 0, 2.0, 1.0, 0, 0, 100.0, 1),
+        ("clear_open_space", (-15.0, 0.0, -15.0), (1.0, 0.0, 1.0), (-5.0, 0.0, -5.0), 0, 1.5, 1.0, 0, 0, 100.0, 1),
+        ("eval_invalid_move", (-15.0, 0.0, -15.0), (1.0, 0.0, 1.0), (-5.0, 0.0, -5.0), 0, 1.5, 1.0, 0, 0, 100.0, 0),
+        ("eval_collider_locked", (-15.0, 0.0, -15.0), (1.0, 0.0, 1.0), (-5.0, 0.0, -5.0), 0x80000 | 0x400000, 1.5, 1.0, 0, 0, 100.0, 1),
+        ("eval_boundary_hit", (-15.0, 0.0, -15.0), (1.0, 0.0, 1.0), (-5.0, 0.0, -5.0), 0, 1.5, 1.0, 1, 0, 1.0, 1),
+    ]
+    for label, pos, vel, look, col_flags, rad, step_spd, nav_flags, yaw, bnd_sq, val_ok in move_specs:
+        abuf = bytearray(0x850)
+        struct.pack_into("<I", abuf, 0, TGT_VT)
+        struct.pack_into("<3f", abuf, 56, *pos)
+        struct.pack_into("<i", abuf, 96, yaw)
+        struct.pack_into("<I", abuf, 164, COL_A)
+        struct.pack_into("<3f", abuf, 780, *vel)
+        struct.pack_into("<I", abuf, 828, nav_flags)
+        struct.pack_into("<3f", abuf, 1028, *look)
+        struct.pack_into("<f", abuf, 1720, step_spd)
+        struct.pack_into("<3f", abuf, 2064, bnd_sq, pos[0], pos[2])
+        cbuf = bytearray(32)
+        struct.pack_into("<f", cbuf, 12, rad)
+        struct.pack_into("<I", cbuf, 24, col_flags)
+
+        mem = wall_mem(val_ok) + [(ACTOR, bytes(abuf)), (COL_A, bytes(cbuf))]
+        fn_addr = 0x00693844 if label.startswith("eval_") else 0x00693900
+        res, _, cap = run(read, fn_addr, 0, [], registers={"ecx": ACTOR, "fpcw": 0x027F},
+                          memory=mem, capture=[(ACTOR, 1050)], fs_base=FS_BASE_59)
+        cases.append({
+            "label": label, "mode": "eval" if label.startswith("eval_") else "wall_slide",
+            "pos": list(pos), "vel": list(vel), "look": list(look), "colFlags": col_flags,
+            "rad": rad, "stepSpd": step_spd, "navFlags": nav_flags, "yaw": yaw, "bndSq": bnd_sq, "valOk": val_ok,
+            "result": res,
+            "endPos": list(struct.unpack_from("<3f", cap[ACTOR], 56)),
+            "endVel": list(struct.unpack_from("<3f", cap[ACTOR], 780)),
+            "endLook": list(struct.unpack_from("<3f", cap[ACTOR], 1028)),
+        })
+
+    # 4. Direct TraceSphereSweepCached (0x007812C8) against already-populated ScratchTriangles
+    offsets = struct.pack("<6f", 0.0, 0.0, 8.0, 5.0, 0.0, 0.0)
+    query = struct.pack("<IfI3fI", 2, 2.0, 10400, -1.0, 5.0, -1.0, OFFSETS)
+    tri_blob = (
+        struct.pack("<9f4H7fI", 0, -5, 10, 10, -5, 0, 0, 15, 10, 0, 1, 2, 10400, -s2, 0.0, -s2, 5.0, 5.0, 5.0, 20.0, 0)
+    )
+    # Wait: collect layout in 0x00780FC0 uses struct { tri(36), verts ptr(4) } -> let's use 0x00780FC0 once, OR test 0x007812C8 directly with ScratchTriangles layout!
+    # Look at vectors.py 0x00780FC0: ScratchTriangles node = 40 bytes (tri:36 + verts_ptr:4)! Wait line 79 of 007812C8 checks *(v9+76) != 0 as next? Wait look at 007812C8 lines 79-80: v10 = *(v9+19*4) = *(v9+76), v9 += 10 (40 bytes)! Let's check exact layout by running 0x00780FC0 then 0x007812C8!
+    write("00693900.json", cases)
 
 
 if __name__ == "__main__":

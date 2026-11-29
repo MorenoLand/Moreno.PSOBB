@@ -1,4 +1,5 @@
 using PsoBB.Mathematics;
+using PsoBB.Save;
 
 namespace PsoBB.Game;
 
@@ -463,6 +464,231 @@ public static class CombatActorLocomotion
 
 		FinishLocomotionStep(actor, animSpeed, maxTurnStep);
 		return waypoint.PlanarDistanceSquared(actor.Position);
+	}
+
+	/// <summary>
+	/// Scales the planar direction heading of <paramref name="direction"/> to <paramref name="length"/> (<c>0x00694090</c>).
+	/// </summary>
+	[Original(0x00694090)]
+	public static Vector3 ScalePlanarVectorByLength(Vector3 direction, double length)
+	{
+		float mag = (float)length;
+		int angle = TurnAngleFromXz(direction.X, direction.Z);
+		return new Vector3(
+			(float)(FixedPointTrigonometry.Sine(angle) * mag),
+			0.0f,
+			(float)(FixedPointTrigonometry.Cosine(angle) * mag));
+	}
+
+	/// <summary>
+	/// Reprojects the scalar magnitude of <paramref name="magnitudeSource"/> onto the planar heading of
+	/// <paramref name="directionSource"/> (<c>0x00694064</c>).
+	/// </summary>
+	[Original(0x00694064)]
+	public static Vector3 ProjectPlanarDirection(Vector3 magnitudeSource, Vector3 directionSource) =>
+		ScalePlanarVectorByLength(directionSource, magnitudeSource.Length());
+
+	/// <summary>
+	/// Removes the component of <paramref name="vector"/> along <paramref name="unitNormal"/> (<c>0x0069410C</c>).
+	/// </summary>
+	[Original(0x0069410C)]
+	public static Vector3 ProjectSlideAlongNormal(Vector3 vector, Vector3 unitNormal)
+	{
+		double negDot = -Vector3.Dot(vector, unitNormal);
+		return new Vector3(
+			(float)(unitNormal.X * negDot + vector.X),
+			(float)(unitNormal.Y * negDot + vector.Y),
+			(float)(negDot * unitNormal.Z + vector.Z));
+	}
+
+	/// <summary>
+	/// Checks whether boundary enforcement is active and <paramref name="candidatePosition"/> meets
+	/// or exceeds <see cref="CombatDamageActor.BoundaryMinDistanceSquared"/> from <see cref="CombatDamageActor.BoundaryAnchor"/> (<c>0x00694148</c>).
+	/// </summary>
+	[Original(0x00694148)]
+	public static bool HasExceededBoundaryDistance(CombatDamageActor actor, Vector3 candidatePosition)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		if ((actor.NavigationFlags & 1u) == 0)
+			return false;
+
+		double dx = actor.BoundaryAnchor.X - candidatePosition.X;
+		double dz = actor.BoundaryAnchor.Z - candidatePosition.Z;
+		return dx * dx + dz * dz >= actor.BoundaryMinDistanceSquared;
+	}
+
+	/// <summary>
+	/// Performs two-pass sphere-sweep wall detection and tangential slide adjustment on <paramref name="actor"/> (<c>0x00693900</c>).
+	/// </summary>
+	/// <returns>The blocking <see cref="SphereSweepResult"/> when obstructed, or <see langword="null"/> when clear or slid cleanly.</returns>
+	[Original(0x00693900)]
+	public static SphereSweepResult? ResolveWallSlideAvoidance(CombatDamageActor actor)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		const float ProbeHeightOffsetY = 5.0f;
+		const float SweepRadiusPadding = 4.0f;
+		const float SurfacePushEpsilon = 9.999999747378752e-06f;
+		const float HeadOnDotThreshold = -0.8700000047683716f;
+		const uint WallSweepMask = 10400u;
+
+		if (SystemSave.BuildMode() == 1)
+		{
+			int buildYaw = TurnAngleFromXz(actor.Velocity.X, actor.Velocity.Z);
+			float dist = actor.Velocity.Length() + actor.NavColliderRadius;
+			Vector3 segStart = new(actor.Position.X, ProbeHeightOffsetY + actor.Position.Y, actor.Position.Z);
+			Vector3 segEnd = new(
+				segStart.X + (float)FixedPointTrigonometry.Sine(buildYaw) * dist,
+				segStart.Y,
+				segStart.Z + (float)FixedPointTrigonometry.Cosine(buildYaw) * dist);
+			GroundCollisionTracer.TraceSegment(segStart, segEnd, WallSweepMask);
+			return null;
+		}
+
+		float radius = actor.NavColliderRadius;
+		Vector3 probeVel = new(actor.Velocity.X, 0.0f, actor.Velocity.Z);
+		float velLen = probeVel.Length();
+		float sweepDist = velLen + radius;
+		Vector3 probeOrigin = new(actor.Position.X, ProbeHeightOffsetY + actor.Position.Y, actor.Position.Z);
+		int heading = TurnAngleFromXz(probeVel.X, probeVel.Z);
+
+		Vector3[] singleOffset =
+		[
+			new Vector3(
+				(float)FixedPointTrigonometry.Sine(heading) * sweepDist,
+				0.0f,
+				(float)FixedPointTrigonometry.Cosine(heading) * sweepDist),
+		];
+
+		SphereSweepQuery query = new()
+		{
+			LayerMask = WallSweepMask,
+			Center = probeOrigin,
+			Radius = sweepDist + SweepRadiusPadding,
+			Offsets = singleOffset,
+		};
+
+		SphereSweepResult? firstHit = GroundCollisionTracer.TraceSphereSweep(query);
+		if (firstHit is not null)
+		{
+			int hitIdx = firstHit.BestIndex;
+			Vector3 hitNormal = firstHit.Hits[hitIdx].Normal;
+			Vector3 normVel = probeVel;
+			NormalizeSafe(ref normVel);
+			if (Vector3.Dot(normVel, hitNormal) > HeadOnDotThreshold)
+			{
+				Vector3 endpoint = Vector3.Add(probeOrigin, singleOffset[hitIdx]);
+				Vector3 penetration = Vector3.Subtract(endpoint, firstHit.Hits[hitIdx].Position);
+				Vector3 slideDir = ProjectSlideAlongNormal(penetration, hitNormal);
+				Vector3 toLookahead = Vector3.Subtract(actor.LookaheadTarget, probeOrigin);
+				toLookahead = new Vector3(toLookahead.X, 0.0f, toLookahead.Z);
+				Vector3 projectedTarget = ProjectPlanarDirection(toLookahead, slideDir);
+				actor.LookaheadTarget = new Vector3(
+					projectedTarget.X + actor.Position.X,
+					actor.LookaheadTarget.Y,
+					projectedTarget.Z + actor.Position.Z);
+				actor.Velocity = ProjectPlanarDirection(actor.Velocity, slideDir);
+				firstHit = null;
+			}
+		}
+
+		Vector3[] offsets = new Vector3[8];
+		Vector3 activeVel = actor.Velocity;
+		query.Offsets = offsets;
+		query.Center = new Vector3(activeVel.X + actor.Position.X, probeOrigin.Y, activeVel.Z + actor.Position.Z);
+		query.Radius = radius;
+		BuildRingProbeOffsets(offsets, heading, radius);
+
+		SphereSweepResult? ringHit = GroundCollisionTracer.TraceSphereSweepCached(query);
+		if (ringHit is null)
+			return firstHit;
+
+		int hitIdx2 = ringHit.BestIndex;
+		Vector3 hitNormal2 = ringHit.Hits[hitIdx2].Normal;
+		Vector3 dir2 = activeVel;
+		NormalizeSafe(ref dir2);
+		double dot2 = Vector3.Dot(dir2, hitNormal2);
+		if (dot2 <= HeadOnDotThreshold)
+			return ringHit;
+		if (dot2 > 0.0f)
+			return null;
+
+		float pushDist = SurfacePushEpsilon + ringHit.BestNormalProjection;
+		float pushX = hitNormal2.X * pushDist;
+		float pushZ = hitNormal2.Z * pushDist;
+		Vector3 pushedCenter = new(query.Center.X + pushX, probeOrigin.Y, query.Center.Z + pushZ);
+
+		int toWaypointYaw = Angle.HeadingBetween(pushedCenter, actor.LookaheadTarget);
+		ushort smoothed = Angle.SmoothedMidpoint(unchecked((ushort)actor.Yaw), unchecked((ushort)toWaypointYaw));
+		ushort midYaw = Angle.Midpoint(smoothed, unchecked((ushort)toWaypointYaw));
+		Vector3 nextStep = new(
+			(float)(FixedPointTrigonometry.Sine(midYaw) * actor.ForwardStepSpeed),
+			0.0f,
+			(float)(FixedPointTrigonometry.Cosine(midYaw) * actor.ForwardStepSpeed));
+
+		Vector3 firstRingVec = offsets[hitIdx2];
+		query.Center = new Vector3(pushedCenter.X + nextStep.X, probeOrigin.Y, pushedCenter.Z + nextStep.Z);
+		BuildRingProbeOffsets(offsets, TurnAngleFromXz(nextStep.X, nextStep.Z), radius);
+
+		SphereSweepResult? followUpHit = GroundCollisionTracer.TraceSphereSweepCached(query);
+		if (followUpHit is not null)
+		{
+			Vector3 followRingVec = offsets[followUpHit.BestIndex];
+			Vector3 perpVel = new(-actor.Velocity.Z, 0.0f, actor.Velocity.X);
+			if (Vector3.Dot(perpVel, followRingVec) * Vector3.Dot(perpVel, firstRingVec) < 0.0f)
+				return ringHit;
+		}
+
+		actor.Position = new Vector3(pushX + actor.Position.X, actor.Position.Y, pushZ + actor.Position.Z);
+		return null;
+	}
+
+	/// <summary>
+	/// Evaluates next-step position validity, wall-slide blocking, push-out locks, and arena boundaries (<c>0x00693844</c>).
+	/// </summary>
+	/// <returns><c>0</c>=clear, <c>1</c>=invalid move, <c>2</c>=wall blocked, <c>3</c>=boundary exceeded, <c>4</c>=collider locked.</returns>
+	[Original(0x00693844)]
+	public static int EvaluateMovementStepStatus(CombatDamageActor actor)
+	{
+		ArgumentNullException.ThrowIfNull(actor);
+		Vector3 nextPos = Vector3.Add(actor.Position, actor.Velocity);
+		if (!(actor.OnValidateMovePosition?.Invoke(actor, nextPos) ?? true))
+		{
+			ClearPendingVelocity(actor);
+			return 1;
+		}
+
+		if (ResolveWallSlideAvoidance(actor) is not null)
+		{
+			ClearPendingVelocity(actor);
+			return 2;
+		}
+
+		if ((actor.PrimaryColliderFlags & 0x380000u) != 0 && (actor.PrimaryColliderFlags & 0x1C00000u) != 0)
+		{
+			ClearPendingVelocity(actor);
+			return 4;
+		}
+
+		if (HasExceededBoundaryDistance(actor, nextPos))
+		{
+			ClearPendingVelocity(actor);
+			return 3;
+		}
+
+		return 0;
+	}
+
+	private static void BuildRingProbeOffsets(Vector3[] offsets, int startAngle, float radius)
+	{
+		int angle = startAngle;
+		for (int i = 0; i < 8; i++)
+		{
+			offsets[i] = new Vector3(
+				(float)FixedPointTrigonometry.Sine(angle) * radius,
+				0.0f,
+				(float)FixedPointTrigonometry.Cosine(angle) * radius);
+			angle += 0x2000;
+		}
 	}
 
 	private static void FinishLocomotionStep(CombatDamageActor actor, float animSpeed, int maxTurnStep)
