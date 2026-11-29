@@ -1690,6 +1690,7 @@ def main():
     ascii_strnicmp_vectors(read)
     tolower_c_vectors(read)
     toupper_c_vectors(read)
+    partner_technique_vectors(read)
 
 
 def player_slot_vectors(read):
@@ -16894,6 +16895,56 @@ def partner_behavior_vectors(read):
     })
 
     write("007AEFD4.json", cases)
+
+
+def partner_technique_vectors(read):
+    """Batch 71: partner technique-level helpers (0x00699FD8, 0x006ACF64, 0x006AD1CC)."""
+    FS_BASE = 0x40106000
+    PCTX = 0x40115000
+    PCTX_SIZE = 0x600
+
+    def partner_state(mode, thresholds):
+        buf = bytearray(PCTX_SIZE)
+        struct.pack_into("<h", buf, 0x32C, mode)
+        for index in range(20):
+            buf[0x4A8 + index] = 0x77
+        for index, threshold in enumerate(thresholds):
+            buf[0x4BC + index] = threshold
+        return buf
+
+    technique_vectors = []
+    cases = [
+        (0x00699FD8, 3, 5, 0),
+        (0x00699FD8, 3, 255, 1),
+        (0x00699FD8, 3, 2, 1),
+        (0x00699FD8, 7, 5, 1),
+        (0x006ACF64, 0, 9, 2),
+        (0x006AD1CC, 0, 255, 0),
+        (0x006AD1CC, 0, 42, 0),
+    ]
+    for entry, mode, level, index in cases:
+        ctx = partner_state(mode, [4, 9, 0])
+        args = [index, level] if entry == 0x006ACF64 else ([level, index] if entry != 0x006AD1CC else [level])
+        entry_size = {0x00699FD8: 86, 0x006ACF64: 17, 0x006AD1CC: 20}[entry]
+        _, eax, captured = run(
+            read, entry, entry_size, args,
+            registers={"ecx": PCTX, "fpcw": 0x027F},
+            memory=[(PCTX, bytes(ctx)), (0x40106000, bytes(8))],
+            capture=[(PCTX, PCTX_SIZE)],
+            fs_base=FS_BASE,
+        )
+        out = bytes(captured[PCTX])
+        store_hex = out[0x4A8:0x4B0].hex() if entry == 0x00699FD8 else out[0x48:0x80].hex()
+        technique_vectors.append({
+            "entry": entry,
+            "mode": mode,
+            "level": level,
+            "index": index,
+            "storeHex": store_hex,
+            "thresholdHex": out[0x4BC:0x4BC + 3].hex(),
+            "modeHex": out[0x32C:0x32E].hex(),
+        })
+    write("00699FD8.json", technique_vectors)
 
 
 if __name__ == "__main__":
