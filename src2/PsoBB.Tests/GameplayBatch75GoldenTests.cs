@@ -631,6 +631,90 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void DispatchSlotBlockFromTable_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B326C.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			ushort wordSeen = 0;
+			int[]? blockSeen = null;
+			SlotRequests.DispatchSlotBlockFromTable(index, table, (wordSeenSeen, blockSeenSeen) => { wordSeen = wordSeenSeen; blockSeen = blockSeenSeen; });
+
+			byte[] word = Convert.FromHexString(vector.GetProperty("wordHex").GetString()!);
+			Assert.Equal((ushort)table[index + 3], (ushort)BinaryPrimitives.ReadUInt16LittleEndian(word.AsSpan(0)));
+			Assert.Equal((ushort)BinaryPrimitives.ReadUInt16LittleEndian(word.AsSpan(0)), wordSeen);
+			Assert.NotNull(blockSeen);
+			Assert.Equal(table[index], blockSeen[0]);
+			Assert.Equal(table[index + 1], blockSeen[1]);
+			Assert.Equal(table[index + 2], blockSeen[2]);
+		}
+	}
+
+	[Fact]
+	public void ResetGlobalSlotState_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B32A4.json");
+		foreach (JsonElement vector in vectors)
+		{
+			bool globalPresent = vector.GetProperty("globalPresent").GetBoolean();
+			int linkedPtr = vector.GetProperty("linkedPtr").GetInt32();
+			byte[] slot = new byte[0x800];
+			BinaryPrimitives.WriteInt32LittleEndian(slot.AsSpan(0x33C), 0x400);
+			BinaryPrimitives.WriteInt32LittleEndian(slot.AsSpan(0x350), 0x1234);
+			BinaryPrimitives.WriteInt32LittleEndian(slot.AsSpan(0x45C), linkedPtr);
+			byte[]? dispatchSeen = null;
+			byte[]? linkedSeen = null;
+			bool linkedInvoked = false;
+			SlotRequests.ResetGlobalSlotState(
+				globalPresent ? slot : null,
+				state => dispatchSeen = state,
+				state => { linkedSeen = state; linkedInvoked = true; });
+
+			Assert.Equal(globalPresent, dispatchSeen is not null);
+			Assert.Equal(globalPresent && linkedPtr != 0, linkedInvoked);
+			if (globalPresent)
+			{
+				Assert.Same(slot, dispatchSeen);
+				if (linkedPtr != 0)
+				{
+					Assert.Same(slot, linkedSeen);
+				}
+				else
+				{
+					Assert.Null(linkedSeen);
+				}
+			}
+			else
+			{
+				Assert.Null(dispatchSeen);
+				Assert.Null(linkedSeen);
+			}
+		}
+	}
+
+	[Fact]
+	public void ClearSlotDispatchFlags_ClearsBits()
+	{
+		byte[] slot = new byte[0x800];
+		BinaryPrimitives.WriteInt32LittleEndian(slot.AsSpan(0x33C), 0x12300400);
+		BinaryPrimitives.WriteInt32LittleEndian(slot.AsSpan(0x350), 0x1234);
+		SlotRequests.ClearSlotDispatchFlags(slot);
+		Assert.Equal(0x12300000, BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(0x33C)));
+		Assert.Equal(0, BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(0x350)));
+	}
+
+	[Fact]
+	public void ClearLinkedFlag_ClearsBit()
+	{
+		byte[] linked = new byte[0x800];
+		BinaryPrimitives.WriteInt32LittleEndian(linked.AsSpan(0x1C), 0x1234);
+		SlotRequests.ClearLinkedFlag(linked);
+		Assert.Equal(0x1234 & ~1, BinaryPrimitives.ReadInt32LittleEndian(linked.AsSpan(0x1C)));
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

@@ -1,0 +1,23 @@
+[
+	{
+		"globalPresent": true,
+		"linkedPtr": 1074913280,
+		"flags334Hex": "00040000",
+		"d350Hex": "34120000",
+		"linkedFlagHex": "35120000"
+	},
+	{
+		"globalPresent": true,
+		"linkedPtr": 0,
+		"flags334Hex": "00040000",
+		"d350Hex": "34120000",
+		"linkedFlagHex": "35120000"
+	},
+	{
+		"globalPresent": false,
+		"linkedPtr": 1074913280,
+		"flags334Hex": "00040000",
+		"d350Hex": "34120000",
+		"linkedFlagHex": "35120000"
+	}
+]
