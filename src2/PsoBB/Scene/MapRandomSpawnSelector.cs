@@ -274,7 +274,10 @@ public static class MapRandomSpawnSelector
 		return keyAt(lo) == targetKey ? lo : -1;
 	}
 
-	private static uint ScaleUniformUint32(uint randWord, uint bound)
+	/// <summary>
+	/// Scales a 32-bit uniform random draw into <c>[0, bound)</c> using the native floating-point truncation rule.
+	/// </summary>
+	internal static uint ScaleUniformUint32(uint randWord, uint bound)
 	{
 		double product = (double)randWord * (double)bound / Uint32ScaleDivisor;
 		return unchecked((uint)(ulong)Math.Truncate(product));

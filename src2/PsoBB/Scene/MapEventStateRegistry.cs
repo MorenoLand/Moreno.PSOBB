@@ -17,12 +17,42 @@ public struct MapRoomEventEntry
 }
 
 /// <summary>
+/// Per-room 12-byte map variant descriptor stored at <c>0x00AAFCE0</c>.
+/// </summary>
+public struct MapRoomVariantInfo
+{
+	/// <summary>Gets or sets the primary variant/map section identifier (<c>+0x00</c>).</summary>
+	public int PrimaryId { get; set; }
+
+	/// <summary>Gets or sets the secondary room layout/sub-variant identifier (<c>+0x04</c>).</summary>
+	public int SecondaryId { get; set; }
+
+	/// <summary>Gets or sets the tertiary room tag/flags word (<c>+0x08</c>).</summary>
+	public int TertiaryId { get; set; }
+}
+
+/// <summary>
 /// Container for a single room's runtime event records (<c>[0x00AAFE00 + room * 4]</c>).
 /// </summary>
 public sealed class MapRoomEventTable
 {
+	/// <summary>Gets or sets the declared table byte length (<c>+0x00</c>).</summary>
+	public int DeclaredByteSize { get; set; }
+
+	/// <summary>Gets or sets the header size (<c>+0x04</c>, <c>0x10</c>).</summary>
+	public int HeaderSize { get; set; } = MapEventFile.HeaderSize;
+
+	/// <summary>Gets or sets the trailing reserved/marker word (<c>+0x0C</c>).</summary>
+	public int ReservedWord { get; set; }
+
 	/// <summary>Gets or sets the runtime event entries for this room (<c>+0x10</c>).</summary>
 	public MapRoomEventEntry[] Entries { get; set; } = [];
+
+	/// <summary>Gets or sets the opaque event tail bytes following <see cref="Entries"/>.</summary>
+	public byte[] TailBytes { get; set; } = [];
+
+	/// <summary>Gets or sets the variable clear-event script bytecode generated for random rooms.</summary>
+	public byte[] ClearBytecode { get; set; } = [];
 }
 
 /// <summary>
@@ -47,6 +77,10 @@ public static class MapEventStateRegistry
 		0,  0,  0, 14, 14, 15, 15, 12, 12, 12, 12, 12, 13, 13, 0, 0,
 		0,  0,  0,  0,  9,  9,  9,  9,  9,  9,  9,  9,  0,  0,  9,
 	];
+
+	/// <summary>Gets the 18 per-room variant descriptor slots (<c>0x00AAFCE0</c>).</summary>
+	[OriginalGlobal(0x00AAFCE0)]
+	public static MapRoomVariantInfo[] RoomVariants { get; } = new MapRoomVariantInfo[RoomCount];
 
 	/// <summary>Gets the 18 per-room runtime event tables (<c>0x00AAFE00</c>).</summary>
 	[OriginalGlobal(0x00AAFE00)]
@@ -87,6 +121,7 @@ public static class MapEventStateRegistry
 	/// <summary>Restores all registry globals to startup defaults.</summary>
 	public static void ResetGlobals()
 	{
+		Array.Clear(RoomVariants);
 		Array.Clear(RoomTables);
 		DifficultyScalar1 = 1.0f;
 		DifficultyScalar2 = 8.0f;
@@ -94,6 +129,40 @@ public static class MapEventStateRegistry
 		CurrentAreaId = 0;
 		SavedEpisodeMode = 0;
 		SelectedSubEventId = -1;
+	}
+
+	/// <summary>
+	/// Copies the three variant integers for <paramref name="roomIndex"/> into <paramref name="variant"/> (<c>0x0080BF30</c>).
+	/// </summary>
+	[Original(0x0080BF30)]
+	public static bool TryGetRoomMapVariant(int roomIndex, out MapRoomVariantInfo variant)
+	{
+		if (roomIndex > 17)
+		{
+			variant = default;
+			return false;
+		}
+
+		variant = RoomVariants[Math.Max(0, roomIndex)];
+		return true;
+	}
+
+	/// <summary>Returns the primary variant identifier for <paramref name="roomIndex"/>, or <c>-1</c> (<c>0x0080C2DC</c>).</summary>
+	[Original(0x0080C2DC)]
+	public static int GetRoomVariantPrimaryId(int roomIndex) =>
+		TryGetRoomMapVariant(roomIndex, out MapRoomVariantInfo variant) ? variant.PrimaryId : -1;
+
+	/// <summary>Returns the secondary variant identifier for <paramref name="roomIndex"/>, or <c>0</c> (<c>0x0080C2A4</c>).</summary>
+	[Original(0x0080C2A4)]
+	public static int GetRoomVariantSecondaryId(int roomIndex) =>
+		roomIndex > 17 ? 0 : RoomVariants[Math.Max(0, roomIndex)].SecondaryId;
+
+	/// <summary>Sets the secondary variant identifier for <paramref name="roomIndex"/> when in range (<c>0x0080C2C0</c>).</summary>
+	[Original(0x0080C2C0)]
+	public static void SetRoomVariantSecondaryId(int roomIndex, int secondaryId)
+	{
+		if (roomIndex <= 17 && roomIndex >= 0)
+			RoomVariants[roomIndex].SecondaryId = secondaryId;
 	}
 
 	/// <summary>

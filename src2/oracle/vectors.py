@@ -1672,6 +1672,7 @@ def main():
     swatch_beat_and_sound_test_vectors(read)
     action_palette_target_lock_vectors(read)
     map_event_and_random_spawn_vectors(read)
+    map_room_wave_generator_vectors(read)
     ftol_vectors(read)
     allmul_vectors(read)
     allshr_vectors(read)
@@ -15533,6 +15534,222 @@ def map_event_and_random_spawn_vectors(read):
     })
 
     write("0080E744.json", cases)
+
+
+def map_room_wave_generator_vectors(read):
+    """Batch 67: 0x0080BF30..0x0080C2DC, 0x0080E008, 0x0080EE4C, 0x00810030..0x008123E4."""
+    cases = []
+
+    # 1. RoomVariants & Counts (0x0080BF30, 0x0080C2A4, 0x0080C2C0, 0x0080C2DC, 0x00812370, 0x008123A4, 0x008123D8, 0x008123E4)
+    vbuf = bytearray(18 * 12)
+    struct.pack_into("<3i", vbuf, 2 * 12, 5, 11, 22)
+    obj_cnt = struct.pack("<18i", *[100 + i for i in range(18)])
+    enm_cnt = struct.pack("<18i", *[200 + i for i in range(18)])
+    mem_vc = [
+        (0x00AAFCE0, bytes(vbuf)),
+        (0x00AAFF00, obj_cnt),
+        (0x00AAFF60, enm_cnt),
+    ]
+    p2, _, _ = run(read, 0x0080C2DC, 0, [2], memory=mem_vc)
+    p18, _, _ = run(read, 0x0080C2DC, 0, [18], memory=mem_vc)
+    s2, _, _ = run(read, 0x0080C2A4, 0, [2], memory=mem_vc)
+    _, _, cap_set2 = run(read, 0x0080C2C0, 0, [2, 777], memory=mem_vc, capture=[(0x00AAFCE0, len(vbuf))])
+    ro4, _, _ = run(read, 0x008123D8, 0, [4], memory=mem_vc)
+    re4, _, _ = run(read, 0x008123E4, 0, [4], memory=mem_vc)
+    K66, K132, K65, K1 = 0x5004F000, 0x5004F010, 0x5004F020, 0x5004F030
+    kmem = [
+        (K66, struct.pack("<H", 66)),
+        (K132, struct.pack("<H", 132)),
+        (K65, struct.pack("<H", 65)),
+        (K1, struct.pack("<H", 1)),
+    ]
+    sub1_66, _, _ = run(read, 0x008123A4, 0, [1, K66], memory=kmem)
+    sub6_132, _, _ = run(read, 0x008123A4, 0, [6, K132], memory=kmem)
+    sub1_miss, _, _ = run(read, 0x008123A4, 0, [1, K65], memory=kmem)
+    objw0, _, _ = run(read, 0x00812370, 0, [1, K1], memory=kmem)
+
+    cases.append({
+        "mode": "variants_and_lookups",
+        "label": "lookups_ok",
+        "primary2": ctypes.c_int32(p2).value,
+        "primaryOob": ctypes.c_int32(p18).value,
+        "secondary2": s2,
+        "updatedSecondary2": struct.unpack_from("<i", cap_set2[0x00AAFCE0], 2 * 12 + 4)[0],
+        "roomObj4": ro4,
+        "roomEnm4": re4,
+        "subCount_1_66": sub1_66,
+        "subCount_6_132": sub6_132,
+        "subCount_1_65": sub1_miss,
+        "objWeight_1_1": objw0,
+    })
+
+    # 2. AssignEnemySpawnIdsAndSubCounts (0x0080EE4C) & CommitRoomEnemySpawns (0x00810030)
+    STG_ENM = 0x50050000
+    CMT_BUF = 0x5005A000
+    assign_b = bytearray(3 * 72)
+    struct.pack_into("<H4xh", assign_b, 0 * 72, 66, 0)   # variant 1 -> lookup adds 30
+    struct.pack_into("<H4xh", assign_b, 1 * 72, 65, 3)   # explicit subCount = 3
+    struct.pack_into("<H4xh", assign_b, 2 * 72, 64, 0)   # lookup = 0
+    cmt_cnts = bytearray(18 * 4)
+    struct.pack_into("<i", cmt_cnts, 0, 10)
+    mem_asg = [
+        (0x00AE7F00, struct.pack("<I", 1)),
+        (0x00AAFEDC, struct.pack("<i", 5)),
+        (0x00AAFEE4, struct.pack("<i", 20)),
+        (0x00AAFF60, bytes(cmt_cnts)),
+        (0x00AB0214, struct.pack("<I", CMT_BUF)),
+        (STG_ENM, bytes(assign_b)),
+        (CMT_BUF, bytes(20 * 72)),
+    ]
+    _, _, cap_asg = run(
+        read, 0x0080EE4C, 0, [STG_ENM, 3, 1],
+        memory=mem_asg,
+        capture=[(STG_ENM, 3 * 72), (0x00AAFEDC, 4), (0x00AAFEE4, 4)],
+    )
+    mem_cmt = mem_asg + [(STG_ENM, bytes(cap_asg[STG_ENM]))]
+    cmt_ok, _, cap_cmt = run(
+        read, 0x00810030, 0, [2, STG_ENM, 3 * 72],
+        memory=mem_cmt,
+        capture=[(0x00AAFF60, 18 * 4), (CMT_BUF + 10 * 72, 3 * 72)],
+    )
+    tot_ptr, _, _ = run(read, 0x008100E4, 0, [], memory=[(0x00AAFF60, bytes(cap_cmt[0x00AAFF60])), (0x00AB0214, bytes(4))])
+    tot_enm = tot_ptr // 72
+    # Overflow check: total 13 + 1440 = 1453 > 0x5A8 (1448)
+    cmt_fail, _, _ = run(read, 0x00810030, 0, [3, STG_ENM, 1440 * 72], memory=[(0x00AAFF60, bytes(cap_cmt[0x00AAFF60])), (0x00AB0214, struct.pack("<I", CMT_BUF)), (STG_ENM, bytes(assign_b))])
+
+    cases.append({
+        "mode": "assign_and_commit",
+        "label": "assign3_variant1_commit_room2",
+        "nextHandle": struct.unpack("<i", cap_asg[0x00AAFEDC])[0],
+        "nextInst": struct.unpack("<i", cap_asg[0x00AAFEE4])[0],
+        "records": [list(struct.unpack_from("<HhHhH", cap_asg[STG_ENM], i * 72 + 0)) + [struct.unpack_from("<H", cap_asg[STG_ENM], i * 72 + 10)[0]] for i in range(3)],
+        "commitOk": cmt_ok != 0,
+        "commitOverflowOk": cmt_fail != 0,
+        "totalCommitted": tot_enm,
+        "room2Count": struct.unpack_from("<i", cap_cmt[0x00AAFF60], 2 * 4)[0],
+    })
+
+    # 3. Full GenerateRoomWavesAndSpawns (0x0080E008)
+    PRNG_B = 0x50060000
+    SCRIPT_B = 0x50061000
+    WAVE_BLK = 0x50062000
+    GRP_BLK = 0x50063000
+    PERM_B = 0x50064000
+    PERM_IDX = 0x50064100
+    STG_EVT = 0x50065000
+    STG_BC = 0x50067000
+    HEAP_OBJ = 0x50068000
+    HEAP_SENT = 0x50068100
+    HEAP_POOL = 0x50068200
+
+    m_p, _ = execute(read, PIECES, 0x0084C390, 0, [0xABCDEF01], registers={"ecx": PRNG_B}, memory=[(PRNG_B, bytes(57 * 4))])
+    init_p = bytes(m_p.mem_read(PRNG_B, 57 * 4))
+
+    # Build 2 wave group defs at SCRIPT_B + 16 (24B each), followed by 4B clear tail
+    tail_bytes = b"\xDE\xAD\xBE\xEF"
+    grp_defs = bytearray(2 * 24)
+    # group 0: base=100, secL=1, secH=2, roomKey=3, initSub=1, delayMin=5, delayMax=15, minEnm=2, maxEnm=4, maxWaves=7, parentOff=0x10
+    struct.pack_into("<IHHHHhhBBhI", grp_defs, 0, 100, 1, 2, 3, 1, 5, 15, 2, 4, 7, 0x10)
+    # group 1: base=200, secL=4, secH=5, roomKey=8, initSub=0, delayMin=10, delayMax=10, minEnm=1, maxEnm=1, maxWaves=1, parentOff=0x20
+    struct.pack_into("<IHHHHhhBBhI", grp_defs, 24, 200, 4, 5, 8, 0, 10, 10, 1, 1, 1, 0x20)
+    script_bytes = struct.pack("<IIII", 16 + 48, 16, 2, 0) + bytes(grp_defs) + tail_bytes
+
+    # WavePresets + WeightedSpawnPool inside WAVE_BLK:
+    # 2 presets (key=5, key=10), 3 weighted entries: (poolIdx=0, presetKey=5, w=3), (poolIdx=2, presetKey=10, w=7), (poolIdx=3, presetKey=5, w=0)
+    presets_67 = bytearray(2 * 32)
+    struct.pack_into("<5I2H4h", presets_67, 0, 0x1111, 0x1112, 0x1113, 0x1114, 0x1115, 0xA05, 0xB05, 5, 0, 2, 4)
+    struct.pack_into("<5I2H4h", presets_67, 32, 0x2221, 0x2222, 0x2223, 0x2224, 0x2225, 0xA0A, 0xB0A, 10, 0, 1, 3)
+    weighted_67 = struct.pack("<BBBBBBBBBBBB", 0, 5, 3, 0, 2, 10, 7, 0, 3, 5, 0, 0)
+    wave_blk_bytes = struct.pack("<IIII", 16, 16 + 64, 2, 3) + bytes(presets_67) + weighted_67
+
+    # RoomSpawnGroups: key=3 (5 templates), key=8 (3 templates)
+    tmpl_67 = bytearray(8 * 28)
+    for ti in range(8):
+        struct.pack_into("<6I2H", tmpl_67, ti * 28, 0x1000 + ti, 0x2000 + ti, 0x3000 + ti, 0x4000 + ti, 0x5000 + ti, 0x6000 + ti, 1, 2)
+    gidx_67 = struct.pack("<hhIhhI", 3, 5, 0, 8, 3, 5 * 28)
+    grp_blk_bytes = struct.pack("<IIII", 16, 16 + 16, 2, 0) + gidx_67 + bytes(tmpl_67)
+
+    heap_sent67 = struct.pack("<II", HEAP_POOL, 0)
+    heap_obj67 = struct.pack("<III", HEAP_SENT, 0, 8)
+    heap_pool67 = struct.pack("<II", 0, 0x8000)
+
+    mem_gen = [
+        (0x00AE7F00, struct.pack("<I", 1)),
+        (0x00AAFCE0, bytes(vbuf)),
+        (0x00AAFE00, bytes(18 * 4)),
+        (0x00AAFE58, struct.pack("<I", HEAP_OBJ)),
+        (0x00AAFE94, struct.pack("<I", len(script_bytes))),
+        (0x00AAFE98, struct.pack("<i", 0)),
+        (0x00AAFE9C, struct.pack("<I", STG_BC)),
+        (0x00AAFEA0, struct.pack("<i", 0)),
+        (0x00AAFEA4, struct.pack("<I", STG_EVT)),
+        (0x00AAFEA8, struct.pack("<I", 0)),
+        (0x00AAFEAC, struct.pack("<I", STG_ENM)),
+        (0x00AAFEB0, struct.pack("<I", WAVE_BLK)),
+        (0x00AAFEB4, struct.pack("<I", GRP_BLK)),
+        (0x00AAFEB8, struct.pack("<I", SCRIPT_B)),
+        (0x00AAFEBC, struct.pack("<I", PERM_B)),
+        (0x00AAFEC4, struct.pack("<I", PRNG_B)),
+        (0x00AAFEDC, struct.pack("<i", 0)),
+        (0x00AAFEE4, struct.pack("<i", 0)),
+        (0x00AAFF60, bytes(18 * 4)),
+        (0x00AB0214, struct.pack("<I", CMT_BUF)),
+        (PRNG_B, init_p),
+        (SCRIPT_B, script_bytes),
+        (WAVE_BLK, wave_blk_bytes),
+        (GRP_BLK, grp_blk_bytes),
+        (PERM_B, struct.pack("<IIii", PRNG_B, PERM_IDX, 0, 0)),
+        (PERM_IDX, bytes(64)),
+        (STG_ENM, bytes(0x9000)),
+        (STG_EVT, bytes(0x1400)),
+        (STG_BC, bytes(0x1000)),
+        (CMT_BUF, bytes(0x2000)),
+        (HEAP_OBJ, heap_obj67),
+        (HEAP_SENT, heap_sent67),
+        (HEAP_POOL, heap_pool67),
+    ]
+    _, _, cap_gen = run(
+        read, 0x0080E008, 0, [],
+        registers={"eax": 2, "fpcw": 0x027F},
+        memory=mem_gen,
+        capture=[
+            (0x00AAFEA0, 4), (0x00AAFE98, 4), (0x00AAFF60, 18 * 4),
+            (0x00AAFEDC, 4), (0x00AAFEE4, 4), (0x00AAFE00, 18 * 4),
+            (STG_EVT, 0x400), (STG_ENM, 0x1000), (STG_BC, 0x100),
+        ],
+    )
+    ev_cnt = struct.unpack("<i", cap_gen[0x00AAFEA0])[0]
+    bc_cnt = struct.unpack("<i", cap_gen[0x00AAFE98])[0]
+    r2_enm = struct.unpack_from("<i", cap_gen[0x00AAFF60], 2 * 4)[0]
+    r2_tbl_ptr = struct.unpack_from("<I", cap_gen[0x00AAFE00], 2 * 4)[0]
+
+    gen_events = [list(struct.unpack_from("<IHHHHII", cap_gen[STG_EVT], i * 20)) for i in range(ev_cnt)]
+    gen_enemies = []
+    for i in range(r2_enm):
+        eb = cap_gen[STG_ENM][i * 72 : (i + 1) * 72]
+        eid = struct.unpack_from("<H", eb, 0)[0]
+        inst, subc = struct.unpack_from("<Hh", eb, 4)
+        hdl, rkey, sw = struct.unpack_from("<HHH", eb, 10)
+        w14 = struct.unpack_from("<I", eb, 0x14)[0]
+        gen_enemies.append([eid, inst, subc, hdl, rkey, sw, w14])
+
+    cases.append({
+        "mode": "generate_room",
+        "label": "gen_room2_variant5",
+        "seed": 0xABCDEF01,
+        "roomIndex": 2,
+        "eventCount": ev_cnt,
+        "bytecodeLen": bc_cnt,
+        "enemyCount": r2_enm,
+        "roomTableAllocated": r2_tbl_ptr != 0,
+        "nextHandle": struct.unpack("<i", cap_gen[0x00AAFEDC])[0],
+        "nextInst": struct.unpack("<i", cap_gen[0x00AAFEE4])[0],
+        "events": gen_events,
+        "enemies": gen_enemies,
+        "bytecodeHex": bytes(cap_gen[STG_BC][:bc_cnt]).hex(),
+    })
+
+    write("0080E008.json", cases)
 
 
 if __name__ == "__main__":
