@@ -4966,6 +4966,58 @@ def quest_flag_player_vectors(read):
     write("006BB2DC_family.json", vectors)
 
 
+def quest_flag_sync_vectors(read):
+    """Batch 137: 0x006BB55C listed flag copy, 0x006BB780 load from the system record, 0x006BB79C reset and load."""
+    scratch = 0x4012A000
+    source_page = 0x40150000
+    record_page = 0x40140000
+    vectors = []
+    pattern = bytes((i * 37 + 11) & 0xFF for i in range(0x200))
+    other = bytes((i * 53 + 7) & 0xFF for i in range(0x200))
+    table = list(struct.unpack("<283i", read(0x00969C60, 0x46C)))
+    vectors.append({"entry": 0, "table": table[:table.index(0)]})
+
+    def changed(after):
+        return [[i, after[i]] for i in range(0x200) if after[i] != pattern[i]]
+
+    for kind, source in (("other", other), ("ones", bytes([0xFF]) * 0x200), ("zeros", bytes(0x200))):
+        _, _, cap = run(read, 0x006BB55C, 504, [source_page], memory=[(0x00A95680, pattern), (source_page, source)],
+                        capture=[(0x00A95680, 0x200)])
+        vectors.append({"entry": 0x006BB55C, "source": kind, "changed": changed(bytes(cap[0x00A95680]))})
+
+    log = lambda slot, value: b"\xc7\x05" + struct.pack("<II", scratch + 4 * slot, value)
+    arg = lambda slot: b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 4 * slot)
+    send_log = (b"\x8b\x0d" + struct.pack("<I", scratch + 0x3C) + b"\x8b\x44\x24\x04\x89\x04\xcd" + struct.pack("<I", scratch + 0x40)
+                + b"\x8b\x44\x24\x08\x89\x04\xcd" + struct.pack("<I", scratch + 0x44) + b"\xff\x05" + struct.pack("<I", scratch + 0x3C) + b"\xc3")
+
+    def stubs(online, ident, found, mode):
+        return [(0x006DC358, log(1, 1) + b"\xb8" + struct.pack("<I", online) + b"\xc3"),
+                (0x004D30CC, log(2, 1) + arg(3) + b"\xb8" + struct.pack("<I", ident) + b"\xc3"),
+                (0x006C1BD4, log(4, 1) + arg(5) + b"\xb8" + struct.pack("<I", record_page if found else 0) + b"\xc3"),
+                (0x007A61A4, b"\xb8" + struct.pack("<I", mode) + b"\xc3"), (0x006B9B44, send_log),
+                (record_page, bytes([0xEE]) * 0x18 + other + bytes([0xEE]) * 8), (0x00AE7F00, struct.pack("<I", 1)),
+                (0x00A95680, pattern), (scratch, bytes(0x100))]
+
+    def outcome(cap):
+        s = bytes(cap[scratch])
+        w = struct.unpack("<6i", s[:24])
+        return {"idQueried": w[2] == 1, "idArg": w[3], "systemQueried": w[4] == 1, "systemArg": w[5],
+                "sends": [list(struct.unpack_from("<2i", s, 0x40 + 8 * k)) for k in range(struct.unpack_from("<I", s, 0x3C)[0])],
+                "changed": changed(bytes(cap[0x00A95680]))}
+
+    for online, ident, found in ((1, 0x00010003, True), (1, 2, False), (0, 2, True), (2, 2, True)):
+        _, _, cap = run(read, 0x006BB780, 28, [], memory=stubs(online, ident, found, 3) + [(0x00A9CD68, struct.pack("<i", 1))],
+                        capture=[(0x00A95680, 0x200), (scratch, 0x100)])
+        vectors.append({"entry": 0x006BB780, "online": online, "id": ident, "found": found, **outcome(cap)})
+
+    for mode, player, online in ((3, 1, 0), (3, 2, 1), (11, 1, 1), (3, 7, 0)):
+        _, _, cap = run(read, 0x006BB79C, 71, [], memory=stubs(online, 5, True, mode) + [(0x00A9CD68, struct.pack("<i", player))],
+                        capture=[(0x00A95680, 0x200), (scratch, 0x100)])
+        vectors.append({"entry": 0x006BB79C, "mode": mode, "player": player, "online": online, "id": 5, "found": True, **outcome(cap)})
+    write("006BB55C_family.json", vectors)
+
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -5234,6 +5286,7 @@ def main():
     dual_child_construct_vectors(read)
     quest_flag_vectors(read)
     quest_flag_player_vectors(read)
+    quest_flag_sync_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

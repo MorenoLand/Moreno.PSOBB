@@ -3508,6 +3508,63 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void QuestFlagsSync_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BB55C_family.json");
+		Assert.Equal(12, vectors.Length);
+		static byte[] Pattern(int multiplier, int add) => Enumerable.Range(0, 0x200).Select(i => (byte)((i * multiplier + add) & 0xFF)).ToArray();
+		static int[][] Changed(byte[] after)
+		{
+			byte[] before = Pattern(37, 11);
+			return Enumerable.Range(0, before.Length).Where(i => before[i] != after[i]).Select(i => new[] { i, (int)after[i] }).ToArray();
+		}
+		static int[][] Pairs(JsonElement array) => array.EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetInt32()).ToArray()).ToArray();
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte[] flags = Pattern(37, 11);
+			if (entry == 0)
+			{
+				Assert.Equal(vector.GetProperty("table").EnumerateArray().Select(x => x.GetInt32()), QuestFlags.CopyIndexes);
+				continue;
+			}
+			if (entry == 0x006BB55C)
+			{
+				byte[] source = vector.GetProperty("source").GetString() switch
+				{
+					"other" => Pattern(53, 7),
+					"ones" => Enumerable.Repeat((byte)0xFF, 0x200).ToArray(),
+					_ => new byte[0x200],
+				};
+				QuestFlags.CopyListedFlags(source, flags);
+				Assert.Equal(Pairs(vector.GetProperty("changed")), Changed(flags));
+				continue;
+			}
+			byte[] record = [.. Enumerable.Repeat((byte)0xEE, 0x18), .. Pattern(53, 7), .. Enumerable.Repeat((byte)0xEE, 8)];
+			int online = vector.GetProperty("online").GetInt32(), id = vector.GetProperty("id").GetInt32(), idArg = 0, systemArg = 0;
+			bool found = vector.GetProperty("found").GetBoolean(), idQueried = false, systemQueried = false;
+			var sends = new List<int[]>();
+			Func<int, int> getId = a => { idQueried = true; idArg = a; return id; };
+			Func<int, byte[]?> getSystem = a => { systemQueried = true; systemArg = a; return found ? record : null; };
+			if (entry == 0x006BB780)
+			{
+				QuestFlags.LoadFromSystemRecord(flags, () => online, getId, getSystem);
+			}
+			else
+			{
+				int mode = vector.GetProperty("mode").GetInt32();
+				QuestFlags.ResetListedFlagsAndLoad(vector.GetProperty("player").GetInt32(), flags, () => mode, (a, b) => sends.Add([a, b]), () => online, getId, getSystem);
+			}
+			Assert.Equal(vector.GetProperty("idQueried").GetBoolean(), idQueried);
+			Assert.Equal(vector.GetProperty("idArg").GetInt32(), idArg);
+			Assert.Equal(vector.GetProperty("systemQueried").GetBoolean(), systemQueried);
+			Assert.Equal(vector.GetProperty("systemArg").GetInt32(), systemArg);
+			Assert.Equal(Pairs(vector.GetProperty("sends")), sends);
+			Assert.Equal(Pairs(vector.GetProperty("changed")), Changed(flags));
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

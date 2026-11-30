@@ -211,6 +211,79 @@ public static class QuestFlags
 		flags.AsSpan(0, PlayerCount * BytesPerPlayer).Clear();
 	}
 
+	/// <summary>The flag indexes 0x006BB55C copies, from the zero terminated table at <c>0x969C60</c>.</summary>
+	public static readonly int[] CopyIndexes = BuildCopyIndexes();
+
+	private static int[] BuildCopyIndexes()
+	{
+		(int First, int Last)[] ranges =
+		[
+			(10, 26), (30, 34), (40, 55), (70, 99), (151, 154), (301, 309), (320, 390), (401, 414), (420, 440), (450, 470), (500, 565), (701, 708),
+		];
+		var indexes = new List<int>();
+		foreach ((int first, int last) in ranges)
+		{
+			for (int index = first; index <= last; index++)
+			{
+				indexes.Add(index);
+			}
+		}
+		return [.. indexes];
+	}
+
+	/// <summary>
+	/// The 0x006BB55C copy: for all four players, sets or clears each of <see cref="CopyIndexes"/> in
+	/// <paramref name="flags"/> to match the same bit in <paramref name="source"/>.
+	/// </summary>
+	[Original(0x006BB55C)]
+	public static void CopyListedFlags(byte[] source, byte[] flags)
+	{
+		ArgumentNullException.ThrowIfNull(source);
+		for (int player = 0; player < PlayerCount; player++)
+		{
+			foreach (int index in CopyIndexes)
+			{
+				int bit = Get(index, player, source);
+				if (bit == 1)
+				{
+					SetLocal(index, player, flags);
+				}
+				else if (bit == 0)
+				{
+					ClearLocal(index, player, flags);
+				}
+			}
+		}
+	}
+
+	/// <summary>
+	/// The 0x006BB780 load: when 0x6DC358 returns 1, copies the bitsets from the system record (0x6C1BD4) named by
+	/// the low word of 0x4D30CC(0), at +0x18, into <paramref name="flags"/>.
+	/// </summary>
+	[Original(0x006BB780)]
+	public static void LoadFromSystemRecord(byte[] flags, Func<int> getOnlineState, Func<int, int> getRecordId, Func<int, byte[]?> getSystemRecord)
+	{
+		ArgumentNullException.ThrowIfNull(flags);
+		ArgumentNullException.ThrowIfNull(getOnlineState);
+		ArgumentNullException.ThrowIfNull(getRecordId);
+		ArgumentNullException.ThrowIfNull(getSystemRecord);
+		if (getOnlineState() != 1)
+		{
+			return;
+		}
+		byte[]? record = getSystemRecord((ushort)getRecordId(0));
+		record?.AsSpan(SystemRecordOffset, PlayerCount * BytesPerPlayer).CopyTo(flags);
+	}
+
+	/// <summary>The 0x006BB79C reset: <see cref="ResetListedFlags"/> then <see cref="LoadFromSystemRecord"/>.</summary>
+	[Original(0x006BB79C)]
+	public static void ResetListedFlagsAndLoad(int player, byte[] flags, Func<int> getSceneMode, Action<int, int> send,
+		Func<int> getOnlineState, Func<int, int> getRecordId, Func<int, byte[]?> getSystemRecord)
+	{
+		ResetListedFlags(player, flags, getSceneMode, send);
+		LoadFromSystemRecord(flags, getOnlineState, getRecordId, getSystemRecord);
+	}
+
 	private static (int Offset, byte Mask)? Locate(int index, int player)
 	{
 		if (index is < 0 or >= FlagCount || player is < 0 or >= PlayerCount)
