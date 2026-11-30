@@ -5126,6 +5126,68 @@ def quest_script_holder_construct_vectors(read):
     write("006BBC24_family.json", vectors)
 
 
+def quest_script_holder_factory_vectors(read):
+    """Batch 140: 0x006BBE4C holder factory, 0x006BC08C / 0x006BC160 constructors, 0x006BC23C active holder release."""
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    code_page = 0x40180000
+    obj = 0x4012B000
+    vectors = []
+
+    def logger(ident, tail):
+        return (b"\x8b\x15" + struct.pack("<I", count) + b"\x6b\xd2\x14"
+                + b"\xc7\x82" + struct.pack("<II", log, ident)
+                + b"\x89\x8a" + struct.pack("<I", log + 4)
+                + b"".join(b"\x8b\x44\x24" + bytes([4 * k]) + b"\x89\x82" + struct.pack("<I", log + 4 + 4 * k) for k in (1, 2, 3))
+                + b"\xff\x05" + struct.pack("<I", count) + tail)
+
+    ret_value = lambda value: b"\xb8" + struct.pack("<i", value) + b"\xc3"
+    # ident: 1 base 0x8193CC (ecx, parent), 2 0x5BA214(text), 3 0x5B9328(name), 4 0x5B9910(name, buffer), 7 0x82E940(size),
+    # 8 0x6B9980(buffer, target), 9 0x6BD7D8, 10 memcpy 0x86B6B8(dest, src, count), 11 0x5CABA4(size), 12 0x6CF5B0, 13 0x6CF5B8.
+    args_of = {1: 1, 2: 1, 3: 1, 4: 2, 7: 1, 8: 2, 9: 0, 10: 3, 11: 1, 12: 0, 13: 0}
+    parent, name, buffer, source, received = 0x00ABC000, 0x00A95604, 0x00770000, 0x00880000, 0x00990000
+
+    def call(entry, length, stack, registers, size, allocated=True, globals_=(0x11111111, 0x22222222, 0x33333333), extra=()):
+        stubs = ((0x008193CC, logger(1, b"\xc2\x04\x00")), (0x005BA214, logger(2, b"\xc3")), (0x005B9328, logger(3, ret_value(size))),
+                 (0x005B9910, logger(4, ret_value(0))), (0x0082E940, logger(7, ret_value(buffer))), (0x006B9980, logger(8, b"\xc3")),
+                 (0x006BD7D8, logger(9, b"\xc3")), (0x0086B6B8, logger(10, b"\xc3")),
+                 (0x005CABA4, logger(11, ret_value(obj if allocated else 0))), (0x006CF5B0, logger(12, ret_value(received))),
+                 (0x006CF5B8, logger(13, ret_value(size))))
+        memory = [(scratch, bytes(0x600)), (obj, bytes([0xEE]) * 0x1B0), (0x00A95AA0, struct.pack("<3I", *globals_)),
+                  (0x40135000, bytes(0x200)), (0x00ACA388, struct.pack("<I", parent)),
+                  (0x00A96178, struct.pack("<I", source)), (0x00A96170, struct.pack("<i", size))] + list(extra)
+        for index, (address, body) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        eax, _, cap = run(read, entry, length, stack, registers=registers, memory=memory,
+                          capture=[(scratch, 0x600), (obj, 0x1B0), (0x00A95AA0, 12), (0x40135000, 4)], fs_base=0x40135000)
+        s = bytes(cap[scratch])
+        calls = []
+        for i in range(struct.unpack_from("<I", s, 0xF0)[0]):
+            ident, ecx, a1, a2, a3 = struct.unpack_from("<5I", s, 0x100 + 20 * i)
+            n = args_of[ident]
+            calls.append([ident, ecx if ident == 1 else 0, a1 if n > 0 else 0, a2 if n > 1 else 0, a3 if n > 2 else 0])
+        return eax, {"calls": calls, "objectHex": bytes(cap[obj]).hex(), "globals": list(struct.unpack("<3I", bytes(cap[0x00A95AA0]))),
+                     "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)}
+
+    common = {"objectAddress": obj, "parent": parent, "name": name, "buffer": buffer, "source": source, "received": received}
+    for size in (0x80, -1):
+        _, result = call(0x006BC08C, 210, [parent, source, size], {"ecx": obj}, size)
+        vectors.append({"entry": 0x006BC08C, **common, "size": size, **result})
+        _, result = call(0x006BC160, 220, [parent, name], {"ecx": obj}, size)
+        vectors.append({"entry": 0x006BC160, **common, "size": size, **result})
+    for mode, allocated, size in ((0, True, 0x80), (1, True, 0x80), (1, False, 0x80), (2, True, 0x80), (2, False, 0x80), (3, True, 0x40),
+                                  (3, False, 0x40), (4, True, -1), (4, False, 0x80), (5, True, -1), (5, False, 0x80), (6, True, 0x80), (-1, True, 0x80)):
+        eax, result = call(0x006BBE4C, 575, [], None, size, allocated, extra=[(0x00A955E0, struct.pack("<i", mode))])
+        vectors.append({"entry": 0x006BBE4C, **common, "mode": mode, "allocated": allocated, "size": size, "returned": eax, **result})
+    for active in (True, False):
+        image = bytearray([0xEE]) * 0x1B0
+        _, result = call(0x006BC23C, 34, [], None, 0, globals_=(0x11111111, obj if active else 0, 0x33333333))
+        vectors.append({"entry": 0x006BC23C, **common, "active": active, **result})
+    write("006BBE4C_family.json", vectors)
+
+
+
 
 
 
@@ -5400,6 +5462,7 @@ def main():
     quest_flag_sync_vectors(read)
     resource_holder_destructor_vectors(read)
     quest_script_holder_construct_vectors(read)
+    quest_script_holder_factory_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

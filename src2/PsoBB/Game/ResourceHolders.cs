@@ -65,6 +65,25 @@ public interface IQuestScriptHolderLoader
 
 	/// <summary>Stores a dword global.</summary>
 	void StoreGlobal(uint address, uint value);
+
+	/// <summary>0x86B6B8: copies <paramref name="count"/> bytes (memcpy).</summary>
+	void Copy(uint destination, uint source, int count);
+}
+
+/// <summary>The extra native services the 0x006BBE4C quest script holder factory calls.</summary>
+public interface IQuestScriptHolderFactory : IQuestScriptHolderLoader
+{
+	/// <summary>0x5CABA4: allocates the holder; zero on failure.</summary>
+	uint AllocateObject(int size);
+
+	/// <summary>Resolves the holder address to its bytes.</summary>
+	byte[] Resolve(uint address);
+
+	/// <summary>0x6CF5B0: the received quest script buffer.</summary>
+	uint ReceivedBuffer();
+
+	/// <summary>0x6CF5B8: the received quest script size.</summary>
+	int ReceivedSize();
 }
 
 /// <summary>
@@ -184,6 +203,129 @@ public static class ResourceHolders
 		{
 			loader.ResetIdleState();
 		}
+	}
+
+	/// <summary>The size of a quest script holder.</summary>
+	public const int QuestScriptHolderSize = 0x1A8;
+
+	/// <summary>The quest file name buffer at <c>0xA95604</c>.</summary>
+	public const uint QuestNameBuffer = 0x00A95604;
+
+	/// <summary>
+	/// The 0x006BC08C constructor that copies a script already in memory: runs the base constructor and sets the
+	/// vtable; for a non-negative <paramref name="size"/> allocates size + 0x400 bytes into +0x19C, copies that many
+	/// bytes from <paramref name="source"/>, records the holder in <see cref="IdleHolderGlobal"/>, parses the script
+	/// into +0x24 and clears +0x1A4; otherwise sets bit 0 of word +8. Ends with 0x6BD7D8.
+	/// </summary>
+	[Original(0x006BC08C)]
+	public static void ConstructQuestScriptHolderFromMemory(byte[] instance, uint address, uint parent, uint source, int size, IQuestScriptHolderLoader loader)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(loader);
+		loader.ConstructBase(instance, parent);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance, 0x00B3AED8);
+		if (size < 0)
+		{
+			MarkDead(instance);
+		}
+		else
+		{
+			int length = size + 0x400;
+			uint buffer = AllocateBuffer(instance, size, loader);
+			loader.Copy(buffer, source, length);
+			FinishLocalLoad(instance, address, loader);
+		}
+		loader.ResetIdleState();
+	}
+
+	/// <summary>
+	/// The 0x006BC160 constructor that reads the named file from the QUEST directory: runs the base constructor,
+	/// sets the vtable and changes to the QUEST directory; when the file exists allocates size + 0x400 bytes into
+	/// +0x19C, reads the file (ignoring the result), changes back to "..", records the holder in
+	/// <see cref="IdleHolderGlobal"/>, parses the script into +0x24 and clears +0x1A4; a missing file sets bit 0 of
+	/// word +8. Ends with 0x6BD7D8.
+	/// </summary>
+	[Original(0x006BC160)]
+	public static void ConstructQuestScriptHolderFromFile(byte[] instance, uint address, uint parent, uint name, IQuestScriptHolderLoader loader)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(loader);
+		loader.ConstructBase(instance, parent);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance, 0x00B3AED8);
+		loader.ChangeDirectory(QuestDirectoryText);
+		int size = loader.MeasureFile(name);
+		if (size < 0)
+		{
+			MarkDead(instance);
+		}
+		else
+		{
+			uint buffer = AllocateBuffer(instance, size, loader);
+			loader.ReadFile(name, buffer);
+			loader.ChangeDirectory(ParentDirectoryText);
+			FinishLocalLoad(instance, address, loader);
+		}
+		loader.ResetIdleState();
+	}
+
+	/// <summary>
+	/// The 0x006BBE4C factory: by the quest source mode (<c>0xA955E0</c>) allocates a <see cref="QuestScriptHolderSize"/>
+	/// holder and builds it from the QUEST file named at <see cref="QuestNameBuffer"/> (modes 1 and 5), from the stored
+	/// script (modes 2 and 4) or from the received one (mode 3); other modes or a failed allocation return 0.
+	/// </summary>
+	[Original(0x006BBE4C)]
+	public static uint CreateQuestScriptHolder(int sourceMode, uint parent, uint storedSource, int storedSize, IQuestScriptHolderFactory factory)
+	{
+		ArgumentNullException.ThrowIfNull(factory);
+		if (sourceMode is < 1 or > 5)
+		{
+			return 0;
+		}
+		uint address = factory.AllocateObject(QuestScriptHolderSize);
+		if (address == 0)
+		{
+			return 0;
+		}
+		byte[] instance = factory.Resolve(address);
+		switch (sourceMode)
+		{
+			case 1:
+			case 5:
+				ConstructQuestScriptHolderFromFile(instance, address, parent, QuestNameBuffer, factory);
+				break;
+			case 3:
+				uint received = factory.ReceivedBuffer();
+				ConstructQuestScriptHolderFromMemory(instance, address, parent, received, factory.ReceivedSize(), factory);
+				break;
+			default:
+				ConstructQuestScriptHolderFromMemory(instance, address, parent, storedSource, storedSize, factory);
+				break;
+		}
+		return address;
+	}
+
+	/// <summary>
+	/// The 0x006BC23C release: when <paramref name="activeHolder"/> (<see cref="ActiveHolderGlobal"/>) is set, clears it
+	/// and sets bit 0 of word +8 of that holder.
+	/// </summary>
+	[Original(0x006BC23C)]
+	public static void ReleaseActiveHolder(ref uint activeHolder, Func<uint, byte[]> resolve)
+	{
+		ArgumentNullException.ThrowIfNull(resolve);
+		if (activeHolder == 0)
+		{
+			return;
+		}
+		uint holder = activeHolder;
+		activeHolder = 0;
+		MarkDead(resolve(holder));
+	}
+
+	private static void FinishLocalLoad(byte[] instance, uint address, IQuestScriptHolderLoader loader)
+	{
+		loader.StoreGlobal(IdleHolderGlobal, address);
+		loader.ParseScript(Read(instance, 0x19C), address + 0x24);
+		BinaryPrimitives.WriteInt32LittleEndian(instance.AsSpan(0x1A4), 0);
 	}
 
 	private static uint AllocateBuffer(byte[] instance, int size, IQuestScriptHolderLoader loader)

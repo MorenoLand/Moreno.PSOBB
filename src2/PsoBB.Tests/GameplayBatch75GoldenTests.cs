@@ -3633,6 +3633,7 @@ public sealed class GameplayBatch75GoldenTests
 		public void ParseScript(uint buffer, uint target) => Calls.Add([8, 0, buffer, target]);
 		public void ResetIdleState() => Calls.Add([9, 0, 0, 0]);
 		public void StoreGlobal(uint address, uint value) => Globals[(address - ResourceHolders.SharedHolderGlobal) / 4] = value;
+		public void Copy(uint destination, uint source, int count) => throw new InvalidOperationException();
 	}
 
 	[Fact]
@@ -3651,6 +3652,65 @@ public sealed class GameplayBatch75GoldenTests
 			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), loader.Calls);
 			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
 			Assert.Equal(vector.GetProperty("globals").EnumerateArray().Select(x => x.GetUInt32()), loader.Globals);
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
+	private sealed class LoggingScriptHolderFactory(JsonElement vector, byte[] instance) : IQuestScriptHolderFactory
+	{
+		public List<uint[]> Calls { get; } = [];
+		public uint[] Globals { get; } = [0x11111111, 0x22222222, 0x33333333];
+		private readonly uint _address = vector.GetProperty("objectAddress").GetUInt32();
+		private readonly int _size = vector.TryGetProperty("size", out JsonElement s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : 0;
+		public void ConstructBase(byte[] target, uint parent) => Calls.Add([1, _address, parent, 0, 0]);
+		public void ChangeDirectory(uint text) => Calls.Add([2, 0, text, 0, 0]);
+		public int MeasureFile(uint name) { Calls.Add([3, 0, name, 0, 0]); return _size; }
+		public int ReadFile(uint name, uint buffer) { Calls.Add([4, 0, name, buffer, 0]); return 0; }
+		public int MeasureCompressedFile(uint name) => throw new InvalidOperationException();
+		public int ReadCompressedFile(uint name, uint buffer) => throw new InvalidOperationException();
+		public uint Allocate(int size) { Calls.Add([7, 0, (uint)size, 0, 0]); return vector.GetProperty("buffer").GetUInt32(); }
+		public void ParseScript(uint buffer, uint target) => Calls.Add([8, 0, buffer, target, 0]);
+		public void ResetIdleState() => Calls.Add([9, 0, 0, 0, 0]);
+		public void StoreGlobal(uint address, uint value) => Globals[(address - ResourceHolders.SharedHolderGlobal) / 4] = value;
+		public void Copy(uint destination, uint source, int count) => Calls.Add([10, 0, destination, source, (uint)count]);
+		public uint AllocateObject(int size) { Calls.Add([11, 0, (uint)size, 0, 0]); return vector.GetProperty("allocated").GetBoolean() ? _address : 0; }
+		public byte[] Resolve(uint address) => instance;
+		public uint ReceivedBuffer() { Calls.Add([12, 0, 0, 0, 0]); return vector.GetProperty("received").GetUInt32(); }
+		public int ReceivedSize() { Calls.Add([13, 0, 0, 0, 0]); return _size; }
+	}
+
+	[Fact]
+	public void QuestScriptHolderFactory_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BBE4C_family.json");
+		Assert.Equal(19, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x1B0).ToArray();
+			var factory = new LoggingScriptHolderFactory(vector, instance);
+			uint address = vector.GetProperty("objectAddress").GetUInt32(), parent = vector.GetProperty("parent").GetUInt32();
+			switch (entry)
+			{
+				case 0x006BC08C:
+					ResourceHolders.ConstructQuestScriptHolderFromMemory(instance, address, parent, vector.GetProperty("source").GetUInt32(), vector.GetProperty("size").GetInt32(), factory);
+					break;
+				case 0x006BC160:
+					ResourceHolders.ConstructQuestScriptHolderFromFile(instance, address, parent, vector.GetProperty("name").GetUInt32(), factory);
+					break;
+				case 0x006BBE4C:
+					Assert.Equal(vector.GetProperty("returned").GetUInt32(), ResourceHolders.CreateQuestScriptHolder(vector.GetProperty("mode").GetInt32(), parent,
+						vector.GetProperty("source").GetUInt32(), vector.GetProperty("size").GetInt32(), factory));
+					break;
+				default:
+					uint active = vector.GetProperty("active").GetBoolean() ? address : 0;
+					ResourceHolders.ReleaseActiveHolder(ref active, _ => instance);
+					factory.Globals[1] = active;
+					break;
+			}
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), factory.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("globals").EnumerateArray().Select(x => x.GetUInt32()), factory.Globals);
 			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
 		}
 	}
