@@ -4295,6 +4295,106 @@ def flagged_record_vectors(read):
     write("006B920C_family.json", vectors)
 
 
+def text_append_vectors(read):
+    """Batch 129: 0x006B941C slot record, 0x006B94CC text append and its 0x6B94A0/94F4/9524/9550 callers."""
+    scratch = 0x4012A000
+    slot_addr = 0x4012C000
+    text_buf = 0x40131000
+    strings = 0x40132000
+    vectors = []
+
+    submit = (b"\x89\x0d" + struct.pack("<I", scratch + 0x40)
+              + b"\x56\x57\x89\xce\xbf" + struct.pack("<I", scratch) + b"\xb9\x04\x00\x00\x00\xf3\xa5\x5f\x5e\xc3")
+    for slot_found, cells, mode, word, target in ((True, (0x11223344, -5, 0x7FFFFFFF), 0x0000AB07, 0x12345681, 0x00051234),
+                                                  (False, (1, 2, 3), 6, 7, 0x00000009)):
+        find_slot = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x48)
+                     + (b"\xb8" + struct.pack("<I", slot_addr) if slot_found else b"\x31\xc0") + b"\xc3")
+        query = b"\x89\x0d" + struct.pack("<I", scratch + 0x4C) + b"\xb8" + struct.pack("<I", word) + b"\xc3"
+        _, _, cap = run(read, 0x006B941C, 131, [], memory=[
+            (0x00A954CC, struct.pack("<3i", *cells)),
+            (0x00A9C4F4, struct.pack("<I", target)),
+            (0x00AAFCA0, struct.pack("<I", mode)),
+            (scratch, bytes(0x50)),
+            (slot_addr, bytes(0x10)),
+            (0x0068D5A8, find_slot),
+            (0x007BA980, query),
+            (0x00800518, submit),
+        ], capture=[(scratch, 0x50)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B941C, "slotFound": slot_found, "cells": list(cells), "mode": mode, "word": word, "target": target,
+                        "slotArg": struct.unpack_from("<I", s, 0x48)[0], "queryOnSlot": struct.unpack_from("<I", s, 0x4C)[0] == slot_addr,
+                        "submitted": struct.unpack_from("<I", s, 0x40)[0] != 0, "recordHex": s[0:16].hex()})
+
+    def text_memory(extra):
+        return [(text_buf, bytes([0xEE]) * 0x100), (0x00A95510, struct.pack("<I", text_buf + 6)), (strings, bytes(0x200))] + extra
+
+    def text_result(cap):
+        cursor = struct.unpack("<I", bytes(cap[0x00A95510]))[0]
+        return {"cursorAdvance": cursor - (text_buf + 6), "bufferHex": bytes(cap[text_buf]).hex()}
+
+    for text in ("Hello", "", "Ragolé テスト"):
+        _, _, cap = run(read, 0x006B94CC, 38, [], registers={"eax": strings},
+                        memory=text_memory([(strings, (text + "\0").encode("utf-16-le"))]),
+                        capture=[(text_buf, 0x100), (0x00A95510, 4)])
+        vectors.append({"entry": 0x006B94CC, "text": text, **text_result(cap)})
+
+    name = "Sonic☆Team"
+    for slot_found in (True, False):
+        find_slot = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch)
+                     + (b"\xb8" + struct.pack("<I", slot_addr) if slot_found else b"\x31\xc0") + b"\xc3")
+        get_name = b"\x89\x0d" + struct.pack("<I", scratch + 4) + b"\xb8" + struct.pack("<I", strings) + b"\xc3"
+        _, _, cap = run(read, 0x006B94A0, 43, [], memory=text_memory([
+            (strings, (name + "\0").encode("utf-16-le")), (0x00A9C4F4, struct.pack("<I", 0x00020001)), (scratch, bytes(8)),
+            (slot_addr, bytes(0x10)), (0x0068D5A8, find_slot), (0x006936B4, get_name)]),
+            capture=[(text_buf, 0x100), (0x00A95510, 4), (scratch, 8)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B94A0, "slotFound": slot_found, "name": name,
+                        "slotArg": struct.unpack_from("<I", s, 0)[0], "nameOnSlot": struct.unpack_from("<I", s, 4)[0] == slot_addr, **text_result(cap)})
+
+    job = "HUmar"
+    for slot_found in (True, False):
+        find_slot = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch)
+                     + (b"\xb8" + struct.pack("<I", slot_addr) if slot_found else b"\x31\xc0") + b"\xc3")
+        get_job = b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 4) + b"\xb8" + struct.pack("<I", strings) + b"\xc3"
+        slot = bytearray(0x980)
+        struct.pack_into("<I", slot, 0x964, 0x000000A0)
+        _, _, cap = run(read, 0x006B94F4, 48, [], memory=text_memory([
+            (strings, (job + "\0").encode("utf-16-le")), (0x00A9C4F4, struct.pack("<I", 0x00020001)), (scratch, bytes(8)),
+            (slot_addr, bytes(slot)), (0x0068D5A8, find_slot), (0x007930FC, get_job)]),
+            capture=[(text_buf, 0x100), (0x00A95510, 4), (scratch, 8)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B94F4, "slotFound": slot_found, "job": job,
+                        "slotArg": struct.unpack_from("<I", s, 0)[0], "jobArg": struct.unpack_from("<I", s, 4)[0], **text_result(cap)})
+
+    def swprintf_stub(count, last):
+        """Record the swprintf arguments and write count-1 'Z' plus last (0 terminates after them)."""
+        record = b"".join(b"\x8b\x44\x24" + bytes([4 * k]) + b"\xa3" + struct.pack("<I", scratch + 0x1C + 4 * k) for k in range(1, 5))
+        body = (b"\x57\x8b\x7c\x24\x08\xb9" + struct.pack("<I", count - 1) + b"\x66\xb8\x5a\x00\xf3\x66\xab"
+                + b"\x66\xc7\x07" + struct.pack("<H", last) + b"\x5f\xc3")
+        return record + body
+
+    def format_result(cap):
+        s = bytes(cap[scratch])
+        fmt = struct.unpack_from("<I", s, 0x24)[0]
+        return {"formatAddress": fmt, "formatText": bytes(read(fmt, 0x20)).decode("utf-16-le").split("\0")[0],
+                "formatArgs": [struct.unpack_from("<I", s, 0x28)[0], struct.unpack_from("<I", s, 0x2C)[0]]}
+
+    _, _, cap = run(read, 0x006B9524, 44, [], memory=text_memory([(scratch, bytes(0x40)), (0x00857E29, swprintf_stub(6, 0))]),
+                    capture=[(text_buf, 0x100), (0x00A95510, 4), (scratch, 0x40)])
+    vectors.append({"entry": 0x006B9524, **format_result(cap), **text_result(cap)})
+
+    for prefix, suffix in (("Pioneer2", "Forest"), ("", "")):
+        get_suffix = b"\xb8" + struct.pack("<I", strings + 0x100) + b"\xc3"
+        _, _, cap = run(read, 0x006B9550, 61, [], memory=text_memory([
+            (strings + 0x100, (suffix + "\0").encode("utf-16-le")), (0x00A95A8C, (prefix + "\0").encode("utf-16-le")), (0x006BD4D4, get_suffix),
+            (scratch, bytes(0x40)), (0x00857E29, swprintf_stub(64, 0x59))]),
+            capture=[(text_buf, 0x100), (0x00A95510, 4), (scratch, 0x40)])
+        result = format_result(cap)
+        result["formatArgs"][1] -= strings + 0x100
+        vectors.append({"entry": 0x006B9550, "prefix": prefix, "suffix": suffix, **result, **text_result(cap)})
+    write("006B941C_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4554,6 +4654,7 @@ def main():
     cell_record_submit_vectors(read)
     short_record_and_slot_status_vectors(read)
     flagged_record_vectors(read)
+    text_append_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

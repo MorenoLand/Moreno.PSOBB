@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using PsoBB.Game;
 using Xunit;
@@ -2808,6 +2809,101 @@ public sealed class GameplayBatch75GoldenTests
 				SlotRequests.SubmitSetFlagRecord(cells, targetIdCell, submit);
 			Assert.Equal(vector.GetProperty("submitted").GetBoolean(), submitted is not null);
 			Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), submitted);
+		}
+	}
+
+	[Fact]
+	public void SlotModeRecordAndTextAppend_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B941C_family.json");
+		Assert.Equal(12, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006B941C)
+			{
+				bool slotFound = vector.GetProperty("slotFound").GetBoolean();
+				byte[] slot = new byte[0x10];
+				int[] cellValues = vector.GetProperty("cells").EnumerateArray().Select(e => e.GetInt32()).ToArray();
+				int slotArg = 0, word = (int)vector.GetProperty("word").GetUInt32();
+				bool queryOnSlot = false;
+				byte[]? submitted = null;
+				SlotRequests.SubmitSlotModeRecord(MemoryMarshal.AsBytes(cellValues.AsSpan()).ToArray(), BitConverter.GetBytes(vector.GetProperty("target").GetUInt32()), BitConverter.GetBytes(vector.GetProperty("mode").GetUInt32()),
+					id => { slotArg = id; return slotFound ? slot : null; },
+					s => { queryOnSlot = ReferenceEquals(s, slot); return word; },
+					record => submitted = record);
+				Assert.Equal(vector.GetProperty("slotArg").GetInt32(), slotArg);
+				Assert.Equal(vector.GetProperty("queryOnSlot").GetBoolean(), queryOnSlot);
+				Assert.Equal(vector.GetProperty("submitted").GetBoolean(), submitted is not null);
+				if (submitted is not null)
+					Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), submitted);
+				continue;
+			}
+			byte[] buffer = Enumerable.Repeat((byte)0xEE, 0x100).ToArray();
+			int[] cursor = [6];
+			byte[] targetIdCell = BitConverter.GetBytes(0x00020001);
+			byte[] expected = Convert.FromHexString(vector.GetProperty("bufferHex").GetString()!);
+			switch (entry)
+			{
+				case 0x006B94CC:
+					ScriptTextCommands.AppendText(vector.GetProperty("text").GetString()!, buffer, cursor);
+					break;
+				case 0x006B94A0:
+				{
+					bool slotFound = vector.GetProperty("slotFound").GetBoolean();
+					byte[] slot = new byte[0x10];
+					int slotArg = 0;
+					bool nameOnSlot = false;
+					string name = vector.GetProperty("name").GetString()!;
+					ScriptTextCommands.AppendTargetName(targetIdCell, buffer, cursor, id => { slotArg = id; return slotFound ? slot : null; }, s => { nameOnSlot = ReferenceEquals(s, slot); return name; });
+					Assert.Equal(vector.GetProperty("slotArg").GetInt32(), slotArg);
+					Assert.Equal(vector.GetProperty("nameOnSlot").GetBoolean(), nameOnSlot);
+					break;
+				}
+				case 0x006B94F4:
+				{
+					bool slotFound = vector.GetProperty("slotFound").GetBoolean();
+					byte[] slot = new byte[0x980];
+					BitConverter.GetBytes(0xA0).CopyTo(slot, 0x964);
+					int slotArg = 0, jobArg = 0;
+					string job = vector.GetProperty("job").GetString()!;
+					ScriptTextCommands.AppendTargetJob(targetIdCell, buffer, cursor, id => { slotArg = id; return slotFound ? slot : null; }, flags => { jobArg = flags; return job; });
+					Assert.Equal(vector.GetProperty("slotArg").GetInt32(), slotArg);
+					Assert.Equal(vector.GetProperty("jobArg").GetInt32(), jobArg);
+					break;
+				}
+				case 0x006B9524:
+				{
+					// The fixture's swprintf is a stub that records its arguments and writes five 'Z's.
+					Assert.Equal(0x009699E8, vector.GetProperty("formatAddress").GetInt32());
+					Assert.Equal("%02d:%02d", vector.GetProperty("formatText").GetString());
+					int[] args = vector.GetProperty("formatArgs").EnumerateArray().Select(e => e.GetInt32()).ToArray();
+					string formatted = $"{args[0]:D2}:{args[1]:D2}";
+					Encoding.Unicode.GetBytes(formatted).CopyTo(expected, 6);
+					ScriptTextCommands.AppendFixedClock(buffer, cursor);
+					break;
+				}
+				default:
+				{
+					// The fixture's swprintf is a stub that writes 64 characters unterminated; the machine cuts them to 63.
+					Assert.Equal(0x0092C4F8, vector.GetProperty("formatAddress").GetInt32());
+					Assert.Equal("%s %s", vector.GetProperty("formatText").GetString());
+					Assert.Equal([0x00A95A8C, 0], vector.GetProperty("formatArgs").EnumerateArray().Select(e => e.GetInt32()).ToArray());
+					Assert.Equal(126, vector.GetProperty("cursorAdvance").GetInt32());
+					string prefix = vector.GetProperty("prefix").GetString()!, suffix = vector.GetProperty("suffix").GetString()!;
+					ScriptTextCommands.AppendPrefixedText(prefix, buffer, cursor, () => suffix);
+					string text = prefix + " " + suffix;
+					Assert.Equal(text, Encoding.Unicode.GetString(buffer, 6, cursor[0] - 6));
+					byte[] longBuffer = new byte[0x100];
+					int[] longCursor = [6];
+					ScriptTextCommands.AppendPrefixedText(new string('Z', 32), longBuffer, longCursor, () => new string('Z', 31));
+					Assert.Equal(6 + 126, longCursor[0]);
+					Assert.Equal(new string('Z', 32) + " " + new string('Z', 30), Encoding.Unicode.GetString(longBuffer, 6, 126));
+					continue;
+				}
+			}
+			Assert.Equal(vector.GetProperty("cursorAdvance").GetInt32(), cursor[0] - 6);
+			Assert.Equal(expected, buffer);
 		}
 	}
 

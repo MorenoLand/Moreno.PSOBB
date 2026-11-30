@@ -2866,6 +2866,38 @@ public static class SlotRequests
 		selection[0] = BinaryPrimitives.ReadInt32LittleEndian(cell.AsSpan(0));
 	}
 
+	/// <summary>
+	/// The 0x006B941C slot mode record: for the target slot (0x68D5A8 on <c>0xA9C4F4</c>) submits through
+	/// 0x800518 a 16-byte record (0xE0, 4, the low word of the target id, the low byte of <c>0xAAFCA0</c>, the low
+	/// byte of <c>0xA954CC</c>, the low byte of the thiscall 0x7BA980 on the slot, a zero byte, and the
+	/// <c>0xA954D0</c> and <c>0xA954D4</c> dwords).
+	/// </summary>
+	[Original(0x006B941C)]
+	public static void SubmitSlotModeRecord(byte[] cells, byte[] targetIdCell, byte[] modeCell, Func<int, byte[]?> findSlot, Func<byte[], int> query, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(modeCell);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(query);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[]? slot = findSlot(BinaryPrimitives.ReadInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+		{
+			return;
+		}
+		byte[] record = new byte[16];
+		record[0] = 0xE0;
+		record[1] = 4;
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		record[4] = modeCell[0];
+		record[6] = (byte)query(slot);
+		record[5] = cells[0];
+		cells.AsSpan(4, 8).CopyTo(record.AsSpan(8));
+		submit(record);
+	}
+
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
 	{
 		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));
