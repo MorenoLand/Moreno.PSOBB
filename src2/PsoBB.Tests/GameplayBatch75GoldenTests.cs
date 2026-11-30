@@ -4456,6 +4456,54 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingAttachedStepHost(bool activated, bool pressed) : IAttachedHandleStepHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public bool IsButtonActivated(uint button) { Calls.Add([1, button, 0, 0, 0, 0, 0, 0]); return activated; }
+		public int ActivePad() { Calls.Add([2, 0, 0, 0, 0, 0, 0, 0]); return 1; }
+		public bool IsPressed(uint pad, uint mask) { Calls.Add([3, pad, mask, 0, 0, 0, 0, 0]); return pressed; }
+		public uint GetMessage(int group, int id) { Calls.Add([4, 0, (uint)group, (uint)id, 0, 0, 0, 0]); return (uint)id + 0x50000; }
+		public void SetButtonText(uint button, uint text, int flags) => Calls.Add([5, button, text, (uint)flags, 0, 0, 0, 0]);
+		public void ReleaseHandle(uint handle) => Calls.Add([6, handle, 0, 0, 0, 0, 0, 0]);
+		public void RunStep3(uint instance) => Calls.Add([7, instance, 0, 0, 0, 0, 0, 0]);
+		public void RunStep1(uint instance) => Calls.Add([8, instance, 0, 0, 0, 0, 0, 0]);
+		public void RunStep0(uint instance) => Calls.Add([9, instance, 0, 0, 0, 0, 0, 0]);
+		public void InvokeCallback(uint callback, uint instance) => Calls.Add([10, 0, instance, 0, 0, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void AttachedHandleSteps_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BFE24_family.json");
+		Assert.Equal(18, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] mask = new byte[4];
+			BinaryPrimitives.WriteUInt32LittleEndian(mask, 0x100);
+			RegionMemory memory = new RegionMemory().Map(address, instance).Map(AttachedHandleSteps.ConfirmMaskGlobal, mask);
+			LoggingAttachedStepHost host = new(vector.GetProperty("activated").GetInt32() != 0, vector.GetProperty("pressed").GetInt32() != 0);
+			switch (vector.GetProperty("entry").GetInt32())
+			{
+				case 0x006BFE60:
+					AttachedHandleSteps.Confirm(address, memory, host);
+					break;
+				case 0x006BFEB8:
+					AttachedHandleSteps.CheckSave(address, memory, host);
+					break;
+				case 0x006BFFC3:
+					AttachedHandleSteps.ReleaseSecondHandle(address, memory, host);
+					break;
+				default:
+					AttachedHandleSteps.Run(address, memory, host);
+					break;
+			}
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

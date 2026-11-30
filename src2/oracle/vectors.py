@@ -5923,6 +5923,52 @@ def quest_board_state_vectors(read):
     write("006BFA44_family.json", vectors)
 
 
+def attached_handle_steps_vectors(read):
+    """Batch 155: the attached-handle object's step dispatcher 0x006BFE24, its 0x006BFE60/0x006BFEB8 steps and 0x006BFFC3."""
+    scratch, code_page, obj = 0x4012A000, 0x40180000, 0x4012B000
+    result_activated, result_pressed = scratch + 0xC8, scratch + 0xCC
+    load = lambda address: b"\xa1" + struct.pack("<I", address)
+    stubs = [(0x0073B170, quest_window_logger(scratch, 1, load(result_activated) + b"\xc3")), (0x00694C6C, quest_window_logger(scratch, 2, b"\xb8\x01\x00\x00\x00\xc3")),
+             (0x007C1160, quest_window_logger(scratch, 3, load(result_pressed) + b"\xc2\x04\x00")),
+             (0x00792FE8, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3")),
+             (0x0073AE38, quest_window_logger(scratch, 5, b"\xc2\x08\x00")), (0x007127B0, quest_window_logger(scratch, 6, b"\xc3")),
+             (0x006C0B30, quest_window_logger(scratch, 7, b"\xc3")), (0x006BFF28, quest_window_logger(scratch, 8, b"\xc3")),
+             (0x006C0B88, quest_window_logger(scratch, 9, b"\xc3")), (0x40170000, quest_window_logger(scratch, 10, b"\xc3"))]
+    args = {1: (True, 0), 2: (False, 0), 3: (True, 1), 4: (False, 2), 5: (True, 2), 6: (True, 0), 7: (True, 0), 8: (True, 0), 9: (True, 0), 10: (False, 1)}
+    callback = code_page + 0x80 * 9
+    cases = [  # (entry, length, fields, activated, pressed)
+        (0x006BFE60, 85, {0x34: 0, 0x1C: callback}, 0, 0), (0x006BFE60, 85, {0x34: 0x4015C000, 0x1C: callback}, 0, 1),
+        (0x006BFE60, 85, {0x34: 0x4015C000, 0x1C: callback}, 1, 0), (0x006BFE60, 85, {0x34: 0x4015C000, 0x1C: callback}, 1, 1),
+        (0x006BFE60, 85, {0x34: 0x4015C000, 0x1C: 0}, 1, 1),
+        (0x006BFEB8, 109, {0x28: 5, 0x34: 0x4015C000}, 0, 0), (0x006BFEB8, 109, {0x28: 5, 0x34: 0}, 0, 0),
+        (0x006BFEB8, 109, {0x28: 1, 0x34: 0x4015C000}, 0, 0), (0x006BFEB8, 109, {0x28: 0, 0x34: 0}, 0, 0),
+        (0x006BFFC3, 60, {0x38: 0x4015D000}, 0, 0), (0x006BFFC3, 60, {0x38: 0}, 0, 0),
+    ]
+    cases += [(0x006BFE24, 57, {0x24: state, 0x28: 5, 0x34: 0, 0x1C: 0}, 0, 0) for state in range(6)] + [(0x006BFE24, 57, {0x24: 0xFFFFFFFF}, 0, 0)]
+    vectors = []
+    for entry, length, fields, activated, pressed in cases:
+        image = bytearray((i * 11 + 8) & 0xFF for i in range(0x40))
+        for offset, value in fields.items():
+            struct.pack_into("<I", image, offset, value)
+        state = bytearray(0x400)
+        struct.pack_into("<2I", state, 0xC8, activated, pressed)
+        memory = [(scratch, bytes(state)), (obj, bytes(image)), (0x00A0F674, struct.pack("<I", 0x00000100))]
+        for index, (address, stub) in enumerate(stubs):
+            if address == 0x40170000:
+                memory.append((code_page + 0x80 * index, stub))
+                continue
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        if entry == 0x006BFFC3:
+            stack, registers = [0xFFFFFFFF], {"edi": obj}
+        else:
+            stack, registers = [], {"ecx": obj}
+        _, _, cap = run(read, entry, length, stack, registers=registers, memory=memory, capture=[(scratch, 0x400), (obj, 0x40)])
+        vectors.append({"entry": entry, "objectAddress": obj, "objectHex": bytes(image).hex(), "activated": activated, "pressed": pressed,
+                        "callback": callback, "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex()})
+    write("006BFE24_family.json", vectors)
+
+
+
 
 
 
@@ -6227,6 +6273,7 @@ def main():
     quest_data_receive_vectors(read)
     quest_file_header_vectors(read)
     quest_board_state_vectors(read)
+    attached_handle_steps_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
