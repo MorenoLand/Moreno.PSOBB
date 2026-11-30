@@ -181,4 +181,145 @@ public static class QuestFileLoader
 		ArgumentNullException.ThrowIfNull(flags);
 		Array.Clear(flags, 0, 9);
 	}
+
+	/// <summary>Floors the 0x006BA080 parse walks (one chunk flag word each at <c>0xA95628</c>).</summary>
+	public const int FloorCount = 0x12;
+
+	/// <summary>Bytes per object record in a type-1 chunk.</summary>
+	public const int ObjectRecordSize = 0x44;
+
+	/// <summary>Bytes per enemy record in a type-2 chunk.</summary>
+	public const int EnemyRecordSize = 0x48;
+
+	/// <summary>
+	/// The 0x006BA080 .bin parse: reserves 0x8000 (0x80F780); for each floor, a chunk flag of 1 or 2 reads the
+	/// floor's set archive (0x80BF28) and on success with a non-negative first word loads its objects, enemies
+	/// and events (0x80F304, 0x80F52C, 0x80CF78); a flag of 0 takes the floor's first object (type 1), enemy
+	/// (type 2) and event (type 3) chunk from <paramref name="buffer"/> (<c>0xA9564C</c>), zeroing the word at +2
+	/// of every object and enemy record before handing them on. Ends with 0x80ED90, 0x80ED98 and 0x80FA98.
+	/// </summary>
+	[Original(0x006BA080)]
+	public static void ParseBin(byte[]? buffer, short[] chunkFlags, IQuestBinSink sink)
+	{
+		ArgumentNullException.ThrowIfNull(chunkFlags);
+		ArgumentNullException.ThrowIfNull(sink);
+		sink.Reserve(0x8000);
+		int[] info = new int[4];
+		for (int floor = 0; floor < FloorCount; floor++)
+		{
+			int flag = chunkFlags[floor];
+			if (flag == 0)
+			{
+				if (buffer is null)
+				{
+					continue;
+				}
+				if (FindChunk(buffer, 1, floor) is int objects)
+				{
+					int size = ReadInt(buffer, objects + 12);
+					int count = (int)((uint)size / ObjectRecordSize);
+					ClearRecordWords(buffer, objects + 16, count, ObjectRecordSize);
+					int context = sink.FloorContext(floor);
+					sink.SetObjects(objects + 16, count, context);
+					sink.PlaceObjects(floor, objects + 16, size);
+				}
+				if (FindChunk(buffer, 2, floor) is int enemies)
+				{
+					int size = ReadInt(buffer, enemies + 12);
+					int count = (int)((uint)size / EnemyRecordSize);
+					ClearRecordWords(buffer, enemies + 16, count, EnemyRecordSize);
+					int context = sink.FloorContext(floor);
+					sink.SetEnemies(enemies + 16, count, context);
+					sink.PlaceEnemies(floor, enemies + 16, size);
+				}
+				if (FindChunk(buffer, 3, floor) is int events)
+				{
+					sink.LoadEvents(floor, events + 16, ReadInt(buffer, events + 12));
+				}
+			}
+			else if (flag is > 0 and <= 2 && sink.ReadArchive(floor, info) == 1 && info[0] >= 0)
+			{
+				sink.LoadArchiveObjects(floor, info[0], info[1], info[2]);
+				sink.LoadArchiveEnemies(floor, info[0], info[1], info[2]);
+				sink.LoadArchiveEvents(floor, info[0], info[1], info[2]);
+			}
+		}
+		sink.FinishFirst();
+		sink.FinishSecond();
+		sink.FinishThird();
+	}
+
+	private static int? FindChunk(byte[] buffer, int type, int floor)
+	{
+		int offset = 0;
+		while (true)
+		{
+			int chunkType = ReadInt(buffer, offset);
+			if (chunkType == 0)
+			{
+				return null;
+			}
+			if (chunkType == type && ReadInt(buffer, offset + 8) == floor)
+			{
+				return offset;
+			}
+			offset += ReadInt(buffer, offset + 4);
+		}
+	}
+
+	private static void ClearRecordWords(byte[] buffer, int offset, int count, int stride)
+	{
+		for (int i = 0; i < count; i++)
+		{
+			BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(offset + i * stride + 2), 0);
+		}
+	}
+
+	private static int ReadInt(byte[] buffer, int offset) => BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(offset));
+}
+
+/// <summary>The engine calls <see cref="QuestFileLoader.ParseBin"/> hands chunk data to; offsets are into the .bin buffer.</summary>
+public interface IQuestBinSink
+{
+	/// <summary>0x80F780: reserves working space.</summary>
+	void Reserve(int bytes);
+
+	/// <summary>0x80BF28: reads the floor's set archive into four info words; returns 1 on success.</summary>
+	int ReadArchive(int floor, int[] info);
+
+	/// <summary>0x80F304: loads the archive's objects.</summary>
+	void LoadArchiveObjects(int floor, int first, int second, int third);
+
+	/// <summary>0x80F52C: loads the archive's enemies.</summary>
+	void LoadArchiveEnemies(int floor, int first, int second, int third);
+
+	/// <summary>0x80CF78: loads the archive's events.</summary>
+	void LoadArchiveEvents(int floor, int first, int second, int third);
+
+	/// <summary>0x80C2DC: the floor's placement context.</summary>
+	int FloorContext(int floor);
+
+	/// <summary>0x80EDA0: registers the object records.</summary>
+	void SetObjects(int dataOffset, int count, int context);
+
+	/// <summary>0x80FEF8: places the object records.</summary>
+	void PlaceObjects(int floor, int dataOffset, int size);
+
+	/// <summary>0x80EE4C: registers the enemy records.</summary>
+	void SetEnemies(int dataOffset, int count, int context);
+
+	/// <summary>0x810030: places the enemy records.</summary>
+	void PlaceEnemies(int floor, int dataOffset, int size);
+
+	/// <summary>0x80D1E8: loads the event chunk.</summary>
+	void LoadEvents(int floor, int dataOffset, int size);
+
+	/// <summary>0x80ED90.</summary>
+	void FinishFirst();
+
+	/// <summary>0x80ED98.</summary>
+	void FinishSecond();
+
+	/// <summary>0x80FA98.</summary>
+	void FinishThird();
 }

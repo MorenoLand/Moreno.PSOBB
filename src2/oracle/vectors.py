@@ -4670,6 +4670,66 @@ def quest_file_load_vectors(read):
     write("006B9C0C_family.json", vectors)
 
 
+def quest_bin_parse_vectors(read):
+    """Batch 133: 0x006BA080 .bin chunk parse over the 18 floor chunk flags at 0xA95628."""
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    code_page = 0x40180000
+    buffer_addr = 0x40190000
+    archive_info = scratch + 0x800
+    archive_result = scratch + 0x900
+    vectors = []
+    callees = (  # (address, id, extra code after logging)
+        (0x0080F780, 1, b"\xc3"),
+        (0x0080BF28, 2, b"\x8b\x4c\x24\x04\xc1\xe1\x04\x8b\x44\x24\x08"
+         + b"".join(b"\x8b\x91" + struct.pack("<I", archive_info + 4 * k) + bytes([0x89, 0x50, 4 * k]) for k in range(4))
+         + b"\x8b\x4c\x24\x04\x8b\x04\x8d" + struct.pack("<I", archive_result) + b"\xc3"),
+        (0x0080F304, 3, b"\xc3"), (0x0080F52C, 4, b"\xc3"), (0x0080CF78, 5, b"\xc3"),
+        (0x0080C2DC, 6, b"\x8b\x44\x24\x04\x05\x00\x50\x00\x00\xc3"),
+        (0x0080EDA0, 7, b"\xc3"), (0x0080FEF8, 8, b"\xc3"), (0x0080EE4C, 9, b"\xc3"), (0x00810030, 10, b"\xc3"),
+        (0x0080D1E8, 11, b"\xc3"), (0x0080ED90, 12, b"\xc3"), (0x0080ED98, 13, b"\xc3"), (0x0080FA98, 14, b"\xc3"),
+    )
+
+    def stubs():
+        out = []
+        for i, (address, ident, extra) in enumerate(callees):
+            body = (b"\x8b\x0d" + struct.pack("<I", count) + b"\x6b\xc9\x14"
+                    + b"\xc7\x81" + struct.pack("<II", log, ident)
+                    + b"".join(b"\x8b\x44\x24" + bytes([4 * (k + 1)]) + b"\x89\x81" + struct.pack("<I", log + 4 * (k + 1)) for k in range(4))
+                    + b"\xff\x05" + struct.pack("<I", count) + extra)
+            out += [(code_page + i * 0x100, body), (address, b"\x68" + struct.pack("<I", code_page + i * 0x100) + b"\xc3")]
+        return out
+
+    def chunk(kind, floor, data):
+        return struct.pack("<4I", kind, 16 + len(data), floor, len(data)) + data
+
+    records = lambda n, size: bytes([0xAB]) * (n * size)
+    image = (chunk(7, 0, b"\x11" * 8)
+             + chunk(1, 0, records(2, 0x44)) + chunk(2, 0, records(1, 0x48) + b"\xCD" * 4) + chunk(3, 0, b"\x33" * 20)
+             + chunk(1, 1, b"") + chunk(2, 2, records(1, 0x48) + b"\xCD" * 28) + chunk(1, 0, records(1, 0x44))
+             + chunk(3, 9, b"\x44" * 12) + chunk(1, 9, records(3, 0x44))
+             + struct.pack("<4I", 0, 0, 0, 0))
+    infos = {3: (1, (5, 6, 7, 8)), 4: (1, (-1, 9, 9, 9)), 5: (0, (1, 2, 3, 4)), 11: (1, (0, -2, 0x7FFFFFFF, 1))}
+    flag_sets = ((0, 0, 0, 1, 2, 1, 3, -1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0), (1, 0, 0, 1, 2, 1, 3, -1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0))
+    for has_buffer, flags in ((True, flag_sets[0]), (True, flag_sets[1]), (False, flag_sets[0])):
+        info_table = bytearray(0x100)
+        result_table = bytearray(0x48)
+        for floor, (result, words) in infos.items():
+            struct.pack_into("<i", result_table, floor * 4, result)
+            struct.pack_into("<4i", info_table, floor * 16, *words)
+        memory = [(scratch, bytes(0x700)), (archive_info, bytes(info_table)), (archive_result, bytes(result_table)),
+                  (0x00A95628, struct.pack("<18h", *flags)), (0x00A9564C, struct.pack("<I", buffer_addr if has_buffer else 0)),
+                  (buffer_addr, image)] + stubs()
+        _, _, cap = run(read, 0x006BA080, 626, [], memory=memory, capture=[(scratch, 0x700), (buffer_addr, len(image))])
+        s = bytes(cap[scratch])
+        calls = [list(struct.unpack_from("<5i", s, 0x100 + i * 20)) for i in range(struct.unpack_from("<I", s, 0xF0)[0])]
+        vectors.append({"entry": 0x006BA080, "hasBuffer": has_buffer, "bufferAddress": buffer_addr, "flags": list(flags),
+                        "archive": {str(k): [r, list(w)] for k, (r, w) in infos.items()}, "contextBase": 0x5000,
+                        "calls": calls, "imageHex": image.hex(), "bufferAfterHex": bytes(cap[buffer_addr]).hex()})
+    write("006BA080_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4933,6 +4993,7 @@ def main():
     text_source_vectors(read)
     global_store_and_range_vectors(read)
     quest_file_load_vectors(read)
+    quest_bin_parse_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

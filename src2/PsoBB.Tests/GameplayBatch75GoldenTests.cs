@@ -3193,6 +3193,75 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingBinSink(int bufferAddress, Dictionary<int, (int Result, int[] Words)> archive, int contextBase) : IQuestBinSink
+	{
+		public List<int[]> Calls { get; } = [];
+
+		public void Reserve(int bytes) => Calls.Add([1, bytes]);
+
+		public int ReadArchive(int floor, int[] info)
+		{
+			Calls.Add([2, floor]);
+			if (!archive.TryGetValue(floor, out var entry))
+				return 0;
+			entry.Words.CopyTo(info, 0);
+			return entry.Result;
+		}
+
+		public void LoadArchiveObjects(int floor, int first, int second, int third) => Calls.Add([3, floor, first, second, third]);
+
+		public void LoadArchiveEnemies(int floor, int first, int second, int third) => Calls.Add([4, floor, first, second, third]);
+
+		public void LoadArchiveEvents(int floor, int first, int second, int third) => Calls.Add([5, floor, first, second, third]);
+
+		public int FloorContext(int floor)
+		{
+			Calls.Add([6, floor]);
+			return contextBase + floor;
+		}
+
+		public void SetObjects(int dataOffset, int count, int context) => Calls.Add([7, bufferAddress + dataOffset, count, context]);
+
+		public void PlaceObjects(int floor, int dataOffset, int size) => Calls.Add([8, floor, bufferAddress + dataOffset, size]);
+
+		public void SetEnemies(int dataOffset, int count, int context) => Calls.Add([9, bufferAddress + dataOffset, count, context]);
+
+		public void PlaceEnemies(int floor, int dataOffset, int size) => Calls.Add([10, floor, bufferAddress + dataOffset, size]);
+
+		public void LoadEvents(int floor, int dataOffset, int size) => Calls.Add([11, floor, bufferAddress + dataOffset, size]);
+
+		public void FinishFirst() => Calls.Add([12]);
+
+		public void FinishSecond() => Calls.Add([13]);
+
+		public void FinishThird() => Calls.Add([14]);
+	}
+
+	[Fact]
+	public void QuestBinParse_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BA080_family.json");
+		Assert.Equal(3, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			var archive = vector.GetProperty("archive").EnumerateObject().ToDictionary(p => int.Parse(p.Name, System.Globalization.CultureInfo.InvariantCulture),
+				p => (p.Value[0].GetInt32(), p.Value[1].EnumerateArray().Select(x => x.GetInt32()).ToArray()));
+			var sink = new LoggingBinSink(vector.GetProperty("bufferAddress").GetInt32(), archive, vector.GetProperty("contextBase").GetInt32());
+			byte[]? buffer = vector.GetProperty("hasBuffer").GetBoolean() ? Convert.FromHexString(vector.GetProperty("imageHex").GetString()!) : null;
+			short[] flags = vector.GetProperty("flags").EnumerateArray().Select(x => (short)x.GetInt32()).ToArray();
+			QuestFileLoader.ParseBin(buffer, flags, sink);
+			int[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetInt32()).ToArray()).ToArray();
+			Assert.Equal(expected.Length, sink.Calls.Count);
+			for (int i = 0; i < expected.Length; i++)
+			{
+				int[] actual = sink.Calls[i];
+				Assert.Equal(expected[i][..actual.Length], actual);
+			}
+			if (buffer is not null)
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("bufferAfterHex").GetString()!), buffer);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
