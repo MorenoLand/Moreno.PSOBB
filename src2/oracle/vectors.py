@@ -6734,6 +6734,56 @@ def buffered_save_submit_vectors(read):
     write("006C0168_family.json", vectors)
 
 
+def quest_flag_editor_vectors(read):
+    """Batch 171: 0x006C076C overwrite prompt and the 0xB3B068 quest flag editor (0x006C1004, 0x006C0FB4, 0x006C0F90, 0x006C12A8)."""
+    scratch, code_page, obj, panel = 0x40140000, 0x40180000, 0x4012B000, 0x40160000
+    config = scratch + 0x3C0
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    pressed = b"\x8b\x44\x24\x04\x3b\x05" + struct.pack("<I", config + 12) + b"\x0f\x94\xc0\x0f\xb6\xc0\xc2\x04\x00"
+    stubs = [(0x0073EC50, quest_window_logger(scratch, 50, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+             (0x00735874, quest_window_logger(scratch, 51, value(0))), (0x007365F4, quest_window_logger(scratch, 52, value(1))),
+             (0x007127B0, quest_window_logger(scratch, 53, b"\xc3")), (0x004F7330, quest_window_logger(scratch, 54, b"\xc2\x04\x00")),
+             (0x004F7078, quest_window_logger(scratch, 55, b"\xc3")), (0x005C2F74, quest_window_logger(scratch, 56, b"\xc3")),
+             (0x007C1160, quest_window_logger(scratch, 7, pressed)), (0x006BB254, quest_window_logger(scratch, 57, value(2))),
+             (0x006BB100, quest_window_logger(scratch, 58, b"\xc3")), (0x006BB1A8, quest_window_logger(scratch, 59, b"\xc3"))]
+    args = {50: (False, 1), 51: (False, 1), 52: (True, 0), 53: (True, 0), 54: (True, 1), 55: (True, 0), 56: (False, 1), 7: (True, 1),
+            57: (False, 1), 58: (False, 1), 59: (False, 1)}
+    lengths = {0x006C076C: 151, 0x006C1004: 63, 0x006C0FB4: 77, 0x006C0F90: 33, 0x006C12A8: 90}
+    cases = [  # (entry, fields, (created panel, selection, flag, pressed mask), panel word, stack)
+        (0x006C076C, {0x478: 0}, (panel, 0, 0, 0), 0x0000, []), (0x006C076C, {0x478: 0}, (0, 0, 0, 0), 0x0006, []),
+        (0x006C076C, {0x478: panel}, (0, 0, 0, 0), 0x0002, []), (0x006C076C, {0x478: panel}, (0, 1, 0, 0), 0x0002, []),
+        (0x006C076C, {0x478: panel}, (0, 2, 0, 0), 0x0002, []), (0x006C076C, {0x478: panel}, (0, -1, 0, 0), 0x0006, []),
+        (0x006C076C, {0x478: panel}, (0, 0, 0, 0), 0x0004, []), (0x006C076C, {0x478: panel}, (0, 0, 0, 0), 0xFFF9, []),
+        (0x006C076C, {0x478: 0}, (panel, 0, 0, 0), 0x0104, []), (0x006C076C, {0x478: 0}, (panel, 1, 0, 0), 0x0003, []),
+        (0x006C1004, {}, (0, 0, 0, 0), 0, [0x13572468]),
+        (0x006C0FB4, {}, (0, 0, 0, 0), 0, []), (0x006C0F90, {}, (0, 0, 0, 0), 0, [0]), (0x006C0F90, {}, (0, 0, 0, 0), 0, [1]),
+        (0x006C0F90, {}, (0, 0, 0, 0), 0, [0xFFFFFFFE]), (0x006C0F90, {}, (0, 0, 0, 0), 0, [0x80000003]),
+        (0x006C12A8, {0x30: 0, 0x3C: 0, 0x44: 0}, (0, 0, 0, 0x10), 0, []), (0x006C12A8, {0x30: 3, 0x3C: 13, 0x44: 48}, (0, 0, 1, 0x10), 0, []),
+        (0x006C12A8, {0x30: 1, 0x3C: 4, 0x44: 7}, (0, 0, -1, 0x10), 0, []), (0x006C12A8, {0x30: 2, 0x3C: 4, 0x44: -3}, (0, 0, 0, 0x20), 0, []),
+        (0x006C12A8, {0x30: 0, 0x3C: 2, 0x44: 74}, (0, 0, 0x100, 0x10), 0, [])]
+    vectors = []
+    for entry, fields, settings, word, stack in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x480))
+        for offset, field in fields.items():
+            struct.pack_into("<i", image, offset, field)
+        panel_image = bytearray((i * 7 + 2) & 0xFF for i in range(0x100))
+        struct.pack_into("<H", panel_image, 0x84, word)
+        work = bytearray(0x2000)
+        for k, setting in enumerate(settings):
+            struct.pack_into("<i", work, 0x3C0 + 4 * k, setting)
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (panel, bytes(panel_image)), (0x00A0F674, struct.pack("<I", 0x10)),
+                  (0x009CEAC4, struct.pack("<I", 0x24681357)), (0x40106000, bytes(8))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x2000), (obj, 0x480), (0x40106000, 4)], fs_base=0x40106000)
+        vectors.append({"entry": entry, "objectAddress": obj, "panel": panel, "panelWord": word, "settings": list(settings),
+                        "stack": list(stack), "defaultWord": 0x24681357, "objectHex": bytes(image).hex(),
+                        "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex(),
+                        "exceptionListRestored": bytes(cap[0x40106000]) == bytes(4)})
+    write("006C1004_family.json", vectors)
+
+
 
 
 
@@ -7064,6 +7114,7 @@ def main():
     buffered_save_step_vectors(read)
     buffered_save_build_vectors(read)
     buffered_save_submit_vectors(read)
+    quest_flag_editor_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

@@ -45,6 +45,12 @@ public static class BufferedSave
 	/// <summary>The block size of the save device.</summary>
 	public const int BlockShift = 14;
 
+	/// <summary>The overwrite prompt panel.</summary>
+	public const int PromptOffset = 0x478;
+
+	/// <summary>The text id of the overwrite prompt.</summary>
+	public const int PromptText = 0x2D;
+
 	/// <summary>The offset of the countdown the write steps reset.</summary>
 	public const int CountdownOffset = 0x474;
 
@@ -324,6 +330,53 @@ public static class BufferedSave
 			return true;
 		}
 		return host.IsPressed(Pad(host), memory.ReadUInt32(DismissMaskGlobal));
+	}
+
+	/// <summary>
+	/// 0x006C076C: the overwrite prompt. With no panel at +0x478 it creates one (<see cref="IBufferedSavePromptHost.CreatePanel"/>
+	/// on text 0x2D) and stores it. A panel whose word at +0x84 has bit 1 set has been answered: selection 0 moves to
+	/// state 1, selection 1 to <see cref="CloseState"/>, any other leaves the state; bit 2 set instead is a cancel and moves to
+	/// <see cref="CloseState"/>. Either way the panel is released and +0x478 cleared.
+	/// </summary>
+	[Original(0x006C076C)]
+	public static void AwaitPrompt(byte[] instance, INativeMemory memory, IBufferedSavePromptHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint panel = Read(instance, PromptOffset);
+		if (panel == 0)
+		{
+			panel = host.CreatePanel(host.GetText(PromptText));
+			Write(instance, PromptOffset, panel);
+		}
+		if (panel == 0)
+		{
+			return;
+		}
+		ushort flags = memory.ReadUInt16(panel + 0x84);
+		if ((flags & 2) != 0)
+		{
+			int selection = host.GetSelection(panel);
+			if (selection == 0)
+			{
+				Write(instance, StateOffset, 1);
+			}
+			else if (selection == 1)
+			{
+				Write(instance, StateOffset, CloseState);
+			}
+		}
+		else if ((flags & 4) != 0)
+		{
+			Write(instance, StateOffset, CloseState);
+		}
+		else
+		{
+			return;
+		}
+		host.ReleaseHandle(Read(instance, PromptOffset));
+		Write(instance, PromptOffset, 0);
 	}
 
 	/// <summary>
@@ -664,4 +717,20 @@ public interface IBufferedSaveBuildHost : IBufferedSaveStepHost
 	/// its size in <c>edx</c>.
 	/// </summary>
 	void Encode(uint buffer, uint size);
+}
+
+/// <summary>The callees of <see cref="BufferedSave.AwaitPrompt"/>.</summary>
+public interface IBufferedSavePromptHost
+{
+	/// <summary>0x0073EC50: looks up a text by id.</summary>
+	uint GetText(int id);
+
+	/// <summary>0x00735874: creates a panel from a text.</summary>
+	uint CreatePanel(uint text);
+
+	/// <summary>0x007365F4: returns the panel's selection.</summary>
+	int GetSelection(uint dialog);
+
+	/// <summary>0x007127B0: releases a handle.</summary>
+	void ReleaseHandle(uint handle);
 }
