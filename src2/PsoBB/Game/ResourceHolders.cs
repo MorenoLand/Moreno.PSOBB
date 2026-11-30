@@ -34,6 +34,19 @@ public interface IResourceHolderHost
 	void StoreGlobal(uint address, uint value);
 }
 
+/// <summary>The native services the 0x006BE070 render object constructor and its 0x006BDFF4 factory call.</summary>
+public interface IRenderObjectHost
+{
+	/// <summary>0x8193CC: the base constructor, given the parent.</summary>
+	void ConstructBase(byte[] instance, uint parent);
+
+	/// <summary>0x5CABA4: allocates the object; zero on failure.</summary>
+	uint AllocateObject(int size);
+
+	/// <summary>Resolves an allocated object to its bytes.</summary>
+	byte[] Resolve(uint address);
+}
+
 /// <summary>The native services the 0x006BBC24 quest script holder constructor calls.</summary>
 public interface IQuestScriptHolderLoader
 {
@@ -498,6 +511,75 @@ public static class ResourceHolders
 
 	/// <summary>The global 0x006BD8D0 clears (<c>0xA95D3C</c>).</summary>
 	public const uint RenderObjectGlobal = 0x00A95D3C;
+
+	/// <summary>The size of the render object 0x006BDFF4 allocates.</summary>
+	public const int RenderObjectSize = 0x480;
+
+	/// <summary>The name 0x006BE070 copies to +0x434 (<c>0x96B75C</c>).</summary>
+	public static ReadOnlySpan<byte> RenderObjectName => "dummy.dat"u8;
+
+	/// <summary>
+	/// 0x006DAEFC: the sub-object constructor: vtable <c>0xB3CB28</c>, +0x40C cleared, the 0x400 bytes at +4 cleared
+	/// and +0x404/+0x408 cleared.
+	/// </summary>
+	[Original(0x006DAEFC)]
+	public static void ConstructSubobject(Span<byte> subobject)
+	{
+		BinaryPrimitives.WriteUInt32LittleEndian(subobject, 0x00B3CB28);
+		BinaryPrimitives.WriteUInt32LittleEndian(subobject[0x40C..], 0);
+		subobject.Slice(4, 0x400).Clear();
+		BinaryPrimitives.WriteUInt32LittleEndian(subobject[0x404..], 0);
+		BinaryPrimitives.WriteUInt32LittleEndian(subobject[0x408..], 0);
+	}
+
+	/// <summary>
+	/// The 0x006BE070 constructor of the render object <see cref="DestroyBufferedRenderObject"/> tears down: base
+	/// constructor under <paramref name="parent"/>, the sub-object at +0x1C, vtables <c>0xB3B020</c>/<c>0xB3B030</c>, the
+	/// kind (<c>[0x9CEAB0]</c>) at +4, <see cref="RenderObjectName"/> at +0x434, +0x454 = 1, +0x474 = 0x78, the other
+	/// fields from +0x42C to +0x47C cleared, and the object becomes <paramref name="renderObject"/> (<c>[0xA95D3C]</c>).
+	/// </summary>
+	[Original(0x006BE070)]
+	public static void ConstructBufferedRenderObject(byte[] instance, uint address, uint parent, int kind, IRenderObjectHost host, ref uint renderObject)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(host);
+		host.ConstructBase(instance, parent);
+		ConstructSubobject(instance.AsSpan(0x1C));
+		BinaryPrimitives.WriteUInt32LittleEndian(instance, 0x00B3B020);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x1C), 0x00B3B030);
+		BinaryPrimitives.WriteInt32LittleEndian(instance.AsSpan(4), kind);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x42C), 0);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x430), 0);
+		RenderObjectName.CopyTo(instance.AsSpan(0x434));
+		instance[0x434 + RenderObjectName.Length] = 0;
+		foreach (int offset in (ReadOnlySpan<int>)[0x458, 0x45C, 0x460, 0x464, 0x468, 0x46C, 0x470, 0x478, 0x47C])
+		{
+			BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(offset), 0);
+		}
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x454), 1);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x474), 0x78);
+		renderObject = address;
+	}
+
+	/// <summary>
+	/// The 0x006BDFF4 factory: returns <paramref name="renderObject"/> (<c>[0xA95D3C]</c>) when one exists; otherwise
+	/// allocates and builds one under <paramref name="parent"/> (<c>[0xACA384]</c>), or returns 0 when allocation fails.
+	/// </summary>
+	[Original(0x006BDFF4)]
+	public static uint CreateBufferedRenderObject(uint parent, int kind, IRenderObjectHost host, ref uint renderObject)
+	{
+		ArgumentNullException.ThrowIfNull(host);
+		if (renderObject != 0)
+		{
+			return renderObject;
+		}
+		uint address = host.AllocateObject(RenderObjectSize);
+		if (address != 0)
+		{
+			ConstructBufferedRenderObject(host.Resolve(address), address, parent, kind, host, ref renderObject);
+		}
+		return address;
+	}
 
 	/// <summary>0x006C0084: releases and clears the handle at +0x34.</summary>
 	[Original(0x006C0084)]

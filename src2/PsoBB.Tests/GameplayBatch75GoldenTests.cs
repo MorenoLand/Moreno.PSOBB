@@ -4020,6 +4020,50 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingRenderObjectHost(JsonElement vector, byte[] instance) : IRenderObjectHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		private readonly uint _address = vector.GetProperty("objectAddress").GetUInt32();
+		public void ConstructBase(byte[] target, uint parent) => Calls.Add([1, _address, parent, 0, 0]);
+		public uint AllocateObject(int size) { Calls.Add([2, 0, (uint)size, 0, 0]); return vector.GetProperty("allocated").GetBoolean() ? _address : 0; }
+		public byte[] Resolve(uint address) => instance;
+	}
+
+	[Fact]
+	public void RenderObjectConstruct_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BDFF4_family.json");
+		Assert.Equal(5, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			if (entry == 0x006DAEFC)
+			{
+				byte[] subobject = Enumerable.Repeat((byte)0xEE, 0x420).ToArray();
+				ResourceHolders.ConstructSubobject(subobject);
+				Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(subobject).ToLowerInvariant());
+				Assert.Equal(address, vector.GetProperty("returned").GetUInt32());
+				continue;
+			}
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x4A0).ToArray();
+			var host = new LoggingRenderObjectHost(vector, instance);
+			uint global = vector.GetProperty("existing").GetUInt32();
+			uint parent = vector.GetProperty("parent").GetUInt32();
+			int kind = vector.GetProperty("kind").GetInt32();
+			uint returned = address;
+			if (entry == 0x006BE070)
+				ResourceHolders.ConstructBufferedRenderObject(instance, address, parent, kind, host, ref global);
+			else
+				returned = ResourceHolders.CreateBufferedRenderObject(parent, kind, host, ref global);
+			Assert.Equal(vector.GetProperty("returned").GetUInt32(), returned);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("global").GetUInt32(), global);
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

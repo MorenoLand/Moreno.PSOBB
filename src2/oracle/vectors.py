@@ -5430,6 +5430,57 @@ def quest_shared_thread_and_teardown_vectors(read):
     write("006BCDEC_family.json", vectors)
 
 
+def render_object_construct_vectors(read):
+    """Batch 144: 0x006DAEFC sub-object constructor, 0x006BE070 render object constructor and its 0x006BDFF4 factory."""
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    code_page = 0x40180000
+    obj = 0x4012B000
+    vectors = []
+
+    def logger(ident, tail):
+        return (b"\x8b\x15" + struct.pack("<I", count) + b"\x6b\xd2\x14"
+                + b"\xc7\x82" + struct.pack("<II", log, ident)
+                + b"\x89\x8a" + struct.pack("<I", log + 4)
+                + b"".join(b"\x8b\x44\x24" + bytes([4 * k]) + b"\x89\x82" + struct.pack("<I", log + 4 + 4 * k) for k in (1, 2, 3))
+                + b"\xff\x05" + struct.pack("<I", count) + tail)
+
+    def read_log(cap):
+        s = bytes(cap[scratch])
+        calls = []
+        for i in range(struct.unpack_from("<I", s, 0xF0)[0]):
+            ident, ecx, a1, _, _ = struct.unpack_from("<5I", s, 0x100 + 20 * i)
+            calls.append([ident, ecx if ident == 1 else 0, a1, 0, 0])
+        return calls
+
+    def stub_memory(stubs):
+        memory = []
+        for index, (address, body) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        return memory
+
+    eax, _, cap = run(read, 0x006DAEFC, 56, [], registers={"ecx": obj},
+                      memory=[(obj, bytes([0xEE]) * 0x420), (0x00AE7F00, struct.pack("<I", 1))], capture=[(obj, 0x420)])
+    vectors.append({"entry": 0x006DAEFC, "objectAddress": obj, "returned": eax, "objectHex": bytes(cap[obj]).hex()})
+
+    for entry, length, existing, allocated in ((0x006BE070, 240, 0x44444444, True), (0x006BDFF4, 124, 0, True),
+                                              (0x006BDFF4, 124, 0, False), (0x006BDFF4, 124, 0x55555555, True)):
+        memory = [(scratch, bytes(0x400)), (obj, bytes([0xEE]) * 0x4A0), (0x00A95D3C, struct.pack("<I", existing)),
+                  (0x009CEAB0, struct.pack("<i", 0x0C)), (0x00ACA384, struct.pack("<I", 0x00ABC384)), (0x00AE7F00, struct.pack("<I", 1)),
+                  (0x40135000, bytes(0x200))]
+        memory += stub_memory(((0x008193CC, logger(1, b"\xc2\x04\x00")), (0x005CABA4, logger(2, b"\xb8" + struct.pack("<I", obj if allocated else 0) + b"\xc3"))))
+        stack, registers = ([0x00ABC999], {"ecx": obj}) if entry == 0x006BE070 else ([], None)
+        eax, _, cap = run(read, entry, length, stack, registers=registers, memory=memory,
+                          capture=[(scratch, 0x400), (obj, 0x4A0), (0x00A95D3C, 4), (0x40135000, 4)], fs_base=0x40135000)
+        vectors.append({"entry": entry, "objectAddress": obj, "parent": 0x00ABC999 if entry == 0x006BE070 else 0x00ABC384, "kind": 0x0C,
+                        "existing": existing, "allocated": allocated, "returned": eax, "calls": read_log(cap),
+                        "objectHex": bytes(cap[obj]).hex(), "global": struct.unpack("<I", bytes(cap[0x00A95D3C]))[0],
+                        "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)})
+    write("006BDFF4_family.json", vectors)
+
+
+
 
 
 
@@ -5712,6 +5763,7 @@ def main():
     quest_script_helper_vectors(read)
     quest_script_thread_vectors(read)
     quest_shared_thread_and_teardown_vectors(read)
+    render_object_construct_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
