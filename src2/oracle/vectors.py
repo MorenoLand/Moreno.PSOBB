@@ -4064,6 +4064,74 @@ def effect_and_handle_vectors(read):
     write("006B863C_family.json", vectors)
 
 
+def effect_table_and_arg_push_vectors(read):
+    """Batch 124: 0x006B8834 table-bound area effect, 0x006B8B48/0x006B8B70 argument pushes, 0x006B8BD4 check store."""
+    table_addr = 0x4011D000
+    scratch = 0x4012A000
+    effect_addr = 0x4012E000
+    vectors = []
+
+    release = b"\x89\x0d" + struct.pack("<I", scratch) + b"\xc3"
+    create = (b"\x8b\x44\x24\x04\x8b\x08\x89\x0d" + struct.pack("<I", scratch + 0x10) + b"\x8b\x48\x04\x89\x0d" + struct.pack("<I", scratch + 0x14)
+              + b"\x8b\x44\x24\x08\x8b\x08\x89\x0d" + struct.pack("<I", scratch + 0x18) + b"\x8b\x48\x04\x89\x0d" + struct.pack("<I", scratch + 0x1C)
+              + b"\x8b\x44\x24\x0c\xa3" + struct.pack("<I", scratch + 0x04)
+              + b"\xa1" + struct.pack("<I", 0x00A95480) + b"\xa3" + struct.pack("<I", scratch + 0x08)
+              + b"\xb8" + struct.pack("<I", effect_addr) + b"\xc3")
+    set_a = b"\x89\x0d" + struct.pack("<I", scratch + 0x20) + b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x24) + b"\xc2\x04\x00"
+    set_b = (b"\x89\x0d" + struct.pack("<I", scratch + 0x28) + b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x2C)
+             + b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 0x30) + b"\xc2\x08\x00")
+    set_c = b"\x89\x0d" + struct.pack("<I", scratch + 0x34) + b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x38) + b"\xc2\x04\x00"
+    for cells, prior in (((100, -50, 3, -2, 7, 0x12345, 9, -8), 0x40130000),
+                         ((0x7FFFFFFF, -0x7FFFFFFF, 0x20000000, 0x0CCCCCCD, -1, 0, 0x150, 0x7FFFFFFF), 0),
+                         ((16777217, 0, -1, 1, 0, 9, -3, 2), 0)):
+        _, _, cap = run(read, 0x006B8834, 247, [], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (0x00A954CC, struct.pack("<8i", *cells)),
+            (0x00A95480, struct.pack("<I", prior)),
+            (scratch, bytes(0x40)),
+            (0x007127B0, release),
+            (0x0073CBA0, create),
+            (0x0073CB1C, set_a),
+            (0x0073CADC, set_b),
+            (0x0073CCD4, set_c),
+        ], capture=[(scratch, 0x40), (0x00A95480, 4)])
+        s = bytes(cap[scratch])
+        d = lambda o: struct.unpack_from("<I", s, o)[0]
+        vectors.append({"entry": 0x006B8834, "cells": list(cells), "prior": prior,
+                        "released": d(0) == prior and prior != 0, "createHex": s[0x10:0x20].hex(),
+                        "createTableOffset": (d(0x04) - table_addr) & 0xFFFFFFFF, "effectDuringCreate": d(0x08),
+                        "setAThis": d(0x20) == effect_addr, "setAArg": struct.unpack_from("<i", s, 0x24)[0],
+                        "setBThis": d(0x28) == effect_addr, "setBArg": struct.unpack_from("<i", s, 0x2C)[0], "setBFlag": d(0x30),
+                        "setCThis": d(0x34) == effect_addr, "setCArg": struct.unpack_from("<i", s, 0x38)[0],
+                        "effect": struct.unpack("<I", bytes(cap[0x00A95480]))[0]})
+
+    for entry, base_cell, base, arg, count in ((0x006B8B48, 0x00A954B0, table_addr, 0x1FF, 0), (0x006B8B48, 0x00A954B0, 0xFFFFFFF0, 0x7, 3),
+                                               (0x006B8B70, 0x00A954AC, 0x40140000, 0x1FFFF, 1), (0x006B8B70, 0x00A954AC, 0xFFFFFF00, 0x0041, 5)):
+        _, _, cap = run(read, entry, 38, [arg], memory=[
+            (base_cell, struct.pack("<I", base)),
+            (0x00A954C8, struct.pack("<i", count)),
+            (0x00A954CC, bytes(0x20)),
+        ], capture=[(0x00A954C8, 4), (0x00A954CC, 0x20)])
+        vectors.append({"entry": entry, "base": base, "arg": arg, "count": count,
+                        "countAfter": struct.unpack("<i", bytes(cap[0x00A954C8]))[0], "cellsHex": bytes(cap[0x00A954CC]).hex()})
+
+    for index, word, extra, answer in ((0x2C4, 0x12345, 0x77, 5), (0xFF, 0xFFFF, -1, 0)):
+        check = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch) + b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 4)
+                 + b"\xb8" + struct.pack("<i", answer) + b"\xc3")
+        _, _, cap = run(read, 0x006B8BD4, 58, [], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(0x400)),
+            (0x00A954CC, struct.pack("<iii", index, word, extra)),
+            (scratch, bytes(8)),
+            (0x00616A64, check),
+        ], capture=[(table_addr, 0x400), (scratch, 8)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B8BD4, "index": index, "word": word, "extra": extra, "answer": answer,
+                        "checkWord": struct.unpack_from("<i", s, 0)[0], "checkExtra": struct.unpack_from("<i", s, 4)[0],
+                        "tableHex": bytes(cap[table_addr]).hex()})
+    write("006B8834_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4318,6 +4386,7 @@ def main():
     table_descriptor_record_vectors(read)
     slot_item_record_vectors(read)
     effect_and_handle_vectors(read)
+    effect_table_and_arg_push_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

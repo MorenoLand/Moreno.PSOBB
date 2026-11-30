@@ -2585,6 +2585,76 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void TableAreaEffectAndArgumentPush_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B8834_family.json");
+		Assert.Equal(9, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006B8834)
+			{
+				int[] cellValues = vector.GetProperty("cells").EnumerateArray().Select(e => e.GetInt32()).ToArray();
+				uint prior = vector.GetProperty("prior").GetUInt32();
+				uint[] effectCell = [prior];
+				const uint effectAddress = 0x4012E000;
+				uint released = 0, effectDuringCreate = 0, setAThis = 0, setBThis = 0, setCThis = 0;
+				int tableIndex = 0, setAArg = 0, setBArg = 0, setBFlag = 0, setCArg = 0;
+				byte[] createBytes = new byte[16];
+				SlotRequests.SpawnTableAreaEffect(MemoryMarshal.AsBytes(cellValues.AsSpan()).ToArray(), effectCell,
+					effect => released = effect,
+					(origin, extent, index) =>
+					{
+						MemoryMarshal.AsBytes(origin.AsSpan()).CopyTo(createBytes);
+						MemoryMarshal.AsBytes(extent.AsSpan()).CopyTo(createBytes.AsSpan(8));
+						tableIndex = index;
+						effectDuringCreate = effectCell[0];
+						return effectAddress;
+					},
+					(effect, value) => { setAThis = effect; setAArg = value; },
+					(effect, value, flag) => { setBThis = effect; setBArg = value; setBFlag = flag; },
+					(effect, value) => { setCThis = effect; setCArg = value; });
+				Assert.Equal(vector.GetProperty("released").GetBoolean(), released == prior && prior != 0);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("createHex").GetString()!), createBytes);
+				Assert.Equal(vector.GetProperty("createTableOffset").GetUInt32(), unchecked((uint)tableIndex * 4));
+				Assert.Equal(vector.GetProperty("effectDuringCreate").GetUInt32(), effectDuringCreate);
+				Assert.Equal(vector.GetProperty("setAThis").GetBoolean(), setAThis == effectAddress);
+				Assert.Equal(vector.GetProperty("setAArg").GetInt32(), setAArg);
+				Assert.Equal(vector.GetProperty("setBThis").GetBoolean(), setBThis == effectAddress);
+				Assert.Equal(vector.GetProperty("setBArg").GetInt32(), setBArg);
+				Assert.Equal(vector.GetProperty("setBFlag").GetInt32(), setBFlag);
+				Assert.Equal(vector.GetProperty("setCThis").GetBoolean(), setCThis == effectAddress);
+				Assert.Equal(vector.GetProperty("setCArg").GetInt32(), setCArg);
+				Assert.Equal(vector.GetProperty("effect").GetUInt32(), effectCell[0]);
+			}
+			else if (entry == 0x006B8BD4)
+			{
+				int[] table = new int[256];
+				int checkWord = 0, checkExtra = 0;
+				int answer = vector.GetProperty("answer").GetInt32();
+				int[] cellValues = [vector.GetProperty("index").GetInt32(), vector.GetProperty("word").GetInt32(), vector.GetProperty("extra").GetInt32()];
+				SlotRequests.StoreCheckResult(MemoryMarshal.AsBytes(cellValues.AsSpan()).ToArray(), table, (word, extra) => { checkWord = word; checkExtra = extra; return answer; });
+				Assert.Equal(vector.GetProperty("checkWord").GetInt32(), checkWord);
+				Assert.Equal(vector.GetProperty("checkExtra").GetInt32(), checkExtra);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("tableHex").GetString()!), MemoryMarshal.AsBytes(table.AsSpan()).ToArray());
+			}
+			else
+			{
+				uint tableBase = vector.GetProperty("base").GetUInt32();
+				int arg = vector.GetProperty("arg").GetInt32();
+				int[] countCell = [vector.GetProperty("count").GetInt32()];
+				uint[] cells = new uint[8];
+				if (entry == 0x006B8B48)
+					SlotRequests.PushTableCellAddress((byte)arg, tableBase, countCell, cells);
+				else
+					SlotRequests.PushWordTableAddress((ushort)arg, tableBase, countCell, cells);
+				Assert.Equal(vector.GetProperty("countAfter").GetInt32(), countCell[0]);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("cellsHex").GetString()!), MemoryMarshal.AsBytes(cells.AsSpan()).ToArray());
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

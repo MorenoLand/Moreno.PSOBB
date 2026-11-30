@@ -2478,6 +2478,83 @@ public static class SlotRequests
 		notify(handle);
 	}
 
+	/// <summary>
+	/// The 0x006B8834 table-bound area effect: like 0x6B863C, releases the current effect (<c>0xA95480</c>) when
+	/// set and creates one through 0x73CBA0 from (cell0, cell1), (cell2 * 14 + 20, cell3 * 20 + 14) and a pointer to
+	/// table[cell6] (untruncated), then applies cell4 (0x73CB1C), (cell7, 0x13) (0x73CADC) and cell5 (0x73CCD4)
+	/// before storing the new effect; the eight cells start at <c>0xA954CC</c>.
+	/// </summary>
+	[Original(0x006B8834)]
+	public static void SpawnTableAreaEffect(byte[] cells, uint[] effectCell, Action<uint> release, Func<float[], float[], int, uint> create, Action<uint, int> applyFirst, Action<uint, int, int> applySecond, Action<uint, int> applyThird)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(effectCell);
+		ArgumentNullException.ThrowIfNull(release);
+		ArgumentNullException.ThrowIfNull(create);
+		ArgumentNullException.ThrowIfNull(applyFirst);
+		ArgumentNullException.ThrowIfNull(applySecond);
+		ArgumentNullException.ThrowIfNull(applyThird);
+		Span<int> cell = stackalloc int[8];
+		for (int k = 0; k < 8; k++)
+		{
+			cell[k] = BinaryPrimitives.ReadInt32LittleEndian(cells.AsSpan(k * 4));
+		}
+		if (effectCell[0] != 0)
+		{
+			release(effectCell[0]);
+		}
+		float[] origin = [(float)cell[0], (float)cell[1]];
+		float[] extent = [(float)((double)unchecked(cell[2] * 14) + 20.0), (float)((double)unchecked(cell[3] * 20) + 14.0)];
+		uint effect = create(origin, extent, cell[6]);
+		applyFirst(effect, cell[4]);
+		applySecond(effect, cell[7], 0x13);
+		applyThird(effect, cell[5]);
+		effectCell[0] = effect;
+	}
+
+	/// <summary>
+	/// The 0x006B8B48 argument push: appends the address of table[index] (table base <c>0xA954B0</c>) to the
+	/// argument cells at <c>0xA954CC</c> and bumps the count at <c>0xA954C8</c>.
+	/// </summary>
+	[Original(0x006B8B48)]
+	public static void PushTableCellAddress(byte index, uint tableBase, int[] countCell, uint[] cells)
+	{
+		ArgumentNullException.ThrowIfNull(countCell);
+		ArgumentNullException.ThrowIfNull(cells);
+		int count = countCell[0];
+		cells[count] = unchecked(tableBase + (uint)index * 4);
+		countCell[0] = count + 1;
+	}
+
+	/// <summary>
+	/// The 0x006B8B70 argument push: appends the address of the dword at a word index into the table at
+	/// <c>0xA954AC</c> to the argument cells at <c>0xA954CC</c> and bumps the count at <c>0xA954C8</c>.
+	/// </summary>
+	[Original(0x006B8B70)]
+	public static void PushWordTableAddress(ushort index, uint tableBase, int[] countCell, uint[] cells)
+	{
+		ArgumentNullException.ThrowIfNull(countCell);
+		ArgumentNullException.ThrowIfNull(cells);
+		int count = countCell[0];
+		cells[count] = unchecked(tableBase + (uint)index * 4);
+		countCell[0] = count + 1;
+	}
+
+	/// <summary>
+	/// The 0x006B8BD4 check store: table[low byte of cell0] = 1 when 0x616A64(word of cell1, cell2) is non-zero,
+	/// else 0; the cells start at <c>0xA954CC</c>.
+	/// </summary>
+	[Original(0x006B8BD4)]
+	public static void StoreCheckResult(byte[] cells, int[] table, Func<int, int, int> check)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(check);
+		byte index = cells[0];
+		int result = check(BinaryPrimitives.ReadUInt16LittleEndian(cells.AsSpan(4)), BinaryPrimitives.ReadInt32LittleEndian(cells.AsSpan(8)));
+		table[index] = result != 0 ? 1 : 0;
+	}
+
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
 	{
 		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));
