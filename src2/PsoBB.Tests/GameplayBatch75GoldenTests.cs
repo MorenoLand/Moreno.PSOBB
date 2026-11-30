@@ -3616,6 +3616,45 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingScriptHolderLoader(JsonElement vector) : IQuestScriptHolderLoader
+	{
+		public List<uint[]> Calls { get; } = [];
+		public uint[] Globals { get; } = [0x11111111, 0x22222222, 0x33333333];
+		private readonly uint _address = vector.GetProperty("objectAddress").GetUInt32();
+		private readonly int _size = vector.GetProperty("size").GetInt32();
+		private readonly int _result = vector.GetProperty("result").GetInt32();
+		public void ConstructBase(byte[] instance, uint parent) => Calls.Add([1, _address, parent, 0]);
+		public void ChangeDirectory(uint text) => Calls.Add([2, 0, text, 0]);
+		public int MeasureFile(uint name) { Calls.Add([3, 0, name, 0]); return _size; }
+		public int ReadFile(uint name, uint buffer) { Calls.Add([4, 0, name, buffer]); return _result; }
+		public int MeasureCompressedFile(uint name) { Calls.Add([5, 0, name, 0]); return _size; }
+		public int ReadCompressedFile(uint name, uint buffer) { Calls.Add([6, 0, name, buffer]); return _result; }
+		public uint Allocate(int size) { Calls.Add([7, 0, (uint)size, 0]); return vector.GetProperty("buffer").GetUInt32(); }
+		public void ParseScript(uint buffer, uint target) => Calls.Add([8, 0, buffer, target]);
+		public void ResetIdleState() => Calls.Add([9, 0, 0, 0]);
+		public void StoreGlobal(uint address, uint value) => Globals[(address - ResourceHolders.SharedHolderGlobal) / 4] = value;
+	}
+
+	[Fact]
+	public void QuestScriptHolderConstruct_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BBC24_family.json");
+		Assert.Equal(18, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x1B0).ToArray();
+			var loader = new LoggingScriptHolderLoader(vector);
+			int mode = vector.GetProperty("mode").GetInt32();
+			int stale = mode == 0 ? vector.GetProperty("staleEbx").GetInt32() : vector.GetProperty("staleEcx").GetInt32();
+			ResourceHolders.ConstructQuestScriptHolder(instance, vector.GetProperty("objectAddress").GetUInt32(), vector.GetProperty("parent").GetUInt32(),
+				vector.GetProperty("name").GetUInt32(), mode, vector.GetProperty("kind").GetInt32(), stale, loader);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), loader.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("globals").EnumerateArray().Select(x => x.GetUInt32()), loader.Globals);
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

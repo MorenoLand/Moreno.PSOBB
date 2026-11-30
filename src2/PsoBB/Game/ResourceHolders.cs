@@ -33,6 +33,40 @@ public interface IResourceHolderHost
 	void StoreGlobal(uint address, uint value);
 }
 
+/// <summary>The native services the 0x006BBC24 quest script holder constructor calls.</summary>
+public interface IQuestScriptHolderLoader
+{
+	/// <summary>0x8193CC: the base constructor, given the parent.</summary>
+	void ConstructBase(byte[] instance, uint parent);
+
+	/// <summary>0x5BA214: changes the current directory (the "QUEST" text at <c>0x938E4C</c>, then ".." at <c>0x92B688</c>).</summary>
+	void ChangeDirectory(uint text);
+
+	/// <summary>0x5B9328: the size of a plain file, negative when missing.</summary>
+	int MeasureFile(uint name);
+
+	/// <summary>0x5B9910: reads a plain file into the buffer; negative on failure.</summary>
+	int ReadFile(uint name, uint buffer);
+
+	/// <summary>0x5B9FE4: the size of a compressed file, negative when missing.</summary>
+	int MeasureCompressedFile(uint name);
+
+	/// <summary>0x5B9EC4: reads a compressed file into the buffer; negative on failure.</summary>
+	int ReadCompressedFile(uint name, uint buffer);
+
+	/// <summary>0x82E940: allocates a buffer.</summary>
+	uint Allocate(int size);
+
+	/// <summary>0x6B9980: parses the quest script in the buffer into the holder at <paramref name="target"/>.</summary>
+	void ParseScript(uint buffer, uint target);
+
+	/// <summary>0x6BD7D8: called after a local (mode 0) load.</summary>
+	void ResetIdleState();
+
+	/// <summary>Stores a dword global.</summary>
+	void StoreGlobal(uint address, uint value);
+}
+
 /// <summary>
 /// Six small objects (vtables <c>0xB3AED8</c>..<c>0xB3AF28</c>) whose destructors release the handles they hold before
 /// the shared base destructor 0x8171E8 runs, each with a deleting form that frees the object when bit 0 of the flags is set.
@@ -67,6 +101,102 @@ public static class ResourceHolders
 		}
 		host.FreeBuffer(Read(instance, 0x19C));
 		host.DestroyBase(instance);
+	}
+
+	/// <summary>The "QUEST" directory text at <c>0x938E4C</c>.</summary>
+	public const uint QuestDirectoryText = 0x00938E4C;
+
+	/// <summary>The ".." directory text at <c>0x92B688</c>.</summary>
+	public const uint ParentDirectoryText = 0x0092B688;
+
+	/// <summary>
+	/// The 0x006BBC24 constructor of the quest script holder (vtable <c>0xB3AED8</c>): runs the base constructor,
+	/// stores <paramref name="mode"/> at +0x1A4 and clears the buffer at +0x19C. Mode 0 (local) loads from the
+	/// QUEST directory and records the holder in <see cref="IdleHolderGlobal"/>; mode 1 loads from the current
+	/// directory and records it in <see cref="ActiveHolderGlobal"/>. Kind 0 reads a plain file, kind 1 a compressed
+	/// one; the buffer is the file size plus 0x400 and the script is parsed into +0x24. A missing file, a failed
+	/// read or another mode sets bit 0 of word +8. Any other kind skips the load and tests
+	/// <paramref name="staleResult"/>, the value the native code finds left in a register (the caller's ebx in
+	/// mode 0, the ecx the base constructor leaves in mode 1). Mode 0 always ends with 0x6BD7D8.
+	/// </summary>
+	[Original(0x006BBC24)]
+	public static void ConstructQuestScriptHolder(byte[] instance, uint address, uint parent, uint name, int mode, int kind, int staleResult,
+		IQuestScriptHolderLoader loader)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(loader);
+		loader.ConstructBase(instance, parent);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance, 0x00B3AED8);
+		BinaryPrimitives.WriteInt32LittleEndian(instance.AsSpan(0x1A4), mode);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x19C), 0);
+		if (mode != 0 && mode != 1)
+		{
+			MarkDead(instance);
+			return;
+		}
+		bool local = mode == 0;
+		int result = staleResult;
+		bool loaded = true;
+		if (kind == 0)
+		{
+			if (local)
+			{
+				loader.ChangeDirectory(QuestDirectoryText);
+			}
+			int size = loader.MeasureFile(name);
+			if (size < 0)
+			{
+				loaded = false;
+			}
+			else
+			{
+				uint buffer = AllocateBuffer(instance, size, loader);
+				result = loader.ReadFile(name, buffer);
+				if (local)
+				{
+					loader.ChangeDirectory(ParentDirectoryText);
+				}
+			}
+		}
+		else if (kind == 1)
+		{
+			int size = loader.MeasureCompressedFile(name);
+			if (size < 0)
+			{
+				loaded = false;
+			}
+			else
+			{
+				uint buffer = AllocateBuffer(instance, size, loader);
+				result = loader.ReadCompressedFile(name, buffer);
+			}
+		}
+		if (loaded && result >= 0)
+		{
+			loader.StoreGlobal(local ? IdleHolderGlobal : ActiveHolderGlobal, address);
+			loader.ParseScript(Read(instance, 0x19C), address + 0x24);
+		}
+		else
+		{
+			MarkDead(instance);
+		}
+		if (local)
+		{
+			loader.ResetIdleState();
+		}
+	}
+
+	private static uint AllocateBuffer(byte[] instance, int size, IQuestScriptHolderLoader loader)
+	{
+		uint buffer = loader.Allocate(size + 0x400);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x19C), buffer);
+		return buffer;
+	}
+
+	private static void MarkDead(byte[] instance)
+	{
+		ushort word = BinaryPrimitives.ReadUInt16LittleEndian(instance.AsSpan(8));
+		BinaryPrimitives.WriteUInt16LittleEndian(instance.AsSpan(8), (ushort)(word | 1));
 	}
 
 	/// <summary>The 0x006BB7FC deleting destructor of <see cref="DestroyBufferHolder"/>.</summary>

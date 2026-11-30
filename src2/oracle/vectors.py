@@ -5075,6 +5075,58 @@ def resource_holder_destructor_vectors(read):
     write("006BB7FC_family.json", vectors)
 
 
+def quest_script_holder_construct_vectors(read):
+    """Batch 139: 0x006BBC24 constructor of the 0xB3AED8 quest script holder."""
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    code_page = 0x40180000
+    obj = 0x4012B000
+    vectors = []
+
+    def logger(ident, tail):
+        return (b"\x8b\x15" + struct.pack("<I", count) + b"\xc1\xe2\x04"
+                + b"\xc7\x82" + struct.pack("<II", log, ident)
+                + b"\x89\x8a" + struct.pack("<I", log + 4)
+                + b"\x8b\x44\x24\x04\x89\x82" + struct.pack("<I", log + 8)
+                + b"\x8b\x44\x24\x08\x89\x82" + struct.pack("<I", log + 12)
+                + b"\xff\x05" + struct.pack("<I", count) + tail)
+
+    ret_value = lambda value: b"\xb8" + struct.pack("<i", value) + b"\xc3"
+    # ident: 1 base 0x8193CC (ecx, parent), 2 0x5BA214(text), 3 0x5B9328(name), 4 0x5B9910(name, buffer), 5 0x5B9FE4(name),
+    # 6 0x5B9EC4(name, buffer), 7 0x82E940(size), 8 0x6B9980(buffer, target), 9 0x6BD7D8.
+    one_arg, two_args = {2, 3, 5, 7}, {4, 6, 8}
+    parent, name, buffer = 0x00ABC000, 0x00DEF000, 0x00770000
+    cases = []
+    for mode in (0, 1):
+        for kind, size, result in ((0, 0x100, 0), (0, -1, 0), (0, 0x100, -2), (1, 0x80, 3), (1, -1, 0), (1, 0x80, -1)):
+            cases.append((mode, kind, size, result, 0, 0))
+        cases += [(mode, 2, 0, 0, 5, 5), (mode, 2, 0, 0, -3, -3)]
+    cases += [(2, 0, 0x100, 0, 0, 0), (-1, 1, 0x100, 0, 0, 0)]
+    for mode, kind, size, result, stale_ebx, stale_ecx in cases:
+        stubs = ((0x008193CC, logger(1, b"\xb9" + struct.pack("<i", stale_ecx) + b"\xc2\x04\x00")),
+                 (0x005BA214, logger(2, b"\xc3")), (0x005B9328, logger(3, ret_value(size))), (0x005B9910, logger(4, ret_value(result))),
+                 (0x005B9FE4, logger(5, ret_value(size))), (0x005B9EC4, logger(6, ret_value(result))),
+                 (0x0082E940, logger(7, ret_value(buffer))), (0x006B9980, logger(8, b"\xc3")), (0x006BD7D8, logger(9, b"\xc3")))
+        memory = [(scratch, bytes(0x400)), (obj, bytes([0xEE]) * 0x1B0), (0x00A95AA0, struct.pack("<3I", 0x11111111, 0x22222222, 0x33333333)),
+                  (0x40135000, bytes(0x200))]
+        for index, (address, body) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        _, _, cap = run(read, 0x006BBC24, 551, [parent, name, mode, kind], registers={"ecx": obj, "ebx": stale_ebx & 0xFFFFFFFF},
+                        memory=memory, capture=[(scratch, 0x400), (obj, 0x1B0), (0x00A95AA0, 12), (0x40135000, 4)], fs_base=0x40135000)
+        s = bytes(cap[scratch])
+        calls = []
+        for i in range(struct.unpack_from("<I", s, 0xF0)[0]):
+            ident, ecx, a1, a2 = struct.unpack_from("<4I", s, 0x100 + 16 * i)
+            calls.append([ident, ecx if ident == 1 else 0, a1 if ident in one_arg | two_args or ident == 1 else 0, a2 if ident in two_args else 0])
+        vectors.append({"objectAddress": obj, "parent": parent, "name": name, "buffer": buffer, "mode": mode, "kind": kind,
+                        "size": size, "result": result, "staleEbx": stale_ebx, "staleEcx": stale_ecx, "calls": calls,
+                        "objectHex": bytes(cap[obj]).hex(), "globals": list(struct.unpack("<3I", bytes(cap[0x00A95AA0]))),
+                        "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)})
+    write("006BBC24_family.json", vectors)
+
+
+
 
 
 
@@ -5347,6 +5399,7 @@ def main():
     quest_flag_player_vectors(read)
     quest_flag_sync_vectors(read)
     resource_holder_destructor_vectors(read)
+    quest_script_holder_construct_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
