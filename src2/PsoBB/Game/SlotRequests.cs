@@ -684,13 +684,15 @@ public static class SlotRequests
 	/// <summary>
 	/// Shared core for the 0x006B3450-family: runs <paramref name="initRecord"/> over the
 	/// caller-frame block the machine passes to its callee, stores <paramref name="floatSlots"/>
-	/// int-to-float conversions of table[index..] into +0xC/+0x10/+0x14 then +0x24.., the raw
-	/// dword table[index + floatSlots] into +0x30 (all indexes byte-truncated, as the machine's
-	/// movzx does), and dispatches (record, table[index..index+2]) through <paramref name="inner"/>
-	/// — the machine passes &amp;record and &amp;table[index], and the real callees write a word
-	/// back through the latter pointer.
+	/// int-to-float conversions of table[index..] into +0xC/+0x10/+0x14 then +0x24.., a fifth
+	/// conversion of table[<paramref name="fifthIndex"/>] into +0x28 when
+	/// <paramref name="floatSlots"/> is 5, the raw dword table[<paramref name="dwordIndex"/>] into
+	/// +0x30 (all indexes byte-truncated, as the machine's movzx does), and dispatches (record,
+	/// table[<paramref name="blockIndex"/>..+2]) through <paramref name="inner"/> — the machine
+	/// passes &amp;record and &amp;table[blockIndex], and the real callees write a word back
+	/// through the latter pointer.
 	/// </summary>
-	private static void SubmitTableRecordCore(byte index, int[] table, int floatSlots, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
+	private static void SubmitTableRecordCore(byte index, byte blockIndex, int[] table, int floatSlots, int fifthIndex, int dwordIndex, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
 	{
 		ArgumentNullException.ThrowIfNull(table);
 		ArgumentNullException.ThrowIfNull(initRecord);
@@ -701,11 +703,15 @@ public static class SlotRequests
 		{
 			BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(i < 3 ? 0x0C + i * 4 : 0x24 + (i - 3) * 4), table[(byte)(index + i)]);
 		}
-		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), table[(byte)(index + floatSlots)]);
+		if (floatSlots == 5)
+		{
+			BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x28), table[(byte)fifthIndex]);
+		}
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), table[(byte)dwordIndex]);
 		byte[] tableBlock = new byte[12];
-		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(0), table[index]);
-		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(4), table[(byte)(index + 1)]);
-		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(8), table[(byte)(index + 2)]);
+		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(0), table[blockIndex]);
+		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(4), table[blockIndex + 1]);
+		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(8), table[blockIndex + 2]);
 		inner(record, tableBlock);
 	}
 
@@ -713,28 +719,71 @@ public static class SlotRequests
 	[Original(0x006B3450)]
 	public static void SubmitTableRecordA(byte index, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
 	{
-		SubmitTableRecordCore(index, table, 4, initRecord, inner);
+		SubmitTableRecordCore(index, index, table, 4, 0, index + 4, initRecord, inner);
 	}
 
 	/// <summary>The 0x006B34BC variant dispatching through the absorbed 0x6621B0.</summary>
 	[Original(0x006B34BC)]
 	public static void SubmitTableRecordB(byte index, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
 	{
-		SubmitTableRecordCore(index, table, 4, initRecord, inner);
+		SubmitTableRecordCore(index, index, table, 4, 0, index + 4, initRecord, inner);
 	}
 
 	/// <summary>The 0x006B3528 variant dispatching through the absorbed 0x662474.</summary>
 	[Original(0x006B3528)]
 	public static void SubmitTableRecordC(byte index, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
 	{
-		SubmitTableRecordCore(index, table, 4, initRecord, inner);
+		SubmitTableRecordCore(index, index, table, 4, 0, index + 4, initRecord, inner);
 	}
 
 	/// <summary>The 0x006B3594 variant: a fifth float from table[index+4] at +0x28 and the raw dword from table[index+5], dispatching through the absorbed 0x6625CC.</summary>
 	[Original(0x006B3594)]
 	public static void SubmitTableRecordD(byte index, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
 	{
-		SubmitTableRecordCore(index, table, 5, initRecord, inner);
+		SubmitTableRecordCore(index, index, table, 5, index + 4, index + 5, initRecord, inner);
+	}
+
+	/// <summary>
+	/// The 0x006B360C variant: a fifth float from table[(byte)(index+5)] at +0x28, the raw dword
+	/// from table[index+4] at +0x30, and a second stack byte selecting the table block passed to
+	/// the absorbed 0x6622F4.
+	/// </summary>
+	[Original(0x006B360C)]
+	public static void SubmitTableRecordE(byte index, byte blockIndex, int[] table, Action<byte[]> initRecord, Action<byte[], byte[]> inner)
+	{
+		SubmitTableRecordCore(index, blockIndex, table, 5, index + 5, index + 4, initRecord, inner);
+	}
+
+	/// <summary>
+	/// The 0x006B368C variant: like the 0x006B360C layout with the block at table[index] and the
+	/// absorbed 0x662798 — when it returns non-null, f32 conversions of table[index+6..index+8]
+	/// are written to its +0xC0/+0xC4/+0xC8.
+	/// </summary>
+	[Original(0x006B368C)]
+	public static void SubmitTableRecordF(byte index, int[] table, Func<byte[], byte[], byte[]> inner, Action<byte[]> initRecord)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(inner);
+		ArgumentNullException.ThrowIfNull(initRecord);
+		byte[] record = new byte[0x38];
+		initRecord(record);
+		for (int i = 0; i < 4; i++)
+		{
+			BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(i < 3 ? 0x0C + i * 4 : 0x24), table[(byte)(index + i)]);
+		}
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x28), table[(byte)(index + 5)]);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), table[(byte)(index + 4)]);
+		byte[] tableBlock = new byte[12];
+		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(0), table[index]);
+		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(4), table[(byte)(index + 1)]);
+		BinaryPrimitives.WriteInt32LittleEndian(tableBlock.AsSpan(8), table[(byte)(index + 2)]);
+		byte[] target = inner(record, tableBlock);
+		if (target != null)
+		{
+			BinaryPrimitives.WriteSingleLittleEndian(target.AsSpan(0xC0), table[(byte)(index + 6)]);
+			BinaryPrimitives.WriteSingleLittleEndian(target.AsSpan(0xC4), table[(byte)(index + 7)]);
+			BinaryPrimitives.WriteSingleLittleEndian(target.AsSpan(0xC8), table[(byte)(index + 8)]);
+		}
 	}
 
 	/// <summary>

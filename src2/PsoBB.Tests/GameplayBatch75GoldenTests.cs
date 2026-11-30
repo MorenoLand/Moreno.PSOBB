@@ -1,3 +1,4 @@
+using System;
 using System.Buffers.Binary;
 using System.Text.Json;
 using PsoBB.Game;
@@ -858,6 +859,67 @@ public sealed class GameplayBatch75GoldenTests
 			Convert.FromHexString(vector.GetProperty("float5Hex").GetString()!).CopyTo(expectedRecord.AsSpan(0x28));
 			Convert.FromHexString(vector.GetProperty("dwordHex").GetString()!).CopyTo(expectedRecord.AsSpan(0x30));
 			Assert.Equal(expectedRecord, tailSeen);
+			byte[] derefBytes = Convert.FromHexString(vector.GetProperty("innerDerefHex").GetString()!);
+			Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(derefBytes.AsSpan(0)), BinaryPrimitives.ReadInt32LittleEndian(blockSeen.AsSpan(0)));
+			Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(derefBytes.AsSpan(4)), BinaryPrimitives.ReadInt32LittleEndian(blockSeen.AsSpan(4)));
+			Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(derefBytes.AsSpan(8)), BinaryPrimitives.ReadInt32LittleEndian(blockSeen.AsSpan(8)));
+		}
+	}
+
+	[Fact]
+	public void SubmitTableRecordE_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B360C.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			byte blockIndex = (byte)vector.GetProperty("blockIndex").GetUInt32();
+			byte[]? recordSeen = null;
+			byte[]? blockSeen = null;
+			SlotRequests.SubmitTableRecordE(index, blockIndex, table, initRecord => { }, (recordSeenSeen, blockSeenSeen) => { recordSeen = recordSeenSeen; blockSeen = blockSeenSeen; });
+
+			Assert.NotNull(recordSeen);
+			Assert.NotNull(blockSeen);
+			byte[] expectedRecord = new byte[0x38];
+			Convert.FromHexString(vector.GetProperty("tailHex").GetString()!).CopyTo(expectedRecord.AsSpan(0));
+			Convert.FromHexString(vector.GetProperty("floatHex").GetString()!).CopyTo(expectedRecord.AsSpan(0x0C));
+			Convert.FromHexString(vector.GetProperty("float4Hex").GetString()!).CopyTo(expectedRecord.AsSpan(0x24));
+			Convert.FromHexString(vector.GetProperty("float5Hex").GetString()!).CopyTo(expectedRecord.AsSpan(0x28));
+			Convert.FromHexString(vector.GetProperty("dwordHex").GetString()!).CopyTo(expectedRecord.AsSpan(0x30));
+			Assert.Equal(expectedRecord, recordSeen);
+			byte[] derefBytes = Convert.FromHexString(vector.GetProperty("innerDerefHex").GetString()!);
+			Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(derefBytes.AsSpan(0)), BinaryPrimitives.ReadInt32LittleEndian(blockSeen.AsSpan(0)));
+			Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(derefBytes.AsSpan(4)), BinaryPrimitives.ReadInt32LittleEndian(blockSeen.AsSpan(4)));
+			Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(derefBytes.AsSpan(8)), BinaryPrimitives.ReadInt32LittleEndian(blockSeen.AsSpan(8)));
+		}
+	}
+
+	[Fact]
+	public void SubmitTableRecordF_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B368C.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			bool returnsNull = vector.GetProperty("returnsNull").GetBoolean();
+			byte[]? recordSeen = null;
+			byte[]? blockSeen = null;
+			byte[] target = new byte[0xCC];
+			SlotRequests.SubmitTableRecordF(index, table, (recordSeenSeen, blockSeenSeen) => { recordSeen = recordSeenSeen; blockSeen = blockSeenSeen; return returnsNull ? (byte[])null! : target; }, initRecord => { });
+
+			Assert.NotNull(recordSeen);
+			Assert.NotNull(blockSeen);
+			byte[] expectedRecord = new byte[0x38];
+			Convert.FromHexString(vector.GetProperty("tailHex").GetString()!).CopyTo(expectedRecord.AsSpan(0));
+			Convert.FromHexString(vector.GetProperty("floatHex").GetString()!).CopyTo(expectedRecord.AsSpan(0x0C));
+			Convert.FromHexString(vector.GetProperty("float4Hex").GetString()!).CopyTo(expectedRecord.AsSpan(0x24));
+			Convert.FromHexString(vector.GetProperty("float5Hex").GetString()!).CopyTo(expectedRecord.AsSpan(0x28));
+			Convert.FromHexString(vector.GetProperty("dwordHex").GetString()!).CopyTo(expectedRecord.AsSpan(0x30));
+			Assert.Equal(expectedRecord, recordSeen);
+			byte[] expectedObj = Convert.FromHexString(vector.GetProperty("objFloatsHex").GetString()!);
+			Assert.Equal(expectedObj, target.AsSpan(0xC0, 12).ToArray());
 			byte[] derefBytes = Convert.FromHexString(vector.GetProperty("innerDerefHex").GetString()!);
 			Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(derefBytes.AsSpan(0)), BinaryPrimitives.ReadInt32LittleEndian(blockSeen.AsSpan(0)));
 			Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(derefBytes.AsSpan(4)), BinaryPrimitives.ReadInt32LittleEndian(blockSeen.AsSpan(4)));

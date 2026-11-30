@@ -1,0 +1,44 @@
+[
+	{
+		"entry": 7026316,
+		"index": 0,
+		"returnsNull": false,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "000020410000a0410000f041",
+		"float4Hex": "0000b442",
+		"float5Hex": "00b03b45",
+		"dwordHex": "aa0a0000",
+		"innerArg1Hex": "7cffff2f",
+		"innerArg2Hex": "00d01140",
+		"innerDerefHex": "0a000000140000001e000000",
+		"objFloatsHex": "00c04c450000204200004842"
+	},
+	{
+		"entry": 7026316,
+		"index": 3,
+		"returnsNull": false,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "0000b44200a02a4500b03b45",
+		"float4Hex": "00c04c45",
+		"float5Hex": "00004842",
+		"dwordHex": "28000000",
+		"innerArg1Hex": "7cffff2f",
+		"innerArg2Hex": "0cd01140",
+		"innerDerefHex": "5a000000aa0a0000bb0b0000",
+		"objFloatsHex": "000070420000344200888845"
+	},
+	{
+		"entry": 7026316,
+		"index": 0,
+		"returnsNull": true,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "000020410000a0410000f041",
+		"float4Hex": "0000b442",
+		"float5Hex": "00b03b45",
+		"dwordHex": "aa0a0000",
+		"innerArg1Hex": "7cffff2f",
+		"innerArg2Hex": "00d01140",
+		"innerDerefHex": "0a000000140000001e000000",
+		"objFloatsHex": "000000000000000000000000"
+	}
+]
