@@ -1,0 +1,53 @@
+[
+	{
+		"entry": 7034668,
+		"srcIndex": 0,
+		"targetIndex": 8,
+		"found": true,
+		"countHex": "0b000000"
+	},
+	{
+		"entry": 7034668,
+		"srcIndex": 1,
+		"targetIndex": 9,
+		"found": true,
+		"countHex": "0c000000"
+	},
+	{
+		"entry": 7034668,
+		"srcIndex": 0,
+		"targetIndex": 10,
+		"found": false,
+		"countHex": "00000000"
+	},
+	{
+		"entry": 7035028,
+		"srcIndex": 0,
+		"targetIndex": 8,
+		"found": true,
+		"queryFrameHex": "aabb0000",
+		"tableSlotHex": "01000000"
+	},
+	{
+		"entry": 7035028,
+		"srcIndex": 3,
+		"targetIndex": 9,
+		"found": true,
+		"queryFrameHex": "",
+		"tableSlotHex": "00000000"
+	},
+	{
+		"entry": 7035272,
+		"srcIndex": 0,
+		"targetIndex": 0,
+		"found": true,
+		"flagHex": "01000000"
+	},
+	{
+		"entry": 7035284,
+		"srcIndex": 0,
+		"targetIndex": 0,
+		"found": true,
+		"flagHex": "00000000"
+	}
+]

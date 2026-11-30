@@ -1439,6 +1439,84 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B572C group counter: zeroes table[counterIndex], resolves table[groupIndex]
+	/// through the absorbed 0x68D5A8 (absent -> no count), then counts slots 0..11 sharing the
+	/// slot's +0x3F0 tag whose squared distance from the slot (via the ported 0x78EA2C) is below
+	/// the squared (float)table[(byte)(groupIndex+1)] threshold, incrementing table[counterIndex]
+	/// per match.
+	/// </summary>
+	[Original(0x006B572C)]
+	public static void CountGroupSlots(byte groupIndex, byte counterIndex, int[] table, Func<int, byte[]?> findSlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		int groupId = table[groupIndex];
+		float threshold = table[(byte)(groupIndex + 1)];
+		table[counterIndex] = 0;
+		byte[]? slot = findSlot(groupId);
+		if (slot is null)
+			return;
+		int groupTag = BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(0x3F0));
+		for (int i = 0; i < 12; i++)
+		{
+			if (i == groupId)
+				continue;
+			byte[]? other = findSlot(i);
+			if (other is null || BinaryPrimitives.ReadInt32LittleEndian(other.AsSpan(0x3F0)) != groupTag)
+				continue;
+			PsoBB.Mathematics.Vector3 first = new(
+				BinaryPrimitives.ReadSingleLittleEndian(other.AsSpan(0x38)),
+				BinaryPrimitives.ReadSingleLittleEndian(other.AsSpan(0x3C)),
+				BinaryPrimitives.ReadSingleLittleEndian(other.AsSpan(0x40)));
+			PsoBB.Mathematics.Vector3 second = new(
+				BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(0x38)),
+				BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(0x3C)),
+				BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(0x40)));
+			if (PsoBB.Rendering.StageCellVisibility.DistanceSquared3D(first, second) < (double)threshold * threshold)
+				table[counterIndex] += 1;
+		}
+	}
+
+	/// <summary>
+	/// The 0x006B5894 resolve: builds a 6-byte frame (ctor 0x5D6A3C, then byte-truncated
+	/// table[index..index+5]), resolves the word target-id global (0xA9C4F4) through 0x5E3AAC,
+	/// and passes frame[4..8] to the absorbed 0x4DAA98 — table[targetIndex] = non-null ? 1 : 0.
+	/// </summary>
+	[Original(0x006B5894)]
+	public static int SubmitByteFrameResolve(byte index, byte targetIndex, int[] table, byte[] targetIdCell, Action<byte[]> initFrame, Func<ushort, int> resolveId, Func<byte[], object?> query)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(resolveId);
+		ArgumentNullException.ThrowIfNull(query);
+		byte[] frame = new byte[8];
+		initFrame(frame);
+		for (int i = 0; i < 6; i++)
+		{
+			frame[i] = (byte)table[(byte)(index + i)];
+		}
+		int id = resolveId((ushort)BinaryPrimitives.ReadUInt16LittleEndian(targetIdCell.AsSpan(0)));
+		object? result = query(frame.AsSpan(4, 4).ToArray());
+		table[targetIndex] = result is not null ? 1 : 0;
+		return id;
+	}
+
+	/// <summary>Sets the tracked flag global <c>0xA8EF94</c> to 1 (<c>0x006B5988</c>).</summary>
+	[Original(0x006B5988)]
+	public static void SetTrackedFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 1);
+	}
+
+	/// <summary>Clears the tracked flag global <c>0xA8EF94</c> to 0 (<c>0x006B5994</c>).</summary>
+	[Original(0x006B5994)]
+	public static void ClearTrackedFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
+	}
+
+	/// <summary>
 	/// The 0x006B4DE4 record: kind 5/3 with 0xFFFF at +2, zeros at +4/+6, the low word of the
 	/// value global (<c>0xA954D0</c>) at +8, the low byte of the selection global
 	/// (<c>0xA954CC</c>) at +0xA and 1 at +0xB, through the thiscall sink <c>0x8003E0</c>.

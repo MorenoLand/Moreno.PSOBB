@@ -1616,6 +1616,57 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitGroupCounterAndFlagPair_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B572C_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte srcIndex = (byte)vector.GetProperty("srcIndex").GetUInt32();
+			byte targetIndex = (byte)vector.GetProperty("targetIndex").GetUInt32();
+			int[] tableCopy = new int[256];
+			Array.Copy(table, tableCopy, table.Length);
+			byte[] slot = new byte[0x420];
+			BinaryPrimitives.WriteInt32LittleEndian(slot.AsSpan(0x3F0), 0xABCD);
+			if (entry == 0x006B572C)
+			{
+				bool found = vector.GetProperty("found").GetBoolean();
+				SlotRequests.CountGroupSlots(srcIndex, targetIndex, tableCopy, id => found ? slot : null);
+				int expectedCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("countHex").GetString()!).AsSpan(0));
+				Assert.Equal(expectedCount, tableCopy[targetIndex]);
+				continue;
+			}
+			if (entry == 0x006B5894)
+			{
+				byte[] targetIdCell = [0x22, 0x22, 0x00, 0x00];
+				byte[]? frameSeen = null;
+				object? queryResult = null;
+				bool queryFound = vector.GetProperty("tableSlotHex").GetString() != "00000000";
+				bool slotWritten = vector.GetProperty("tableSlotHex").GetString() != "00000000";
+				int result = SlotRequests.SubmitByteFrameResolve(srcIndex, targetIndex, tableCopy, targetIdCell, _ => { }, _ => 0x1234, frame => { frameSeen = (byte[])frame.Clone(); queryResult = new object(); return slotWritten ? queryResult : null; });
+				int expectedSlot = (int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("tableSlotHex").GetString()!).AsSpan(0));
+				Assert.Equal(expectedSlot, tableCopy[targetIndex]);
+				if (vector.GetProperty("queryFrameHex").GetString()!.Length > 0)
+				{
+					Assert.Equal(vector.GetProperty("queryFrameHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(frameSeen!));
+				}
+				continue;
+			}
+			byte[] cell = [0x07, 0x00, 0x00, 0x00];
+			if (entry == 0x006B5988)
+			{
+				SlotRequests.SetTrackedFlag(cell);
+			}
+			else
+			{
+				SlotRequests.ClearTrackedFlag(cell);
+			}
+			Assert.Equal((int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("flagHex").GetString()!).AsSpan(0)), BinaryPrimitives.ReadInt32LittleEndian(cell.AsSpan(0)));
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

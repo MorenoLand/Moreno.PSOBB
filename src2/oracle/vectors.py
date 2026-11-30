@@ -2748,6 +2748,85 @@ def table_compound_query_vectors(read):
     write("006B5424_family.json", compound_vectors)
 
 
+def table_group_counter_vectors(read):
+    """Batch 107: the group-slot counter 0x006B572C, byte-frame resolve 0x006B5894, and flag pair 0x006B5988/0x006B5994."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    slot_addr = 0x40124000
+    flag_addr = 0xA8EF94
+    fs_base = 0x40106000
+    stub_lookup = b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    stub_lookup_none = b"\x31\xC0\xC3"
+    stub_frame = b"\xC3"
+    stub_resolve = b"\xB8\x34\x12\x00\x00\xC3"
+    stub_query_obj = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    )
+    stub_query_obj_none = b"\x31\xC0\xC3"
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    group_vectors = []
+    for entry, a, dst, lookup, query in (
+        (0x006B572C, 0, 8, stub_lookup, None),
+        (0x006B572C, 1, 9, stub_lookup, None),
+        (0x006B572C, 0, 10, stub_lookup_none, None),
+        (0x006B5894, 0, 8, stub_lookup, stub_query_obj),
+        (0x006B5894, 3, 9, stub_lookup, stub_query_obj_none),
+        (0x006B5988, 0, 0, stub_lookup, stub_query_obj),
+        (0x006B5994, 0, 0, stub_lookup, stub_query_obj),
+    ):
+        args = []
+        if entry == 0x006B572C:
+            args = [a, dst]
+        elif entry == 0x006B5894:
+            args = [a, dst]
+        memory = [
+            (0x00A9C4F4, struct.pack("<I", 0x2222)),
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, table_bytes),
+            (0x0068D5A8, lookup),
+            (0x005D6A3C, stub_frame),
+            (0x005E3AAC, stub_resolve),
+            (0x004DAA98, query if query is not None else stub_query_obj),
+            (flag_addr, struct.pack("<I", 7)),
+            (mark_addr, bytes(8)),
+            (slot_addr, bytes(0x420)),
+            (fs_base, bytes(8)),
+        ]
+        if entry == 0x006B572C:
+            memory.append((slot_addr + 0x3F0, struct.pack("<I", 0xABCD)))
+        capture = [(stack_base - 0x100, 0x180), (mark_addr, 8), (table_addr, 0x400)]
+        if entry == 0x006B572C:
+            capture.append((slot_addr + 0x3F0, 4))
+        if entry == 0x006B5894:
+            capture.append((mark_addr, 8))
+        if entry in (0x006B5988, 0x006B5994):
+            capture.append((flag_addr, 4))
+        _, _, cap = run(
+            read, entry, 0, args,
+            registers={"fpcw": 0x027F},
+            memory=memory,
+            capture=capture,
+            fs_base=fs_base,
+        )
+        vector = {"entry": entry, "srcIndex": a, "targetIndex": dst, "found": lookup is stub_lookup}
+        mark = bytes(cap[mark_addr])
+        if entry == 0x006B572C:
+            vector["countHex"] = bytes(cap[table_addr][dst * 4 : dst * 4 + 4]).hex()
+        elif entry == 0x006B5894:
+            frame_ptr = struct.unpack_from("<I", mark, 0)[0]
+            window = cap[stack_base - 0x100]
+            frame_offset = frame_ptr - (stack_base - 0x100)
+            vector["queryFrameHex"] = bytes(window[frame_offset + 4 : frame_offset + 8]).hex()
+            vector["tableSlotHex"] = bytes(cap[table_addr][dst * 4 : dst * 4 + 4]).hex()
+        else:
+            vector["flagHex"] = bytes(cap[flag_addr]).hex()
+        group_vectors.append(vector)
+    write("006B572C_family.json", group_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2989,6 +3068,7 @@ def main():
     table_bytes_for_id_vectors(read)
     table_selection_copies_vectors(read)
     table_compound_query_vectors(read)
+    table_group_counter_vectors(read)
     table_state_span_vectors(read)
 
 
