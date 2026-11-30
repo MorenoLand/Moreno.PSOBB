@@ -165,6 +165,85 @@ public static class QuestBoard
 	}
 
 	/// <summary>
+	/// 0x006BE968: clears <see cref="RefreshGlobal"/>; a held confirm mask shows message (0x2A, 1) and moves to
+	/// state 4, then a held cancel mask shows message 0x42 and moves to state 0x14 (both can run in one call).
+	/// </summary>
+	[Original(0x006BE968)]
+	public static void PromptConfirmOrCancel(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		host.StoreGlobal(RefreshGlobal, 0);
+		if (host.IsPressed(Pad(host), memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal)))
+		{
+			ShowNotice(instance, address, host.GetMessage(0x2A, 1), host);
+			Write(instance, StateOffset, 4);
+		}
+		if (host.IsPressed(Pad(host), memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal + 4)))
+		{
+			ShowNotice(instance, address, host.GetMessageText(0x42), host);
+			Write(instance, StateOffset, 0x14);
+		}
+	}
+
+	/// <summary>
+	/// 0x006BF4EC: reads the dialog at +0x490. When bit 1 of its word +0x84 is set, selection 0 (0x7365F4) releases
+	/// the dialog and moves to state 7, selection 1 accepts, and any other selection falls through to the bit 2 test;
+	/// bit 2 also accepts. Accepting releases the dialog and the label (+0x48C), shows message (0x2A, 1) and moves to
+	/// state 4.
+	/// </summary>
+	[Original(0x006BF4EC)]
+	public static void AnswerPrompt(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint dialog = Read(instance, 0x490);
+		if (dialog == 0)
+		{
+			return;
+		}
+		if ((memory.ReadUInt16(dialog + 0x84) & 2) != 0)
+		{
+			int selection = host.GetSelection(dialog);
+			if (selection == 0)
+			{
+				ReleaseDialog(instance, host);
+				Write(instance, StateOffset, 7);
+				return;
+			}
+			if (selection == 1)
+			{
+				Accept(instance, address, memory, host);
+				return;
+			}
+		}
+		if ((memory.ReadUInt16(dialog + 0x84) & 4) != 0)
+		{
+			Accept(instance, address, memory, host);
+		}
+	}
+
+	private static void Accept(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
+	{
+		ReleaseDialog(instance, host);
+		ReleaseLabel(instance, memory, host.RefreshChild);
+		ShowNotice(instance, address, host.GetMessage(0x2A, 1), host);
+		Write(instance, StateOffset, 4);
+	}
+
+	private static void ReleaseDialog(byte[] instance, IQuestBoardStepHost host)
+	{
+		uint dialog = Read(instance, 0x490);
+		if (dialog != 0)
+		{
+			host.ReleaseHandle(dialog);
+			Write(instance, 0x490, 0);
+		}
+	}
+
+	/// <summary>
 	/// Shows <paramref name="text"/> (flags 0x81) on the notice of the sub-object at +0x1C, opening the notice (text
 	/// 0x31 at (444, 84)) into +0x494 first when there is none.
 	/// </summary>
@@ -268,6 +347,12 @@ public interface IQuestBoardStepHost
 
 	/// <summary>0x00792FE8: looks up a message by group and id.</summary>
 	uint GetMessage(int group, int id);
+
+	/// <summary>0x007365F4: returns the dialog's selection.</summary>
+	int GetSelection(uint dialog);
+
+	/// <summary>0x007127B0: releases a handle.</summary>
+	void ReleaseHandle(uint handle);
 
 	/// <summary>0x0079AC9C: the dismiss call.</summary>
 	void Dismiss();

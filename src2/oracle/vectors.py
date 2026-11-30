@@ -6104,6 +6104,57 @@ def quest_board_notice_vectors(read):
     write("006BEB64_family.json", vectors)
 
 
+def quest_board_prompt_vectors(read):
+    """Batch 159: the board's 0x006BE968 confirm-or-cancel prompt and the 0x006BF4EC prompt answer."""
+    scratch, code_page, obj, label, dialog = 0x4012A000, 0x40180000, 0x4012B000, 0x4012C000, 0x4012C400
+    selection, match, point = scratch + 0xC8, scratch + 0xCC, scratch + 0xD0
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    stubs = [(0x007930DC, quest_window_logger(scratch, 2, b"\x8b\x44\x24\x04\x05\x00\x00\x02\x00\xc3")),
+             (0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+             (0x0073EC50, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+             (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+             (0x00694C6C, quest_window_logger(scratch, 6, b"\xb8\x01\x00\x00\x00\xc3")),
+             (0x007C1160, quest_window_logger(scratch, 7, b"\x8b\x44\x24\x04\x23\x05" + struct.pack("<I", match) + b"\x0f\x95\xc0\x0f\xb6\xc0\xc2\x04\x00")),
+             (0x00760ACC, quest_window_logger(scratch, 10, b"\xc2\x04\x00")),
+             (0x00792FE8, quest_window_logger(scratch, 12, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3")),
+             (0x007365F4, quest_window_logger(scratch, 13, b"\xa1" + struct.pack("<I", selection) + b"\xc3")),
+             (0x007127B0, quest_window_logger(scratch, 14, b"\xc3"))]
+    args = {2: (False, 1), 3: (True, 2), 4: (False, 1), 5: (True, 2), 6: (False, 0), 7: (True, 1), 10: (True, 1), 12: (False, 2), 13: (True, 0), 14: (True, 0)}
+    cases = [  # (entry, length, notice, pressed mask bits, dialog word or None, selection, label child)
+        (0x006BE968, 296, 0x4015F800, 0x10, None, 0, 0), (0x006BE968, 296, 0, 0x20, None, 0, 0), (0x006BE968, 296, 0, 0x30, None, 0, 0),
+        (0x006BE968, 296, 0x4015F800, 0x30, None, 0, 0), (0x006BE968, 296, 0, 0, None, 0, 0),
+        (0x006BF4EC, 459, 0, 0, None, 0, 0x44), (0x006BF4EC, 459, 0x4015F800, 0, 0x0002, 0, 0x44), (0x006BF4EC, 459, 0x4015F800, 0, 0x0002, 1, 0x44),
+        (0x006BF4EC, 459, 0, 0, 0x0002, 1, 0), (0x006BF4EC, 459, 0x4015F800, 0, 0x0002, 2, 0x44), (0x006BF4EC, 459, 0, 0, 0x0006, 2, 0x44),
+        (0x006BF4EC, 459, 0x4015F800, 0, 0x0004, 0, 0x44), (0x006BF4EC, 459, 0, 0, 0x0004, 0, 0), (0x006BF4EC, 459, 0x4015F800, 0, 0x0001, 0, 0x44),
+    ]
+    vectors = []
+    for entry, length, notice, pressed, word, selected, child in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x4A0))
+        struct.pack_into("<I", image, 0x494, notice)
+        struct.pack_into("<I", image, 0x48C, label)
+        struct.pack_into("<I", image, 0x490, 0 if word is None else dialog)
+        side = bytearray(0x800)
+        struct.pack_into("<H", side, 0x84, 0x0FFF)
+        struct.pack_into("<I", side, 0x60, child)
+        if word is not None:
+            struct.pack_into("<H", side, 0x400 + 0x84, word)
+        state = bytearray(0x400)
+        struct.pack_into("<2I", state, 0xC8, selected, pressed)
+        memory = [(scratch, bytes(state)), (obj, bytes(image)), (label, bytes(side)), (0x00A0F674, struct.pack("<2I", 0x10, 0x20)),
+                  (0x00A95D6C, struct.pack("<I", 0x66666666))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, length, [], registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x400), (obj, 0x4A0), (label, 0x800), (0x00A95D6C, 4)])
+        captured = bytes(cap[scratch])
+        vectors.append({"entry": entry, "objectAddress": obj, "label": label, "objectHex": bytes(image).hex(), "sideHex": bytes(side).hex(),
+                        "selection": selected, "pressed": pressed, "notice": 0x4015F000, "point": list(struct.unpack_from("<2f", captured, 0xD0)),
+                        "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex(),
+                        "sideAfterHex": bytes(cap[label]).hex(), "refresh": struct.unpack("<I", bytes(cap[0x00A95D6C]))[0]})
+    write("006BE968_family.json", vectors)
+
+
+
 
 
 
@@ -6416,6 +6467,7 @@ def main():
     attached_handle_open_cancel_vectors(read)
     quest_board_save_vectors(read)
     quest_board_notice_vectors(read)
+    quest_board_prompt_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
