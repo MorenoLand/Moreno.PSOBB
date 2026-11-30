@@ -5765,6 +5765,37 @@ def quest_name_entry_vectors(read):
     write("006BC68C_family.json", vectors)
 
 
+def quest_block_cipher_vectors(read):
+    """Batch 151: 0x006BDE7C encodes and 0x006BE204 decodes a quest data block with the cipher at 0xA95AC0."""
+    scratch, code_page = 0x4012A000, 0x40180000
+    data, first, second = 0x4012D000, 0x4012E000, 0x4012F000
+    cursor = scratch + 0xE0
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    stubs = [(0x00763498, quest_window_logger(scratch, 1, b"\xb8\x34\x12\xed\x5e\xc3")), (0x0084C390, quest_window_logger(scratch, 2, ret_n(4))),
+             (0x00763054, quest_window_logger(scratch, 3, ret_n(8))), (0x00763958, quest_window_logger(scratch, 4, ret_n(8))),
+             (0x00763400, quest_window_logger(scratch, 5, ret_n(0))), (0x007637F0, quest_window_logger(scratch, 6, ret_n(0xC))),
+             (0x007638A4, quest_window_logger(scratch, 7, ret_n(0xC))),
+             (0x0082E940, quest_window_logger(scratch, 8, b"\xa1" + struct.pack("<I", cursor) + b"\x8b\x00\x83\x05" + struct.pack("<I", cursor) + b"\x04\xc3")),
+             (0x0082E960, quest_window_logger(scratch, 9, b"\xc3")), (0x0086B6B8, quest_window_logger(scratch, 10, b"\xc3"))]
+    args = {1: (True, 0), 2: (True, 1), 3: (True, 2), 4: (True, 2), 5: (True, 0), 6: (True, 3), 7: (True, 3), 8: (False, 1), 9: (False, 1), 10: (False, 3)}
+    vectors = []
+    for entry, length in ((0x006BDE7C, 376), (0x006BE204, 181)):
+        for size in (0x20, 0x1E, 8):
+            payload = bytes((i * 23 + 5) & 0xFF for i in range(0x20))
+            image = bytearray(0x400)
+            struct.pack_into("<3I", image, 0xC0, first, second, 0)
+            struct.pack_into("<I", image, 0xE0, scratch + 0xC0)
+            memory = [(scratch, bytes(image)), (data, payload), (0x00A95D44, struct.pack("<2I", 0x0D44D44D, 0x0D48D48D))]
+            for index, (address, body) in enumerate(stubs):
+                memory += [(code_page + 0x80 * index, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+            _, _, cap = run(read, entry, length, [data, size], memory=memory, capture=[(scratch, 0x400), (data, 0x20)])
+            vectors.append({"entry": entry, "data": data, "size": size, "dataHex": payload.hex(), "buffers": [first, second],
+                            "keys": [0x0D44D44D, 0x0D48D48D], "seed": 0x5EED1234, "calls": quest_window_calls(cap, scratch, args),
+                            "dataAfterHex": bytes(cap[data]).hex()})
+    write("006BDE7C_family.json", vectors)
+
+
+
 
 
 
@@ -6061,6 +6092,7 @@ def main():
     quest_render_state_vectors(read)
     language_script_holder_vectors(read)
     quest_name_entry_vectors(read)
+    quest_block_cipher_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

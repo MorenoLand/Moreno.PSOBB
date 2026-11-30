@@ -4292,6 +4292,48 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingBlockCipherHost(uint seed, uint[] allocations) : IQuestBlockCipherHost
+	{
+		private int _next;
+		public List<uint[]> Calls { get; } = [];
+		public uint GenerateSeed(uint cipher) { Calls.Add([1, cipher, 0, 0, 0, 0, 0, 0]); return seed; }
+		public void SetKey(uint cipher, uint key) => Calls.Add([2, cipher, key, 0, 0, 0, 0, 0]);
+		public void StreamWords(uint cipher, uint address, uint length) => Calls.Add([3, cipher, address, length, 0, 0, 0, 0]);
+		public void MixWords(uint cipher, uint address, uint length) => Calls.Add([4, cipher, address, length, 0, 0, 0, 0]);
+		public void Reset(uint cipher) => Calls.Add([5, cipher, 0, 0, 0, 0, 0, 0]);
+		public void EncryptBlock(uint cipher, uint source, uint destination, uint size) => Calls.Add([6, cipher, source, destination, size, 0, 0, 0]);
+		public void DecryptBlock(uint cipher, uint source, uint destination, uint size) => Calls.Add([7, cipher, source, destination, size, 0, 0, 0]);
+		public uint Allocate(uint size) { Calls.Add([8, 0, size, 0, 0, 0, 0, 0]); return allocations[_next++]; }
+		public void Free(uint buffer) => Calls.Add([9, 0, buffer, 0, 0, 0, 0, 0]);
+		public void Copy(uint destination, uint source, uint size) => Calls.Add([10, 0, destination, source, size, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void QuestBlockCipher_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BDE7C_family.json");
+		Assert.Equal(6, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint data = vector.GetProperty("data").GetUInt32();
+			uint size = vector.GetProperty("size").GetUInt32();
+			uint[] keys = vector.GetProperty("keys").EnumerateArray().Select(k => k.GetUInt32()).ToArray();
+			uint[] buffers = vector.GetProperty("buffers").EnumerateArray().Select(k => k.GetUInt32()).ToArray();
+			byte[] image = Convert.FromHexString(vector.GetProperty("dataHex").GetString()!);
+			byte[] globals = new byte[8];
+			BinaryPrimitives.WriteUInt32LittleEndian(globals, keys[0]);
+			BinaryPrimitives.WriteUInt32LittleEndian(globals.AsSpan(4), keys[1]);
+			RegionMemory memory = new RegionMemory().Map(data, image).Map(QuestBlockCipher.MixKeyGlobal, globals);
+			LoggingBlockCipherHost host = new(vector.GetProperty("seed").GetUInt32(), buffers);
+			if (vector.GetProperty("entry").GetInt32() == 0x006BDE7C)
+				QuestBlockCipher.Encode(data, image.AsSpan(0, (int)size), memory, host);
+			else
+				QuestBlockCipher.Decode(data, size, memory, host);
+			Assert.Equal(vector.GetProperty("dataAfterHex").GetString(), Convert.ToHexString(image).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
