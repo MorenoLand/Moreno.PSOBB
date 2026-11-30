@@ -6154,6 +6154,50 @@ def quest_board_prompt_vectors(read):
     write("006BE968_family.json", vectors)
 
 
+def quest_board_load_vectors(read):
+    """Batch 160: the board's 0x006BF068 named load and 0x006BF328 slot load."""
+    scratch, code_page, obj = 0x4012A000, 0x40180000, 0x4012B000
+    allocated, loaded, record = scratch + 0xC8, scratch + 0xCC, scratch + 0x300
+    copy = (b"\x56\x57\x8b\x74\x24\x10\xbf" + struct.pack("<I", record) + b"\xb9\x18\x00\x00\x00\xf3\xa5\x5f\x5e\xa1" + struct.pack("<I", loaded) + b"\xc3")
+    stubs = [(0x0082E960, quest_window_logger(scratch, 9, b"\xc3")),
+             (0x0082E940, quest_window_logger(scratch, 15, b"\xa1" + struct.pack("<I", allocated) + b"\xc3")),
+             (0x0082C34C, quest_window_logger(scratch, 16, copy))]
+    args = {9: (False, 1), 15: (False, 1), 16: (False, 2)}
+    names = (b"short-name\x00", bytes(0x41 + (i % 26) for i in range(0x30)))
+    cases = [  # (handle, size, old buffer, allocation, load result, name index)
+        (-1, 2, 0x40170000, 0x40190000, 2, 0), (0, 0, 0x40170000, 0x40190000, 2, 0), (5, -3, 0, 0x40190000, 2, 1),
+        (5, 2, 0x40170000, 0x40190000, 2, 0), (5, 2, 0, 0, 2, 1), (5, 3, 0x40170000, 0x40190000, -256, 0),
+        (5, 3, 0, 0x40190000, 0x1234, 1), (5, 1, 0x40170000, 0x40190000, 0, 1)]
+    vectors = []
+    for entry, size_offset, base in ((0x006BF068, 0x468, 0x00A95D00), (0x006BF328, 0x464, 0x00A95CA0)):
+        for handle, size, old, allocation, result, name in cases:
+            image = bytearray((i * 5 + 3) & 0xFF for i in range(0x4A0))
+            struct.pack_into("<iI", image, 0x45C, handle, old)
+            struct.pack_into("<2i", image, 0x464, 0x7777, 0x7777)
+            struct.pack_into("<i", image, size_offset, size)
+            state = bytearray(0x400)
+            struct.pack_into("<Ii", state, 0xC8, allocation, result)
+            source = bytearray(0x30)
+            source[:len(names[name])] = names[name]
+            block = bytearray(0x30)
+            block[:0x24] = source[:0x24]
+            struct.pack_into("<2I", block, 0x24, 0xAAAA0024 + entry, 0xBBBB0028 + size_offset)
+            if name == 1:
+                block[0x22:0x24] = b"YZ"
+            key = bytes((0x90 + i * 7) & 0xFF for i in range(16))
+            memory = [(scratch, bytes(state)), (obj, bytes(image)), (base, bytes(block)), (0x00A95E4C, key)]
+            for index, (address, stub) in enumerate(stubs):
+                memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+            _, _, cap = run(read, entry, 451, [], registers={"ecx": obj}, memory=memory, capture=[(scratch, 0x400), (obj, 0x4A0)])
+            captured = bytes(cap[scratch])
+            calls = quest_window_calls(cap, scratch, args)
+            vectors.append({"entry": entry, "recordBase": base, "objectHex": bytes(image).hex(), "blockHex": bytes(block).hex(),
+                            "keyHex": key.hex(), "prefixHex": bytes(read(0x009CEAB4, 0x12)).hex(), "allocation": allocation,
+                            "result": result, "calls": calls, "recordHex": captured[0x300:0x360].hex() if any(c[0] == 16 for c in calls) else "",
+                            "objectAfterHex": bytes(cap[obj]).hex()})
+    write("006BF068_family.json", vectors)
+
+
 
 
 
@@ -6468,6 +6512,7 @@ def main():
     quest_board_save_vectors(read)
     quest_board_notice_vectors(read)
     quest_board_prompt_vectors(read)
+    quest_board_load_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

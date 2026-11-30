@@ -4693,6 +4693,47 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingBoardLoadHost(uint allocation, int result) : IQuestBoardLoadHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public byte[] Record { get; private set; } = [];
+		public void FreeBuffer(uint buffer) => Calls.Add([9, 0, buffer, 0, 0, 0, 0, 0]);
+		public uint Allocate(uint size) { Calls.Add([15, 0, size, 0, 0, 0, 0, 0]); return allocation; }
+		public int LoadSave(uint buffer, ReadOnlySpan<byte> record)
+		{
+			Calls.Add([16, 0, buffer, 0, 0, 0, 0, 0]);
+			Record = record.ToArray();
+			return result;
+		}
+	}
+
+	[Fact]
+	public void QuestBoardLoad_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BF068_family.json");
+		Assert.Equal(16, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			RegionMemory memory = new RegionMemory()
+				.Map(vector.GetProperty("recordBase").GetUInt32(), Convert.FromHexString(vector.GetProperty("blockHex").GetString()!))
+				.Map(QuestBoard.LoadKeyGlobal, Convert.FromHexString(vector.GetProperty("keyHex").GetString()!))
+				.Map(QuestBoard.LoadPrefixName, Convert.FromHexString(vector.GetProperty("prefixHex").GetString()!));
+			LoggingBoardLoadHost host = new(vector.GetProperty("allocation").GetUInt32(), vector.GetProperty("result").GetInt32());
+			if (vector.GetProperty("entry").GetInt32() == 0x006BF068)
+				QuestBoard.LoadNamed(instance, memory, host);
+			else
+				QuestBoard.LoadSlot(instance, memory, host);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			// The record is passed by stack pointer in the original; compare its contents instead.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] == 16))
+				row[3] = 0;
+			Assert.Equal(expected, host.Calls);
+			Assert.Equal(vector.GetProperty("recordHex").GetString(), Convert.ToHexString(host.Record).ToLowerInvariant());
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

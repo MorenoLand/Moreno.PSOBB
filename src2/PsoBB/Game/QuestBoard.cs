@@ -225,6 +225,105 @@ public static class QuestBoard
 		}
 	}
 
+	/// <summary>The name prefix both load steps copy into the load record (<c>0x9CEAB4</c>, 0x12 bytes).</summary>
+	public const uint LoadPrefixName = 0x009CEAB4;
+
+	/// <summary>The 16-byte key both load steps copy into the load record (<c>0xA95E4C</c>).</summary>
+	public const uint LoadKeyGlobal = 0x00A95E4C;
+
+	/// <summary>The record 0x006BF068 loads from: a 0x22-byte name, then the words at +0x24 and +0x28 (<c>0xA95D00</c>).</summary>
+	public const uint NamedLoadRecord = 0x00A95D00;
+
+	/// <summary>The record 0x006BF328 loads from (<c>0xA95CA0</c>), laid out like <see cref="NamedLoadRecord"/>.</summary>
+	public const uint SlotLoadRecord = 0x00A95CA0;
+
+	/// <summary>The result 0x0082C34C returns when the load failed.</summary>
+	public const int LoadFailed = unchecked((int)0xFFFFFF00);
+
+	/// <summary>0x006BF068: loads the named save (size +0x468, record <see cref="NamedLoadRecord"/>); on success state 0xC.</summary>
+	[Original(0x006BF068)]
+	public static void LoadNamed(byte[] instance, INativeMemory memory, IQuestBoardLoadHost host) =>
+		Load(instance, memory, NamedLoadRecord, 0x468, 0xC, host);
+
+	/// <summary>0x006BF328: loads the slot save (size +0x464, record <see cref="SlotLoadRecord"/>); on success state 9.</summary>
+	[Original(0x006BF328)]
+	public static void LoadSlot(byte[] instance, INativeMemory memory, IQuestBoardLoadHost host) =>
+		Load(instance, memory, SlotLoadRecord, 0x464, 9, host);
+
+	/// <summary>
+	/// The shared load step: nothing for a negative handle (+0x45C) or outside the shipped build mode. A size of zero
+	/// or less moves to state 0x11. Otherwise it frees the buffer at +0x460, allocates size &lt;&lt; 14 bytes into it
+	/// (state 0x11 on failure), builds the 0x60-byte load record and loads through 0x82C34C. A failed load moves to
+	/// state 0x11; otherwise a result that differs from the size replaces it, and the state becomes
+	/// <paramref name="state"/>.
+	/// </summary>
+	private static void Load(byte[] instance, INativeMemory memory, uint record, int sizeOffset, uint state, IQuestBoardLoadHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if ((int)Read(instance, 0x45C) < 0 || SystemSave.BuildMode() != 0)
+		{
+			return;
+		}
+		int size = (int)Read(instance, sizeOffset);
+		if (size <= 0)
+		{
+			Write(instance, StateOffset, 0x11);
+			return;
+		}
+		uint old = Read(instance, 0x460);
+		if (old != 0)
+		{
+			host.FreeBuffer(old);
+			Write(instance, 0x460, 0);
+		}
+		uint buffer = host.Allocate((uint)(size << 14));
+		Write(instance, 0x460, buffer);
+		if (buffer == 0)
+		{
+			Write(instance, StateOffset, 0x11);
+			return;
+		}
+		Span<byte> request = stackalloc byte[0x60];
+		CopyString(memory, LoadPrefixName, request[..0x12]);
+		CopyString(memory, record, request.Slice(0x12, 0x22));
+		for (int i = 0; i < 16; i += 4)
+		{
+			BinaryPrimitives.WriteUInt32LittleEndian(request[(0x34 + i)..], memory.ReadUInt32(LoadKeyGlobal + (uint)i));
+		}
+		BinaryPrimitives.WriteUInt16LittleEndian(request[0x4C..], 1);
+		BinaryPrimitives.WriteUInt16LittleEndian(request[0x4E..], 1);
+		BinaryPrimitives.WriteUInt16LittleEndian(request[0x54..], 1);
+		BinaryPrimitives.WriteUInt32LittleEndian(request[0x58..], memory.ReadUInt32(record + 0x28));
+		BinaryPrimitives.WriteUInt32LittleEndian(request[0x5C..], memory.ReadUInt32(record + 0x24));
+		int result = host.LoadSave(buffer, request);
+		if (result == LoadFailed)
+		{
+			Write(instance, StateOffset, 0x11);
+			return;
+		}
+		if (result != size)
+		{
+			Write(instance, sizeOffset, (uint)result);
+		}
+		Write(instance, StateOffset, state);
+	}
+
+	/// <summary>strncpy (0x858900) into a zeroed field: copies up to the field's length, stopping at a zero byte.</summary>
+	private static void CopyString(INativeMemory memory, uint source, Span<byte> field)
+	{
+		for (int i = 0; i < field.Length; i++)
+		{
+			byte value = memory.ReadByte(source + (uint)i);
+			if (value == 0)
+			{
+				break;
+			}
+			field[i] = value;
+		}
+	}
+
 	private static void Accept(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
 	{
 		ReleaseDialog(instance, host);
@@ -359,4 +458,17 @@ public interface IQuestBoardStepHost
 
 	/// <summary>Writes a global dword.</summary>
 	void StoreGlobal(uint address, uint value);
+}
+
+/// <summary>The calls the quest board's load steps make.</summary>
+public interface IQuestBoardLoadHost
+{
+	/// <summary>0x0082E960: frees a buffer.</summary>
+	void FreeBuffer(uint buffer);
+
+	/// <summary>0x0082E940: allocates a buffer; zero on failure.</summary>
+	uint Allocate(uint size);
+
+	/// <summary>0x0082C34C: loads a save into <paramref name="buffer"/> as the 0x60-byte <paramref name="record"/> describes; the size read, or <see cref="QuestBoard.LoadFailed"/>.</summary>
+	int LoadSave(uint buffer, ReadOnlySpan<byte> record);
 }
