@@ -1432,6 +1432,24 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitTableBytesForId_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B4BF4.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			byte targetIndex = (byte)vector.GetProperty("targetIndex").GetUInt32();
+			int[] tableCopy = new int[256];
+			Array.Copy(table, tableCopy, table.Length);
+			byte[] targetIdCell = [0x22, 0x22, 0x00, 0x00];
+			byte[]? frameSeen = null;
+			int result = SlotRequests.SubmitTableBytesForId(targetIndex, tableCopy, targetIdCell, frame => frameSeen = frame, id => vector.GetProperty("idHex").GetString() == "34120000" ? 0x1234 : 0);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("frameHex").GetString()!), frameSeen!.AsSpan(0, 6).ToArray());
+			Assert.Equal((int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("idHex").GetString()!).AsSpan(0)), result);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

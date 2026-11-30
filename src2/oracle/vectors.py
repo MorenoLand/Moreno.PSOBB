@@ -2432,6 +2432,53 @@ def table_stream_span_vectors(read):
     write("006B4908.json", stream_vectors)
 
 
+def table_bytes_for_id_vectors(read):
+    """Batch 104: the 0x006B4BF4 query (6-byte frame from table[dst+3..dst+8], id returned)."""
+    stack_base = STACK
+    mark_addr = 0x40119000
+    fs_base = 0x40106000
+    stub_frame = b"\xC3"
+    stub_resolve_true = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\xB8\x34\x12\x00\x00\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\xC3"
+    )
+    stub_resolve_false = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\x31\xC0\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\xC3"
+    )
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    id_vectors = []
+    for dst, resolve in ((0, stub_resolve_true), (5, stub_resolve_true), (0x30, stub_resolve_false), (0, stub_resolve_false)):
+        _, _, cap = run(
+            read, 0x006B4BF4, 0, [dst],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A9C4F4, struct.pack("<I", 0x2222)),
+                (0x00A954B0, struct.pack("<I", 0x4011D000)),
+                (0x4011D000, table_bytes),
+                (0x005D6A3C, stub_frame),
+                (0x005E3AAC, resolve),
+                (mark_addr, bytes(8)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 8)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        window = cap[stack_base - 0x100]
+        frame = bytes(window[0xA4 : 0xAA])
+        id_vectors.append({
+            "entry": 0x006B4BF4,
+            "targetIndex": dst,
+            "frameHex": frame.hex(),
+            "idHex": mark[4:8].hex(),
+        })
+    write("006B4BF4.json", id_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2670,6 +2717,7 @@ def main():
     table_span_wrappers_vectors(read)
     table_palette_select_vectors(read)
     table_stream_span_vectors(read)
+    table_bytes_for_id_vectors(read)
 
 
 def player_slot_vectors(read):

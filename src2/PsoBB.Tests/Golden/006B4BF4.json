@@ -1,0 +1,26 @@
+[
+	{
+		"entry": 7031796,
+		"targetIndex": 0,
+		"frameHex": "5aaabbcc2832",
+		"idHex": "34120000"
+	},
+	{
+		"entry": 7031796,
+		"targetIndex": 5,
+		"frameHex": "323c2d112233",
+		"idHex": "34120000"
+	},
+	{
+		"entry": 7031796,
+		"targetIndex": 48,
+		"frameHex": "000000000000",
+		"idHex": "00000000"
+	},
+	{
+		"entry": 7031796,
+		"targetIndex": 0,
+		"frameHex": "5aaabbcc2832",
+		"idHex": "00000000"
+	}
+]

@@ -1439,6 +1439,27 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B4BF4 query: builds a 6-byte frame (ctor 0x5D6A3C, then byte-truncated
+	/// table[targetIndex+3..targetIndex+8]) and returns the id resolved from the word target-id
+	/// global (0xA9C4F4) through the absorbed 0x5E3AAC; the frame itself is not passed on.
+	/// </summary>
+	[Original(0x006B4BF4)]
+	public static int SubmitTableBytesForId(byte targetIndex, int[] table, byte[] targetIdCell, Action<byte[]> initFrame, Func<ushort, int> resolveId)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(resolveId);
+		byte[] frame = new byte[8];
+		initFrame(frame);
+		for (int i = 0; i < 6; i++)
+		{
+			frame[i] = (byte)table[(byte)(targetIndex + 3 + i)];
+		}
+		return resolveId((ushort)BinaryPrimitives.ReadUInt16LittleEndian(targetIdCell.AsSpan(0)));
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
