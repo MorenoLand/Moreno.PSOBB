@@ -4561,6 +4561,115 @@ def global_store_and_range_vectors(read):
     write("006B96C4_family.json", vectors)
 
 
+def quest_file_load_vectors(read):
+    """Batch 132: 0x006B9C0C quest data dispatch, 0x006B9CC4 .dat file load, 0x006B9FC8 / 0x006BA2F8 .bin load and numbering, 0x006BA3E8."""
+    import hashlib
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    strings = 0x40132000
+    object_table = 0x40150000
+    enemy_table = 0x40160000
+    vectors = []
+
+    def logger(ident, arg=None, extra=b""):
+        """Append (ident, arg) to the call log; arg is 'eax', 'stack', or None (records the 0xA9564C dword)."""
+        code = b"\x8b\x44\x24\x04" if arg == "stack" else (b"\xa1" + struct.pack("<I", 0x00A9564C) if arg is None else b"")
+        code += (b"\x8b\x0d" + struct.pack("<I", count)
+                 + b"\xc7\x04\xcd" + struct.pack("<II", log, ident)
+                 + b"\x89\x04\xcd" + struct.pack("<I", log + 4)
+                 + b"\xff\x05" + struct.pack("<I", count))
+        return code + extra
+
+    code_page = 0x40180000
+
+    def place(memory):
+        """Put stub bodies on a code page and jump to them (push/ret), since some stubbed callees sit 0x20 apart."""
+        out = []
+        for i, (address, data) in enumerate(memory):
+            if address < 0x01000000 and data[-1:] == b"\xc3" and address not in (0x00A955E0, 0x00A96174):
+                body_addr = code_page + i * 0x80
+                out += [(body_addr, data), (address, b"\x68" + struct.pack("<I", body_addr) + b"\xc3")]
+            else:
+                out.append((address, data))
+        return out
+
+    def read_log(cap):
+        s = bytes(cap[scratch])
+        n = struct.unpack_from("<I", s, 0xF0)[0]
+        return [list(struct.unpack_from("<II", s, 0x100 + i * 8)) for i in range(n)]
+
+    def counters_for(ident):
+        values = (0x00010000 + ident * 0x111, 0xFFFF8000 + ident, 0x100 * ident + 7, ident * 3 + 1)
+        return b"".join(b"\xc7\x05" + struct.pack("<II", 0x00AAFEDC + 4 * k, v) for k, v in enumerate(values))
+
+    # 0x006BA3E8: zeroes nine dwords at 0xA95628.
+    _, _, cap = run(read, 0x006BA3E8, 34, [], memory=[(0x00A95628, bytes([0xEE]) * 0x28)], capture=[(0x00A95628, 0x28)])
+    vectors.append({"entry": 0x006BA3E8, "regionA95628": bytes(cap[0x00A95628]).hex()})
+
+    # 0x006B9C0C: dispatch on 0xA955E0, then 0x7BA3CC(word E0), 0x7BA3EC(word DC), copy E8/E4 to 0xAB02B4/B0, 0x810238, 0x8102A4.
+    for mode in range(7):
+        memory = [
+            (0x00A955E0, struct.pack("<i", mode)), (0x00A96174, struct.pack("<I", 0x40171000)),
+            (0x00AAFEDC, bytes([0xEE]) * 16), (0x00AB02B0, bytes([0xEE]) * 8), (scratch, bytes(0x300)),
+            (0x006BA2F8, logger(1, "eax", counters_for(1) + b"\xc3")),
+            (0x006B9FC8, logger(2, "eax", counters_for(2) + b"\xc3")),
+            (0x006CF5C0, logger(3, "eax", b"\xb8" + struct.pack("<I", 0x40172000) + b"\xc3")),
+            (0x006B9D04, logger(4, "eax", counters_for(4) + b"\xc3")),
+            (0x006B9CC4, logger(5, "eax", counters_for(5) + b"\xc3")),
+            (0x007BA3CC, logger(6, "stack", b"\xc3")), (0x007BA3EC, logger(7, "stack", b"\xc3")),
+            (0x00810238, logger(8, "eax", b"\xc3")), (0x008102A4, logger(9, "eax", b"\xc3")),
+        ]
+        _, _, cap = run(read, 0x006B9C0C, 178, [], memory=place(memory), capture=[(scratch, 0x300), (0x00AAFEDC, 16), (0x00AB02B0, 8)])
+        calls = read_log(cap)
+        for call in calls:
+            if call[0] in (8, 9):
+                call[1] = 0
+        vectors.append({"entry": 0x006B9C0C, "mode": mode, "storedBuffer": 0x40171000, "preparedBuffer": 0x40172000, "calls": calls,
+                        "counters": list(struct.unpack("<4I", bytes(cap[0x00AAFEDC]))),
+                        "stageCounts": list(struct.unpack("<2I", bytes(cap[0x00AB02B0])))})
+
+    # 0x006B9CC4 (.dat) and 0x006BA2F8 (.bin): size 0x5B9328, allocate 0x82E940, read 0x5B9910, parse, free 0x82E960.
+    for entry, length in ((0x006B9CC4, 59), (0x006BA2F8, 237)):
+        for size, buffer in ((-1, 0x40173000), (0x200, 0), (0x200, 0x40173000)):
+            memory = [
+                (strings, b"quest01_j.dat\0"), (scratch, bytes(0x300)),
+                (0x00A9564C, bytes([0xEE]) * 4), (0x00AB02C0, bytes([0xEE]) * 4),
+                (0x00AB02BC, struct.pack("<I", object_table)), (0x00AB02B8, struct.pack("<I", enemy_table)),
+                (object_table, bytes([0xEE]) * 0x2E90), (enemy_table, bytes([0xEE]) * 0x87E0),
+                (0x005B9328, logger(1, "stack", b"\xb8" + struct.pack("<i", size) + b"\xc3")),
+                (0x0082E940, logger(2, "stack", b"\xb8" + struct.pack("<I", buffer) + b"\xc3")),
+                (0x005B9910, logger(3, "stack", b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 0xE0) + b"\xc3")),
+                (0x006B9D04, logger(4, "eax", b"\xc3")),
+                (0x006BA080, logger(5, None, b"\xc3")),
+                (0x0082E960, logger(6, "stack", b"\xc3")),
+            ]
+            _, _, cap = run(read, entry, length, [], registers={"eax": strings}, memory=place(memory),
+                            capture=[(scratch, 0x300), (0x00A9564C, 4), (0x00AB02C0, 4), (object_table, 0x2E90), (enemy_table, 0x87E0)])
+            s = bytes(cap[scratch])
+            calls = read_log(cap)
+            vectors.append({"entry": entry, "name": "quest01_j.dat", "nameAddress": strings, "size": size, "buffer": buffer, "calls": calls, "readBuffer": struct.unpack_from("<I", s, 0xE0)[0],
+                            "bufferCell": bytes(cap[0x00A9564C]).hex(), "readyCell": bytes(cap[0x00AB02C0]).hex(),
+                            "objectTableSha256": hashlib.sha256(bytes(cap[object_table])).hexdigest(),
+                            "enemyTableSha256": hashlib.sha256(bytes(cap[enemy_table])).hexdigest()})
+
+    # 0x006B9FC8 (eax = buffer): numbering without a file.
+    for buffer in (0x40171000, 0):
+        memory = [
+            (scratch, bytes(0x300)), (0x00A9564C, bytes([0xEE]) * 4), (0x00AB02C0, bytes([0xEE]) * 4),
+            (0x00AB02BC, struct.pack("<I", object_table)), (0x00AB02B8, struct.pack("<I", enemy_table)),
+            (object_table, bytes([0xEE]) * 0x2E90), (enemy_table, bytes([0xEE]) * 0x87E0),
+            (0x006BA080, logger(5, None, b"\xc3")),
+        ]
+        _, _, cap = run(read, 0x006B9FC8, 184, [], registers={"eax": buffer}, memory=place(memory),
+                        capture=[(scratch, 0x300), (0x00A9564C, 4), (0x00AB02C0, 4), (object_table, 0x2E90), (enemy_table, 0x87E0)])
+        vectors.append({"entry": 0x006B9FC8, "buffer": buffer, "calls": read_log(cap),
+                        "bufferCell": bytes(cap[0x00A9564C]).hex(), "readyCell": bytes(cap[0x00AB02C0]).hex(),
+                        "objectTableSha256": hashlib.sha256(bytes(cap[object_table])).hexdigest(),
+                        "enemyTableSha256": hashlib.sha256(bytes(cap[enemy_table])).hexdigest()})
+    write("006B9C0C_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4823,6 +4932,7 @@ def main():
     text_append_vectors(read)
     text_source_vectors(read)
     global_store_and_range_vectors(read)
+    quest_file_load_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

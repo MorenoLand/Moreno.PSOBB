@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using PsoBB.Game;
+using PsoBB.Quests;
 using Xunit;
 
 namespace PsoBB.Tests;
@@ -3106,6 +3107,88 @@ public sealed class GameplayBatch75GoldenTests
 					Assert.Equal(expectedRecord[4..], record[4..]);
 					break;
 				}
+			}
+		}
+	}
+
+	[Fact]
+	public void QuestFileLoad_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B9C0C_family.json");
+		Assert.Equal(16, vectors.Length);
+		static void SetCounters(uint[] counters, uint ident)
+		{
+			counters[0] = 0x00010000 + ident * 0x111;
+			counters[1] = 0xFFFF8000 + ident;
+			counters[2] = 0x100 * ident + 7;
+			counters[3] = ident * 3 + 1;
+		}
+		static string Sha(byte[] data) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)).ToLowerInvariant();
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006BA3E8)
+			{
+				uint[] flags = Enumerable.Repeat(0xEEEEEEEEu, 10).ToArray();
+				QuestFileLoader.ClearChunkFlags(flags);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("regionA95628").GetString()!), MemoryMarshal.AsBytes(flags.AsSpan()).ToArray());
+				continue;
+			}
+			var calls = new List<(uint Id, uint Arg)>();
+			uint[][] expectedCalls = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			if (entry == 0x006B9C0C)
+			{
+				uint[] counters = [0xEEEEEEEE, 0xEEEEEEEE, 0xEEEEEEEE, 0xEEEEEEEE], stageCounts = [0xEEEEEEEE, 0xEEEEEEEE];
+				uint prepared = vector.GetProperty("preparedBuffer").GetUInt32();
+				QuestFileLoader.LoadQuestData(vector.GetProperty("mode").GetInt32(), vector.GetProperty("storedBuffer").GetUInt32(), counters, stageCounts,
+					() => { calls.Add((1, 0x00A955E4)); SetCounters(counters, 1); },
+					buffer => { calls.Add((2, buffer)); SetCounters(counters, 2); },
+					() => { calls.Add((3, 3)); return prepared; },
+					buffer => { calls.Add((4, buffer)); SetCounters(counters, 4); },
+					() => { calls.Add((5, 0x00A955E4)); SetCounters(counters, 5); },
+					value => calls.Add((6, (uint)value)), value => calls.Add((7, (uint)value)),
+					() => calls.Add((8, 0)), () => calls.Add((9, 0)));
+				Assert.Equal(vector.GetProperty("counters").EnumerateArray().Select(c => c.GetUInt32()), counters);
+				Assert.Equal(vector.GetProperty("stageCounts").EnumerateArray().Select(c => c.GetUInt32()), stageCounts);
+			}
+			else
+			{
+				byte[] objectTable = Enumerable.Repeat((byte)0xEE, 0x2E90).ToArray(), enemyTable = Enumerable.Repeat((byte)0xEE, 0x87E0).ToArray();
+				uint[] bufferCell = [0xEEEEEEEE];
+				ushort[] readyCell = [0xEEEE];
+				uint readBuffer = 0;
+				if (entry == 0x006B9FC8)
+				{
+					QuestFileLoader.LoadBinBuffer(vector.GetProperty("buffer").GetUInt32(), bufferCell, () => calls.Add((5, bufferCell[0])), objectTable, enemyTable, readyCell);
+				}
+				else
+				{
+					string name = vector.GetProperty("name").GetString()!;
+					uint nameAddress = vector.GetProperty("nameAddress").GetUInt32();
+					int size = vector.GetProperty("size").GetInt32();
+					uint buffer = vector.GetProperty("buffer").GetUInt32();
+					Func<string, int> fileSize = n => { Assert.Same(name, n); calls.Add((1, nameAddress)); return size; };
+					Func<int, uint> allocate = s => { calls.Add((2, (uint)s)); return buffer; };
+					Action<string, uint> read = (n, b) => { Assert.Same(name, n); calls.Add((3, nameAddress)); readBuffer = b; };
+					Action<uint> free = b => calls.Add((6, b));
+					if (entry == 0x006B9CC4)
+						QuestFileLoader.LoadDatFile(name, fileSize, allocate, read, b => calls.Add((4, b)), free);
+					else
+						QuestFileLoader.LoadBinFile(name, fileSize, allocate, read, bufferCell, () => calls.Add((5, bufferCell[0])), objectTable, enemyTable, readyCell, free);
+					Assert.Equal(vector.GetProperty("readBuffer").GetUInt32(), readBuffer);
+				}
+				byte[] ready = [(byte)readyCell[0], (byte)(readyCell[0] >> 8), 0xEE, 0xEE];
+				Assert.Equal(vector.GetProperty("bufferCell").GetString(), Convert.ToHexString(BitConverter.GetBytes(bufferCell[0])).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("readyCell").GetString(), Convert.ToHexString(ready).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("objectTableSha256").GetString(), Sha(objectTable));
+				Assert.Equal(vector.GetProperty("enemyTableSha256").GetString(), Sha(enemyTable));
+			}
+			Assert.Equal(expectedCalls.Length, calls.Count);
+			for (int i = 0; i < calls.Count; i++)
+			{
+				Assert.Equal(expectedCalls[i][0], calls[i].Id);
+				if (calls[i].Id != 3 || entry != 0x006B9C0C)
+					Assert.Equal(expectedCalls[i][1], calls[i].Arg);
 			}
 		}
 	}
