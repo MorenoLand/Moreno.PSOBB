@@ -5636,6 +5636,65 @@ def pair_holder_create_vectors(read):
     write("006BD0F8_family.json", vectors)
 
 
+def quest_render_state_vectors(read):
+    """Batch 148: 0x006BE160/0x006BE758 release the quest render globals, 0x006BE720 finish, 0x006BE2BC block checksum."""
+    scratch, code_page = 0x4012A000, 0x40180000
+    obj, other, buffer, data = 0x4012B000, 0x4012C000, 0x4012D000, 0x4012E000
+    vectors = []
+    stubs = [(0x007127B0, quest_window_logger(scratch, 1, b"\xc3")), (0x0082E960, quest_window_logger(scratch, 7, b"\xc3")),
+             (0x007836B0, quest_window_logger(scratch, 8, b"\xc3"))]
+    args = {1: (True, 0), 7: (False, 1), 8: (False, 2)}
+    region = bytes((0x40 + i) & 0xFF for i in range(0x1B0))
+    for entry, length, handles in ((0x006BE160, 162, True), (0x006BE160, 162, False), (0x006BE758, 436, True), (0x006BE758, 436, False),
+                                   (0x006BE720, 53, True), (0x006BE720, 53, False)):
+        state = bytearray(region)
+        for offset in (0x168, 0x18C, 0x108, 0xA8, 0x48):
+            struct.pack_into("<I", state, offset, (0x7000 + offset) if handles else 0)
+        memory = [(scratch, bytes(0x400)), (0x00A95BC0, bytes(state)), (0x00AAFC88, b"\x00\xee\xee\xee"),
+                  (0x00AAB26C, struct.pack("<I", other if handles else 0)), (obj, bytes([0xEE]) * 0x10), (other, bytes([0xFF]) * 0x10)]
+        for index, (address, body) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, length, [], registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x400), (0x00A95BC0, 0x1B0), (0x00AAFC88, 4), (obj, 0x10), (other, 0x10)])
+        vectors.append({"entry": entry, "stateHex": bytes(state).hex(), "handles": handles, "objectAddress": obj, "other": other,
+                        "calls": quest_window_calls(cap, scratch, args), "stateAfterHex": bytes(cap[0x00A95BC0]).hex(),
+                        "flagByte": bytes(cap[0x00AAFC88])[0], "objectHex": bytes(cap[obj]).hex(), "otherHex": bytes(cap[other]).hex()})
+
+    def crc(block):
+        value = 0xFFFFFFFF
+        for b in block:
+            value ^= b
+            for _ in range(8):
+                value = (value >> 1) ^ 0xEDB88320 if value & 1 else value >> 1
+        return ~value & 0xFFFFFFFF
+
+    payloads = []
+    body = bytearray((i * 37 + 11) & 0xFF for i in range(0x40))
+    struct.pack_into("<I", body, 4, 0)
+    good = bytearray(body)
+    struct.pack_into("<I", good, 4, crc(body))
+    payloads.append((bytes(good), True))
+    bad = bytearray(good)
+    bad[0x20] ^= 1
+    payloads.append((bytes(bad), True))
+    small = bytearray(8)
+    struct.pack_into("<I", small, 0, 0x01020304)
+    struct.pack_into("<I", small, 4, crc(bytes([4, 3, 2, 1, 0, 0, 0, 0])))
+    payloads.append((bytes(small), True))
+    payloads.append((bytes(good), False))
+    alloc_stub = quest_window_logger(scratch, 9, b"\xb8" + struct.pack("<I", buffer) + b"\xc3")
+    for payload, allocated in payloads:
+        memory = [(scratch, bytes(0x400)), (data, payload), (buffer, bytes([0xEE]) * 0x80), (0x00AE7F00, struct.pack("<I", 1))]
+        local = [(0x0082E940, alloc_stub if allocated else quest_window_logger(scratch, 9, b"\x31\xc0\xc3"))] + stubs[1:2]
+        for index, (address, body_) in enumerate(local):
+            memory += [(code_page + 0x80 * index, body_), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        eax, _, cap = run(read, 0x006BE2BC, 249, [data, len(payload)], memory=memory, capture=[(scratch, 0x400)])
+        vectors.append({"entry": 0x006BE2BC, "dataHex": payload.hex(), "allocated": allocated, "buffer": buffer, "result": eax,
+                        "calls": quest_window_calls(cap, scratch, {7: (False, 1), 9: (False, 1)})})
+    write("006BE160_family.json", vectors)
+
+
+
 
 
 
@@ -5926,6 +5985,7 @@ def main():
     marked_holder_construct_vectors(read)
     triple_holder_construct_vectors(read)
     pair_holder_create_vectors(read)
+    quest_render_state_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

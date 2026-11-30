@@ -3727,6 +3727,7 @@ public sealed class GameplayBatch75GoldenTests
 					return bytes.AsSpan((int)(address - start), length);
 			throw new InvalidOperationException($"Unmapped 0x{address:X8}.");
 		}
+		public void WriteByte(uint address, byte value) => At(address, 1)[0] = value;
 		public ushort ReadUInt16(uint address) => BinaryPrimitives.ReadUInt16LittleEndian(At(address, 2));
 		public void WriteUInt16(uint address, ushort value) => BinaryPrimitives.WriteUInt16LittleEndian(At(address, 2), value);
 		public uint ReadUInt32(uint address) => BinaryPrimitives.ReadUInt32LittleEndian(At(address, 4));
@@ -4176,6 +4177,66 @@ public sealed class GameplayBatch75GoldenTests
 			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
 			Assert.Equal(vector.GetProperty("recordList").GetUInt32(), recordList);
 			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
+	private sealed class LoggingRenderStateHost : IResourceHolderHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public void ReleaseHandle(uint handle) => Calls.Add([1, handle, 0, 0, 0, 0, 0, 0]);
+		public void FreeBuffer(uint buffer) => Calls.Add([7, 0, buffer, 0, 0, 0, 0, 0]);
+		public void DestroyBase(byte[] instance) => throw new InvalidOperationException();
+		public void Free(byte[] instance) => throw new InvalidOperationException();
+		public void Flush(int value) => throw new InvalidOperationException();
+		public void ReleaseSharedHandles() => throw new InvalidOperationException();
+		public void ResetIdleState() => throw new InvalidOperationException();
+		public byte[] Resolve(uint address) => throw new InvalidOperationException();
+		public void StoreGlobal(uint address, uint value) => throw new InvalidOperationException();
+	}
+
+	[Fact]
+	public void QuestRenderState_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BE160_family.json");
+		Assert.Equal(10, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			List<uint[]> calls;
+			if (entry == 0x006BE2BC)
+			{
+				calls = [];
+				uint buffer = vector.GetProperty("allocated").GetBoolean() ? vector.GetProperty("buffer").GetUInt32() : 0;
+				int result = QuestRenderState.VerifyBlockChecksum(Convert.FromHexString(vector.GetProperty("dataHex").GetString()!),
+					size => { calls.Add([9, 0, (uint)size, 0, 0, 0, 0, 0]); return buffer; }, b => calls.Add([7, 0, b, 0, 0, 0, 0, 0]));
+				Assert.Equal(vector.GetProperty("result").GetInt32(), result);
+			}
+			else
+			{
+				byte[] state = Convert.FromHexString(vector.GetProperty("stateHex").GetString()!);
+				byte[] flag = [0, 0xEE, 0xEE, 0xEE];
+				byte[] instance = Enumerable.Repeat((byte)0xEE, 0x10).ToArray();
+				byte[] other = Enumerable.Repeat((byte)0xFF, 0x10).ToArray();
+				uint otherAddress = vector.GetProperty("other").GetUInt32();
+				byte[] linked = BitConverter.GetBytes(vector.GetProperty("handles").GetBoolean() ? otherAddress : 0u);
+				uint objectAddress = vector.GetProperty("objectAddress").GetUInt32();
+				var memory = new RegionMemory().Map(0x00A95BC0, state).Map(QuestRenderState.FinishedFlag, flag).Map(QuestRenderState.LinkedObjectGlobal, linked)
+					.Map(objectAddress, instance).Map(otherAddress, other);
+				var host = new LoggingRenderStateHost();
+				calls = host.Calls;
+				Action<int, int> refresh = (a, b) => calls.Add([8, 0, (uint)a, (uint)b, 0, 0, 0, 0]);
+				switch (entry)
+				{
+					case 0x006BE160: QuestRenderState.ReleaseResources(memory, host, refresh); break;
+					case 0x006BE758: QuestRenderState.ResetResources(memory, host, refresh); break;
+					default: QuestRenderState.Finish(objectAddress, memory, host, refresh); break;
+				}
+				Assert.Equal(vector.GetProperty("stateAfterHex").GetString(), Convert.ToHexString(state).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("flagByte").GetInt32(), flag[0]);
+				Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("otherHex").GetString(), Convert.ToHexString(other).ToLowerInvariant());
+			}
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), calls);
 		}
 	}
 
