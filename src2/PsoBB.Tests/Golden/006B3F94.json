@@ -1,0 +1,57 @@
+[
+	{
+		"entry": 7028628,
+		"value": 0,
+		"targetIndex": 4,
+		"mode": "full",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "0a141e000000000000000000",
+		"notifyHex": "0040124000000000",
+		"tableSlotHex": "7f000000",
+		"spreadHex": "7f00000080000000810000008200000083000000840000008500000086ffffff8700000088ffffff890000008affffff"
+	},
+	{
+		"entry": 7028628,
+		"value": 5,
+		"targetIndex": 240,
+		"mode": "resolveNull",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "bbcc28000000000000000000",
+		"notifyHex": "0000000000000000",
+		"tableSlotHex": "ffffffff",
+		"spreadHex": "ffffffff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+	},
+	{
+		"entry": 7028628,
+		"value": 5,
+		"targetIndex": 241,
+		"mode": "resolveNull",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "bbcc28000000000000000000",
+		"notifyHex": "0000000000000000",
+		"tableSlotHex": "ffffffff",
+		"spreadHex": "ffffffff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+	},
+	{
+		"entry": 7028628,
+		"value": 5,
+		"targetIndex": 242,
+		"mode": "slotNull",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "000000000000000000000000",
+		"notifyHex": "0000000000000000",
+		"tableSlotHex": "ffffffff",
+		"spreadHex": "ffffffff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+	},
+	{
+		"entry": 7028628,
+		"value": 2,
+		"targetIndex": 255,
+		"mode": "full",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "000000000000000000000000",
+		"notifyHex": "0000000000000000",
+		"tableSlotHex": "00000000",
+		"spreadHex": ""
+	}
+]
