@@ -3864,6 +3864,115 @@ def table_descriptor_record_vectors(read):
     write("006B801C_family.json", vectors)
 
 
+def slot_item_record_vectors(read):
+    """Batch 122: 0x006B7FB4 descriptor to slot, 0x006B8280 slot word pair, 0x006B8328 pair record, 0x006B8360 system item match."""
+    table_addr = 0x4011D000
+    scratch = 0x4012A000
+    object_page = 0x4012B000
+    slot_addr = 0x4012C000
+    vectors = []
+
+    def copy20(dest):
+        return b"\x56\x57\x8b\x74\x24\x0c\xbf" + struct.pack("<I", dest) + b"\xb9\x05\x00\x00\x00\xf3\xa5\x5f\x5e"
+
+    pattern = bytes([0x03, 0x01, 0x02, 0x00, 0x80, 0xFF, 0x7F, 0x9C, 0x10, 0xF0, 0x05, 0x80, 0x44, 0x33, 0x22, 0x11, 0xAA, 0x99, 0x88, 0x77])
+    describe = (b"\x8b\x44\x24\x04"
+                + b"".join(b"\xc7\x40" + bytes([k]) + pattern[k:k + 4] for k in range(0, 20, 4))
+                + b"\xc2\x04\x00")
+    for found, slot_found, accept_value in ((True, True, 1), (True, True, 0), (True, True, -1), (True, False, 1), (False, True, 1)):
+        lookup = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x08)
+                  + (b"\xb8" + struct.pack("<I", object_page) if found else b"\x31\xc0") + b"\xc3")
+        find_slot = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x0C)
+                     + (b"\xb8" + struct.pack("<I", slot_addr) if slot_found else b"\x31\xc0") + b"\xc3")
+        prepare = (b"\x89\x0d" + struct.pack("<I", scratch + 0x10) + b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x14)
+                   + b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 0x18) + b"\xc2\x08\x00")
+        normalize = b"\x80\x71\x01\x33\xc3"
+        can_accept = (b"\x89\x0d" + struct.pack("<I", scratch + 0x1C) + copy20(scratch + 0x30)
+                      + b"\xb8" + struct.pack("<i", accept_value) + b"\xc2\x04\x00")
+        accept = b"\x89\x0d" + struct.pack("<I", scratch + 0x20) + copy20(scratch + 0x50) + b"\xc2\x04\x00"
+        _, _, cap = run(read, 0x006B7FB4, 103, [], memory=[
+            (0x00A954CC, struct.pack("<I", 0x00070011)),
+            (0x00A9C4F4, struct.pack("<I", 0x00050003)),
+            (scratch, bytes(0x80)),
+            (object_page, bytes(0x10)),
+            (slot_addr, bytes(0x10)),
+            (0x005C5528, lookup),
+            (0x005C425C, describe),
+            (0x0068D5A8, find_slot),
+            (0x0068EE54, prepare),
+            (0x005D2A5C, normalize),
+            (0x0068EC44, can_accept),
+            (0x0068F3CC, accept),
+        ], capture=[(scratch, 0x80)])
+        s = bytes(cap[scratch])
+        dword = lambda o: struct.unpack_from("<I", s, o)[0]
+        vectors.append({"entry": 0x006B7FB4, "found": found, "slotFound": slot_found, "acceptValue": accept_value, "patternHex": pattern.hex(),
+                        "lookupArg": dword(0x08), "slotArg": dword(0x0C),
+                        "prepared": dword(0x10) == slot_addr, "prepareId": dword(0x14), "prepareFlag": dword(0x18),
+                        "checked": dword(0x1C) == slot_addr, "checkedHex": s[0x30:0x44].hex(),
+                        "accepted": dword(0x20) == slot_addr, "acceptedHex": s[0x50:0x64].hex()})
+
+    for index, slot_found, word in ((10, True, 0xABCD8001), (0xFF, True, 0x00007FFF), (0x40, False, 0)):
+        find_slot = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch)
+                     + (b"\xb8" + struct.pack("<I", slot_addr) if slot_found else b"\x31\xc0") + b"\xc3")
+        query = b"\x89\x0d" + struct.pack("<I", scratch + 4) + b"\xb8" + struct.pack("<I", word) + b"\xc3"
+        slot = bytearray(0x400)
+        struct.pack_into("<i", slot, 0x3F0, -98765)
+        _, _, cap = run(read, 0x006B8280, 92, [], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(0x400)),
+            (0x00A954CC, struct.pack("<I", 0x00090004)),
+            (0x00A954D0, struct.pack("<I", 0x12345600 | index)),
+            (scratch, bytes(8)),
+            (slot_addr, bytes(slot)),
+            (0x0068D5A8, find_slot),
+            (0x007BA980, query),
+        ], capture=[(table_addr, 0x400), (scratch, 8)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B8280, "index": index, "slotFound": slot_found, "word": word,
+                        "slotArg": struct.unpack_from("<I", s, 0)[0], "queryOnSlot": struct.unpack_from("<I", s, 4)[0] == slot_addr,
+                        "tableHex": bytes(cap[table_addr]).hex()})
+
+    for id_value, index_value in ((0x00020007, 0x112233C4), (0xFFFFFFFF, 0x00000000)):
+        submit = (b"\x89\x0d" + struct.pack("<I", scratch + 0x10)
+                  + b"\x56\x57\x89\xce\xbf" + struct.pack("<I", scratch) + b"\xb9\x03\x00\x00\x00\xf3\xa5\x5f\x5e\xc3")
+        _, _, cap = run(read, 0x006B8328, 54, [], memory=[
+            (0x00A954CC, struct.pack("<I", id_value)),
+            (0x00A954D0, struct.pack("<I", index_value)),
+            (scratch, bytes(0x14)),
+            (0x008003E0, submit),
+        ], capture=[(scratch, 0x14)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B8328, "id": id_value, "indexValue": index_value,
+                        "submitted": struct.unpack_from("<I", s, 0x10)[0] != 0, "recordHex": s[0:12].hex()})
+
+    record_page = 0x4012D000
+    for source, target, record_kind, match in ((10, 20, "page", 0x55), (0xFE, 3, "page", 0), (5, 6, "wrap", 1)):
+        record_ptr = record_page if record_kind == "page" else 0xFFFFFDE4
+        system = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch)
+                  + b"\xb8" + struct.pack("<I", record_ptr) + b"\xc3")
+        find_item = (b"\x89\x0d" + struct.pack("<I", scratch + 4) + copy20(scratch + 0x10)
+                     + b"\xb8" + struct.pack("<I", match) + b"\xc2\x04\x00")
+        table = bytearray(0x400)
+        for k in range(4):
+            struct.pack_into("<i", table, ((source + k) & 0xFF) * 4, (0x11223300 | (0x40 + k * 0x31)) * (-1 if k == 2 else 1))
+        struct.pack_into("<i", table, target * 4, 0x0BADF00D)
+        _, _, cap = run(read, 0x006B8360, 166, [source, target], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(table)),
+            (scratch, bytes(0x30)),
+            (record_page, bytes(0x300)),
+            (0x006C1BD4, system),
+            (0x006C8970, find_item),
+        ], capture=[(table_addr, 0x400), (scratch, 0x30)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B8360, "source": source, "target": target, "recordKind": record_kind, "match": match,
+                        "tableInHex": bytes(table).hex(),
+                        "systemArg": struct.unpack_from("<I", s, 0)[0], "findThis": struct.unpack_from("<I", s, 4)[0],
+                        "itemHex": s[0x10:0x24].hex(), "tableHex": bytes(cap[table_addr]).hex()})
+    write("006B7FB4_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4116,6 +4225,7 @@ def main():
     table_cell_math_vectors(read)
     table_cell_lookup_vectors(read)
     table_descriptor_record_vectors(read)
+    slot_item_record_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

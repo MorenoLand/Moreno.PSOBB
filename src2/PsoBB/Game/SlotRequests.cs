@@ -2289,6 +2289,116 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B7FB4 descriptor hand-off: looks up the object for the id global (<c>0xA954CC</c>) via 0x5C5528, has
+	/// 0x5C425C fill a 20-byte descriptor, then finds the target slot (0x68D5A8 on <c>0xA9C4F4</c>), runs the thiscall
+	/// 0x68EE54(id, 1) on it, normalizes the descriptor with 0x5D2A5C and hands it to 0x68F3CC when the
+	/// 0x68EC44 check returns a positive count.
+	/// </summary>
+	[Original(0x006B7FB4)]
+	public static void ApplyDescriptorToTargetSlot(byte[] idCell, byte[] targetIdCell, Func<int, byte[]?> findObject, Action<byte[], byte[]> describe, Func<int, byte[]?> findSlot, Action<byte[], int, int> prepare, Action<byte[]> normalize, Func<byte[], byte[], int> canAccept, Action<byte[], byte[]> accept)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findObject);
+		ArgumentNullException.ThrowIfNull(describe);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(prepare);
+		ArgumentNullException.ThrowIfNull(normalize);
+		ArgumentNullException.ThrowIfNull(canAccept);
+		ArgumentNullException.ThrowIfNull(accept);
+		int id = BinaryPrimitives.ReadInt32LittleEndian(idCell.AsSpan(0));
+		byte[]? found = findObject(id);
+		if (found is null)
+		{
+			return;
+		}
+		byte[] descriptor = new byte[0x14];
+		describe(found, descriptor);
+		byte[]? slot = findSlot(BinaryPrimitives.ReadInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+		{
+			return;
+		}
+		prepare(slot, id, 1);
+		normalize(descriptor);
+		if (canAccept(slot, descriptor) > 0)
+		{
+			accept(slot, descriptor);
+		}
+	}
+
+	/// <summary>
+	/// The 0x006B8280 slot word pair: for the slot found by 0x68D5A8 on the full id global (<c>0xA954CC</c>),
+	/// table[index] = its dword at +0x3F0 and table[(byte)(index+1)] = the sign-extended word returned by the
+	/// thiscall 0x7BA980 on it (index = the low byte of <c>0xA954D0</c>); without a slot both cells get -1.
+	/// </summary>
+	[Original(0x006B8280)]
+	public static void StoreSlotWordPair(byte[] idCell, byte[] indexCell, int[] table, Func<int, byte[]?> findSlot, Func<byte[], int> query)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(query);
+		byte[]? slot = findSlot(BinaryPrimitives.ReadInt32LittleEndian(idCell.AsSpan(0)));
+		byte index = indexCell[0];
+		if (slot is null)
+		{
+			table[index] = -1;
+			table[(byte)(index + 1)] = -1;
+			return;
+		}
+		table[index] = BinaryPrimitives.ReadInt32LittleEndian(slot.AsSpan(0x3F0));
+		table[(byte)(index + 1)] = (short)query(slot);
+	}
+
+	/// <summary>
+	/// The 0x006B8328 pair record: submits the 12-byte record (0xD2, 3, 0xFFFF, the <c>0xA954CC</c> dword,
+	/// the <c>0xA954D0</c> dword) through 0x8003E0.
+	/// </summary>
+	[Original(0x006B8328)]
+	public static void SubmitPairRecord(byte[] idCell, byte[] indexCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[12];
+		record[0] = 0xD2;
+		record[1] = 3;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), 0xFFFF);
+		idCell.AsSpan(0, 4).CopyTo(record.AsSpan(4));
+		indexCell.AsSpan(0, 4).CopyTo(record.AsSpan(8));
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B8360 system item match: table[target] = -1, then when the 0x6C1BD4(0xFFFF) system record plus
+	/// 0x21C does not wrap to zero, builds a cleared 20-byte item whose bytes 0, 1, 2 and 4 are the low bytes of
+	/// table[source..source+3] (byte-wrapped) and stores 1 or 0 by whether the thiscall 0x6C8970 on record+0x21C
+	/// finds it.
+	/// </summary>
+	[Original(0x006B8360)]
+	public static void StoreSystemItemMatch(byte source, byte target, int[] table, Func<int, uint> getSystemRecord, Func<uint, byte[], int> findItem)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(getSystemRecord);
+		ArgumentNullException.ThrowIfNull(findItem);
+		table[target] = -1;
+		uint items = getSystemRecord(0xFFFF) + 0x21C;
+		if (items == 0)
+		{
+			return;
+		}
+		byte[] item = new byte[0x14];
+		PsoBB.Save.CharacterSaveFixup.ClearItem(item);
+		item[0] = (byte)table[source];
+		item[1] = (byte)table[(byte)(source + 1)];
+		item[2] = (byte)table[(byte)(source + 2)];
+		item[4] = (byte)table[(byte)(source + 3)];
+		table[target] = findItem(items, item) != 0 ? 1 : 0;
+	}
+
+	/// <summary>
 	/// The 0x006B63A4 ratio block: builds ten float ratios table[index+2k] / table[index+2k+1]
 	/// (untruncated pointer indexing) in a 40-byte block and hands it to the absorbed 0x4DEF94
 	/// (thiscall, this = the block).

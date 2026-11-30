@@ -2419,6 +2419,83 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SlotItemRecord_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B7FB4_family.json");
+		Assert.Equal(13, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006B7FB4)
+			{
+				byte[] objectPage = new byte[0x10], slot = new byte[0x10];
+				byte[] pattern = Convert.FromHexString(vector.GetProperty("patternHex").GetString()!);
+				bool found = vector.GetProperty("found").GetBoolean(), slotFound = vector.GetProperty("slotFound").GetBoolean();
+				int acceptValue = vector.GetProperty("acceptValue").GetInt32();
+				int lookupArg = 0, slotArg = 0, prepareId = 0, prepareFlag = 0;
+				bool prepared = false;
+				byte[] checkedItem = new byte[20], acceptedItem = new byte[20];
+				SlotRequests.ApplyDescriptorToTargetSlot(BitConverter.GetBytes(0x00070011), BitConverter.GetBytes(0x00050003),
+					id => { lookupArg = id; return found ? objectPage : null; },
+					(obj, buffer) => { Assert.Same(objectPage, obj); pattern.CopyTo(buffer, 0); },
+					id => { slotArg = id; return slotFound ? slot : null; },
+					(s, id, flag) => { prepared = ReferenceEquals(s, slot); prepareId = id; prepareFlag = flag; },
+					buffer => buffer[1] ^= 0x33,
+					(s, buffer) => { Assert.Same(slot, s); buffer.CopyTo(checkedItem, 0); return acceptValue; },
+					(s, buffer) => { Assert.Same(slot, s); buffer.CopyTo(acceptedItem, 0); });
+				Assert.Equal(vector.GetProperty("lookupArg").GetInt32(), lookupArg);
+				Assert.Equal(vector.GetProperty("slotArg").GetInt32(), slotArg);
+				Assert.Equal(vector.GetProperty("prepared").GetBoolean(), prepared);
+				Assert.Equal(vector.GetProperty("prepareId").GetInt32(), prepareId);
+				Assert.Equal(vector.GetProperty("prepareFlag").GetInt32(), prepareFlag);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("checkedHex").GetString()!), checkedItem);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("acceptedHex").GetString()!), acceptedItem);
+			}
+			else if (entry == 0x006B8280)
+			{
+				int index = vector.GetProperty("index").GetInt32();
+				bool slotFound = vector.GetProperty("slotFound").GetBoolean();
+				byte[] slot = new byte[0x400];
+				BitConverter.GetBytes(-98765).CopyTo(slot, 0x3F0);
+				int[] table = new int[256];
+				int slotArg = 0;
+				bool queryOnSlot = false;
+				int word = (int)vector.GetProperty("word").GetUInt32();
+				SlotRequests.StoreSlotWordPair(BitConverter.GetBytes(0x00090004), BitConverter.GetBytes(0x12345600 | index), table,
+					id => { slotArg = id; return slotFound ? slot : null; },
+					s => { queryOnSlot = ReferenceEquals(s, slot); return word; });
+				Assert.Equal(vector.GetProperty("slotArg").GetInt32(), slotArg);
+				Assert.Equal(vector.GetProperty("queryOnSlot").GetBoolean(), queryOnSlot);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("tableHex").GetString()!), MemoryMarshal.AsBytes(table.AsSpan()).ToArray());
+			}
+			else if (entry == 0x006B8328)
+			{
+				byte[]? submitted = null;
+				SlotRequests.SubmitPairRecord(BitConverter.GetBytes(vector.GetProperty("id").GetUInt32()), BitConverter.GetBytes(vector.GetProperty("indexValue").GetUInt32()), record => submitted = record);
+				Assert.Equal(vector.GetProperty("submitted").GetBoolean(), submitted is not null);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), submitted);
+			}
+			else
+			{
+				byte[] tableIn = Convert.FromHexString(vector.GetProperty("tableInHex").GetString()!);
+				int[] table = MemoryMarshal.Cast<byte, int>(tableIn).ToArray();
+				uint recordPointer = vector.GetProperty("recordKind").GetString() == "page" ? 0x4012D000u : 0xFFFFFDE4u;
+				int match = vector.GetProperty("match").GetInt32();
+				int systemArg = 0;
+				uint findThis = 0;
+				byte[] item = new byte[20];
+				SlotRequests.StoreSystemItemMatch((byte)vector.GetProperty("source").GetInt32(), (byte)vector.GetProperty("target").GetInt32(), table,
+					arg => { systemArg = arg; return recordPointer; },
+					(items, buffer) => { findThis = items; buffer.CopyTo(item, 0); return match; });
+				Assert.Equal(vector.GetProperty("systemArg").GetInt32(), systemArg);
+				Assert.Equal(vector.GetProperty("findThis").GetUInt32(), findThis);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("itemHex").GetString()!), item);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("tableHex").GetString()!), MemoryMarshal.AsBytes(table.AsSpan()).ToArray());
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
