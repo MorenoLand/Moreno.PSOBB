@@ -2703,6 +2703,37 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void CellRecordSubmit_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B8EEC_family.json");
+		Assert.Equal(6, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			uint[] cellValues = vector.GetProperty("cells").EnumerateArray().Select(e => e.GetUInt32()).ToArray();
+			byte[] cells = MemoryMarshal.AsBytes(cellValues.AsSpan()).ToArray();
+			byte[] targetIdCell = BitConverter.GetBytes(vector.GetProperty("target").GetUInt32());
+			byte[] saved = Enumerable.Repeat((byte)0xEE, 8).ToArray();
+			byte[]? submitted = null;
+			Action<byte[]> submit = record => submitted = record;
+			if (entry == 0x006B8EEC)
+				SlotRequests.SubmitWideCellRecord(cells, targetIdCell, saved, submit);
+			else if (entry == 0x006B8FA4)
+				SlotRequests.SubmitShortCellRecord(cells, targetIdCell, submit);
+			else
+				SlotRequests.SubmitItemPairRecord(cells, targetIdCell, submit);
+			Assert.Equal(vector.GetProperty("submitted").GetBoolean(), submitted is not null);
+			byte[] expected = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+			Assert.NotNull(submitted);
+			Assert.Equal(expected.Length, submitted.Length);
+			if (entry == 0x006B9018)
+				expected[1] = submitted[1];
+			Assert.Equal(expected, submitted);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("savedHex").GetString()!), saved);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

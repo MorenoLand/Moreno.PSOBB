@@ -2618,6 +2618,93 @@ public static class SlotRequests
 	[Original(0x006B8D98)]
 	public static void SelectPresetEntry(byte[] selectionCell, byte[] stateBlock) => SelectPaletteEntry(selectionCell, PresetIndexTable, stateBlock);
 
+	/// <summary>
+	/// The 0x006B8EEC wide cell record: submits through 0x8003E0 a 0x30-byte record (0xD5, 0x0C, the low word of
+	/// the target id <c>0xA9C4F4</c>; the low bytes of cells 0..2 at +4 and of cells 3..5 at +0x18; the low words of
+	/// cells 6 and 7 at +0x2C and +0x2E) and keeps those two words in the globals <c>0xA95504</c> and
+	/// <c>0xA95508</c>; the cells start at <c>0xA954CC</c>.
+	/// </summary>
+	[Original(0x006B8EEC)]
+	public static void SubmitWideCellRecord(byte[] cells, byte[] targetIdCell, byte[] savedWords, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(savedWords);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[0x30];
+		record[0] = 0xD5;
+		record[1] = 0x0C;
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		record[4] = cells[0];
+		record[5] = cells[4];
+		record[6] = cells[8];
+		record[0x18] = cells[12];
+		record[0x19] = cells[16];
+		record[0x1A] = cells[20];
+		cells.AsSpan(24, 2).CopyTo(record.AsSpan(0x2C));
+		cells.AsSpan(28, 2).CopyTo(record.AsSpan(0x2E));
+		cells.AsSpan(24, 2).CopyTo(savedWords.AsSpan(0));
+		cells.AsSpan(28, 2).CopyTo(savedWords.AsSpan(4));
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B8FA4 short cell record: submits through 0x8003E0 a 0x1C-byte record (0xD7, 7, the low word of
+	/// the target id <c>0xA9C4F4</c>, the low bytes of cells 0..2 at +4, the low words of cells 3 and 4 at +0x18
+	/// and +0x1A); the cells start at <c>0xA954CC</c>.
+	/// </summary>
+	[Original(0x006B8FA4)]
+	public static void SubmitShortCellRecord(byte[] cells, byte[] targetIdCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[0x1C];
+		record[0] = 0xD7;
+		record[1] = 7;
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		record[4] = cells[0];
+		record[5] = cells[4];
+		record[6] = cells[8];
+		cells.AsSpan(12, 2).CopyTo(record.AsSpan(0x18));
+		cells.AsSpan(16, 2).CopyTo(record.AsSpan(0x1A));
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B9018 item pair record: submits through 0x8003E0 a 0x38-byte record (0xD9, byte 1 left unset,
+	/// the low word of the target id <c>0xA9C4F4</c>; two cleared items at +4 and +0x18 whose first three bytes
+	/// carry cells 0 and 1 high byte first; cells 2 and 3 xored with the target id at +0x2C and +0x30; the low
+	/// words of cells 4 and 5 at +0x34 and +0x36); the cells start at <c>0xA954CC</c>.
+	/// </summary>
+	[Original(0x006B9018)]
+	public static void SubmitItemPairRecord(byte[] cells, byte[] targetIdCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[0x38];
+		record[0] = 0xD9;
+		PsoBB.Save.CharacterSaveFixup.ClearItem(record.AsSpan(4, 0x14));
+		PsoBB.Save.CharacterSaveFixup.ClearItem(record.AsSpan(0x18, 0x14));
+		int target = BinaryPrimitives.ReadInt32LittleEndian(targetIdCell.AsSpan(0));
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		record[4] = cells[2];
+		record[5] = cells[1];
+		record[6] = cells[0];
+		record[0x18] = cells[6];
+		record[0x19] = cells[5];
+		record[0x1A] = cells[4];
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x2C), BinaryPrimitives.ReadInt32LittleEndian(cells.AsSpan(8)) ^ target);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), BinaryPrimitives.ReadInt32LittleEndian(cells.AsSpan(12)) ^ target);
+		cells.AsSpan(16, 2).CopyTo(record.AsSpan(0x34));
+		cells.AsSpan(20, 2).CopyTo(record.AsSpan(0x36));
+		submit(record);
+	}
+
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
 	{
 		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));
