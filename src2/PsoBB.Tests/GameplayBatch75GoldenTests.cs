@@ -3858,6 +3858,51 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingThreadHost(JsonElement vector, byte[] instance) : IQuestScriptThreadHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		private readonly uint _address = vector.GetProperty("objectAddress").GetUInt32();
+		public void ConstructBase(byte[] target, uint parent) => Calls.Add([1, _address, parent, 0, 0]);
+		public uint AllocateObject(int size) { Calls.Add([2, 0, (uint)size, 0, 0]); return vector.GetProperty("allocated").GetBoolean() ? _address : 0; }
+		public byte[] Resolve(uint address) => instance;
+		public void Attach(uint thread, uint parent) => Calls.Add([3, thread, parent, 0, 0]);
+	}
+
+	[Fact]
+	public void QuestScriptThreads_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BC76C_family.json");
+		Assert.Equal(17, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x198).ToArray();
+			uint holder = vector.GetProperty("holder").GetUInt32();
+			byte[] labels = vector.GetProperty("labelValues").EnumerateArray().SelectMany(x => BitConverter.GetBytes(x.GetInt32())).ToArray();
+			var memory = new RegionMemory().Map(holder, Convert.FromHexString(vector.GetProperty("holderHex").GetString()!)).Map(vector.GetProperty("labels").GetUInt32(), labels);
+			var host = new LoggingThreadHost(vector, instance);
+			int kind = vector.GetProperty("kind").GetInt32();
+			uint local = !vector.TryGetProperty("local", out JsonElement l) || l.GetBoolean() ? holder : 0;
+			uint returned = entry switch
+			{
+				0x006BC800 => Construct(),
+				0x006BC76C => QuestScriptThreads.Create(vector.GetProperty("label").GetInt32(), local, kind, memory, host),
+				0x006BC86C => QuestScriptThreads.CreateAttached(vector.GetProperty("label").GetInt32(), local, vector.GetProperty("attachParent").GetUInt32(), kind, memory, host),
+				_ => QuestScriptThreads.CreateForFloor(vector.GetProperty("floor").GetInt32(), vector.GetProperty("slots").EnumerateArray().Select(x => x.GetInt32()).ToArray(), local, kind, memory, host),
+			};
+			Assert.Equal(vector.GetProperty("returned").GetUInt32(), returned);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+
+			uint Construct()
+			{
+				QuestScriptThreads.Construct(instance, holder, vector.GetProperty("label").GetInt32(), kind, memory, host);
+				return vector.GetProperty("objectAddress").GetUInt32();
+			}
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

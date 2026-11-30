@@ -5277,6 +5277,63 @@ def quest_script_helper_vectors(read):
     write("006BC260_family.json", vectors)
 
 
+def quest_script_thread_vectors(read):
+    """Batch 142: 0x006BC800 script thread constructor and its factories 0x006BC76C / 0x006BC86C / 0x006BC920."""
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    code_page = 0x40180000
+    obj, holder, labels = 0x4012B000, 0x4012C000, 0x4012D000
+    attach_parent = 0x00ABC384
+    vectors = []
+
+    def logger(ident, tail):
+        return (b"\x8b\x15" + struct.pack("<I", count) + b"\x6b\xd2\x14"
+                + b"\xc7\x82" + struct.pack("<II", log, ident)
+                + b"\x89\x8a" + struct.pack("<I", log + 4)
+                + b"".join(b"\x8b\x44\x24" + bytes([4 * k]) + b"\x89\x82" + struct.pack("<I", log + 4 + 4 * k) for k in (1, 2, 3))
+                + b"\xff\x05" + struct.pack("<I", count) + tail)
+
+    # ident: 1 base 0x8193CC (ecx, parent), 2 0x5CABA4(size), 3 attach 0x8172D4 (ecx, parent).
+    holder_image = bytearray((i * 29 + 3) & 0xFF for i in range(0x1A0))
+    struct.pack_into("<I", holder_image, 0x28, labels)
+    label_values = [5, -1, 0x30, 0x1234]
+    slot_values = [2, -1, 0, 3] + [-1] * 14
+
+    def call(entry, length, stack, registers, allocated, local, floor=0):
+        stubs = ((0x008193CC, logger(1, b"\xc2\x04\x00")), (0x005CABA4, logger(2, b"\xb8" + struct.pack("<I", obj if allocated else 0) + b"\xc3")),
+                 (0x008172D4, logger(3, b"\xc2\x04\x00")))
+        memory = [(scratch, bytes(0x400)), (obj, bytes([0xEE]) * 0x198), (holder, bytes(holder_image)),
+                  (labels, struct.pack("<4i", *label_values)), (0x00A95AA8, struct.pack("<I", holder if local else 0)),
+                  (0x00ACA384, struct.pack("<I", attach_parent)), (0x009CEA28, struct.pack("<i", 7)),
+                  (0x00AAFCA0, struct.pack("<i", floor)), (0x00A95880, struct.pack("<18i", *slot_values)), (0x40135000, bytes(0x200))]
+        for index, (address, body) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        eax, _, cap = run(read, entry, length, stack, registers=registers, memory=memory,
+                          capture=[(scratch, 0x400), (obj, 0x198), (0x40135000, 4)], fs_base=0x40135000)
+        s = bytes(cap[scratch])
+        calls = []
+        for i in range(struct.unpack_from("<I", s, 0xF0)[0]):
+            ident, ecx, a1, a2, a3 = struct.unpack_from("<5I", s, 0x100 + 20 * i)
+            calls.append([ident, ecx if ident in (1, 3) else 0, a1, 0, 0])
+        return eax, {"calls": calls, "objectHex": bytes(cap[obj]).hex(), "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)}
+
+    common = {"objectAddress": obj, "holder": holder, "labels": labels, "labelValues": label_values, "holderHex": bytes(holder_image).hex(),
+              "kind": 7, "attachParent": attach_parent, "slots": slot_values}
+    for label in range(4):
+        eax, result = call(0x006BC800, 106, [holder, label], {"ecx": obj}, True, True)
+        vectors.append({"entry": 0x006BC800, **common, "label": label, "returned": eax, **result})
+    for entry, length in ((0x006BC76C, 148), (0x006BC86C, 180)):
+        for label, allocated, local in ((0, True, True), (1, True, True), (0, False, True), (0, True, False)):
+            eax, result = call(entry, length, [label], None, allocated, local)
+            vectors.append({"entry": entry, **common, "label": label, "allocated": allocated, "local": local, "returned": eax, **result})
+    for floor, allocated, local in ((0, True, True), (1, True, True), (3, True, True), (2, False, True), (0, True, False)):
+        eax, result = call(0x006BC920, 183, [], None, allocated, local, floor)
+        vectors.append({"entry": 0x006BC920, **common, "floor": floor, "allocated": allocated, "local": local, "returned": eax, **result})
+    write("006BC76C_family.json", vectors)
+
+
+
 
 
 
@@ -5555,6 +5612,7 @@ def main():
     quest_script_holder_construct_vectors(read)
     quest_script_holder_factory_vectors(read)
     quest_script_helper_vectors(read)
+    quest_script_thread_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
