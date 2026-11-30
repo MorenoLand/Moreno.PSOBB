@@ -3564,6 +3564,58 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingHolderHost(uint objectAddress, byte[] handleRecord) : IResourceHolderHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public uint[] Globals { get; } = [0x11111111, 0x22222222, 0x33333333];
+		public void ReleaseHandle(uint handle) => Calls.Add([1, handle, 0]);
+		public void DestroyBase(byte[] instance) => Calls.Add([2, objectAddress, 0]);
+		public void Free(byte[] instance) => Calls.Add([3, 0, objectAddress]);
+		public void Flush(int value) => Calls.Add([4, 0, (uint)value]);
+		public void ReleaseSharedHandles() => Calls.Add([5, 0, 0]);
+		public void ResetIdleState() => Calls.Add([6, 0, 0]);
+		public void FreeBuffer(uint buffer) => Calls.Add([7, 0, buffer]);
+		public byte[] Resolve(uint address) => handleRecord;
+		public void StoreGlobal(uint address, uint value) => Globals[(address - ResourceHolders.SharedHolderGlobal) / 4] = value;
+	}
+
+	[Fact]
+	public void ResourceHolderDestructors_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BB7FC_family.json");
+		Assert.Equal(21, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x1B0).ToArray();
+			foreach (JsonElement field in vector.GetProperty("fields").EnumerateArray())
+				BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(field[0].GetInt32()), field[1].GetUInt32());
+			byte[] record = [.. Enumerable.Repeat((byte)0xEE, 8), 0x34, 0x12, .. Enumerable.Repeat((byte)0xEE, 6)];
+			var host = new LoggingHolderHost(vector.GetProperty("objectAddress").GetUInt32(), record);
+			int flags = vector.GetProperty("delete").ValueKind == JsonValueKind.Null ? 0 : vector.GetProperty("delete").GetInt32();
+			switch (entry)
+			{
+				case 0x006BB820: ResourceHolders.DestroyBufferHolder(instance, host); break;
+				case 0x006BB7FC: ResourceHolders.DeleteBufferHolder(instance, flags, host); break;
+				case 0x006BB8D0: ResourceHolders.DestroyEmptyHolder(instance, host); break;
+				case 0x006BB8AC: ResourceHolders.DeleteEmptyHolder(instance, flags, host); break;
+				case 0x006BB944: ResourceHolders.DestroySharedHolder(instance, host); break;
+				case 0x006BB920: ResourceHolders.DeleteSharedHolder(instance, flags, host); break;
+				case 0x006BB9FC: ResourceHolders.DestroyMarkedHolder(instance, host); break;
+				case 0x006BB9D8: ResourceHolders.DeleteMarkedHolder(instance, flags, host); break;
+				case 0x006BBAB8: ResourceHolders.DestroyPairHolder(instance, host); break;
+				case 0x006BBA94: ResourceHolders.DeletePairHolder(instance, flags, host); break;
+				case 0x006BBB6C: ResourceHolders.DestroyTripleHolder(instance, host); break;
+				default: ResourceHolders.DeleteTripleHolder(instance, flags, host); break;
+			}
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("handleRecordHex").GetString(), Convert.ToHexString(record).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("globals").EnumerateArray().Select(x => x.GetUInt32()), host.Globals);
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

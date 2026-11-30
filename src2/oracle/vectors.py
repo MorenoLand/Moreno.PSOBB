@@ -5017,6 +5017,65 @@ def quest_flag_sync_vectors(read):
     write("006BB55C_family.json", vectors)
 
 
+def resource_holder_destructor_vectors(read):
+    """Batch 138: destructors 0x006BB820/0x006BB8D0/0x006BB944/0x006BB9FC/0x006BBAB8/0x006BBB6C and their deleting forms."""
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    code_page = 0x40180000
+    obj = 0x4012B000
+    handle_record = obj + 0x300
+    vectors = []
+
+    def logger(ident, tail):
+        return (b"\x8b\x15" + struct.pack("<I", count) + b"\x6b\xd2\x0c"
+                + b"\xc7\x82" + struct.pack("<II", log, ident)
+                + b"\x89\x8a" + struct.pack("<I", log + 4)
+                + b"\x8b\x44\x24\x04\x89\x82" + struct.pack("<I", log + 8)
+                + b"\xff\x05" + struct.pack("<I", count) + tail)
+
+    # ident: 1 release handle 0x7127B0 (ecx), 2 base 0x8171E8 (ecx), 3 free 0x5C2F74 (arg), 4 0x791748 (arg),
+    # 5 0x6B0BA4, 6 0x6BD7D8, 7 0x82E960 (arg).
+    callees = ((0x007127B0, 1), (0x008171E8, 2), (0x005C2F74, 3), (0x00791748, 4), (0x006B0BA4, 5), (0x006BD7D8, 6), (0x0082E960, 7))
+    keep_ecx, keep_arg = {1, 2}, {3, 4, 7}
+
+    cases = [
+        (0x006BB820, 139, None, {0x1A4: 5, 0x19C: 0x5000}), (0x006BB820, 139, None, {0x1A4: 0, 0x19C: 0x5004}),
+        (0x006BB7FC, 33, 1, {0x1A4: 5, 0x19C: 0x5000}), (0x006BB7FC, 33, 0, {0x1A4: 0, 0x19C: 0}),
+        (0x006BB8D0, 77, None, {}), (0x006BB8AC, 33, 1, {}), (0x006BB8AC, 33, 2, {}),
+        (0x006BB944, 146, None, {0x28: 0x6100, 0x2C: 0x6200}), (0x006BB944, 146, None, {0x28: 0, 0x2C: 0}),
+        (0x006BB920, 33, 1, {0x28: 0, 0x2C: 0x6200}),
+        (0x006BB9FC, 149, None, {0x20: 0x6300, 0x1C: handle_record}), (0x006BB9FC, 149, None, {0x20: 0, 0x1C: 0}),
+        (0x006BB9D8, 33, 3, {0x20: 0x6300, 0x1C: handle_record}),
+        (0x006BBAB8, 141, None, {0x20: 0x6400, 0x1C: 0x6500}), (0x006BBAB8, 141, None, {0x20: 0, 0x1C: 0x6500}),
+        (0x006BBAB8, 141, None, {0x20: 0, 0x1C: 0}), (0x006BBA94, 33, 1, {0x20: 0x6400, 0x1C: 0}),
+        (0x006BBB6C, 181, None, {0xA4: 0x6600, 0x9C: 0x6700, 0xA0: 0x6800}), (0x006BBB6C, 181, None, {0xA4: 0, 0x9C: 0, 0xA0: 0x6800}),
+        (0x006BBB6C, 181, None, {0xA4: 0, 0x9C: 0, 0xA0: 0}), (0x006BBB48, 33, 1, {0xA4: 0x6600, 0x9C: 0, 0xA0: 0}),
+    ]
+    for entry, length, delete, fields in cases:
+        image = bytearray([0xEE]) * 0x1B0
+        for offset, value in fields.items():
+            struct.pack_into("<I", image, offset, value)
+        memory = [(scratch, bytes(0x200)), (obj, bytes(image)), (handle_record, bytes([0xEE]) * 8 + struct.pack("<H", 0x1234) + bytes([0xEE]) * 6),
+                  (0x00A95AA0, struct.pack("<3I", 0x11111111, 0x22222222, 0x33333333)), (0x40135000, bytes(0x200))]
+        for index, (address, ident) in enumerate(callees):
+            memory += [(code_page + 0x80 * index, logger(ident, b"\xc3")), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        stack = [] if delete is None else [delete]
+        _, _, cap = run(read, entry, length, stack, registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x200), (obj, 0x1B0), (handle_record, 0x10), (0x00A95AA0, 12), (0x40135000, 4)], fs_base=0x40135000)
+        s = bytes(cap[scratch])
+        calls = []
+        for i in range(struct.unpack_from("<I", s, 0xF0)[0]):
+            ident, ecx, arg = struct.unpack_from("<3I", s, 0x100 + 12 * i)
+            calls.append([ident, ecx if ident in keep_ecx else 0, arg if ident in keep_arg else 0])
+        vectors.append({"entry": entry, "objectAddress": obj, "delete": delete, "fields": [[k, v] for k, v in fields.items()],
+                        "calls": calls, "objectHex": bytes(cap[obj]).hex(), "handleRecordHex": bytes(cap[handle_record]).hex(),
+                        "globals": list(struct.unpack("<3I", bytes(cap[0x00A95AA0]))),
+                        "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)})
+    write("006BB7FC_family.json", vectors)
+
+
+
 
 
 def main():
@@ -5287,6 +5346,7 @@ def main():
     quest_flag_vectors(read)
     quest_flag_player_vectors(read)
     quest_flag_sync_vectors(read)
+    resource_holder_destructor_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
