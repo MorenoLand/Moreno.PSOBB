@@ -4843,6 +4843,31 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void QuestBoardConfirmOrBack_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BFA90_family.json");
+		Assert.Equal(4, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] masks = new byte[8];
+			BinaryPrimitives.WriteUInt32LittleEndian(masks, 0x10);
+			BinaryPrimitives.WriteUInt32LittleEndian(masks.AsSpan(4), 0x20);
+			RegionMemory memory = new RegionMemory().Map(AttachedHandleSteps.ConfirmMaskGlobal, masks);
+			LoggingBoardStepHost host = new(0, vector.GetProperty("match").GetUInt32(), vector.GetProperty("notice").GetUInt32());
+			QuestBoard.ConfirmOrBack(instance, vector.GetProperty("objectAddress").GetUInt32(), memory, host);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			// The point is passed by stack pointer in the original; compare its contents instead.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] == 5))
+				row[3] = 0;
+			Assert.Equal(expected, host.Calls);
+			if (expected.Any(r => r[0] == 5))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

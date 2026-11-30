@@ -6336,6 +6336,35 @@ def quest_board_check_space_vectors(read):
     write("006BF6B8_family.json", vectors)
 
 
+def quest_board_confirm_back_vectors(read):
+    """Batch 164: the board's 0x006BFA90 confirm-or-back step."""
+    scratch, code_page, obj = 0x4012A000, 0x40180000, 0x4012B000
+    match, point = scratch + 0xCC, scratch + 0xD0
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    stubs = [(0x007930DC, quest_window_logger(scratch, 2, b"\x8b\x44\x24\x04\x05\x00\x00\x02\x00\xc3")),
+             (0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+             (0x0073EC50, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+             (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+             (0x00694C6C, quest_window_logger(scratch, 6, b"\xb8\x01\x00\x00\x00\xc3")),
+             (0x007C1160, quest_window_logger(scratch, 7, b"\x8b\x44\x24\x04\x3b\x05" + struct.pack("<I", match) + b"\x0f\x94\xc0\x0f\xb6\xc0\xc2\x04\x00"))]
+    args = {2: (False, 1), 3: (True, 2), 4: (False, 1), 5: (True, 2), 6: (False, 0), 7: (True, 1)}
+    vectors = []
+    for notice, match_value in ((0, 0x10), (0x4015F800, 0x20), (0, 0x20), (0, 0x40)):
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x4A0))
+        struct.pack_into("<I", image, 0x494, notice)
+        state = bytearray(0x400)
+        struct.pack_into("<I", state, 0xCC, match_value)
+        memory = [(scratch, bytes(state)), (obj, bytes(image)), (0x00A0F674, struct.pack("<2I", 0x10, 0x20))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        _, _, cap = run(read, 0x006BFA90, 188, [], registers={"ecx": obj}, memory=memory, capture=[(scratch, 0x400), (obj, 0x4A0)])
+        captured = bytes(cap[scratch])
+        vectors.append({"objectAddress": obj, "match": match_value, "objectHex": bytes(image).hex(), "notice": 0x4015F000,
+                        "point": list(struct.unpack_from("<2f", captured, 0xD0)), "calls": quest_window_calls(cap, scratch, args),
+                        "objectAfterHex": bytes(cap[obj]).hex()})
+    write("006BFA90_family.json", vectors)
+
+
 
 
 
@@ -6655,6 +6684,7 @@ def main():
     quest_board_opening_notice_vectors(read)
     save_space_vectors(read)
     quest_board_check_space_vectors(read)
+    quest_board_confirm_back_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

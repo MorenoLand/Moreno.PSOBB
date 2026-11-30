@@ -477,6 +477,30 @@ public static class QuestBoard
 		Write(instance, StateOffset, 0x12);
 	}
 
+	/// <summary>
+	/// 0x006BFA90: reads the active pad once; the confirm mask moves to state 5, otherwise the cancel mask shows message
+	/// text 0x42 on the notice and moves to state 0x14.
+	/// </summary>
+	[Original(0x006BFA90)]
+	public static void ConfirmOrBack(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint pad = Pad(host);
+		if (host.IsPressed(pad, memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal)))
+		{
+			Write(instance, StateOffset, 5);
+			return;
+		}
+		if (!host.IsPressed(pad, memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal + 4)))
+		{
+			return;
+		}
+		ShowNotice(instance, address, host.GetMessageText(0x42), host);
+		Write(instance, StateOffset, 0x14);
+	}
+
 	private static void Accept(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
 	{
 		ReleaseDialog(instance, host);
