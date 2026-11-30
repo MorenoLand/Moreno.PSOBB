@@ -839,6 +839,64 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B3B0C teardown: looks up the id global (<c>0xA954CC</c>) through the absorbed
+	/// <c>0x68D5A8</c>; when it matches the target-id global (<c>0xA9C4F4</c>) submits a kind-0xC9/2
+	/// record carrying the value global (<c>0xA954D0</c>) through the thiscall sink <c>0x800518</c>,
+	/// otherwise runs the slot method <c>0x770D30</c> with that value on the found slot.
+	/// </summary>
+	[Original(0x006B3B0C)]
+	public static void SubmitSlotTeardown(byte[] idCell, byte[] valueCell, byte[] targetIdCell, Func<ushort, byte[]?> findSlot, Action<byte[], int> releaseSlot, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(releaseSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		uint id = BinaryPrimitives.ReadUInt32LittleEndian(idCell.AsSpan(0));
+		byte[]? slot = findSlot((ushort)id);
+		if (slot is null)
+			return;
+		uint value = BinaryPrimitives.ReadUInt32LittleEndian(valueCell.AsSpan(0));
+		if (id == BinaryPrimitives.ReadUInt32LittleEndian(targetIdCell.AsSpan(0)))
+		{
+			submit(BuildTeardownRecord(value));
+		}
+		else
+		{
+			releaseSlot(slot, (int)value);
+		}
+	}
+
+	/// <summary>
+	/// The 0x006B3B64 variant: looks up the target-id global (<c>0xA9C4F4</c>) itself and, when
+	/// found, submits the kind-0xC9/2 record carrying the id global (<c>0xA954CC</c>) through
+	/// <c>0x800518</c>.
+	/// </summary>
+	[Original(0x006B3B64)]
+	public static void SubmitSlotTeardownTarget(byte[] idCell, byte[] targetIdCell, Func<ushort, byte[]?> findSlot, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[]? slot = findSlot((ushort)BinaryPrimitives.ReadUInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+			return;
+		submit(BuildTeardownRecord(BinaryPrimitives.ReadUInt32LittleEndian(idCell.AsSpan(0))));
+	}
+
+	private static byte[] BuildTeardownRecord(uint value)
+	{
+		byte[] record = new byte[8];
+		record[0] = 0xC9;
+		record[1] = 2;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), 0xFFFF);
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(4), value);
+		return record;
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

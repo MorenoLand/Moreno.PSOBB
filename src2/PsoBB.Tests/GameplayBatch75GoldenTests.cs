@@ -996,6 +996,56 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSlotTeardown_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B3B0C_family.json");
+		foreach (JsonElement vector in vectors)
+		{
+			if (vector.GetProperty("entry").GetInt32() != 0x006B3B0C)
+				continue;
+			bool found = vector.GetProperty("found").GetBoolean();
+			byte[] idCell = Convert.FromHexString(vector.GetProperty("idHex").GetString()!);
+			byte[] valueCell = [0x5A, 0x5A, 0x5A, 0x5A];
+			byte[] targetCell = Convert.FromHexString(vector.GetProperty("targetHex").GetString()!);
+			byte[]? recordSeen = null;
+			byte[]? slotSeen = null;
+			int? releaseArgSeen = null;
+			SlotRequests.SubmitSlotTeardown(idCell, valueCell, targetCell, _ => found ? new byte[8] : null, (slotSeenSeen, releaseArgSeenSeen) => { slotSeen = slotSeenSeen; releaseArgSeen = releaseArgSeenSeen; }, recordSeenSeen => recordSeen = recordSeenSeen);
+
+			byte[] expectedRecord = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+			int expectedReleaseArg = (int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("releaseArgHex").GetString()!).AsSpan(0));
+			Assert.Equal(expectedRecord.Length > 0, recordSeen is not null);
+			if (recordSeen is not null)
+				Assert.Equal(expectedRecord, recordSeen);
+			Assert.Equal(expectedReleaseArg != 0, slotSeen is not null);
+			Assert.Equal(expectedReleaseArg != 0, releaseArgSeen is not null);
+			if (releaseArgSeen is not null)
+				Assert.Equal(expectedReleaseArg, releaseArgSeen.Value);
+		}
+	}
+
+	[Fact]
+	public void SubmitSlotTeardownTarget_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B3B0C_family.json");
+		foreach (JsonElement vector in vectors)
+		{
+			if (vector.GetProperty("entry").GetInt32() != 0x006B3B64)
+				continue;
+			bool found = vector.GetProperty("found").GetBoolean();
+			byte[] idCell = Convert.FromHexString(vector.GetProperty("idHex").GetString()!);
+			byte[] targetCell = Convert.FromHexString(vector.GetProperty("targetHex").GetString()!);
+			byte[]? recordSeen = null;
+			SlotRequests.SubmitSlotTeardownTarget(idCell, targetCell, _ => found ? new byte[8] : null, recordSeenSeen => recordSeen = recordSeenSeen);
+
+			byte[] expectedRecord = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+			Assert.Equal(expectedRecord.Length > 0, recordSeen is not null);
+			if (recordSeen is not null)
+				Assert.Equal(expectedRecord, recordSeen);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

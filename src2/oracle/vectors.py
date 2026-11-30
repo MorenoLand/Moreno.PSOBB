@@ -1759,6 +1759,76 @@ def table_selection_reset_vectors(read):
     write("006B3AF4_family.json", reset_vectors)
 
 
+def table_teardown_vectors(read):
+    """Batch 95: the 0x006B3B0C/0x006B3B64 teardown submitters."""
+    stack_base = STACK
+    mark_addr = 0x40119000
+    mark2_addr = 0x40123000
+    slot_addr = 0x40124000
+    fs_base = 0x40106000
+    stub_lookup = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    )
+    stub_lookup_none = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\x31\xC0\xC3"
+    )
+    stub_submit = (
+        b"\x89\x0D" + struct.pack("<I", mark2_addr) + b"\x31\xC0\xC3"
+    )
+    stub_release = (
+        b"\x89\x0D" + struct.pack("<I", mark2_addr + 8)
+        + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark2_addr + 12)
+        + b"\x31\xC0\xC2\x04\x00"
+    )
+    teardown_vectors = []
+    for entry, id_value, target_value, lookup in (
+        (0x006B3B0C, 0x1111, 0x1111, stub_lookup),
+        (0x006B3B0C, 0x1111, 0x2222, stub_lookup),
+        (0x006B3B0C, 0x1111, 0x2222, stub_lookup_none),
+        (0x006B3B64, 0x3333, 0x4444, stub_lookup),
+        (0x006B3B64, 0x3333, 0x4444, stub_lookup_none),
+    ):
+        _, _, cap = run(
+            read, entry, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", id_value)),
+                (0x00A954D0, struct.pack("<I", 0x5A5A5A5A)),
+                (0x00A9C4F4, struct.pack("<I", target_value)),
+                (0x0068D5A8, lookup),
+                (0x00800518, stub_submit),
+                (0x00770D30, stub_release),
+                (mark_addr, bytes(4)),
+                (mark2_addr, bytes(16)),
+                (slot_addr, bytes(8)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x140), (mark_addr, 4), (mark2_addr, 16)],
+            fs_base=fs_base,
+        )
+        mark2 = bytes(cap[mark2_addr])
+        record_base = struct.unpack_from("<I", mark2, 0)[0]
+        window = cap[stack_base - 0x100]
+        record_hex = ""
+        if record_base:
+            offset = record_base - (stack_base - 0x100)
+            record_hex = bytes(window[offset:offset + 8]).hex()
+        slot_ptr, release_arg = struct.unpack_from("<II", mark2, 8)
+        teardown_vectors.append({
+            "entry": entry,
+            "idHex": struct.pack("<I", id_value).hex(),
+            "targetHex": struct.pack("<I", target_value).hex(),
+            "found": lookup is stub_lookup,
+            "idSeenHex": bytes(cap[mark_addr]).hex(),
+            "recordHex": record_hex,
+            "slotHex": struct.pack("<I", slot_ptr).hex(),
+            "releaseArgHex": struct.pack("<I", release_arg).hex(),
+        })
+    write("006B3B0C_family.json", teardown_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -1988,6 +2058,7 @@ def main():
     table_record_fixed_vectors(read)
     table_view_floats_vectors(read)
     table_selection_reset_vectors(read)
+    table_teardown_vectors(read)
 
 
 def player_slot_vectors(read):
