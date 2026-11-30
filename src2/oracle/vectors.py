@@ -5887,6 +5887,43 @@ def quest_file_header_vectors(read):
     write("006BD9C8_family.json", vectors)
 
 
+def quest_board_state_vectors(read):
+    """Batch 154: 0x006BFA44 attached-handle constructor and the 0x006BFDD4/0x006BF22C/0x006BEF48 board state steps."""
+    scratch, code_page, obj, label = 0x4012A000, 0x40180000, 0x4012B000, 0x4012C000
+    stubs = [(0x008193CC, quest_window_logger(scratch, 1, b"\xc2\x04\x00")), (0x007127B0, quest_window_logger(scratch, 2, b"\xc3")),
+             (0x0082E960, quest_window_logger(scratch, 3, b"\xc3")), (0x00760ACC, quest_window_logger(scratch, 4, b"\xc2\x04\x00"))]
+    args = {1: (True, 1), 2: (True, 0), 3: (False, 1), 4: (True, 1)}
+    cases = [  # (entry, length, fields, label fields)
+        (0x006BFA44, 73, {}, None),
+        (0x006BFDD4, 57, {0x490: 0x11, 0x494: 1, 0x1C + 0x40C: 0x22}, None), (0x006BFDD4, 57, {0x490: 0, 0x494: 1, 0x1C + 0x40C: 0}, None),
+        (0x006BFDD4, 57, {0x490: 0x11, 0x494: 0, 0x1C + 0x40C: 0x22}, None),
+        (0x006BF22C, 68, {0x460: 0x40170000}, None), (0x006BF22C, 68, {0x460: 0}, None),
+        (0x006BEF48, 111, {0x460: 0x40170000, 0x48C: label}, (0xFFFF, 0x33)), (0x006BEF48, 111, {0x460: 0, 0x48C: label}, (0x0006, 0)),
+        (0x006BEF48, 111, {0x460: 0, 0x48C: 0}, None),
+    ]
+    vectors = []
+    for entry, length, fields, label_fields in cases:
+        image = bytearray((i * 13 + 1) & 0xFF for i in range(0x4A0))
+        for offset, value in fields.items():
+            struct.pack_into("<I", image, offset, value)
+        label_image = bytearray(0x100)
+        if label_fields:
+            struct.pack_into("<H", label_image, 0x84, label_fields[0])
+            struct.pack_into("<I", label_image, 0x60, label_fields[1])
+        memory = [(scratch, bytes(0x400)), (obj, bytes(image)), (label, bytes(label_image)), (0x009CEAAC, struct.pack("<i", 0x0D)),
+                  (0x00AAB3AC, struct.pack("<I", 0x5A5A5A5A))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        stack = [0x00ABC999, 0x77] if entry == 0x006BFA44 else []
+        eax, _, cap = run(read, entry, length, stack, registers={"ecx": obj}, memory=memory,
+                          capture=[(scratch, 0x400), (obj, 0x4A0), (label, 0x100), (0x00AAB3AC, 4)])
+        vectors.append({"entry": entry, "objectAddress": obj, "label": label, "objectHex": bytes(image).hex(), "labelHex": bytes(label_image).hex(),
+                        "returned": eax, "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex(),
+                        "labelAfterHex": bytes(cap[label]).hex(), "global": struct.unpack("<I", bytes(cap[0x00AAB3AC]))[0]})
+    write("006BFA44_family.json", vectors)
+
+
+
 
 
 
@@ -6189,6 +6226,7 @@ def main():
     quest_block_cipher_vectors(read)
     quest_data_receive_vectors(read)
     quest_file_header_vectors(read)
+    quest_board_state_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

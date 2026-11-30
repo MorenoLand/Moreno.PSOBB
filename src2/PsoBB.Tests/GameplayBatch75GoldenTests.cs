@@ -4402,6 +4402,60 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingBoardHost(uint objectAddress) : IResourceHolderHost, IRenderObjectHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public uint? Global { get; private set; }
+		public void ConstructBase(byte[] instance, uint parent) => Calls.Add([1, objectAddress, parent, 0, 0, 0, 0, 0]);
+		public uint AllocateObject(int size) => throw new InvalidOperationException();
+		public void ReleaseHandle(uint handle) => Calls.Add([2, handle, 0, 0, 0, 0, 0, 0]);
+		public void FreeBuffer(uint buffer) => Calls.Add([3, 0, buffer, 0, 0, 0, 0, 0]);
+		public void DestroyBase(byte[] instance) => throw new InvalidOperationException();
+		public void Free(byte[] instance) => throw new InvalidOperationException();
+		public void Flush(int value) => throw new InvalidOperationException();
+		public void ReleaseSharedHandles() => throw new InvalidOperationException();
+		public void ResetIdleState() => throw new InvalidOperationException();
+		public byte[] Resolve(uint address) => throw new InvalidOperationException();
+		public void StoreGlobal(uint address, uint value)
+		{
+			Assert.Equal(QuestBoard.ActiveBoardGlobal, address);
+			Global = value;
+		}
+	}
+
+	[Fact]
+	public void QuestBoardState_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BFA44_family.json");
+		Assert.Equal(9, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] label = Convert.FromHexString(vector.GetProperty("labelHex").GetString()!);
+			RegionMemory memory = new RegionMemory().Map(vector.GetProperty("label").GetUInt32(), label);
+			LoggingBoardHost host = new(vector.GetProperty("objectAddress").GetUInt32());
+			switch (vector.GetProperty("entry").GetInt32())
+			{
+				case 0x006BFA44:
+					ResourceHolders.ConstructAttachedHandleObject(instance, 0x00ABC999, 0x77, 0x0D, host);
+					break;
+				case 0x006BFDD4:
+					QuestBoard.Restart(instance, host);
+					break;
+				case 0x006BF22C:
+					QuestBoard.CloseToList(instance, host);
+					break;
+				default:
+					QuestBoard.CloseLabel(instance, memory, host, (child, value) => host.Calls.Add([4, child, (uint)value, 0, 0, 0, 0, 0]));
+					break;
+			}
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("labelAfterHex").GetString(), Convert.ToHexString(label).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("global").GetUInt32(), host.Global ?? 0x5A5A5A5A);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

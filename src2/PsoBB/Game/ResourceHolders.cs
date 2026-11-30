@@ -674,6 +674,28 @@ public static class ResourceHolders
 		}
 	}
 
+	/// <summary>
+	/// 0x006BFA44: the constructor of the object <see cref="DestroyAttachedHandleObject"/> tears down: base constructor
+	/// under <paramref name="parent"/>, vtable <c>0xB3B010</c>, the kind (<c>[0x9CEAAC]</c>) at +4, <paramref name="value"/>
+	/// at +0x28, +0x2C = 0xC, +0x30 = 0x65 and +0x1C, +0x20, +0x24, +0x34 and +0x38 cleared.
+	/// </summary>
+	[Original(0x006BFA44)]
+	public static void ConstructAttachedHandleObject(byte[] instance, uint parent, uint value, int kind, IRenderObjectHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(host);
+		host.ConstructBase(instance, parent);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance, 0x00B3B010);
+		BinaryPrimitives.WriteInt32LittleEndian(instance.AsSpan(4), kind);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x2C), 0xC);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x30), 0x65);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x28), value);
+		foreach (int offset in (ReadOnlySpan<int>)[0x1C, 0x20, 0x24, 0x34, 0x38])
+		{
+			BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(offset), 0);
+		}
+	}
+
 	/// <summary>The 0x006BD838 destructor (vtable <c>0xB3B010</c>): releases +0x38, then +0x34 (0x6C0084).</summary>
 	[Original(0x006BD838)]
 	public static void DestroyAttachedHandleObject(byte[] instance, IResourceHolderHost host)
