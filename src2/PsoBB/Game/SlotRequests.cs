@@ -1897,6 +1897,78 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B74C8 span config: cells[0..5] mirror the globals 0xA954CC/D0/D4/D8/DC/E0; the
+	/// word cell indexes the pointer table (+offset cell) into esi — zero -> discard the loaded
+	/// float cell and skip; else the float cell is round-chopped to frame+0x1C and the span callee
+	/// receives (esi, a, b, a, c, &amp;frame); the callee's return and the frame's first three dwords
+	/// land in table[dCell..dCell+3].
+	/// </summary>
+	[Original(0x006B74C8)]
+	public static int SubmitSpanConfig(int[] cells, byte[] pointerTable, byte[] offsetCell, int[] table, Func<int, byte[]?> findSlot, Func<int, int, int, int, int, byte[], int> spanCall)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(pointerTable);
+		ArgumentNullException.ThrowIfNull(offsetCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(spanCall);
+		int a = cells[0];
+		int b = cells[1];
+		float loaded = System.BitConverter.Int32BitsToSingle(cells[2]);
+		int c = cells[3];
+		int d = cells[4];
+		ushort word = (ushort)cells[5];
+		int esi = (int)(BinaryPrimitives.ReadUInt32LittleEndian(offsetCell.AsSpan(0)) + BinaryPrimitives.ReadUInt32LittleEndian(pointerTable.AsSpan(word * 4)));
+		byte[] frame = new byte[0x20];
+		if (esi == 0)
+		{
+			return 0;
+		}
+		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x1C), System.BitConverter.SingleToInt32Bits(loaded));
+		int result = spanCall(esi, a, b, a, c, frame);
+		table[d * 4] = BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(0));
+		table[d * 4 + 1] = BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(4));
+		table[d * 4 + 2] = BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(8));
+		table[d * 4 + 3] = result;
+		return result;
+	}
+
+
+	/// <summary>
+	/// The 0x006B75A8 variant: the span callee receives (esi, a, b, a, c, &amp;frame, 100) with the
+	/// same guards, frame round-chop and table[dCell..dCell+3] writeback as 0x006B74C8.
+	/// </summary>
+	[Original(0x006B75A8)]
+	public static int SubmitSpanConfigWide(int[] cells, byte[] pointerTable, byte[] offsetCell, int[] table, Func<int, byte[]?> findSlot, Func<int, int, int, int, int, int, byte[], int> spanCall)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(pointerTable);
+		ArgumentNullException.ThrowIfNull(offsetCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(spanCall);
+		int a = cells[0];
+		int b = cells[1];
+		float loaded = System.BitConverter.Int32BitsToSingle(cells[2]);
+		int c = cells[3];
+		int d = cells[4];
+		ushort word = (ushort)cells[5];
+		int esi = (int)(BinaryPrimitives.ReadUInt32LittleEndian(offsetCell.AsSpan(0)) + BinaryPrimitives.ReadUInt32LittleEndian(pointerTable.AsSpan(word * 4)));
+		byte[] frame = new byte[0x20];
+		if (esi == 0)
+		{
+			return 0;
+		}
+		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x1C), System.BitConverter.SingleToInt32Bits(loaded));
+		int result = spanCall(esi, a, b, a, c, 100, frame);
+		table[d * 4] = BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(0));
+		table[d * 4 + 1] = BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(4));
+		table[d * 4 + 2] = BinaryPrimitives.ReadInt32LittleEndian(frame.AsSpan(8));
+		table[d * 4 + 3] = result;
+		return result;
+	}
+
+	/// <summary>
 	/// The 0x006B5CB8 release: resolves table[indexA] through the absorbed 0x68D5A8 — absent ->
 	/// table[(byte)(indexB+1)] = 0; then 0x7772BC(slot, table[(byte)(indexA+1)]): non-zero ->
 	/// submits a kind-0xC9/2 record carrying the NEGATED table value through the thiscall sink
