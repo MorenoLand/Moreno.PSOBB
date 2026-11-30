@@ -4064,6 +4064,58 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingQuestWindowHost(uint objectAddress, byte[] instance, uint[] allocations) : IQuestWindowHost
+	{
+		private int _next;
+		public List<uint[]> Calls { get; } = [];
+		private void Log(uint ident, uint ecx, params uint[] args) => Calls.Add([ident, ecx, .. args, .. new uint[6 - args.Length]]);
+		public void ConstructBase(byte[] target, uint parent) => Log(1, objectAddress, parent);
+		public uint AllocateObject(int size) { Log(2, 0, (uint)size); return allocations[_next++]; }
+		public byte[] Resolve(uint address) => instance;
+		public void ConstructBox(uint box, uint owner, int width, int mode, int visible, uint style) => Log(3, box, owner, (uint)width, (uint)mode, (uint)visible, style);
+		public uint GetText(int id) { Log(4, 0, (uint)id); return (uint)id + 0x10000; }
+		public void SetBoxTitle(uint box, uint text) => Log(5, box, text);
+		public void SetBoxBody(uint box, uint text) => Log(6, box, text);
+		public uint GetDefaultColor() { Log(7, 0); return 0x30000; }
+		public void SetBoxColor(uint box, uint color) => Log(8, box, color);
+		public void LayoutBox(uint box) => Log(9, box);
+		public void Flush(int value) => Log(10, 0, (uint)value);
+		public uint CreateLabel(uint text, int flags) { Log(11, 0, text, (uint)flags); return 0x4012F000; }
+		public uint GetMessageText(int id) { Log(12, 0, (uint)id); return (uint)id + 0x20000; }
+		public void SetLabelText(uint label, uint text, int flags, int extra) => Log(13, label, text, (uint)flags, (uint)extra);
+		public void SetLabelPosition(uint label, float x, float y) => Log(14, label, BitConverter.SingleToUInt32Bits(x), BitConverter.SingleToUInt32Bits(y));
+		public void RefreshLabel(uint label) => Log(15, label);
+	}
+
+	[Fact]
+	public void MarkedHolderConstruct_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BCEF8_family.json");
+		Assert.Equal(4, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x30).ToArray();
+			byte[] control = [.. Enumerable.Repeat((byte)0xEE, 0x84), 0x34, 0x12, .. Enumerable.Repeat((byte)0xEE, 0x7A)];
+			var memory = new RegionMemory().Map(vector.GetProperty("control").GetUInt32(), control);
+			var host = new LoggingQuestWindowHost(address, instance, vector.GetProperty("allocations").EnumerateArray().Select(x => x.GetUInt32()).ToArray());
+			uint parent = vector.GetProperty("parent").GetUInt32();
+			int kind = vector.GetProperty("kind").GetInt32();
+			uint style = vector.GetProperty("style").GetUInt32();
+			uint returned = address;
+			if (entry == 0x006BCF6C)
+				QuestWindows.ConstructMarkedHolder(instance, address, parent, kind, style, host, memory);
+			else
+				returned = QuestWindows.CreateMarkedHolder(parent, kind, style, host, memory);
+			Assert.Equal(vector.GetProperty("returned").GetUInt32(), returned);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("controlFlags").GetUInt16(), BinaryPrimitives.ReadUInt16LittleEndian(control.AsSpan(0x84)));
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
