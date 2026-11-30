@@ -5694,6 +5694,54 @@ def quest_render_state_vectors(read):
     write("006BE160_family.json", vectors)
 
 
+def language_script_holder_vectors(read):
+    """Batch 149: 0x006BD574 loads the language-specific quest script holder (0xB3AED8 constructor inlined)."""
+    scratch, code_page = 0x4012A000, 0x40180000
+    log, count = scratch + 0x100, scratch + 0xF0
+    obj, parent, buffer = 0x4012B000, 0x00ABC360, 0x00770000
+    vectors = []
+
+    def logger(ident, tail):
+        return (b"\x8b\x15" + struct.pack("<I", count) + b"\x6b\xd2\x14"
+                + b"\xc7\x82" + struct.pack("<II", log, ident)
+                + b"\x89\x8a" + struct.pack("<I", log + 4)
+                + b"".join(b"\x8b\x44\x24" + bytes([4 * k]) + b"\x89\x82" + struct.pack("<I", log + 4 + 4 * k) for k in (1, 2, 3))
+                + b"\xff\x05" + struct.pack("<I", count) + tail)
+
+    ret_value = lambda value: b"\xb8" + struct.pack("<i", value) + b"\xc3"
+    args_of = {1: 1, 3: 1, 4: 2, 7: 1, 8: 2, 11: 1}
+    index_table = [(2, 1), (-1, 3), (0, -1)]
+    tables = {0x009CE700: [0x00700000 + 0x100 * i for i in range(0x44)], 0x009CE4E0: [0x00800000 + 0x100 * i for i in range(0x44)]}
+    cases = ((10, 0, 0, 0, 1, True, 0x80), (3, 0, 0, 0, 2, True, 0x80), (10, 1, 0, 0, 0, True, 0x80), (3, 2, 0, 0, 0, True, 0x80),
+             (3, 0, 1, 3, 1, True, 0x80), (3, 0, 1, 2, 1, True, 0x80), (10, 0, 0, 0, 0, False, 0x80), (3, 1, 0, 0, 3, True, -1))
+    for mode, index, session_flag, session_state, language, allocated, size in cases:
+        stubs = ((0x008193CC, logger(1, b"\xc2\x04\x00")), (0x005B9328, logger(3, ret_value(size))), (0x005B9910, logger(4, ret_value(0))),
+                 (0x0082E940, logger(7, ret_value(buffer))), (0x006B9980, logger(8, b"\xc3")), (0x005CABA4, logger(11, ret_value(obj if allocated else 0))),
+                 (0x007A61A4, ret_value(mode)), (0x00807AC0, ret_value(index)))
+        memory = [(scratch, bytes(0x600)), (obj, bytes([0xEE]) * 0x1B0), (0x00A95AA0, struct.pack("<3I", 0x11111111, 0x22222222, 0x33333333)),
+                  (0x40135000, bytes(0x200)), (0x00ACA360, struct.pack("<I", parent)), (0x009F9860, struct.pack("<i", session_flag)),
+                  (0x00A9CD68, struct.pack("<i", session_state)), (0x00A9CD44, struct.pack("<i", language)),
+                  (0x0096A180, b"".join(struct.pack("<ii", *row) for row in index_table))]
+        memory += [(address, struct.pack("<%dI" % len(values), *values)) for address, values in tables.items()]
+        for i, (address, body) in enumerate(stubs):
+            memory += [(code_page + 0x80 * i, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * i) + b"\xc3")]
+        _, _, cap = run(read, 0x006BD574, 609, [], memory=memory,
+                        capture=[(scratch, 0x600), (obj, 0x1B0), (0x00A95AA0, 12), (0x40135000, 4)], fs_base=0x40135000)
+        s = bytes(cap[scratch])
+        calls = []
+        for i in range(struct.unpack_from("<I", s, 0xF0)[0]):
+            ident, ecx, a1, a2, a3 = struct.unpack_from("<5I", s, 0x100 + 20 * i)
+            n = args_of[ident]
+            calls.append([ident, ecx if ident == 1 else 0, a1 if n > 0 else 0, a2 if n > 1 else 0, 0])
+        vectors.append({"entry": 0x006BD574, "objectAddress": obj, "parent": parent, "buffer": buffer, "received": 0, "mode": mode, "index": index,
+                        "sessionFlag": session_flag, "sessionState": session_state, "language": language, "allocated": allocated, "size": size,
+                        "indexTable": index_table, "tables": [[address, values] for address, values in tables.items()], "calls": calls,
+                        "objectHex": bytes(cap[obj]).hex(), "globals": list(struct.unpack("<3I", bytes(cap[0x00A95AA0]))),
+                        "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)})
+    write("006BD574_family.json", vectors)
+
+
+
 
 
 
@@ -5986,6 +6034,7 @@ def main():
     triple_holder_construct_vectors(read)
     pair_holder_create_vectors(read)
     quest_render_state_vectors(read)
+    language_script_holder_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

@@ -509,6 +509,61 @@ public static class ResourceHolders
 		FreeIfFlagged(instance, flags, host);
 	}
 
+	/// <summary>The two-column table of language script entries per index (<c>0x96A180</c>).</summary>
+	public const uint LanguageScriptIndexTable = 0x0096A180;
+
+	/// <summary>The language script names, 0x44 bytes per language (<c>0x9CE700</c>).</summary>
+	public const uint LanguageScriptNames = 0x009CE700;
+
+	/// <summary>The language script names used online in session state 3 (<c>0x9CE4E0</c>).</summary>
+	public const uint OnlineLanguageScriptNames = 0x009CE4E0;
+
+	/// <summary>
+	/// 0x006BD574: loads the language-specific quest script into a new active holder (0xB3AED8 constructor inlined).
+	/// The column of <see cref="LanguageScriptIndexTable"/> is 0 when <paramref name="sceneMode"/> (0x7A61A4) is 10 and 1
+	/// otherwise; nothing happens for an entry of -1. The name table is <see cref="OnlineLanguageScriptNames"/> when
+	/// <paramref name="sessionFlag"/> (<c>[0x9F9860]</c>) is 1 and <paramref name="sessionState"/> (<c>[0xA9CD68]</c>)
+	/// is 3. The holder is built under <paramref name="parent"/> (<c>[0xACA360]</c>) with +0x1A4 = 1; a missing file
+	/// marks it dead, otherwise the file is read into a buffer 0x400 bytes larger, the holder becomes the active holder
+	/// and its script is parsed.
+	/// </summary>
+	[Original(0x006BD574)]
+	public static void LoadLanguageScriptHolder(int sceneMode, int index, int sessionFlag, int sessionState, int language, uint parent,
+		INativeMemory memory, IQuestScriptHolderFactory factory)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(factory);
+		int column = sceneMode == 10 ? 0 : 1;
+		int entry = (int)memory.ReadUInt32((uint)(LanguageScriptIndexTable + index * 8 + column * 4));
+		if (entry == -1)
+		{
+			return;
+		}
+		uint names = sessionFlag == 1 && sessionState == 3 ? OnlineLanguageScriptNames : LanguageScriptNames;
+		uint address = factory.AllocateObject(QuestScriptHolderSize);
+		if (address == 0)
+		{
+			return;
+		}
+		uint name = memory.ReadUInt32((uint)(names + language * 0x44 + entry * 4));
+		byte[] instance = factory.Resolve(address);
+		factory.ConstructBase(instance, parent);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance, 0x00B3AED8);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x1A4), 1);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x19C), 0);
+		int size = factory.MeasureFile(name);
+		if (size < 0)
+		{
+			MarkDead(instance);
+			return;
+		}
+		uint buffer = factory.Allocate(size + 0x400);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x19C), buffer);
+		factory.ReadFile(name, buffer);
+		factory.StoreGlobal(ActiveHolderGlobal, address);
+		factory.ParseScript(buffer, address + 0x24);
+	}
+
 	/// <summary>The global 0x006BD8D0 clears (<c>0xA95D3C</c>).</summary>
 	public const uint RenderObjectGlobal = 0x00A95D3C;
 

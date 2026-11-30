@@ -4241,6 +4241,29 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void LanguageScriptHolder_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BD574_family.json");
+		Assert.Equal(8, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x1B0).ToArray();
+			var factory = new LoggingScriptHolderFactory(vector, instance);
+			var memory = new RegionMemory().Map(ResourceHolders.LanguageScriptIndexTable,
+				vector.GetProperty("indexTable").EnumerateArray().SelectMany(r => BitConverter.GetBytes(r[0].GetInt32()).Concat(BitConverter.GetBytes(r[1].GetInt32()))).ToArray());
+			foreach (JsonElement table in vector.GetProperty("tables").EnumerateArray())
+				memory.Map(table[0].GetUInt32(), table[1].EnumerateArray().SelectMany(x => BitConverter.GetBytes(x.GetUInt32())).ToArray());
+			ResourceHolders.LoadLanguageScriptHolder(vector.GetProperty("mode").GetInt32(), vector.GetProperty("index").GetInt32(),
+				vector.GetProperty("sessionFlag").GetInt32(), vector.GetProperty("sessionState").GetInt32(), vector.GetProperty("language").GetInt32(),
+				vector.GetProperty("parent").GetUInt32(), memory, factory);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), factory.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("globals").EnumerateArray().Select(x => x.GetUInt32()), factory.Globals);
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
