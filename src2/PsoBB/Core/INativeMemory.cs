@@ -5,6 +5,9 @@ namespace PsoBB.Core;
 /// </summary>
 public interface INativeMemory
 {
+	/// <summary>Reads the byte at <paramref name="address"/>.</summary>
+	byte ReadByte(uint address);
+
 	/// <summary>Writes the byte at <paramref name="address"/>.</summary>
 	void WriteByte(uint address, byte value);
 

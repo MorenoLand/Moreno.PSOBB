@@ -210,6 +210,124 @@ public static class QuestRenderState
 		host.CreateRenderObject();
 	}
 
+	/// <summary>The text id of the download notice (0x31).</summary>
+	public const int NoticeTextId = 0x31;
+
+	/// <summary>The message id on the download notice's button (0x3E).</summary>
+	public const int NoticeMessageId = 0x3E;
+
+	/// <summary>The event code posted with each file header (<c>0x5345000C</c>).</summary>
+	public const uint FileEventCode = 0x5345000C;
+
+	/// <summary>
+	/// 0x006BD9C8: opens the download notice at (444, 84) when the handle at <c>0xA95D4C</c> is empty (zeroing both
+	/// totals), then, given a header, posts its +0x50 dword, stores its mode byte (+0x2A) and starts the record block
+	/// its file name's extension picks: <c>.dat</c> block 0, <c>.bin</c> block 1, <c>.pvr</c> block 2 and <c>.gba</c>
+	/// block 3. The block gets the 16-byte name (+0x2C), the 0x22-byte title (+8), the size (+0x3C) and a new buffer;
+	/// blocks 0 and 1 also take the 16-byte tag at +0x40, and blocks 0 to 2 clear their buffer. The block's complete
+	/// flag is cleared and the expected total grows by the size; progress is reported for block 1 in mode 0, block 2
+	/// in mode 1 and always for block 3. The extension is what <c>strtok</c> leaves after the first run of dots in
+	/// the 16-byte name; a name with no extension faults in the original and is treated as unknown here, and a name
+	/// filling all 16 bytes reads past the original's stack buffer and is not modelled.
+	/// </summary>
+	[Original(0x006BD9C8)]
+	public static void BeginFile(uint header, INativeMemory memory, IQuestFileHeaderHost host)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (memory.ReadUInt32(HandleGlobal) == 0)
+		{
+			uint notice = host.CreateNotice(host.GetText(NoticeTextId), 444f, 84f, 1);
+			memory.WriteUInt32(HandleGlobal, notice);
+			host.SetNoticeText(notice, host.GetMessageText(NoticeMessageId), 0x81);
+			host.ShowNotice(memory.ReadUInt32(HandleGlobal));
+			memory.WriteUInt32(ExpectedGlobal, 0);
+			memory.WriteUInt32(ReceivedGlobal, 0);
+		}
+		if (header == 0)
+		{
+			return;
+		}
+		byte[] name = new byte[0x11];
+		for (int index = 0; index < 0x10; index++)
+		{
+			name[index] = memory.ReadByte(header + 0x2C + (uint)index);
+		}
+		byte mode = memory.ReadByte(header + 0x2A);
+		memory.WriteByte(ModeGlobal, mode);
+		host.PostFileEvent(0, memory.ReadUInt32(header + 0x50), FileEventCode);
+		int block = Extension(name) switch
+		{
+			"dat" => 0,
+			"bin" => 1,
+			"pvr" => 2,
+			"gba" => 3,
+			_ => -1,
+		};
+		if (block < 0)
+		{
+			return;
+		}
+		uint record = RecordBlocks[block];
+		uint size = memory.ReadUInt32(header + 0x3C);
+		CopyCount(memory, record, header + 0x2C, 0x10);
+		CopyCount(memory, record + 0x20, header + 8, 0x22);
+		memory.WriteUInt32(record + 0x44, size);
+		uint buffer = host.Allocate(size);
+		memory.WriteUInt32(record + 0x48, buffer);
+		if (block <= 1)
+		{
+			CopyCount(memory, record + 0x10, header + 0x40, 0x10);
+		}
+		if (block <= 2)
+		{
+			host.Fill(buffer, 0, size);
+		}
+		memory.WriteUInt32(CompleteFlags[block], 0);
+		uint expected = memory.ReadUInt32(ExpectedGlobal) + size;
+		memory.WriteUInt32(ExpectedGlobal, expected);
+		if ((block == 1 && (sbyte)mode == 0) || (block == 2 && (sbyte)mode == 1) || block == 3)
+		{
+			host.ReportProgress(memory.ReadUInt32(ReceivedGlobal), expected);
+		}
+	}
+
+	private static string? Extension(byte[] name)
+	{
+		int start = 0;
+		while (name[start] == (byte)'.')
+		{
+			start++;
+		}
+		if (name[start] == 0)
+		{
+			return null;
+		}
+		int end = start;
+		while (name[end] != 0 && name[end] != (byte)'.')
+		{
+			end++;
+		}
+		if (name[end] == 0)
+		{
+			return null;
+		}
+		int tail = end + 1;
+		int length = Array.IndexOf(name, (byte)0, tail) - tail;
+		return length == 0 ? null : System.Text.Encoding.ASCII.GetString(name, tail, length);
+	}
+
+	private static void CopyCount(INativeMemory memory, uint destination, uint source, int count)
+	{
+		bool ended = false;
+		for (int index = 0; index < count; index++)
+		{
+			byte value = ended ? (byte)0 : memory.ReadByte(source + (uint)index);
+			ended |= value == 0;
+			memory.WriteByte(destination + (uint)index, value);
+		}
+	}
+
 	private static byte[] Read16(INativeMemory memory, uint address)
 	{
 		byte[] bytes = new byte[0x10];
@@ -235,4 +353,35 @@ public interface IQuestDataReceiveHost
 
 	/// <summary>0x006BDFF4: creates the buffered render object.</summary>
 	void CreateRenderObject();
+}
+
+/// <summary>The calls <see cref="QuestRenderState.BeginFile"/> makes.</summary>
+public interface IQuestFileHeaderHost
+{
+	/// <summary>0x0073EC50: looks up a text by id.</summary>
+	uint GetText(int id);
+
+	/// <summary>0x0073C7E8: creates the notice window with its text at a point.</summary>
+	uint CreateNotice(uint text, float x, float y, int flags);
+
+	/// <summary>0x007930DC: looks up a message text by id.</summary>
+	uint GetMessageText(int id);
+
+	/// <summary>0x0073AE38: sets the notice's button text.</summary>
+	void SetNoticeText(uint notice, uint text, int flags);
+
+	/// <summary>0x0073B0F0: shows the notice.</summary>
+	void ShowNotice(uint notice);
+
+	/// <summary>0x007827C4: posts an event whose payload is <c>{value, code}</c>.</summary>
+	void PostFileEvent(int target, uint value, uint code);
+
+	/// <summary>0x0082E940: allocates a buffer.</summary>
+	uint Allocate(uint size);
+
+	/// <summary>0x0086B688: fills <paramref name="size"/> bytes with <paramref name="value"/>.</summary>
+	void Fill(uint destination, int value, uint size);
+
+	/// <summary>0x007836B0: reports the bytes received so far against the expected total.</summary>
+	void ReportProgress(uint received, uint expected);
 }

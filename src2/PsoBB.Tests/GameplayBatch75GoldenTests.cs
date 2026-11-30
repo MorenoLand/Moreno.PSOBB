@@ -3727,6 +3727,7 @@ public sealed class GameplayBatch75GoldenTests
 					return bytes.AsSpan((int)(address - start), length);
 			throw new InvalidOperationException($"Unmapped 0x{address:X8}.");
 		}
+		public byte ReadByte(uint address) => At(address, 1)[0];
 		public void WriteByte(uint address, byte value) => At(address, 1)[0] = value;
 		public ushort ReadUInt16(uint address) => BinaryPrimitives.ReadUInt16LittleEndian(At(address, 2));
 		public void WriteUInt16(uint address, ushort value) => BinaryPrimitives.WriteUInt16LittleEndian(At(address, 2), value);
@@ -4357,6 +4358,47 @@ public sealed class GameplayBatch75GoldenTests
 			QuestRenderState.ReceiveChunk(vector.GetProperty("packet").GetUInt32(), memory, host);
 			Assert.Equal(vector.GetProperty("globalsAfterHex").GetString(), Convert.ToHexString(globals).ToLowerInvariant());
 			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+		}
+	}
+
+	private sealed class LoggingFileHeaderHost(uint notice, uint allocation) : IQuestFileHeaderHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public float[] Point { get; } = new float[2];
+		public uint[] Event { get; } = new uint[2];
+		public uint GetText(int id) { Calls.Add([1, 0, (uint)id, 0, 0, 0, 0, 0]); return (uint)id + 0x10000; }
+		public uint CreateNotice(uint text, float x, float y, int flags) { Calls.Add([2, 0, text, 0, (uint)flags, 0, 0, 0]); Point[0] = x; Point[1] = y; return notice; }
+		public uint GetMessageText(int id) { Calls.Add([3, 0, (uint)id, 0, 0, 0, 0, 0]); return (uint)id + 0x20000; }
+		public void SetNoticeText(uint target, uint text, int flags) => Calls.Add([4, target, text, (uint)flags, 0, 0, 0, 0]);
+		public void ShowNotice(uint target) => Calls.Add([5, target, 0, 0, 0, 0, 0, 0]);
+		public void PostFileEvent(int target, uint value, uint code) { Calls.Add([6, 0, (uint)target, 0, 0, 0, 0, 0]); Event[0] = value; Event[1] = code; }
+		public uint Allocate(uint size) { Calls.Add([7, 0, size, 0, 0, 0, 0, 0]); return allocation; }
+		public void Fill(uint destination, int value, uint size) => Calls.Add([8, 0, destination, (uint)value, size, 0, 0, 0]);
+		public void ReportProgress(uint received, uint expected) => Calls.Add([9, 0, received, expected, 0, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void QuestFileHeader_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BD9C8_family.json");
+		Assert.Equal(11, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+			RegionMemory memory = new RegionMemory().Map(0x4012D000, Convert.FromHexString(vector.GetProperty("headerHex").GetString()!))
+				.Map(0x00A95BC0, globals);
+			LoggingFileHeaderHost host = new(vector.GetProperty("noticeHandle").GetUInt32(), vector.GetProperty("allocation").GetUInt32());
+			QuestRenderState.BeginFile(vector.GetProperty("header").GetUInt32(), memory, host);
+			Assert.Equal(vector.GetProperty("globalsAfterHex").GetString(), Convert.ToHexString(globals).ToLowerInvariant());
+			// The point and event payload are passed by stack pointer in the original; compare their contents instead.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] is 2 or 6))
+				row[3] = 0;
+			Assert.Equal(expected, host.Calls);
+			if (expected.Any(r => r[0] == 2))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
+			if (expected.Any(r => r[0] == 6))
+				Assert.Equal(vector.GetProperty("event").EnumerateArray().Select(p => p.GetUInt32()), host.Event);
 		}
 	}
 

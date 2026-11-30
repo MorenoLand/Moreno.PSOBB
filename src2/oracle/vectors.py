@@ -5835,6 +5835,59 @@ def quest_data_receive_vectors(read):
     write("006BDCEC_family.json", vectors)
 
 
+def quest_file_header_vectors(read):
+    """Batch 153: 0x006BD9C8 opens the download notice and starts one quest file from its header."""
+    scratch, code_page, header = 0x4012A000, 0x40180000, 0x4012D000
+    cursor, point, event, ptd = scratch + 0xE0, scratch + 0xD0, scratch + 0xD8, scratch + 0x380
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    plus = lambda value: b"\x8b\x44\x24\x04\x05" + struct.pack("<I", value) + b"\xc3"
+    copy2 = lambda offset, dest: (b"\x8b\x44\x24" + bytes([offset]) + b"\x8b\x10\x89\x15" + struct.pack("<I", dest)
+                                  + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", dest + 4))
+    stubs = [(0x0073EC50, quest_window_logger(scratch, 1, plus(0x10000))),
+             (0x0073C7E8, quest_window_logger(scratch, 2, copy2(8, point) + b"\xb8\x00\xa0\x15\x40\xc3")),
+             (0x007930DC, quest_window_logger(scratch, 3, plus(0x20000))), (0x0073AE38, quest_window_logger(scratch, 4, ret_n(8))),
+             (0x0073B0F0, quest_window_logger(scratch, 5, ret_n(0))), (0x007827C4, quest_window_logger(scratch, 6, copy2(8, event) + b"\xc3")),
+             (0x0082E940, quest_window_logger(scratch, 7, b"\xa1" + struct.pack("<I", cursor) + b"\x8b\x00\x83\x05" + struct.pack("<I", cursor) + b"\x04\xc3")),
+             (0x0086B688, quest_window_logger(scratch, 8, b"\xc3")), (0x007836B0, quest_window_logger(scratch, 9, b"\xc3")),
+             (0x0085C583, b"\xb8" + struct.pack("<I", ptd) + b"\xc3")]
+    args = {1: (False, 1), 2: (False, 3), 3: (False, 1), 4: (True, 2), 5: (True, 0), 6: (False, 2), 7: (False, 1), 8: (False, 3), 9: (False, 2)}
+    cases = [  # (handle, header present, file name, mode)
+        (0, False, b"", 0), (0, True, b"q1.dat", 0), (0x4015B000, True, b"quest01.bin", 0), (0x4015B000, True, b"quest01.bin", 1),
+        (0x4015B000, True, b"q.pvr", 1), (0x4015B000, True, b"q.pvr", 0), (0x4015B000, True, b"map.gba", 2),
+        (0x4015B000, True, b"map.txt", 0), (0x4015B000, True, b"a.dat.x", 0), (0x4015B000, True, b"..x.dat", 1),
+        (0x4015B000, False, b"", 0),
+    ]
+    vectors = []
+    for handle, present, name, mode in cases:
+        globals_ = bytearray(0x1B0)
+        for i in range(0x1B0):
+            globals_[i] = (i * 7 + 3) & 0xFF
+        struct.pack_into("<I", globals_, 0x18C, handle)
+        struct.pack_into("<2I", globals_, 0x1A4, 0x300, 0x1000)
+        body = bytearray(0x58)
+        body[8:8 + 21] = b"Forest of the Dragons"
+        body[0x2A] = mode
+        body[0x2C:0x2C + len(name)] = name
+        struct.pack_into("<I", body, 0x3C, 0x1234)
+        body[0x40:0x40 + 12] = b"ep1-forest-1"
+        struct.pack_into("<2I", body, 0x50, 0xCAFEF00D, 0x11111111)
+        image = bytearray(0x400)
+        struct.pack_into("<I", image, 0xC0, 0x40160000)
+        struct.pack_into("<I", image, 0xE0, scratch + 0xC0)
+        memory = [(scratch, bytes(image)), (header, bytes(body)), (0x00A95BC0, bytes(globals_))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        pointer = header if present else 0
+        _, _, cap = run(read, 0x006BD9C8, 802, [pointer], memory=memory, capture=[(scratch, 0x400), (0x00A95BC0, 0x1B0)])
+        state = bytes(cap[scratch])
+        vectors.append({"header": pointer, "headerHex": bytes(body).hex(), "globalsHex": bytes(globals_).hex(), "allocation": 0x40160000,
+                        "noticeHandle": 0x4015A000, "point": list(struct.unpack_from("<2f", state, 0xD0)),
+                        "event": list(struct.unpack_from("<2I", state, 0xD8)), "calls": quest_window_calls(cap, scratch, args),
+                        "globalsAfterHex": bytes(cap[0x00A95BC0]).hex()})
+    write("006BD9C8_family.json", vectors)
+
+
+
 
 
 
@@ -6135,6 +6188,7 @@ def main():
     quest_name_entry_vectors(read)
     quest_block_cipher_vectors(read)
     quest_data_receive_vectors(read)
+    quest_file_header_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
