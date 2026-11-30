@@ -2222,6 +2222,95 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void TableCellMath_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B7AA8_family.json");
+		Assert.Equal(32, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			int[] table = new int[256];
+			switch (entry)
+			{
+				case 0x006B7AA8:
+				{
+					int dst = vector.GetProperty("dst").GetInt32();
+					int src = vector.GetProperty("src").GetInt32();
+					table[src] = (int)vector.GetProperty("srcBits").GetUInt32();
+					if (dst != src)
+						table[dst] = 0x0BADF00D;
+					SlotRequests.TruncateTableFloat((byte)dst, (byte)src, table);
+					byte[] expected = Convert.FromHexString(vector.GetProperty("tableHex").GetString()!);
+					Assert.Equal(expected, MemoryMarshal.AsBytes(table.AsSpan()).ToArray());
+					break;
+				}
+				case 0x006B7C5C:
+				{
+					int index = vector.GetProperty("index").GetInt32();
+					byte[] indexCell = BitConverter.GetBytes(unchecked((int)0xABCD0000) | index);
+					byte[] angleCell = BitConverter.GetBytes(vector.GetProperty("angle").GetInt32());
+					int result = SlotRequests.StoreTableTangent(indexCell, angleCell, table);
+					Assert.Equal((int)vector.GetProperty("eax").GetUInt32(), result);
+					Assert.Equal(BitConverter.ToInt32(Convert.FromHexString(vector.GetProperty("slotHex").GetString()!)), table[index]);
+					break;
+				}
+				case 0x006B7C9C:
+				{
+					int index = vector.GetProperty("index").GetInt32();
+					byte[] indexCell = BitConverter.GetBytes(0x12340000 | index);
+					byte[] firstCell = BitConverter.GetBytes(vector.GetProperty("firstBits").GetUInt32());
+					byte[] secondCell = BitConverter.GetBytes(vector.GetProperty("secondBits").GetUInt32());
+					int result = SlotRequests.StoreTableBearing(indexCell, firstCell, secondCell, table);
+					Assert.Equal((int)vector.GetProperty("eax").GetUInt32(), result);
+					Assert.Equal(BitConverter.ToInt32(Convert.FromHexString(vector.GetProperty("slotHex").GetString()!)), table[index]);
+					break;
+				}
+				case 0x006B7CEC:
+				{
+					int id = vector.GetProperty("id").GetInt32();
+					int index = vector.GetProperty("index").GetInt32();
+					table[index] = 0x0BADF00D;
+					byte[] slotPage = new byte[0x10];
+					int lookupArg = -1;
+					bool queried = false;
+					int result = SlotRequests.StoreSlotQuery(BitConverter.GetBytes(id), BitConverter.GetBytes(0x55AA0000 | index), table,
+						value => { lookupArg = value; return value == 2 ? null : slotPage; },
+						slot => { queried = ReferenceEquals(slot, slotPage); return unchecked((int)0x87654321); });
+					Assert.Equal(vector.GetProperty("lookupArg").GetInt32(), lookupArg);
+					Assert.Equal(vector.GetProperty("thisIsSlot").GetBoolean(), queried);
+					Assert.Equal((int)vector.GetProperty("eax").GetUInt32(), result);
+					Assert.Equal(BitConverter.ToInt32(Convert.FromHexString(vector.GetProperty("slotHex").GetString()!)), table[index]);
+					break;
+				}
+				case 0x006B7D18:
+				{
+					int index = vector.GetProperty("index").GetInt32();
+					int target = vector.GetProperty("target").GetInt32();
+					JsonElement seeds = vector.GetProperty("seeds");
+					for (int k = 0; k < seeds.GetArrayLength(); k++)
+						table[(byte)(index + k)] = seeds[k].GetInt32();
+					table[target] = 0x0BADF00D;
+					byte[] slotPage = new byte[0x10];
+					int lookupArg = -1;
+					bool applied = false;
+					int[] applyArgs = new int[4];
+					int result = SlotRequests.ApplySlotBytesFromTable((byte)index, (byte)target, table,
+						value => { lookupArg = value; return value == 2 ? null : slotPage; },
+						(slot, a, b, c, d) => { applied = ReferenceEquals(slot, slotPage); applyArgs = [a, b, c, d]; return 0x12345678; });
+					Assert.Equal(vector.GetProperty("lookupArg").GetInt32(), lookupArg);
+					Assert.Equal(vector.GetProperty("thisIsSlot").GetBoolean(), applied);
+					Assert.Equal(vector.GetProperty("applyArgs").EnumerateArray().Select(e => e.GetInt32()).ToArray(), applyArgs);
+					Assert.Equal((int)vector.GetProperty("eax").GetUInt32(), result);
+					Assert.Equal(BitConverter.ToInt32(Convert.FromHexString(vector.GetProperty("slotHex").GetString()!)), table[target]);
+					break;
+				}
+				default:
+					throw new InvalidOperationException($"unexpected entry {entry:X}");
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

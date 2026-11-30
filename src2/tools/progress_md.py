@@ -39,6 +39,7 @@ def main():
     parser.add_argument("--build", default="0 warnings, 0 errors", help="build result")
     parser.add_argument("--out", default=str(ROOT / "PROGRESS.md"))
     parser.add_argument("--log", type=int, default=20, help="batches to list in the log")
+    parser.add_argument("--pending", help="subject of the batch commit being made, listed as the newest batch")
     args = parser.parse_args()
 
     functions = cov.read_functions()
@@ -52,6 +53,12 @@ def main():
     percent = 100.0 * (ported_bytes + absorbed_bytes) / total
 
     batches = batch_commits(args.log)
+    if args.pending:
+        match = BATCH.match(args.pending)
+        if not match:
+            parser.error("--pending must look like 'Batch N: summary'")
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        batches = [("this commit", today, match.group(1), match.group(2))] + batches[: args.log - 1]
     last_addresses = []
     if batches:
         last_addresses = [int(a, 16) for a in ADDRESS.findall(batches[0][3])]
@@ -82,7 +89,7 @@ def main():
         "",
         f"- **Suite:** {args.suite} green" if "/" in args.suite and len(set(args.suite.split("/"))) == 1 else f"- **Suite:** {args.suite}",
         f"- **Build:** {args.build}",
-        f"- **Generated at:** {head}",
+        f"- **Parent commit:** {head}" if args.pending else f"- **Generated at:** {head}",
         "",
         "## Last batch",
         "",

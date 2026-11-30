@@ -3633,6 +3633,102 @@ def span_record_extended_vectors(read):
     write("006B781C_family.json", vectors)
 
 
+def table_cell_math_vectors(read):
+    """Batch 119: 0x006B7AA8 float-word truncate, 0x006B7C5C tangent, 0x006B7C9C bearing, 0x006B7CEC slot query and 0x006B7D18 slot bytes."""
+    table_addr = 0x4011D000
+    scratch = 0x4012A000
+    slot_page = 0x4012B000
+    vectors = []
+
+    for dst, src, bits in ((3, 7, 0x40490FDB), (3, 7, 0xC0490FDB), (0, 255, 0x4F000000), (5, 6, 0xCF000001),
+                           (5, 6, 0x7FC00000), (9, 9, 0x3F7FFFFF), (1, 2, 0xC47A0000), (1, 2, 0x7F800000)):
+        table = bytearray(0x400)
+        struct.pack_into("<I", table, src * 4, bits)
+        if dst != src:
+            struct.pack_into("<i", table, dst * 4, 0x0BADF00D)
+        _, _, cap = run(read, 0x006B7AA8, 52, [dst, src], registers={"fpcw": 0x027F}, memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(table)),
+        ], capture=[(table_addr, 0x400)])
+        vectors.append({"entry": 0x006B7AA8, "dst": dst, "src": src, "srcBits": bits,
+                        "tableHex": bytes(cap[table_addr]).hex()})
+
+    for index, angle in ((4, 0), (4, 0x1000), (4, 0x2000), (4, 0x2345), (200, 0x4000), (7, -0x1234), (7, 0x12345), (7, 0x7FFF), (7, 0xC000)):
+        eax, _, cap = run(read, 0x006B7C5C, 63, [], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(0x400)),
+            (0x00A954CC, struct.pack("<I", 0xABCD0000 | index)),
+            (0x00A954D0, struct.pack("<i", angle)),
+        ], capture=[(table_addr, 0x400)])
+        vectors.append({"entry": 0x006B7C5C, "index": index, "angle": angle, "eax": eax,
+                        "slotHex": bytes(cap[table_addr])[index * 4 : index * 4 + 4].hex()})
+
+    for index, first, second in ((2, 1.0, 1.0), (2, -1.0, 1.0), (2, 0.0, -1.0), (2, -0.0, -1.0), (9, 3.5, -2.25),
+                                 (9, 0.0, 0.0), (9, 1e-30, 1.0), (250, -7.0, -0.001), (5, 12345.678, 0.5)):
+        eax, _, cap = run(read, 0x006B7C9C, 80, [], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(0x400)),
+            (0x00A954CC, struct.pack("<I", 0x12340000 | index)),
+            (0x00A954D0, struct.pack("<f", first)),
+            (0x00A954D4, struct.pack("<f", second)),
+        ], capture=[(table_addr, 0x400)])
+        vectors.append({"entry": 0x006B7C9C, "index": index, "firstBits": struct.unpack("<I", struct.pack("<f", first))[0],
+                        "secondBits": struct.unpack("<I", struct.pack("<f", second))[0], "eax": eax,
+                        "slotHex": bytes(cap[table_addr])[index * 4 : index * 4 + 4].hex()})
+
+    lookup_stub = (b"\x8b\x44\x24\x04" + b"\xa3" + struct.pack("<I", scratch)
+                   + b"\x83\xf8\x02" + b"\x74\x06" + b"\xb8" + struct.pack("<I", slot_page) + b"\xc3"
+                   + b"\x31\xc0\xc3")
+    query_stub = b"\x89\x0d" + struct.pack("<I", scratch + 4) + b"\xb8\x21\x43\x65\x87\xc3"
+    apply_stub = (b"\x89\x0d" + struct.pack("<I", scratch + 4)
+                  + b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 8)
+                  + b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 12)
+                  + b"\x8b\x44\x24\x0c\xa3" + struct.pack("<I", scratch + 16)
+                  + b"\x8b\x44\x24\x10\xa3" + struct.pack("<I", scratch + 20)
+                  + b"\xb8\x78\x56\x34\x12\xc2\x10\x00")
+
+    for id_value, index in ((0x00000001, 6), (0x00010001, 0xFE), (0x00000002, 6)):
+        table = bytearray(0x400)
+        struct.pack_into("<i", table, index * 4, 0x0BADF00D)
+        eax, _, cap = run(read, 0x006B7CEC, 42, [], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(table)),
+            (0x00A954CC, struct.pack("<I", id_value)),
+            (0x00A954D0, struct.pack("<I", 0x55AA0000 | index)),
+            (scratch, bytes(24)),
+            (slot_page, bytes(0x10)),
+            (0x0068D5A8, lookup_stub),
+            (0x00691DFC, query_stub),
+        ], capture=[(table_addr, 0x400), (scratch, 24)])
+        args = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B7CEC, "id": id_value, "index": index, "eax": eax,
+                        "lookupArg": struct.unpack_from("<I", args, 0)[0],
+                        "thisIsSlot": struct.unpack_from("<I", args, 4)[0] == slot_page,
+                        "slotHex": bytes(cap[table_addr])[index * 4 : index * 4 + 4].hex()})
+
+    for index, target, seeds in ((10, 40, [0x00030001, 0x1FF, -2, 0x7F]), (0xFE, 40, [0x7FFF0001, 0x80, 0x81, 0x82]),
+                                 (10, 40, [0x00010002, 1, 2, 3])):
+        table = bytearray(0x400)
+        for k, value in enumerate(seeds):
+            struct.pack_into("<i", table, ((index + k) & 0xFF) * 4, value)
+        struct.pack_into("<i", table, target * 4, 0x0BADF00D)
+        eax, _, cap = run(read, 0x006B7D18, 88, [index, target], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(table)),
+            (scratch, bytes(24)),
+            (slot_page, bytes(0x10)),
+            (0x0068D5A8, lookup_stub),
+            (0x0068FB9C, apply_stub),
+        ], capture=[(table_addr, 0x400), (scratch, 24)])
+        args = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B7D18, "index": index, "target": target, "seeds": seeds, "eax": eax,
+                        "lookupArg": struct.unpack_from("<I", args, 0)[0],
+                        "thisIsSlot": struct.unpack_from("<I", args, 4)[0] == slot_page,
+                        "applyArgs": list(struct.unpack_from("<4i", args, 8)),
+                        "slotHex": bytes(cap[table_addr])[target * 4 : target * 4 + 4].hex()})
+    write("006B7AA8_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -3882,6 +3978,7 @@ def main():
     table_word_entry_vectors(read)
     span_record_vectors(read)
     span_record_extended_vectors(read)
+    table_cell_math_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

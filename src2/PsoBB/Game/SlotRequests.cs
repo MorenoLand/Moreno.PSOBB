@@ -2069,6 +2069,96 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B7AA8 store: reads table[source] as a float32 bit pattern and writes its x87 chop
+	/// (toward zero, integer indefinite on overflow or NaN) into table[target].
+	/// </summary>
+	[Original(0x006B7AA8)]
+	public static void TruncateTableFloat(byte target, byte source, int[] table)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		table[target] = PsoBB.Mathematics.FloatingPointMath.TruncateToInt32(BitConverter.Int32BitsToSingle(table[source]));
+	}
+
+	/// <summary>
+	/// The 0x006B7C5C tangent: divides the float32-rounded sine of the angle global (<c>0xA954D0</c>) by its
+	/// cosine and stores the float32 bits in table[low byte of <c>0xA954CC</c>], returning them.
+	/// </summary>
+	[Original(0x006B7C5C)]
+	public static int StoreTableTangent(byte[] indexCell, byte[] angleCell, int[] table)
+	{
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(angleCell);
+		ArgumentNullException.ThrowIfNull(table);
+		int angle = BinaryPrimitives.ReadInt32LittleEndian(angleCell.AsSpan(0));
+		float sine = (float)PsoBB.Mathematics.FixedPointTrigonometry.Sine(angle);
+		double cosine = PsoBB.Mathematics.FixedPointTrigonometry.Cosine(angle);
+		int bits = BitConverter.SingleToInt32Bits((float)(sine / cosine));
+		table[indexCell[0]] = bits;
+		return bits;
+	}
+
+	/// <summary>
+	/// The 0x006B7C9C bearing: chops atan2(<c>0xA954D0</c>, <c>0xA954D4</c>) in 65536-per-turn units into
+	/// table[low byte of <c>0xA954CC</c>] and returns it.
+	/// </summary>
+	[Original(0x006B7C9C)]
+	public static int StoreTableBearing(byte[] indexCell, byte[] firstCell, byte[] secondCell, int[] table)
+	{
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(firstCell);
+		ArgumentNullException.ThrowIfNull(secondCell);
+		ArgumentNullException.ThrowIfNull(table);
+		double first = BinaryPrimitives.ReadSingleLittleEndian(firstCell.AsSpan(0));
+		double second = BinaryPrimitives.ReadSingleLittleEndian(secondCell.AsSpan(0));
+		int value = PsoBB.Mathematics.FloatingPointMath.TruncateToInt32(Math.Atan2(first, second) * AngleUnitsPerTurn / TwoPiApprox);
+		table[indexCell[0]] = value;
+		return value;
+	}
+
+	/// <summary>
+	/// The 0x006B7CEC query: looks up the slot for the full id global (<c>0xA954CC</c>) and, when found,
+	/// stores the thiscall 0x691DFC result into table[low byte of <c>0xA954D0</c>]; returns that result, or 0.
+	/// </summary>
+	[Original(0x006B7CEC)]
+	public static int StoreSlotQuery(byte[] idCell, byte[] indexCell, int[] table, Func<int, byte[]?> findSlot, Func<byte[], int> query)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(query);
+		byte index = indexCell[0];
+		byte[]? slot = findSlot(BinaryPrimitives.ReadInt32LittleEndian(idCell.AsSpan(0)));
+		if (slot is null)
+			return 0;
+		int value = query(slot);
+		table[index] = value;
+		return value;
+	}
+
+	/// <summary>
+	/// The 0x006B7D18 apply: looks up the slot for the low word of table[index] and, when found, stores the
+	/// thiscall 0x68FB9C(low bytes of table[index+1..+3], 0) result into table[target]; returns it, or 0.
+	/// </summary>
+	[Original(0x006B7D18)]
+	public static int ApplySlotBytesFromTable(byte index, byte target, int[] table, Func<ushort, byte[]?> findSlot, Func<byte[], int, int, int, int, int> apply)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(apply);
+		ushort id = (ushort)table[index];
+		byte first = (byte)table[(byte)(index + 1)];
+		byte second = (byte)table[(byte)(index + 2)];
+		byte third = (byte)table[(byte)(index + 3)];
+		byte[]? slot = findSlot(id);
+		if (slot is null)
+			return 0;
+		int value = apply(slot, first, second, third, 0);
+		table[target] = value;
+		return value;
+	}
+
+	/// <summary>
 	/// The 0x006B63A4 ratio block: builds ten float ratios table[index+2k] / table[index+2k+1]
 	/// (untruncated pointer indexing) in a 40-byte block and hands it to the absorbed 0x4DEF94
 	/// (thiscall, this = the block).
