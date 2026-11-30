@@ -1502,6 +1502,13 @@ public static class SlotRequests
 		return id;
 	}
 
+	/// <summary>Clears the tracked flag global <c>0xA8EF94</c> to 0 (<c>0x006B5994</c>).</summary>
+	[Original(0x006B5994)]
+	public static void ClearTrackedFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
+	}
+
 	/// <summary>Sets the tracked flag global <c>0xA8EF94</c> to 1 (<c>0x006B5988</c>).</summary>
 	[Original(0x006B5988)]
 	public static void SetTrackedFlag(byte[] cell)
@@ -1509,11 +1516,38 @@ public static class SlotRequests
 		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 1);
 	}
 
-	/// <summary>Clears the tracked flag global <c>0xA8EF94</c> to 0 (<c>0x006B5994</c>).</summary>
-	[Original(0x006B5994)]
-	public static void ClearTrackedFlag(byte[] cell)
+	/// <summary>
+	/// The 0x006B5CB8 release: resolves table[indexA] through the absorbed 0x68D5A8 — absent ->
+	/// table[(byte)(indexB+1)] = 0; then 0x7772BC(slot, table[(byte)(indexA+1)]): non-zero ->
+	/// submits a kind-0xC9/2 record carrying the NEGATED table value through the thiscall sink
+	/// 0x800518 and table[indexB] = 1; zero -> table[indexB] = 0.
+	/// </summary>
+	[Original(0x006B5CB8)]
+	public static void SubmitNegatedStateSpan(byte indexA, byte indexB, int[] table, Func<int, byte[]?> findSlot, Func<byte[], int, int> releaseSlot, Action<byte[]> submit)
 	{
-		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(releaseSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[]? slot = findSlot(table[indexA]);
+		if (slot is null)
+		{
+			table[(byte)(indexB + 1)] = 0;
+			return;
+		}
+		int value = table[(byte)(indexA + 1)];
+		if (releaseSlot(slot, value) != 0)
+		{
+			byte[] record = new byte[8];
+			record[0] = 0xC9;
+			record[1] = 2;
+			BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), 0xFFFF);
+			BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(4), -value);
+			submit(record);
+			table[indexB] = 1;
+			return;
+		}
+		table[indexB] = 0;
 	}
 
 	/// <summary>

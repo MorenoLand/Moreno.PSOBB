@@ -2827,6 +2827,73 @@ def table_group_counter_vectors(read):
     write("006B572C_family.json", group_vectors)
 
 
+def table_negated_release_vectors(read):
+    """Batch 108: the 0x006B5CB8 negated release (kind 0xC9/2 record with -table[a+1])."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    slot_addr = 0x40124000
+    fs_base = 0x40106000
+    stub_lookup = b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    stub_lookup_none = b"\x31\xC0\xC3"
+    stub_release_true = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr)
+        + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\xB8\x01\x00\x00\x00\xC2\x04\x00"
+    )
+    stub_release_false = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr)
+        + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\x31\xC0\xC2\x04\x00"
+    )
+    stub_submit = b"\x89\x0D" + struct.pack("<I", mark_addr + 8) + b"\x31\xC0\xC3"
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    negated_vectors = []
+    for index_a, index_b, lookup, release in (
+        (0, 8, stub_lookup, stub_release_true),
+        (0, 9, stub_lookup, stub_release_false),
+        (1, 10, stub_lookup_none, stub_release_true),
+    ):
+        _, _, cap = run(
+            read, 0x006B5CB8, 0, [index_a, index_b],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x0068D5A8, lookup),
+                (0x007772BC, release),
+                (0x00800518, stub_submit),
+                (mark_addr, bytes(12)),
+                (slot_addr, bytes(8)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 12), (table_addr, 0x400)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        record_base = struct.unpack_from("<I", mark, 8)[0]
+        window = cap[stack_base - 0x100]
+        record_hex = ""
+        if record_base:
+            offset = record_base - (stack_base - 0x100)
+            record_hex = bytes(window[offset : offset + 8]).hex()
+        release_slot = struct.unpack_from("<I", mark, 0)[0]
+        release_arg = struct.unpack_from("<i", mark, 4)[0]
+        negated_vectors.append({
+            "entry": 0x006B5CB8,
+            "indexA": index_a,
+            "indexB": index_b,
+            "found": lookup is stub_lookup,
+            "releaseArgHex": struct.pack("<i", release_arg).hex(),
+            "recordHex": record_hex,
+            "tableSlotAHex": bytes(cap[table_addr][index_a * 4 : index_a * 4 + 4]).hex(),
+            "tableSlotBHex": bytes(cap[table_addr][index_b * 4 : index_b * 4 + 4]).hex(),
+            "tableSlotBPlusOneHex": bytes(cap[table_addr][((index_b + 1) & 0xFF) * 4 : ((index_b + 1) & 0xFF) * 4 + 4]).hex(),
+        })
+    write("006B5CB8.json", negated_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -3068,6 +3135,7 @@ def main():
     table_bytes_for_id_vectors(read)
     table_selection_copies_vectors(read)
     table_compound_query_vectors(read)
+    table_negated_release_vectors(read)
     table_group_counter_vectors(read)
     table_state_span_vectors(read)
 

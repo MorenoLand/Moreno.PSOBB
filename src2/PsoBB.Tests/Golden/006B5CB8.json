@@ -1,0 +1,35 @@
+[
+	{
+		"entry": 7036088,
+		"indexA": 0,
+		"indexB": 8,
+		"found": true,
+		"releaseArgHex": "00000000",
+		"recordHex": "c902ffffecffffff",
+		"tableSlotAHex": "0a000000",
+		"tableSlotBHex": "01000000",
+		"tableSlotBPlusOneHex": "3c000000"
+	},
+	{
+		"entry": 7036088,
+		"indexA": 0,
+		"indexB": 9,
+		"found": true,
+		"releaseArgHex": "00000000",
+		"recordHex": "",
+		"tableSlotAHex": "0a000000",
+		"tableSlotBHex": "00000000",
+		"tableSlotBPlusOneHex": "2d000000"
+	},
+	{
+		"entry": 7036088,
+		"indexA": 1,
+		"indexB": 10,
+		"found": false,
+		"releaseArgHex": "00000000",
+		"recordHex": "",
+		"tableSlotAHex": "14000000",
+		"tableSlotBHex": "2d000000",
+		"tableSlotBPlusOneHex": "00000000"
+	}
+]
