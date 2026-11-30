@@ -1,0 +1,193 @@
+[
+	{
+		"entry": 7046716,
+		"cells": [
+			100,
+			-50,
+			3,
+			-2,
+			7,
+			74565
+		],
+		"prior": 1074987008,
+		"ownerPresent": true,
+		"released": true,
+		"createHex": "0000c842000048c2000078420000d0c1",
+		"setAThis": true,
+		"setAArg": 7,
+		"setBThis": true,
+		"setBArg": 74565,
+		"setBFlag": 3,
+		"stepOrder": [
+			1,
+			2,
+			3
+		],
+		"stepArg": 393221,
+		"effect": 1074978816,
+		"mode": 4,
+		"ownerFlags": 32771
+	},
+	{
+		"entry": 7046716,
+		"cells": [
+			2147483647,
+			-2147483647,
+			536870912,
+			214748365,
+			-1,
+			0
+		],
+		"prior": 0,
+		"ownerPresent": false,
+		"released": false,
+		"createHex": "0000004f000000cf000080ce00009041",
+		"setAThis": true,
+		"setAArg": -1,
+		"setBThis": true,
+		"setBArg": 0,
+		"setBFlag": 3,
+		"stepOrder": [
+			1,
+			2,
+			3
+		],
+		"stepArg": 393221,
+		"effect": 1074978816,
+		"mode": 4,
+		"ownerFlags": 32769
+	},
+	{
+		"entry": 7046716,
+		"cells": [
+			16777217,
+			0,
+			-1,
+			1,
+			0,
+			9
+		],
+		"prior": 0,
+		"ownerPresent": true,
+		"released": false,
+		"createHex": "0000804b000000000000c04000000842",
+		"setAThis": true,
+		"setAArg": 0,
+		"setBThis": true,
+		"setBArg": 9,
+		"setBFlag": 3,
+		"stepOrder": [
+			1,
+			2,
+			3
+		],
+		"stepArg": 393221,
+		"effect": 1074978816,
+		"mode": 4,
+		"ownerFlags": 32771
+	},
+	{
+		"entry": 7046976,
+		"id": 5,
+		"arg": 119,
+		"layout": "none",
+		"mode": 2,
+		"start": 0,
+		"selectCount": 1,
+		"notifyCount": 1,
+		"selectHandle": 5,
+		"selectArg": 119,
+		"notifyHandle": 5
+	},
+	{
+		"entry": 7046976,
+		"id": -1,
+		"arg": 120,
+		"layout": "none",
+		"mode": 2,
+		"start": 0,
+		"selectCount": 1,
+		"notifyCount": 1,
+		"selectHandle": 65535,
+		"selectArg": 120,
+		"notifyHandle": 65535
+	},
+	{
+		"entry": 7046976,
+		"id": 4660,
+		"arg": 121,
+		"layout": "mixed",
+		"mode": 2,
+		"start": 3,
+		"selectCount": 1,
+		"notifyCount": 1,
+		"selectHandle": 16385,
+		"selectArg": 121,
+		"notifyHandle": 16385
+	},
+	{
+		"entry": 7046976,
+		"id": 4660,
+		"arg": 122,
+		"layout": "mixed",
+		"mode": 1,
+		"start": 3,
+		"selectCount": 1,
+		"notifyCount": 1,
+		"selectHandle": 32,
+		"selectArg": 122,
+		"notifyHandle": 32
+	},
+	{
+		"entry": 7046976,
+		"id": 4660,
+		"arg": 123,
+		"layout": "busy",
+		"mode": 2,
+		"start": 0,
+		"selectCount": 1,
+		"notifyCount": 1,
+		"selectHandle": 34,
+		"selectArg": 123,
+		"notifyHandle": 34
+	},
+	{
+		"entry": 7046976,
+		"id": 4660,
+		"arg": 124,
+		"layout": "big",
+		"mode": 2,
+		"start": 7,
+		"selectCount": 1,
+		"notifyCount": 1,
+		"selectHandle": 16388,
+		"selectArg": 124,
+		"notifyHandle": 16388
+	},
+	{
+		"entry": 7046976,
+		"id": 4660,
+		"arg": 125,
+		"layout": "none",
+		"mode": 2,
+		"start": 1,
+		"selectCount": 0,
+		"notifyCount": 0,
+		"selectHandle": 0,
+		"selectArg": 0,
+		"notifyHandle": 0
+	},
+	{
+		"entry": 7046976,
+		"id": 65636,
+		"arg": 126,
+		"layout": "mixed",
+		"mode": 2,
+		"start": 2,
+		"selectCount": 0,
+		"notifyCount": 0,
+		"selectHandle": 0,
+		"selectArg": 0,
+		"notifyHandle": 0
+	}
+]

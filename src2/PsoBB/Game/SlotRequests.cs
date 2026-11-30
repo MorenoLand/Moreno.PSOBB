@@ -2399,6 +2399,123 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B863C area effect: releases the current effect (<c>0xA95480</c>, thiscall 0x7127B0) when set,
+	/// creates a new one through 0x73C9CC from the float pair (cell0, cell1) and the float pair
+	/// (cell2 * 14 + 20, cell3 * 20 + 14) of the six cells at <c>0xA954CC</c>, stores it, applies cell4 through the
+	/// thiscall 0x73CB1C and (cell5, 3) through 0x73CADC, sets the mode global <c>0xA954A0</c> to 4, runs
+	/// 0x71802C, 0x718198(target id <c>0xA9C4F4</c>) and 0x717D68, then sets bit 1 of the word at +0x1C of the
+	/// object at <c>0xA98478</c> when there is one.
+	/// </summary>
+	[Original(0x006B863C)]
+	public static void SpawnAreaEffect(byte[] cells, uint[] effectCell, int[] modeCell, byte[] targetIdCell, byte[]? owner, Action<uint> release, Func<float[], float[], uint> create, Action<uint, int> applyFirst, Action<uint, int, int> applySecond, Action prepare, Action<int> focus, Action commit)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(effectCell);
+		ArgumentNullException.ThrowIfNull(modeCell);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(release);
+		ArgumentNullException.ThrowIfNull(create);
+		ArgumentNullException.ThrowIfNull(applyFirst);
+		ArgumentNullException.ThrowIfNull(applySecond);
+		ArgumentNullException.ThrowIfNull(prepare);
+		ArgumentNullException.ThrowIfNull(focus);
+		ArgumentNullException.ThrowIfNull(commit);
+		Span<int> cell = stackalloc int[6];
+		for (int k = 0; k < 6; k++)
+		{
+			cell[k] = BinaryPrimitives.ReadInt32LittleEndian(cells.AsSpan(k * 4));
+		}
+		if (effectCell[0] != 0)
+		{
+			release(effectCell[0]);
+		}
+		float[] origin = [(float)cell[0], (float)cell[1]];
+		float[] extent = [(float)((double)unchecked(cell[2] * 14) + 20.0), (float)((double)unchecked(cell[3] * 20) + 14.0)];
+		uint effect = create(origin, extent);
+		effectCell[0] = effect;
+		applyFirst(effect, cell[4]);
+		applySecond(effectCell[0], cell[5], 3);
+		modeCell[0] = 4;
+		prepare();
+		focus(BinaryPrimitives.ReadInt32LittleEndian(targetIdCell.AsSpan(0)));
+		commit();
+		if (owner is not null)
+		{
+			BinaryPrimitives.WriteUInt16LittleEndian(owner.AsSpan(0x1C), (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(owner.AsSpan(0x1C)) | 2));
+		}
+	}
+
+	/// <summary>
+	/// The 0x006B8740 handle select: an id (<c>0xA954CC</c>) below 100 is the handle itself; otherwise the entity
+	/// pointers at <c>0xAAD720</c>[start..start+count) (<c>0xAAE168</c>/<c>0xAAE16C</c>) are scanned for a word
+	/// handle (+0x1C) below 0x4000 whose +0x3B4 id matches (taken at once when +0x398 is set or the mode global
+	/// <c>0xAAFDB8</c> is not 2, else the first is kept) or one at 0x4000 and above whose +0xD4 id matches.
+	/// Unless the result is 0xFFFF, 0x7184B4(handle, <c>0xA954D0</c>) and 0x718930(handle) run on its low word.
+	/// </summary>
+	[Original(0x006B8740)]
+	public static void SelectHandleForId(byte[] idCell, byte[] argCell, byte[] rangeCells, IReadOnlyList<byte[]?> entities, byte[] modeCell, Action<int, int> select, Action<int> notify)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(argCell);
+		ArgumentNullException.ThrowIfNull(rangeCells);
+		ArgumentNullException.ThrowIfNull(entities);
+		ArgumentNullException.ThrowIfNull(modeCell);
+		ArgumentNullException.ThrowIfNull(select);
+		ArgumentNullException.ThrowIfNull(notify);
+		int id = BinaryPrimitives.ReadInt32LittleEndian(idCell.AsSpan(0));
+		int arg = BinaryPrimitives.ReadInt32LittleEndian(argCell.AsSpan(0));
+		int result = id;
+		if (id >= 100)
+		{
+			result = FindHandle(id, rangeCells, entities, BinaryPrimitives.ReadInt32LittleEndian(modeCell.AsSpan(0)));
+		}
+		if (result == 0xFFFF)
+		{
+			return;
+		}
+		int handle = (ushort)result;
+		select(handle, arg);
+		notify(handle);
+	}
+
+	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
+	{
+		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));
+		int end = unchecked(start + BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(4)));
+		int best = 0xFFFF;
+		for (int i = start; i < end; i++)
+		{
+			byte[]? entity = entities[i];
+			if (entity is null)
+			{
+				continue;
+			}
+			int handle = BinaryPrimitives.ReadUInt16LittleEndian(entity.AsSpan(0x1C));
+			if (handle >= 0x4000)
+			{
+				if (id == BinaryPrimitives.ReadInt32LittleEndian(entity.AsSpan(0xD4)))
+				{
+					return handle;
+				}
+				continue;
+			}
+			if (id != BinaryPrimitives.ReadInt32LittleEndian(entity.AsSpan(0x3B4)))
+			{
+				continue;
+			}
+			if (BinaryPrimitives.ReadInt32LittleEndian(entity.AsSpan(0x398)) != 0 || mode != 2)
+			{
+				return handle;
+			}
+			if (best == 0xFFFF)
+			{
+				best = handle;
+			}
+		}
+		return best;
+	}
+
+	/// <summary>
 	/// The 0x006B63A4 ratio block: builds ten float ratios table[index+2k] / table[index+2k+1]
 	/// (untruncated pointer indexing) in a 40-byte block and hands it to the absorbed 0x4DEF94
 	/// (thiscall, this = the block).

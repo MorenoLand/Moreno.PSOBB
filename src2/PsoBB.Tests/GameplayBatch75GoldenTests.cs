@@ -2496,6 +2496,95 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void AreaEffectAndHandleSelect_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B863C_family.json");
+		Assert.Equal(11, vectors.Length);
+		var layouts = new Dictionary<string, (int Word, int D4, int X398, int X3B4)?[]>
+		{
+			["mixed"] = [null, (0x10, 0, 0, 0x99), (0x20, 0, 0, 0x1234), (0x4001, 0x1234, 0, 0), (0x30, 0, 0, 0x1234)],
+			["busy"] = [(0x21, 0, 0, 0x99), (0x22, 0, 5, 0x1234), (0x4002, 0x1234, 0, 0)],
+			["big"] = [(0x4003, 0x98, 0, 0x1234), (0x4004, 0x1234, 0, 0)],
+			["none"] = [(0x10, 0, 0, 0x99), null],
+		};
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006B863C)
+			{
+				int[] cellValues = vector.GetProperty("cells").EnumerateArray().Select(e => e.GetInt32()).ToArray();
+				uint prior = vector.GetProperty("prior").GetUInt32();
+				byte[]? owner = vector.GetProperty("ownerPresent").GetBoolean() ? new byte[0x20] : null;
+				if (owner is not null)
+					BitConverter.GetBytes((ushort)0x8001).CopyTo(owner, 0x1C);
+				uint[] effectCell = [prior];
+				int[] modeCell = [0x77];
+				const uint effectAddress = 0x4012E000;
+				uint released = 0, setAThis = 0, setBThis = 0;
+				int setAArg = 0, setBArg = 0, setBFlag = 0, stepArg = 0, order = 0;
+				int[] stepOrder = new int[3];
+				byte[] createBytes = new byte[16];
+				SlotRequests.SpawnAreaEffect(MemoryMarshal.AsBytes(cellValues.AsSpan()).ToArray(), effectCell, modeCell, BitConverter.GetBytes(0x00060005), owner,
+					effect => released = effect,
+					(origin, extent) =>
+					{
+						MemoryMarshal.AsBytes(origin.AsSpan()).CopyTo(createBytes);
+						MemoryMarshal.AsBytes(extent.AsSpan()).CopyTo(createBytes.AsSpan(8));
+						return effectAddress;
+					},
+					(effect, value) => { setAThis = effect; setAArg = value; },
+					(effect, value, flag) => { setBThis = effect; setBArg = value; setBFlag = flag; },
+					() => stepOrder[0] = ++order,
+					id => { stepOrder[1] = ++order; stepArg = id; },
+					() => stepOrder[2] = ++order);
+				Assert.Equal(vector.GetProperty("released").GetBoolean(), released == prior && prior != 0);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("createHex").GetString()!), createBytes);
+				Assert.Equal(vector.GetProperty("setAThis").GetBoolean(), setAThis == effectAddress);
+				Assert.Equal(vector.GetProperty("setAArg").GetInt32(), setAArg);
+				Assert.Equal(vector.GetProperty("setBThis").GetBoolean(), setBThis == effectAddress);
+				Assert.Equal(vector.GetProperty("setBArg").GetInt32(), setBArg);
+				Assert.Equal(vector.GetProperty("setBFlag").GetInt32(), setBFlag);
+				Assert.Equal(vector.GetProperty("stepOrder").EnumerateArray().Select(e => e.GetInt32()).ToArray(), stepOrder);
+				Assert.Equal(vector.GetProperty("stepArg").GetInt32(), stepArg);
+				Assert.Equal(vector.GetProperty("effect").GetUInt32(), effectCell[0]);
+				Assert.Equal(vector.GetProperty("mode").GetInt32(), modeCell[0]);
+				if (owner is not null)
+					Assert.Equal(vector.GetProperty("ownerFlags").GetInt32(), BitConverter.ToUInt16(owner, 0x1C));
+			}
+			else
+			{
+				var specs = layouts[vector.GetProperty("layout").GetString()!];
+				int start = vector.GetProperty("start").GetInt32();
+				var entities = new byte[]?[start + specs.Length];
+				for (int k = 0; k < specs.Length; k++)
+				{
+					if (specs[k] is not { } spec)
+						continue;
+					byte[] entity = new byte[0x400];
+					BitConverter.GetBytes((ushort)spec.Word).CopyTo(entity, 0x1C);
+					BitConverter.GetBytes(spec.D4).CopyTo(entity, 0xD4);
+					BitConverter.GetBytes(spec.X398).CopyTo(entity, 0x398);
+					BitConverter.GetBytes(spec.X3B4).CopyTo(entity, 0x3B4);
+					entities[start + k] = entity;
+				}
+				byte[] range = new byte[8];
+				BitConverter.GetBytes(start).CopyTo(range, 0);
+				BitConverter.GetBytes(specs.Length).CopyTo(range, 4);
+				int selectCount = 0, notifyCount = 0, selectHandle = 0, selectArg = 0, notifyHandle = 0;
+				SlotRequests.SelectHandleForId(BitConverter.GetBytes(vector.GetProperty("id").GetInt32()), BitConverter.GetBytes(vector.GetProperty("arg").GetInt32()), range, entities,
+					BitConverter.GetBytes(vector.GetProperty("mode").GetInt32()),
+					(handle, arg) => { selectCount++; selectHandle = handle; selectArg = arg; },
+					handle => { notifyCount++; notifyHandle = handle; });
+				Assert.Equal(vector.GetProperty("selectCount").GetInt32(), selectCount);
+				Assert.Equal(vector.GetProperty("notifyCount").GetInt32(), notifyCount);
+				Assert.Equal(vector.GetProperty("selectHandle").GetInt32(), selectHandle);
+				Assert.Equal(vector.GetProperty("selectArg").GetInt32(), selectArg);
+				Assert.Equal(vector.GetProperty("notifyHandle").GetInt32(), notifyHandle);
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

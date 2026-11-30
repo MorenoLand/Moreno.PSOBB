@@ -3973,6 +3973,97 @@ def slot_item_record_vectors(read):
     write("006B7FB4_family.json", vectors)
 
 
+def effect_and_handle_vectors(read):
+    """Batch 123: 0x006B863C effect spawn from the table cells, 0x006B8740 handle resolve and select."""
+    scratch = 0x4012A000
+    effect_addr = 0x4012E000
+    owner_addr = 0x4012F000
+    vectors = []
+
+    def counter(slot):
+        return b"\xa1" + struct.pack("<I", scratch + 0x40) + b"\x40\xa3" + struct.pack("<I", scratch + 0x40) + b"\xa3" + struct.pack("<I", scratch + slot)
+
+    release = b"\x89\x0d" + struct.pack("<I", scratch) + b"\xc3"
+    create = (b"\x8b\x44\x24\x04\x8b\x08\x89\x0d" + struct.pack("<I", scratch + 0x10) + b"\x8b\x48\x04\x89\x0d" + struct.pack("<I", scratch + 0x14)
+              + b"\x8b\x44\x24\x08\x8b\x08\x89\x0d" + struct.pack("<I", scratch + 0x18) + b"\x8b\x48\x04\x89\x0d" + struct.pack("<I", scratch + 0x1C)
+              + b"\xb8" + struct.pack("<I", effect_addr) + b"\xc3")
+    set_a = b"\x89\x0d" + struct.pack("<I", scratch + 0x20) + b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x24) + b"\xc2\x04\x00"
+    set_b = (b"\x89\x0d" + struct.pack("<I", scratch + 0x28) + b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x2C)
+             + b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 0x30) + b"\xc2\x08\x00")
+    step1 = counter(0x34) + b"\xc3"
+    step2 = counter(0x38) + b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x3C) + b"\xc3"
+    step3 = counter(0x44) + b"\xc3"
+    for cells, prior, owner_present in (((100, -50, 3, -2, 7, 0x12345), 0x40130000, True),
+                                         ((0x7FFFFFFF, -0x7FFFFFFF, 0x20000000, 0x0CCCCCCD, -1, 0), 0, False),
+                                         ((16777217, 0, -1, 1, 0, 9), 0, True)):
+        owner = bytearray(0x20)
+        struct.pack_into("<H", owner, 0x1C, 0x8001)
+        _, _, cap = run(read, 0x006B863C, 257, [], memory=[
+            (0x00A954CC, struct.pack("<6i", *cells)),
+            (0x00A95480, struct.pack("<I", prior)),
+            (0x00A954A0, struct.pack("<I", 0x77)),
+            (0x00A9C4F4, struct.pack("<I", 0x00060005)),
+            (0x00A98478, struct.pack("<I", owner_addr if owner_present else 0)),
+            (owner_addr, bytes(owner)),
+            (scratch, bytes(0x48)),
+            (0x007127B0, release),
+            (0x0073C9CC, create),
+            (0x0073CB1C, set_a),
+            (0x0073CADC, set_b),
+            (0x0071802C, step1),
+            (0x00718198, step2),
+            (0x00717D68, step3),
+        ], capture=[(scratch, 0x48), (0x00A95480, 4), (0x00A954A0, 4), (owner_addr, 0x20)])
+        s = bytes(cap[scratch])
+        d = lambda o: struct.unpack_from("<I", s, o)[0]
+        vectors.append({"entry": 0x006B863C, "cells": list(cells), "prior": prior, "ownerPresent": owner_present,
+                        "released": d(0) == prior and prior != 0, "createHex": s[0x10:0x20].hex(),
+                        "setAThis": d(0x20) == effect_addr, "setAArg": struct.unpack_from("<i", s, 0x24)[0],
+                        "setBThis": d(0x28) == effect_addr, "setBArg": struct.unpack_from("<i", s, 0x2C)[0], "setBFlag": d(0x30),
+                        "stepOrder": [d(0x34), d(0x38), d(0x44)], "stepArg": d(0x3C),
+                        "effect": struct.unpack("<I", bytes(cap[0x00A95480]))[0], "mode": struct.unpack("<I", bytes(cap[0x00A954A0]))[0],
+                        "ownerFlags": struct.unpack_from("<H", bytes(cap[owner_addr]), 0x1C)[0]})
+
+    entity_base = 0x40130000
+    select = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch) + b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 4)
+              + b"\xff\x05" + struct.pack("<I", scratch + 0x10) + b"\xc3")
+    notify = b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 8) + b"\xff\x05" + struct.pack("<I", scratch + 0x14) + b"\xc3"
+    # entity spec: None or (word, d4, x398, x3b4)
+    target = 0x1234
+    layouts = {
+        "mixed": [None, (0x10, 0, 0, 0x99), (0x20, 0, 0, target), (0x4001, target, 0, 0), (0x30, 0, 0, target)],
+        "busy": [(0x21, 0, 0, 0x99), (0x22, 0, 5, target), (0x4002, target, 0, 0)],
+        "big": [(0x4003, 0x98, 0, target), (0x4004, target, 0, 0)],
+        "none": [(0x10, 0, 0, 0x99), None],
+    }
+    for a, b, layout, mode, start in ((5, 0x77, "none", 2, 0), (-1, 0x78, "none", 2, 0), (target, 0x79, "mixed", 2, 3), (target, 0x7A, "mixed", 1, 3),
+                                      (target, 0x7B, "busy", 2, 0), (target, 0x7C, "big", 2, 7), (target, 0x7D, "none", 2, 1), (0x10064, 0x7E, "mixed", 2, 2)):
+        specs = layouts[layout]
+        pointers = bytearray(0x80)
+        memory = [(0x00A954CC, struct.pack("<i", a)), (0x00A954D0, struct.pack("<i", b)),
+                  (0x00AAE168, struct.pack("<i", start)), (0x00AAE16C, struct.pack("<i", len(specs))),
+                  (0x00AAFDB8, struct.pack("<i", mode)), (scratch, bytes(0x20)),
+                  (0x007184B4, select), (0x00718930, notify)]
+        for k, spec in enumerate(specs):
+            if spec is None:
+                continue
+            addr = entity_base + k * 0x1000
+            struct.pack_into("<I", pointers, (start + k) * 4, addr)
+            e = bytearray(0x400)
+            struct.pack_into("<H", e, 0x1C, spec[0])
+            struct.pack_into("<i", e, 0xD4, spec[1])
+            struct.pack_into("<i", e, 0x398, spec[2])
+            struct.pack_into("<i", e, 0x3B4, spec[3])
+            memory.append((addr, bytes(e)))
+        memory.append((0x00AAD720, bytes(pointers)))
+        _, _, cap = run(read, 0x006B8740, 188, [], memory=memory, capture=[(scratch, 0x20)])
+        s = bytes(cap[scratch])
+        d = lambda o: struct.unpack_from("<I", s, o)[0]
+        vectors.append({"entry": 0x006B8740, "id": a, "arg": b, "layout": layout, "mode": mode, "start": start,
+                        "selectCount": d(0x10), "notifyCount": d(0x14), "selectHandle": d(0), "selectArg": d(4), "notifyHandle": d(8)})
+    write("006B863C_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4226,6 +4317,7 @@ def main():
     table_cell_lookup_vectors(read)
     table_descriptor_record_vectors(read)
     slot_item_record_vectors(read)
+    effect_and_handle_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
