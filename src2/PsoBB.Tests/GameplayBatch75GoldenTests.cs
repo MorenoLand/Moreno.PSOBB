@@ -3263,6 +3263,59 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void ChunkFlagDestructorAndRecordFlag_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BA40C_family.json");
+		Assert.Equal(17, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006BA40C)
+			{
+				short[] flags = Enumerable.Repeat(unchecked((short)0xEEEE), 20).ToArray();
+				var calls = new List<int[]>();
+				QuestFileLoader.SetChunkFlag(vector.GetProperty("kind").GetInt32(), vector.GetProperty("floor").GetInt32(), vector.GetProperty("arg").GetInt32(), flags,
+					(a, b, c, d) => calls.Add([a, b, c, d]));
+				Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetInt32()).ToArray()), calls);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("flagsHex").GetString()!), MemoryMarshal.AsBytes(flags.AsSpan()).ToArray());
+			}
+			else if (entry == 0x006BA59C)
+			{
+				byte[]? record = vector.GetProperty("present").GetBoolean() ? Convert.FromHexString(vector.GetProperty("recordHex").GetString()!) : null;
+				SlotRequests.SetRecordUpdateFlag(record);
+				Assert.Equal(vector.GetProperty("recordAfterHex").GetString(), Convert.ToHexString(record ?? Convert.FromHexString(vector.GetProperty("recordHex").GetString()!)).ToLowerInvariant());
+			}
+			else
+			{
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				uint[] children = vector.GetProperty("children").EnumerateArray().Select(x => x.GetUInt32()).ToArray();
+				byte[] instance = Enumerable.Repeat((byte)0xEE, 0x50).ToArray();
+				BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x44), children[0]);
+				BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x48), children[1]);
+				var calls = new List<uint[]>();
+				Action<uint, int> destroyChild = (child, flag) => calls.Add([1, child, (uint)flag]);
+				Action<byte[]> destroyBase = o => { Assert.Same(instance, o); calls.Add([2, address, 0]); };
+				if (entry == 0x006BA514)
+					DualChildObject.Destroy(instance, destroyChild, destroyBase);
+				else
+					DualChildObject.DeletingDestroy(instance, vector.GetProperty("delete").GetInt32(), destroyChild, destroyBase,
+						o => { Assert.Same(instance, o); calls.Add([3, 0, address]); });
+				uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+				Assert.Equal(expected.Length, calls.Count);
+				for (int i = 0; i < expected.Length; i++)
+				{
+					Assert.Equal(expected[i][0], calls[i][0]);
+					Assert.Equal(expected[i][2], calls[i][2]);
+					if (calls[i][0] != 3)
+						Assert.Equal(expected[i][1], calls[i][1]);
+				}
+				Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

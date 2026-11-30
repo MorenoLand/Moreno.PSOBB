@@ -3103,6 +3103,17 @@ public static class SlotRequests
 		dataName.AsSpan(0, 32).Clear();
 	}
 
+	/// <summary>The 0x006BA59C record flag: sets bit 1 of the word at +0x1C of the record at <c>0xA98478</c>, if any.</summary>
+	[Original(0x006BA59C)]
+	public static void SetRecordUpdateFlag(byte[]? record)
+	{
+		if (record is null)
+		{
+			return;
+		}
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(0x1C), (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(0x1C)) | 2));
+	}
+
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
 	{
 		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));

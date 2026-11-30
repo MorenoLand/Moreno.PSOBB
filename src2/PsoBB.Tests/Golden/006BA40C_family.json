@@ -1,0 +1,249 @@
+[
+	{
+		"entry": 7054348,
+		"kind": 0,
+		"floor": 3,
+		"arg": 4660,
+		"calls": [
+			[
+				3,
+				3,
+				4660,
+				0
+			]
+		],
+		"flagsHex": "eeeeeeeeeeee0000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7054348,
+		"kind": 2,
+		"floor": 17,
+		"arg": -1,
+		"calls": [
+			[
+				17,
+				17,
+				-1,
+				0
+			]
+		],
+		"flagsHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0200eeeeeeee"
+	},
+	{
+		"entry": 7054348,
+		"kind": 1,
+		"floor": 0,
+		"arg": 5,
+		"calls": [],
+		"flagsHex": "0100eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7054348,
+		"kind": 3,
+		"floor": 9,
+		"arg": 6,
+		"calls": [],
+		"flagsHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0300eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7054348,
+		"kind": 4,
+		"floor": 2,
+		"arg": 7,
+		"calls": [],
+		"flagsHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7054348,
+		"kind": -1,
+		"floor": 2,
+		"arg": 8,
+		"calls": [],
+		"flagsHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7054348,
+		"kind": 0,
+		"floor": 18,
+		"arg": 9,
+		"calls": [],
+		"flagsHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7054348,
+		"kind": 65537,
+		"floor": 5,
+		"arg": 10,
+		"calls": [],
+		"flagsHex": "eeeeeeeeeeeeeeeeeeee0100eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7054612,
+		"objectAddress": 1074966528,
+		"children": [
+			1074966784,
+			1074967040
+		],
+		"delete": null,
+		"calls": [
+			[
+				1,
+				1074967040,
+				1
+			],
+			[
+				1,
+				1074966784,
+				1
+			],
+			[
+				2,
+				1074966528,
+				0
+			]
+		],
+		"objectHex": "38abb300eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000eeeeeeee",
+		"exceptionListRestored": true
+	},
+	{
+		"entry": 7054612,
+		"objectAddress": 1074966528,
+		"children": [
+			0,
+			1074967040
+		],
+		"delete": null,
+		"calls": [
+			[
+				1,
+				1074967040,
+				1
+			],
+			[
+				2,
+				1074966528,
+				0
+			]
+		],
+		"objectHex": "38abb300eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000eeeeeeee",
+		"exceptionListRestored": true
+	},
+	{
+		"entry": 7054612,
+		"objectAddress": 1074966528,
+		"children": [
+			0,
+			0
+		],
+		"delete": null,
+		"calls": [
+			[
+				2,
+				1074966528,
+				0
+			]
+		],
+		"objectHex": "38abb300eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000eeeeeeee",
+		"exceptionListRestored": true
+	},
+	{
+		"entry": 7054576,
+		"objectAddress": 1074966528,
+		"children": [
+			1074966784,
+			1074967040
+		],
+		"delete": 1,
+		"calls": [
+			[
+				1,
+				1074967040,
+				1
+			],
+			[
+				1,
+				1074966784,
+				1
+			],
+			[
+				2,
+				1074966528,
+				0
+			],
+			[
+				3,
+				0,
+				1074966528
+			]
+		],
+		"objectHex": "38abb300eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000eeeeeeee",
+		"exceptionListRestored": true
+	},
+	{
+		"entry": 7054576,
+		"objectAddress": 1074966528,
+		"children": [
+			1074966784,
+			0
+		],
+		"delete": 0,
+		"calls": [
+			[
+				1,
+				1074966784,
+				1
+			],
+			[
+				2,
+				1074966528,
+				0
+			]
+		],
+		"objectHex": "38abb300eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000eeeeeeee",
+		"exceptionListRestored": true
+	},
+	{
+		"entry": 7054576,
+		"objectAddress": 1074966528,
+		"children": [
+			0,
+			0
+		],
+		"delete": 3,
+		"calls": [
+			[
+				2,
+				1074966528,
+				0
+			],
+			[
+				3,
+				0,
+				1074966528
+			]
+		],
+		"objectHex": "38abb300eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000eeeeeeee",
+		"exceptionListRestored": true
+	},
+	{
+		"entry": 7054748,
+		"present": true,
+		"word": 4660,
+		"recordHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee3412eeee",
+		"recordAfterHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee3612eeee"
+	},
+	{
+		"entry": 7054748,
+		"present": true,
+		"word": 65533,
+		"recordHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeefdffeeee",
+		"recordAfterHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffeeee"
+	},
+	{
+		"entry": 7054748,
+		"present": false,
+		"word": 0,
+		"recordHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000eeee",
+		"recordAfterHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000eeee"
+	}
+]

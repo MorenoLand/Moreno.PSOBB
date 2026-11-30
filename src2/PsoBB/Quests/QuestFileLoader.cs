@@ -249,6 +249,28 @@ public static class QuestFileLoader
 		sink.FinishThird();
 	}
 
+	/// <summary>
+	/// The 0x006BA40C chunk flag set: for floors up to 17 stores the low word of <paramref name="kind"/> to the
+	/// floor's flag at <c>0xA95628</c> when it is 0..3; kinds 0 and 2 first call 0x80C248(floor, floor,
+	/// <paramref name="arg"/>, 0).
+	/// </summary>
+	[Original(0x006BA40C)]
+	public static void SetChunkFlag(int kind, int floor, int arg, short[] chunkFlags, Action<int, int, int, int> prepare)
+	{
+		ArgumentNullException.ThrowIfNull(chunkFlags);
+		ArgumentNullException.ThrowIfNull(prepare);
+		short value = (short)kind;
+		if (floor > FloorCount - 1 || value is < 0 or > 3)
+		{
+			return;
+		}
+		if (value is 0 or 2)
+		{
+			prepare(floor, floor, arg, 0);
+		}
+		chunkFlags[floor] = value;
+	}
+
 	private static int? FindChunk(byte[] buffer, int type, int floor)
 	{
 		int offset = 0;

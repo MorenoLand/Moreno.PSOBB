@@ -4730,6 +4730,72 @@ def quest_bin_parse_vectors(read):
     write("006BA080_family.json", vectors)
 
 
+def chunk_flag_and_destructor_vectors(read):
+    """Batch 134: 0x006BA40C chunk flag set, 0x006BA514 / 0x006BA4F0 destructors, 0x006BA59C record flag."""
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    code_page = 0x40180000
+    obj = 0x4012B000
+    vectors = []
+
+    def logger(ident, tail):
+        return (b"\x8b\x15" + struct.pack("<I", count) + b"\x6b\xd2\x0c"
+                + b"\xc7\x82" + struct.pack("<II", log, ident)
+                + b"\x89\x8a" + struct.pack("<I", log + 4)
+                + b"\x8b\x44\x24\x04\x89\x82" + struct.pack("<I", log + 8)
+                + b"\xff\x05" + struct.pack("<I", count) + tail)
+
+    def read_log(cap):
+        s = bytes(cap[scratch])
+        return [list(struct.unpack_from("<3I", s, 0x100 + 12 * i)) for i in range(struct.unpack_from("<I", s, 0xF0)[0])]
+
+    # 0x006BA40C(kind, floor, arg): 0/2 call 0x80C248(floor, floor, arg, 0) then store; 1/3 store; floor > 17 or other kinds return.
+    for kind, floor, arg in ((0, 3, 0x1234), (2, 17, -1), (1, 0, 5), (3, 9, 6), (4, 2, 7), (-1, 2, 8), (0, 18, 9), (0x10001, 5, 10)):
+        stub = (b"\x8b\x15" + struct.pack("<I", count) + b"\xc1\xe2\x04"
+                + b"".join(b"\x8b\x44\x24" + bytes([4 * (k + 1)]) + b"\x89\x82" + struct.pack("<I", log + 4 * k) for k in range(4))
+                + b"\xff\x05" + struct.pack("<I", count) + b"\xc3")
+        _, _, cap = run(read, 0x006BA40C, 102, [kind, floor, arg], memory=[
+            (0x00A95628, bytes([0xEE]) * 0x28), (scratch, bytes(0x200)), (code_page, stub),
+            (0x0080C248, b"\x68" + struct.pack("<I", code_page) + b"\xc3")], capture=[(0x00A95628, 0x28), (scratch, 0x200)])
+        s = bytes(cap[scratch])
+        calls = [list(struct.unpack_from("<4i", s, 0x100 + 16 * i)) for i in range(struct.unpack_from("<I", s, 0xF0)[0])]
+        vectors.append({"entry": 0x006BA40C, "kind": kind, "floor": floor, "arg": arg, "calls": calls,
+                        "flagsHex": bytes(cap[0x00A95628]).hex()})
+
+    # 0x006BA514 (ecx = object): vtable 0xB3AB38, children at +0x48 then +0x44 get their virtual destructor(1), base 0x4F7078.
+    child_a, child_b, vtable = obj + 0x100, obj + 0x200, obj + 0x300
+    for entry, length, children, delete in ((0x006BA514, 136, (child_a, child_b), None), (0x006BA514, 136, (0, child_b), None),
+                                            (0x006BA514, 136, (0, 0), None), (0x006BA4F0, 33, (child_a, child_b), 1),
+                                            (0x006BA4F0, 33, (child_a, 0), 0), (0x006BA4F0, 33, (0, 0), 3)):
+        image = bytearray([0xEE]) * 0x50
+        struct.pack_into("<2I", image, 0x44, *children)
+        memory = [(scratch, bytes(0x200)), (obj, bytes(image)),
+                  (child_a, struct.pack("<I", vtable)), (child_b, struct.pack("<I", vtable)), (vtable, struct.pack("<I", code_page)),
+                  (code_page, logger(1, b"\xc2\x04\x00")), (code_page + 0x100, logger(2, b"\xc3")), (code_page + 0x200, logger(3, b"\xc3")),
+                  (0x004F7078, b"\x68" + struct.pack("<I", code_page + 0x100) + b"\xc3"),
+                  (0x005C2F74, b"\x68" + struct.pack("<I", code_page + 0x200) + b"\xc3"),
+                  (0x40135000, bytes(0x200))]
+        stack = [] if delete is None else [delete]
+        _, _, cap = run(read, entry, length, stack, registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x200), (obj, 0x50), (0x40135000, 4)], fs_base=0x40135000)
+        calls = read_log(cap)
+        for call in calls:
+            if call[0] != 1:
+                call[2] = 0 if call[0] == 2 else call[2]
+        vectors.append({"entry": entry, "objectAddress": obj, "children": list(children), "delete": delete, "calls": calls,
+                        "objectHex": bytes(cap[obj]).hex(), "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)})
+
+    # 0x006BA59C: word +0x1C of the record at [0xA98478] |= 2.
+    for present, word in ((True, 0x1234), (True, 0xFFFD), (False, 0)):
+        record = bytearray([0xEE]) * 0x20
+        struct.pack_into("<H", record, 0x1C, word)
+        _, _, cap = run(read, 0x006BA59C, 24, [], memory=[
+            (0x00A98478, struct.pack("<I", obj if present else 0)), (obj, bytes(record))], capture=[(obj, 0x20)])
+        vectors.append({"entry": 0x006BA59C, "present": present, "word": word, "recordHex": bytes(record).hex(), "recordAfterHex": bytes(cap[obj]).hex()})
+    write("006BA40C_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4994,6 +5060,7 @@ def main():
     global_store_and_range_vectors(read)
     quest_file_load_vectors(read)
     quest_bin_parse_vectors(read)
+    chunk_flag_and_destructor_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
