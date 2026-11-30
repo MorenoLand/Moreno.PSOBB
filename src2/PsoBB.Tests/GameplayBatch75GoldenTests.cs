@@ -1696,6 +1696,26 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SetWordListFlag_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B5FFC.json");
+		byte[] cell = [0x07, 0x00, 0x00, 0x00];
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006B5FFC)
+			{
+				SlotRequests.SetWordListFlag(cell);
+			}
+			else
+			{
+				SlotRequests.ClearWordListFlag(cell);
+			}
+			Assert.Equal((int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("flagHex").GetString()!).AsSpan(0)), BinaryPrimitives.ReadInt32LittleEndian(cell.AsSpan(0)));
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

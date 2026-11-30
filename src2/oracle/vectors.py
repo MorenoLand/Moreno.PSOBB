@@ -2894,6 +2894,28 @@ def table_negated_release_vectors(read):
     write("006B5CB8.json", negated_vectors)
 
 
+def table_word_list_flag_vectors(read):
+    """Batch 109: the word-list flag pair 0x006B5FFC/0x006B6008."""
+    flag_addr = 0xA94AD4
+    fs_base = 0x40106000
+    flag_vectors = []
+    for entry in (0x006B5FFC, 0x006B6008):
+        _, _, cap = run(
+            read, entry, 0, [],
+            memory=[
+                (flag_addr, struct.pack("<I", 7)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(flag_addr, 4)],
+            fs_base=fs_base,
+        )
+        flag_vectors.append({
+            "entry": entry,
+            "flagHex": bytes(cap[flag_addr]).hex(),
+        })
+    write("006B5FFC.json", flag_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -3136,6 +3158,7 @@ def main():
     table_selection_copies_vectors(read)
     table_compound_query_vectors(read)
     table_negated_release_vectors(read)
+    table_word_list_flag_vectors(read)
     table_group_counter_vectors(read)
     table_state_span_vectors(read)
 

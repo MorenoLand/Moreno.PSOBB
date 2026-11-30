@@ -1516,6 +1516,20 @@ public static class SlotRequests
 		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 1);
 	}
 
+	/// <summary>Sets the word-list flag global <c>0xA94AD4</c> to 1 (<c>0x006B5FFC</c>).</summary>
+	[Original(0x006B5FFC)]
+	public static void SetWordListFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 1);
+	}
+
+	/// <summary>Clears the word-list flag global <c>0xA94AD4</c> to 0 (<c>0x006B6008</c>).</summary>
+	[Original(0x006B6008)]
+	public static void ClearWordListFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
+	}
+
 	/// <summary>
 	/// The 0x006B5CB8 release: resolves table[indexA] through the absorbed 0x68D5A8 — absent ->
 	/// table[(byte)(indexB+1)] = 0; then 0x7772BC(slot, table[(byte)(indexA+1)]): non-zero ->
