@@ -1883,6 +1883,40 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSelectionFloatsAndSpanGlobals_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B69D4_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		byte[] pointerTable = new byte[0x3400 * 4];
+		for (int i = 0; i < 0x3400; i++)
+			BinaryPrimitives.WriteUInt32LittleEndian(pointerTable.AsSpan(i * 4), (uint)(0x40126000 + i * 0x10));
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			int[] tableCopy = new int[256];
+			Array.Copy(table, tableCopy, table.Length);
+			if (entry == 0x006B69D4)
+			{
+				byte[] selectionCell = BitConverter.GetBytes((uint)index);
+				byte[] frame = new byte[0x38];
+				SlotRequests.SubmitSelectionFloats(selectionCell, tableCopy, f => Array.Copy(f, frame, f.Length), _ => null);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("frameHex").GetString()!), frame);
+				continue;
+			}
+			byte[] cursorA = new byte[4];
+			byte[] cursorB = new byte[4];
+			byte[] cursorC = new byte[4];
+			byte[]? blockSeen = null;
+			SlotRequests.SubmitSpanGlobals(index, tableCopy, pointerTable, BitConverter.GetBytes((uint)0x10), cursorA, cursorB, cursorC, blockSeenSeen => blockSeen = blockSeenSeen);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("cursorAHex").GetString()!), cursorA);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("cursorBHex").GetString()!), cursorB);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("cursorCHex").GetString()!), cursorC);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("cursorAHex").GetString()!), blockSeen!.AsSpan(0, 4).ToArray());
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

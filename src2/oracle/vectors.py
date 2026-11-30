@@ -3154,6 +3154,95 @@ def table_pointer_write_vectors(read):
     write("006B6DEC_family.json", pointer_vectors + slot_state_vectors)
 
 
+def table_batch114_vectors(read):
+    """Batch 114: the 0x006B69D4 selection floats and the 0x006B6A48 span-globals submit."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    pointer_table_addr = 0x40127000
+    cursor_a = 0xA8F178
+    cursor_b = 0xA8F17C
+    cursor_c = 0xA8F180
+    fs_base = 0x40106000
+    stub_frame = b"\xC3"
+    stub_query = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\x31\xC0\xC3"
+    )
+    stub_span_submit = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\x31\xC0\xC3"
+    )
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    batch_vectors = []
+    for index in (0, 4):
+        _, _, cap = run(
+            read, 0x006B69D4, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", index)),
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x0080CA60, stub_frame),
+                (0x00615E70, stub_query),
+                (mark_addr, bytes(8)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 8)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        frame_base = struct.unpack_from("<I", mark, 0)[0] - 4
+        window = cap[stack_base - 0x100]
+        offset = frame_base - (stack_base - 0x100)
+        frame = bytes(window[offset : offset + 0x38])
+        batch_vectors.append({
+            "entry": 0x006B69D4,
+            "index": index,
+            "frameHex": frame.hex(),
+        })
+    palette_values = [0x40126000 + i * 0x10 for i in range(0x3400)]
+    pointer_table = b"".join(struct.pack("<I", value) for value in palette_values)
+    for index in (0, 3):
+        _, _, cap = run(
+            read, 0x006B6A48, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x00A954AC, struct.pack("<I", pointer_table_addr)),
+                (pointer_table_addr, pointer_table),
+                (0x00A954A8, struct.pack("<I", 0x10)),
+                (0x00A8F178, bytes(4)),
+                (0x00A8F17C, bytes(4)),
+                (0x00A8F180, bytes(4)),
+                (0x0080CA60, stub_frame),
+                (0x0063998C, stub_span_submit),
+                (mark_addr, bytes(8)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 8),
+                     (cursor_a, 4), (cursor_b, 4), (cursor_c, 4),
+                     (pointer_table_addr + 160, 4), (0x00A954AC, 4), (0x00A954A8, 4)],
+            fs_base=fs_base,
+        )
+        cursors = (struct.unpack_from("<i", bytes(cap[cursor_a]))[0],
+                   struct.unpack_from("<i", bytes(cap[cursor_b]))[0],
+                   struct.unpack_from("<i", bytes(cap[cursor_c]))[0])
+        batch_vectors.append({
+            "entry": 0x006B6A48,
+            "index": index,
+            "cursorAHex": struct.pack("<i", cursors[0]).hex(),
+            "cursorBHex": struct.pack("<i", cursors[1]).hex(),
+            "cursorCHex": struct.pack("<i", cursors[2]).hex(),
+            "palette40Hex": bytes(cap[pointer_table_addr + 160]).hex(),
+            "selACHex": bytes(cap[0x00A954AC]).hex(),
+            "offHex": bytes(cap[0x00A954A8]).hex(),
+        })
+    write("006B69D4_family.json", batch_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -3396,6 +3485,7 @@ def main():
     table_selection_copies_vectors(read)
     table_compound_query_vectors(read)
     table_negated_release_vectors(read)
+    table_batch114_vectors(read)
     table_word_list_flag_vectors(read)
     table_pointer_write_vectors(read)
     table_ratio_block_vectors(read)

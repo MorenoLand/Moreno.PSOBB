@@ -1573,6 +1573,69 @@ public static class SlotRequests
 		table[targetIndex] = current > scaled ? current : scaled;
 	}
 
+	/// <summary>
+	/// The 0x006B69D4 selection floats: byte index from the selection global (0xA954CC); ctor
+	/// 0x80CA60 over a 0x38-byte frame; frame+0x1C = 0, +0x20 = 1, +0x10/+0x14/+0x18 = f32
+	/// table[idx..idx+2], +0x28 = f32 table[idx+3], +0x34 = dword table[idx+4] (byte-truncated);
+	/// then 0x615E70(&amp;frame[4]).
+	/// </summary>
+	[Original(0x006B69D4)]
+	public static void SubmitSelectionFloats(byte[] selectionCell, int[] table, Action<byte[]> initFrame, Func<byte[], byte[]?> query)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(query);
+		byte index = (byte)BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0));
+		byte[] frame = new byte[0x38];
+		initFrame(frame);
+		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x1C), 0);
+		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x20), 1);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x10), table[index]);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x14), table[(byte)(index + 1)]);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x18), table[(byte)(index + 2)]);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x28), table[(byte)(index + 3)]);
+		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x34), table[(byte)(index + 4)]);
+		query(frame.AsSpan(4, 8).ToArray());
+	}
+
+	/// <summary>
+	/// The 0x006B6A48 span-globals submit: f32 table[index..index+3] at frame+0x10/+0x14/+0x18/+0x28,
+	/// dwords table[index+4..+6] at +0x34/+0x38/+0x3C; the WORD table[index+7] indexes the pointer
+	/// table (+ offsetCell) into cursorA, table[index+8] into cursorB, table[index+9] into cursorC;
+	/// then the frame tail through the absorbed cdecl 0x63998C and all three cursors zeroed.
+	/// </summary>
+	[Original(0x006B6A48)]
+	public static void SubmitSpanGlobals(byte index, int[] table, byte[] pointerTable, byte[] offsetCell, byte[] cursorA, byte[] cursorB, byte[] cursorC, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(pointerTable);
+		ArgumentNullException.ThrowIfNull(offsetCell);
+		ArgumentNullException.ThrowIfNull(cursorA);
+		ArgumentNullException.ThrowIfNull(cursorB);
+		ArgumentNullException.ThrowIfNull(cursorC);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] frame = new byte[0x40];
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x10), table[index]);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x14), table[(byte)(index + 1)]);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x18), table[(byte)(index + 2)]);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x28), table[(byte)(index + 3)]);
+		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x34), table[(byte)(index + 4)]);
+		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x38), table[(byte)(index + 5)]);
+		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x3C), table[(byte)(index + 6)]);
+		int offset = BinaryPrimitives.ReadInt32LittleEndian(offsetCell.AsSpan(0));
+		ushort word7 = (ushort)table[(byte)(index + 7)];
+		ushort word8 = (ushort)table[(byte)(index + 8)];
+		ushort word9 = (ushort)table[(byte)(index + 9)];
+		BinaryPrimitives.WriteInt32LittleEndian(cursorA.AsSpan(0), (int)(BinaryPrimitives.ReadUInt32LittleEndian(pointerTable.AsSpan(word7 * 4)) + offset));
+		BinaryPrimitives.WriteInt32LittleEndian(cursorB.AsSpan(0), (int)(BinaryPrimitives.ReadUInt32LittleEndian(pointerTable.AsSpan(word8 * 4)) + offset));
+		BinaryPrimitives.WriteInt32LittleEndian(cursorC.AsSpan(0), (int)(BinaryPrimitives.ReadUInt32LittleEndian(pointerTable.AsSpan(word9 * 4)) + offset));
+		submit(frame.AsSpan(4, 8).ToArray());
+		BinaryPrimitives.WriteInt32LittleEndian(cursorA.AsSpan(0), 0);
+		BinaryPrimitives.WriteInt32LittleEndian(cursorB.AsSpan(0), 0);
+		BinaryPrimitives.WriteInt32LittleEndian(cursorC.AsSpan(0), 0);
+	}
+
 	/// <summary>Sets the word-list flag global <c>0xA94AD4</c> to 1 (<c>0x006B5FFC</c>).</summary>
 	[Original(0x006B5FFC)]
 	public static void SetWordListFlag(byte[] cell)
