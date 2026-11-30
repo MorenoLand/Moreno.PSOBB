@@ -2010,6 +2010,75 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSpanConfig_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B74C8_family.json");
+		int[] tableSeed = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			bool zeroPath = vector.GetProperty("path").GetString() == "zero";
+			int[] cells = [20, 30, 0x461C4000, 0x44, 8, 4];
+			byte[] pointerTable = new byte[20];
+			BinaryPrimitives.WriteUInt32LittleEndian(pointerTable.AsSpan(0x10), zeroPath ? 0xFFFFFFF0u : 0x40129000u);
+			byte[] offsetCell = BitConverter.GetBytes((uint)0x10);
+			int[] table = new int[64];
+			Array.Copy(tableSeed, table, tableSeed.Length);
+			byte[] seen = Array.Empty<byte>();
+			bool called = false;
+			int result;
+			if (entry == 0x006B75A8)
+			{
+				result = SlotRequests.SubmitSpanConfigWide(cells, pointerTable, offsetCell, table, (esi, a, b, chopped, c, f, extra) =>
+				{
+					called = true;
+					seen = f;
+					Assert.Equal(0x40129010, esi);
+					Assert.Equal(20, a);
+					Assert.Equal(30, b);
+					Assert.Equal(10000, chopped);
+					Assert.Equal(0x44, c);
+					Assert.Equal(100, extra);
+					BinaryPrimitives.WriteInt32LittleEndian(f.AsSpan(0), 0x44444444);
+					BinaryPrimitives.WriteInt32LittleEndian(f.AsSpan(4), 0x55555555);
+					BinaryPrimitives.WriteInt32LittleEndian(f.AsSpan(8), 0x66666666);
+					return 0x5678;
+				});
+			}
+			else
+			{
+				result = SlotRequests.SubmitSpanConfig(cells, pointerTable, offsetCell, table, (esi, a, b, chopped, c, f) =>
+				{
+					called = true;
+					seen = f;
+					Assert.Equal(0x40129010, esi);
+					Assert.Equal(20, a);
+					Assert.Equal(30, b);
+					Assert.Equal(10000, chopped);
+					Assert.Equal(0x44, c);
+					BinaryPrimitives.WriteInt32LittleEndian(f.AsSpan(0), 0x11111111);
+					BinaryPrimitives.WriteInt32LittleEndian(f.AsSpan(4), 0x22222222);
+					BinaryPrimitives.WriteInt32LittleEndian(f.AsSpan(8), 0x33333333);
+					return 0x1234;
+				});
+			}
+			Assert.Equal(!zeroPath, called);
+			Assert.Equal(zeroPath ? 0 : entry == 0x006B75A8 ? 0x5678 : 0x1234, result);
+			byte[] slot = Convert.FromHexString(vector.GetProperty("tableSlotHex").GetString()!);
+			int[] goldenSlot = [BitConverter.ToInt32(slot, 0), BitConverter.ToInt32(slot, 4), BitConverter.ToInt32(slot, 8), BitConverter.ToInt32(slot, 12)];
+			Assert.Equal(goldenSlot, table.AsSpan(8, 4).ToArray());
+			if (!zeroPath)
+			{
+				byte[] goldenFrame = Convert.FromHexString(vector.GetProperty("frameHex").GetString()!);
+				Assert.Equal(BitConverter.ToInt32(goldenFrame, 0), BitConverter.ToInt32(seen, 0));
+				Assert.Equal(BitConverter.ToInt32(goldenFrame, 4), BitConverter.ToInt32(seen, 4));
+				Assert.Equal(BitConverter.ToInt32(goldenFrame, 8), BitConverter.ToInt32(seen, 8));
+				Assert.Equal(BitConverter.ToInt32(goldenFrame, 0x1C), BitConverter.ToInt32(seen, 0x1C));
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

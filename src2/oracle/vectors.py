@@ -3434,6 +3434,53 @@ def table_cutscene_bridge_vectors(read):
     })
     write("006B71A8_family.json", bridge_vectors)
 
+def table_span_config_vectors(read):
+    """Batch 116: the span config pair 0x006B74C8/0x006B75A8."""
+    stack_base = STACK
+    ptr_table_addr = 0x40126000
+    table_addr = 0x4011D000
+    fs_base = 0x40106000
+    stub_spec = {0x006B74C8: (0x18, (0x11111111, 0x22222222, 0x33333333), 0x1234), 0x006B75A8: (0x18, (0x44444444, 0x55555555, 0x66666666), 0x5678)}
+    def make_stub(arg6_off, markers, retval):
+        code = b"\x8b\x44\x24" + bytes([arg6_off])
+        for i, value in enumerate(markers):
+            code += b"\xc7" + (b"\x00" if i == 0 else b"\x40" + bytes([i * 4])) + struct.pack("<I", value)
+        return code + b"\xb8" + struct.pack("<I", retval) + b"\xc3"
+    stubs = {entry: make_stub(*spec) for entry, spec in stub_spec.items()}
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    config_vectors = []
+    for entry in (0x006B74C8, 0x006B75A8):
+        markers = stub_spec[entry][1]
+        for ptr_entry, path in ((0x40129000, "ok"), (0xFFFFFFF0, "zero")):
+            _, _, cap = run(read, entry, 0, [], registers={"fpcw": 0x027F}, memory=[
+                (0x00A954A8, struct.pack("<I", 0x10)),
+                (0x00A954AC, struct.pack("<I", ptr_table_addr)),
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (0x00A954CC, struct.pack("<I", 20)),
+                (0x00A954D0, struct.pack("<I", 30)),
+                (0x00A954D4, struct.pack("<I", 0x461C4000)),
+                (0x00A954D8, struct.pack("<I", 0x44)),
+                (0x00A954DC, struct.pack("<I", 8)),
+                (0x00A954E0, struct.pack("<H", 4)),
+                (ptr_table_addr, struct.pack("<5I", 0, 0, 0, 0, ptr_entry)),
+                (0x007BE414, stubs[0x006B74C8]),
+                (0x007BE8EC, stubs[0x006B75A8]),
+                (table_addr, table_bytes),
+                (fs_base, bytes(8)),
+            ], capture=[(stack_base - 0x100, 0x180), (table_addr, 0x400)], fs_base=fs_base)
+            frame_hex = ""
+            if path == "ok":
+                window = bytes(cap[stack_base - 0x100])
+                base = window.find(struct.pack("<I", markers[0]))
+                assert base >= 0, f"{entry:#x} {path}: frame marker not found in stack window"
+                frame_hex = window[base : base + 0x20].hex()
+            slot = bytes(cap[table_addr])[8 * 4 : 8 * 4 + 16].hex()
+            config_vectors.append({"entry": entry, "span": struct.unpack("<i", struct.pack("<I", ptr_entry))[0], "path": path, "frameHex": frame_hex, "tableSlotHex": slot})
+    write("006B74C8_family.json", config_vectors)
+
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -3678,6 +3725,7 @@ def main():
     table_negated_release_vectors(read)
     table_batch114_vectors(read)
     table_word_list_flag_vectors(read)
+    table_span_config_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_group_average_vectors(read)
