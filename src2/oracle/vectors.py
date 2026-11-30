@@ -3104,6 +3104,56 @@ def table_span_variants_vectors(read):
     write("006B657C_family.json", span_vectors)
 
 
+def table_pointer_write_vectors(read):
+    """Batch 113: the pointer-write wrappers 0x006B6DEC/DFC/E0C and the slot-state write 0x006B6F15."""
+    dest_addr = 0x40127000
+    fs_base = 0x40106000
+    pointer_vectors = []
+    for entry, seed in ((0x006B6DEC, 0x11223344), (0x006B6DFC, 0x11223344), (0x006B6E0C, 0x11223344)):
+        _, _, cap = run(
+            read, entry, 0, [],
+            memory=[
+                (0x00A954CC, struct.pack("<I", dest_addr + 0x20)),
+                (0x00A954D0, struct.pack("<I", seed)),
+                (dest_addr, bytes([0x99]) * 0x30),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(dest_addr, 0x30)],
+            fs_base=fs_base,
+        )
+        pointer_vectors.append({
+            "entry": entry,
+            "destHex": bytes(cap[dest_addr]).hex(),
+        })
+    table_addr = 0x4011D000
+    slot_state_vectors = []
+    for index, base_pointer in ((2, 0x40), (2, 0), (4, 0x40), (2, 0x10)):
+        _, _, cap = run(
+            read, 0x006B6F15, 0, [],
+            registers={"fpcw": 0x027F, "eax": index},
+            memory=[
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, struct.pack("<14i", 10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333)),
+                (0x00A95DF0, struct.pack("<i", 0x40128000 + base_pointer)),
+                (0x00A95580, struct.pack("<I", 0xABCD1234)),
+                (0x40128000, bytes([0x77]) * 0x200),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(0x40128000, 0x200)],
+            fs_base=fs_base,
+        )
+        dest = bytes(cap[0x40128000])
+        slot = 30 if index == 2 else 10
+        written = dest[base_pointer + slot + 0x10 : base_pointer + slot + 0x14].hex() if base_pointer != 0 and 0 <= slot < 0xFD else ""
+        slot_state_vectors.append({
+            "entry": 0x006B6F15,
+            "index": index,
+            "basePointer": base_pointer,
+            "writtenHex": written,
+        })
+    write("006B6DEC_family.json", pointer_vectors + slot_state_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -3347,6 +3397,7 @@ def main():
     table_compound_query_vectors(read)
     table_negated_release_vectors(read)
     table_word_list_flag_vectors(read)
+    table_pointer_write_vectors(read)
     table_ratio_block_vectors(read)
     table_span_variants_vectors(read)
     table_group_counter_vectors(read)

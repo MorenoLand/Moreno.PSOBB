@@ -1587,6 +1587,55 @@ public static class SlotRequests
 		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
 	}
 
+	/// <summary>Writes the low byte of the value global (0xA954D0) through the pointer global (0xA954CC) (<c>0x006B6DEC</c>).</summary>
+	[Original(0x006B6DEC)]
+	public static void WritePointerByte(byte[] pointerCell, byte[] valueCell, byte[] destination)
+	{
+		ArgumentNullException.ThrowIfNull(pointerCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(destination);
+		destination[(int)BinaryPrimitives.ReadUInt32LittleEndian(pointerCell.AsSpan(0))] = (byte)BinaryPrimitives.ReadUInt32LittleEndian(valueCell.AsSpan(0));
+	}
+
+	/// <summary>Writes the low word of the value global (0xA954D0) through the pointer global (0xA954CC) (<c>0x006B6DFC</c>).</summary>
+	[Original(0x006B6DFC)]
+	public static void WritePointerWord(byte[] pointerCell, byte[] valueCell, byte[] destination)
+	{
+		ArgumentNullException.ThrowIfNull(pointerCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(destination);
+		BinaryPrimitives.WriteUInt16LittleEndian(destination.AsSpan((int)BinaryPrimitives.ReadUInt32LittleEndian(pointerCell.AsSpan(0))), (ushort)BinaryPrimitives.ReadUInt32LittleEndian(valueCell.AsSpan(0)));
+	}
+
+	/// <summary>Writes the dword value global (0xA954D0) through the pointer global (0xA954CC) (<c>0x006B6E0C</c>).</summary>
+	[Original(0x006B6E0C)]
+	public static void WritePointerDword(byte[] pointerCell, byte[] valueCell, byte[] destination)
+	{
+		ArgumentNullException.ThrowIfNull(pointerCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(destination);
+		BinaryPrimitives.WriteUInt32LittleEndian(destination.AsSpan((int)BinaryPrimitives.ReadUInt32LittleEndian(pointerCell.AsSpan(0))), BinaryPrimitives.ReadUInt32LittleEndian(valueCell.AsSpan(0)));
+	}
+
+	/// <summary>
+	/// The 0x006B6F15 slot-state write: slot = table[index]; the base pointer global (0xA95DF0)
+	/// must be non-zero and the slot signed 0..0xFC, then the dword value global (0xA95580) is
+	/// stored at destination[base + slot + 0x10].
+	/// </summary>
+	[Original(0x006B6F15)]
+	public static void WriteSlotStateEntry(byte index, int[] table, byte[] baseCell, byte[] valueCell, byte[] destination)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(baseCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(destination);
+		int slot = table[index];
+		int basePointer = BinaryPrimitives.ReadInt32LittleEndian(baseCell.AsSpan(0));
+		if (basePointer == 0 || slot < 0 || slot >= 0xFD)
+			return;
+		BinaryPrimitives.WriteUInt32LittleEndian(destination.AsSpan(basePointer + slot + 0x10), BinaryPrimitives.ReadUInt32LittleEndian(valueCell.AsSpan(0)));
+	}
+
 	/// <summary>
 	/// The 0x006B6448 selection group: byte index from the selection global (0xA954CC), dword
 	/// value from 0xA954D0; ctor 0x80CA60 over a 0x38-byte frame, fills frame+0x10/+0x14/+0x18

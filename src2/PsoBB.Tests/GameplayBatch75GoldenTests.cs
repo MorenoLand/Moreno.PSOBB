@@ -1825,6 +1825,64 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitPointerWritesAndSlotStateEntry_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B6DEC_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte[] pointerCell = BitConverter.GetBytes((uint)0x20);
+			byte[] valueCell = [0x44, 0x33, 0x22, 0x11];
+			byte[] destination = new byte[0x30];
+			destination.AsSpan().Fill(0x99);
+			if (entry == 0x006B6DEC)
+			{
+				SlotRequests.WritePointerByte(pointerCell, valueCell, destination);
+			}
+			else if (entry == 0x006B6DFC)
+			{
+				SlotRequests.WritePointerWord(pointerCell, valueCell, destination);
+			}
+			else if (entry == 0x006B6E0C)
+			{
+				SlotRequests.WritePointerDword(pointerCell, valueCell, destination);
+			}
+			else
+			{
+				byte index = (byte)vector.GetProperty("index").GetUInt32();
+				int basePointer = vector.GetProperty("basePointer").GetInt32();
+				byte[] baseCell = BitConverter.GetBytes(basePointer);
+				byte[] valueCell2 = BitConverter.GetBytes((uint)0xABCD1234);
+				byte[] slotDestination = new byte[0x200];
+				slotDestination.AsSpan().Fill(0x77);
+				SlotRequests.WriteSlotStateEntry(index, table, baseCell, valueCell2, slotDestination);
+				string written = vector.GetProperty("writtenHex").GetString()!.ToUpperInvariant();
+				if (written == "77777777")
+				{
+					byte[] untouched = new byte[slotDestination.Length];
+					untouched.AsSpan().Fill(0x77);
+					Assert.Equal(untouched, slotDestination);
+				}
+				else if (written.Length > 0)
+				{
+					int slot = table[index];
+					int writeOffset = basePointer + slot + 0x10;
+					Assert.Equal(written, Convert.ToHexString(slotDestination.AsSpan(writeOffset, 4).ToArray()));
+				}
+				else
+				{
+					byte[] untouched = new byte[slotDestination.Length];
+					untouched.AsSpan().Fill(0x77);
+					Assert.Equal(untouched, slotDestination);
+				}
+				continue;
+			}
+			Assert.Equal(vector.GetProperty("destHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(destination));
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
