@@ -6609,6 +6609,72 @@ def buffered_save_step_vectors(read):
     write("006C02E8_family.json", vectors)
 
 
+def buffered_save_build_vectors(read):
+    """Batch 169: the buffered save object's 0x006C0830 buffer build and 0x006C0A74 first step."""
+    scratch, code_page, obj, linked, buffer, part1, part2 = 0x40140000, 0x40180000, 0x4012B000, 0x4012C400, 0x40150000, 0x40152000, 0x40153000
+    point, config, encoded = scratch + 0xD0, scratch + 0x3C0, scratch + 0xB0
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    save = b"\xa3" + struct.pack("<I", encoded) + b"\x89\x15" + struct.pack("<I", encoded + 4)
+    stubs = [(0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+             (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+             (0x00792FE8, quest_window_logger(scratch, 12, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3")),
+             (0x0082C15C, quest_window_logger(scratch, 30, value(0))), (0x0082C22C, quest_window_logger(scratch, 31, value(1))),
+             (0x008002F0, quest_window_logger(scratch, 33, value(3))),
+             (0x007827EC, quest_window_logger(scratch, 40, b"\xb8\x44\x33\x22\x11\xba\x88\x77\x66\x55\xc3")),
+             (0x006BDE84, save + quest_window_logger(scratch, 45, b"\xc3")),
+             (0x0082E940, quest_window_logger(scratch, 46, b"\xb8" + struct.pack("<I", buffer) + b"\xc3"))]
+    args = {3: (True, 2), 5: (True, 2), 12: (False, 2), 30: (False, 1), 31: (False, 2), 33: (False, 1), 40: (False, 1), 45: (False, 0), 46: (False, 1)}
+    globals_base = 0x00A95C40
+    cases = [  # (entry, first size, second size, system parts, name, (probe, free, unused, slots), linked word or None)
+        (0x006C0830, 10, 7, 0, b"SAVE_NAME\x00", (0, 0, 0, 0), None), (0x006C0830, 0, 0, 3, b"\x00", (0, 0, 0, 0), None),
+        (0x006C0830, 13, 0x20, -1, b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", (0, 0, 0, 0), None),
+        (0x006C0830, 4, 5, 1, b"PSO______0XX\x00junk", (0, 0, 0, 0), None),
+        (0x006C0A74, 10, 7, 0, b"N\x00", (-251, 0x100000, 0, 5), 0x0000), (0x006C0A74, 10, 7, 2, b"N\x00", (-251, 0x100000, 0, 1), 0xFFEF),
+        (0x006C0A74, 10, 7, 2, b"N\x00", (-251, 0x100000, 0, 2), None), (0x006C0A74, 10, 7, 0, b"N\x00", (-251, 5, 0, 9), 0x1234),
+        (0x006C0A74, 10, 7, 0, b"N\x00", (0, 5, 0, 9), None), (0x006C0A74, 0x40, 0, 0, b"N\x00", (-251, 0x100000, 0, 9), None)]
+    vectors = []
+    for entry, first, second, parts, name, settings, linked_word in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x480))
+        struct.pack_into("<I", image, 0x47C, 0)
+        struct.pack_into("<I", image, 0x430, 0x99)
+        linked_image = bytearray((i * 3 + 1) & 0xFF for i in range(0x10))
+        if linked_word is not None:
+            struct.pack_into("<H", linked_image, 8, linked_word)
+        work = bytearray(0x2000)
+        for k, word in enumerate(settings):
+            struct.pack_into("<i", work, 0x3C0 + 4 * k, word)
+        state = bytearray(0x140)
+        struct.pack_into("<I", state, 0x00A95D24 - globals_base, first)
+        struct.pack_into("<I", state, 0x00A95D28 - globals_base, part1)
+        struct.pack_into("<I", state, 0x00A95CC4 - globals_base, second)
+        struct.pack_into("<I", state, 0x00A95CC8 - globals_base, part2)
+        struct.pack_into("<i", state, 0x00A95C64 - globals_base, parts)
+        struct.pack_into("<I", state, 0x00A95D3C - globals_base, obj)
+        struct.pack_into("<2I", state, 0x00A95D44 - globals_base, 0x13579BDF, 0x2468ACE0)
+        state[0x00A95C90 - globals_base: 0x00A95C90 - globals_base + 0x24] = (name + bytes(0x24))[:0x24]
+        buffer_image = bytearray((i * 11 + 7) & 0xFF for i in range(0x400))
+        part1_image = bytearray((i * 13 + 1) & 0xFF for i in range(0x100))
+        part2_image = bytearray((i * 17 + 9) & 0xFF for i in range(0x100))
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (linked, bytes(linked_image)), (buffer, bytes(buffer_image)),
+                  (part1, bytes(part1_image)), (part2, bytes(part2_image)), (globals_base, bytes(state)),
+                  (0x00AAB26C, struct.pack("<I", linked if linked_word is not None else 0)), (0x00AE7F00, bytes(4)), (0x40106000, bytes(8))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, 327 if entry == 0x006C0830 else 187, [], registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x2000), (obj, 0x480), (linked, 0x10), (buffer, 0x400), (globals_base, 0x140)], fs_base=0x40106000)
+        captured = bytes(cap[scratch])
+        vectors.append({"entry": entry, "objectAddress": obj, "linked": linked if linked_word is not None else 0, "buffer": buffer,
+                        "settings": list(settings), "objectHex": bytes(image).hex(), "linkedHex": bytes(linked_image).hex(),
+                        "bufferHex": bytes(buffer_image).hex(), "part1Hex": bytes(part1_image).hex(), "part2Hex": bytes(part2_image).hex(),
+                        "globalsHex": bytes(state).hex(), "notice": 0x4015F000, "point": list(struct.unpack_from("<2f", captured, 0xD0)),
+                        "encoded": list(struct.unpack_from("<2I", captured, 0xB0)), "calls": quest_window_calls(cap, scratch, args),
+                        "objectAfterHex": bytes(cap[obj]).hex(), "linkedAfterHex": bytes(cap[linked]).hex(),
+                        "bufferAfterHex": bytes(cap[buffer]).hex(), "globalsAfterHex": bytes(cap[globals_base]).hex()})
+    write("006C0830_family.json", vectors)
+
+
+
 
 
 
@@ -6935,6 +7001,7 @@ def main():
     quest_board_update_vectors(read)
     buffered_save_vectors(read)
     buffered_save_step_vectors(read)
+    buffered_save_build_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

@@ -69,6 +69,15 @@ public static class BufferedSave
 	/// <summary>The pad mask that also dismisses a notice (<c>0xA0F698</c>).</summary>
 	public const uint DismissMaskGlobal = 0x00A0F698;
 
+	/// <summary>The source of the save name 0x006C0830 copies to +0x434 (<c>0xA95C90</c>).</summary>
+	public const uint SaveNameGlobal = 0x00A95C90;
+
+	/// <summary>The offset of the encoded size of the save buffer.</summary>
+	public const int EncodedSizeOffset = 0x470;
+
+	/// <summary>The bytes 0x006C0830 reserves ahead of the two parts in the save buffer.</summary>
+	public const uint BufferHeaderSize = 0x18;
+
 	/// <summary>
 	/// 0x006C009C: runs the step for the state at +0x42C through the member table at <c>0x9CEA40</c>
 	/// (all with no <c>this</c> adjustment): 0 0x6C0A74, 1 0x6C0168, 2 0x6C02E8, 3 0x6C0364, 4 0x6C040C, 5 0x6C058C,
@@ -317,6 +326,117 @@ public static class BufferedSave
 		return host.IsPressed(Pad(host), memory.ReadUInt32(DismissMaskGlobal));
 	}
 
+	/// <summary>
+	/// 0x006C0830: builds the save buffer at +0x46C from the named record's data (<see cref="QuestBoard.NamedLoadRecord"/>
+	/// +0x24 size, +0x28 pointer) and the slot record's (<see cref="QuestBoard.SlotLoadRecord"/> +0x24, +0x28): each part
+	/// rounded up to 4 bytes behind a 0x18-byte header whose +8/+0xC hold the rounded sizes and +0x10/+0x14 the sizes.
+	/// It sets both cipher keys to the build mode, encodes the buffer (<see cref="QuestBlockCipher.Encode"/>), stores the
+	/// size at +0x470, the blocks at +0x458 and 1 slot at +0x460, copies the name from <see cref="SaveNameGlobal"/> (0x20
+	/// bytes, last byte cleared) to +0x434, and with system parts (<see cref="QuestBoard.SystemLoadRecord"/> +0x24) above
+	/// zero adds a slot and their blocks at +0x45C. +0x464 gets both block counts as bytes. The allocation is not
+	/// checked; a failed one faults in the original.
+	/// </summary>
+	[Original(0x006C0830)]
+	public static void BuildBuffer(byte[] instance, INativeMemory memory, IBufferedSaveBuildHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint total = Align(memory.ReadUInt32(QuestBoard.SlotLoadRecord + 0x24)) + Align(memory.ReadUInt32(QuestBoard.NamedLoadRecord + 0x24)) + BufferHeaderSize;
+		uint buffer = host.Allocate(total);
+		Write(instance, HeaderBufferOffset, buffer);
+		Copy(memory, buffer + BufferHeaderSize, memory.ReadUInt32(QuestBoard.NamedLoadRecord + 0x28), memory.ReadUInt32(QuestBoard.NamedLoadRecord + 0x24));
+		uint first = Align(memory.ReadUInt32(QuestBoard.NamedLoadRecord + 0x24));
+		memory.WriteUInt32(buffer + 8, first);
+		memory.WriteUInt32(buffer + 0x10, memory.ReadUInt32(QuestBoard.NamedLoadRecord + 0x24));
+		Copy(memory, first + buffer + BufferHeaderSize, memory.ReadUInt32(QuestBoard.SlotLoadRecord + 0x28), memory.ReadUInt32(QuestBoard.SlotLoadRecord + 0x24));
+		memory.WriteUInt32(buffer + 0xC, Align(memory.ReadUInt32(QuestBoard.SlotLoadRecord + 0x24)));
+		memory.WriteUInt32(buffer + 0x14, memory.ReadUInt32(QuestBoard.SlotLoadRecord + 0x24));
+		int mode = SystemSave.BuildMode();
+		if (mode == 0)
+		{
+			mode = SystemSave.BuildMode();
+		}
+		memory.WriteUInt32(QuestBlockCipher.BlockKeyGlobal, (uint)mode);
+		memory.WriteUInt32(QuestBlockCipher.MixKeyGlobal, (uint)mode);
+		host.Encode(Read(instance, HeaderBufferOffset), total);
+		Write(instance, EncodedSizeOffset, total);
+		Write(instance, SlotSizeOffset, (uint)SaveFileCheck.FileBlocks(1, 0, (int)total));
+		Write(instance, NeededSlotsOffset, 1);
+		for (int i = 0; i < 0x20; i++)
+		{
+			byte value = memory.ReadByte(SaveNameGlobal + (uint)i);
+			instance[NameOffset + i] = value;
+			if (value == 0)
+			{
+				instance.AsSpan(NameOffset + i, 0x20 - i).Clear();
+				break;
+			}
+		}
+		instance[NameOffset + 0x1F] = 0;
+		Write(instance, SystemSizeOffset, 0);
+		int parts = (int)memory.ReadUInt32(QuestBoard.SystemLoadRecord + 0x24);
+		if (parts > 0)
+		{
+			int blocks = SaveFileCheck.FileBlocks(1, 0, parts);
+			Write(instance, NeededSlotsOffset, Read(instance, NeededSlotsOffset) + 1);
+			Write(instance, SystemSizeOffset, (uint)blocks);
+		}
+		ulong device = host.DeviceHandle(0);
+		Write(instance, NeededBlocksOffset, (uint)SaveFileCheck.FileBlocksWithHeader(unchecked((int)device), unchecked((int)(device >> 32)),
+			unchecked((int)(Read(instance, SlotSizeOffset) << BlockShift)), unchecked((int)(Read(instance, SystemSizeOffset) << BlockShift))));
+	}
+
+	/// <summary>
+	/// 0x006C0A74: the first step: sets bit 4 of word +8 of <see cref="QuestRenderState.LinkedObjectGlobal"/>'s object,
+	/// builds the save buffer (<see cref="BuildBuffer"/>) and checks the space (<see cref="CheckSpace"/>): 0 moves to state
+	/// 1; 1 and 2 show message (0x2A, 6) and (0x2A, 7) and move to state 0xB, then 0xA after the notice; 3 shows message
+	/// (0x2A, 8) and moves to state 0xC.
+	/// </summary>
+	[Original(0x006C0A74)]
+	public static void Start(byte[] instance, uint address, INativeMemory memory, IBufferedSaveBuildHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint linked = memory.ReadUInt32(QuestRenderState.LinkedObjectGlobal);
+		if (linked != 0)
+		{
+			memory.WriteUInt16(linked + 8, (ushort)(memory.ReadUInt16(linked + 8) | 0x10));
+		}
+		BuildBuffer(instance, memory, host);
+		switch (CheckSpace(instance, address, memory, host))
+		{
+			case 0:
+				Write(instance, StateOffset, 1);
+				break;
+			case 1:
+				ShowNotice(instance, address, host.GetMessage(0x2A, 6), host);
+				Write(instance, StateOffset, 0xB);
+				Write(instance, NextStateOffset, CloseState);
+				break;
+			case 2:
+				ShowNotice(instance, address, host.GetMessage(0x2A, 7), host);
+				Write(instance, StateOffset, 0xB);
+				Write(instance, NextStateOffset, CloseState);
+				break;
+			case 3:
+				ShowNotice(instance, address, host.GetMessage(0x2A, 8), host);
+				Write(instance, StateOffset, 0xC);
+				break;
+		}
+	}
+
+	private static uint Align(uint size) => (size + 3) & ~3u;
+
+	private static void Copy(INativeMemory memory, uint target, uint source, uint length)
+	{
+		for (uint i = 0; i < length; i++)
+		{
+			memory.WriteByte(target + i, memory.ReadByte(source + i));
+		}
+	}
+
 	private static uint Pad(IBufferedSaveStepHost host) => AttachedHandleSteps.PadStates + (uint)host.ActivePad() * 0x50;
 
 	private static uint Read(byte[] instance, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(instance.AsSpan(offset));
@@ -375,4 +495,17 @@ public interface IBufferedSaveStepHost : IBufferedSaveHost
 
 	/// <summary>0x007C1160: returns whether the controller state at <paramref name="pad"/> holds <paramref name="mask"/>.</summary>
 	bool IsPressed(uint pad, uint mask);
+}
+
+/// <summary>The further calls 0x006C0830 and 0x006C0A74 make.</summary>
+public interface IBufferedSaveBuildHost : IBufferedSaveStepHost
+{
+	/// <summary>0x0082E940: allocates a buffer.</summary>
+	uint Allocate(uint size);
+
+	/// <summary>
+	/// 0x006BDE84: <see cref="QuestBlockCipher.Encode"/> entered past its stack loads, with the buffer in <c>eax</c> and
+	/// its size in <c>edx</c>.
+	/// </summary>
+	void Encode(uint buffer, uint size);
 }
