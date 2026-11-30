@@ -4463,6 +4463,104 @@ def text_source_vectors(read):
     write("006B9590_family.json", vectors)
 
 
+def global_store_and_range_vectors(read):
+    """Batch 131: 0x006B96C4..0x006B9BC0 global stores, the 0x006B9720 range flags, 0x006B993C, 0x006B9A54 file names, 0x006B9B44/9B84 records."""
+    scratch = 0x4012A000
+    table = 0x4011D000
+    slot_addr = 0x4012C000
+    strings = 0x40132000
+    vectors = []
+    fill = lambda n: bytes([0xEE]) * n
+
+    def simple(entry, length, args, regions, extra=()):
+        _, _, cap = run(read, entry, length, list(args), memory=[(a, fill(n)) for a, n in regions] + list(extra),
+                        capture=list(regions))
+        return {("region%X" % a): bytes(cap[a]).hex() for a, _ in regions}
+
+    vectors.append({"entry": 0x006B96C4, **simple(0x006B96C4, 31, [], [(0x00A9558C, 12)])})
+    for a, b in ((0x12345678, 0x40131006), (-1, 0)):
+        vectors.append({"entry": 0x006B96E4, "first": a, "second": b, **simple(0x006B96E4, 20, [a, b], [(0x00A9550C, 8)])})
+    for cells in ((0x11223344, 0x55667788, 0x99AABBCC), (0xFFFFFFFF, 0x00010000, 0x8001)):
+        vectors.append({"entry": 0x006B96F8, "cells": list(cells),
+                        **simple(0x006B96F8, 38, [], [(0x00A95588, 4), (0x00A954FC, 8)], [(0x00A954CC, struct.pack("<3I", *cells))])})
+    for entry, length in ((0x006B9870, 11), (0x006B987C, 11)):
+        vectors.append({"entry": entry, **simple(entry, length, [], [(0x009C6094, 4)])})
+    vectors.append({"entry": 0x006B98E4, **simple(0x006B98E4, 40, [], [(0x00A95514, 0x30)])})
+    for entry, address in ((0x006B990C, 0x00A95F70), (0x006B9924, 0x00A95F64)):
+        vectors.append({"entry": entry, **simple(entry, 11, [], [(address, 4)])})
+    vectors.append({"entry": 0x006B9BC0, **simple(0x006B9BC0, 73, [], [(0x00A955E0, 0x48)])})
+
+    # 0x006B9720 range flags: four slots (0..3) at 0x100 strides, XZ position at +0x38/+0x40.
+    find_slot = (b"\x8b\x44\x24\x04\x8b\x04\x85" + struct.pack("<I", scratch + 0x40) + b"\xc3")
+    cases = (
+        (4, 10, (0, 0, 5), ((3, 4), (3, 5), None, (-1, 1))),
+        (0xFF, 0xFE, (2, -7, -3), ((2, -7), (5, -7), (2, -4), (4, -9))),
+        (0x10, 0x20, (100, 50, 0), ((100, 50), None, None, None)),
+        (0x30, 0x40, (-20, 8, 6), (None, None, None, None)),
+    )
+    for origin, first_flag, (x, z, radius), positions in cases:
+        cells = bytearray(struct.pack("<256i", *[0x01010000 + i for i in range(256)]))
+        for k, value in enumerate((x, z, radius)):
+            struct.pack_into("<i", cells, ((origin + k) & 0xFF) * 4, value)
+        slots = bytearray(0x400)
+        pointers = []
+        for i, pos in enumerate(positions):
+            if pos is None:
+                pointers.append(0)
+                continue
+            struct.pack_into("<f", slots, i * 0x100 + 0x38, float(pos[0]))
+            struct.pack_into("<f", slots, i * 0x100 + 0x3C, 777.0)
+            struct.pack_into("<f", slots, i * 0x100 + 0x40, float(pos[1]))
+            pointers.append(slot_addr + i * 0x100)
+        _, _, cap = run(read, 0x006B9720, 157, [origin, first_flag], memory=[
+            (0x00A954B0, struct.pack("<I", table)), (table, bytes(cells)), (slot_addr, bytes(slots)),
+            (scratch, bytes(0x40) + struct.pack("<4I", *pointers)), (0x0068D5A8, find_slot)], capture=[(table, 0x400)])
+        vectors.append({"entry": 0x006B9720, "origin": origin, "firstFlag": first_flag,
+                        "positions": [None if p is None else list(p) for p in positions],
+                        "tableBeforeHex": bytes(cells).hex(), "tableHex": bytes(cap[table]).hex()})
+
+    # 0x006B993C: target slot gets 0x693660 then 0x68CDA4 (thiscall).
+    for found, target in ((True, 0x00051234), (False, 0xFFFF8001)):
+        stub = lambda off: (b"\x89\x0d" + struct.pack("<I", scratch + off) + b"\xff\x05" + struct.pack("<I", scratch + 0x20)
+                            + b"\xa1" + struct.pack("<I", scratch + 0x20) + b"\xa3" + struct.pack("<I", scratch + off + 4) + b"\xc3")
+        find = b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x18) + b"\xb8" + struct.pack("<I", slot_addr if found else 0) + b"\xc3"
+        _, _, cap = run(read, 0x006B993C, 37, [], memory=[
+            (0x00A9C4F4, struct.pack("<I", target)), (scratch, bytes(0x40)),
+            (0x0068D5A8, find), (0x00693660, stub(0)), (0x0068CDA4, stub(8))], capture=[(scratch, 0x40)])
+        s = struct.unpack_from("<8I", bytes(cap[scratch]))
+        vectors.append({"entry": 0x006B993C, "found": found, "target": target, "slotArg": s[6],
+                        "firstThis": s[0] == slot_addr, "firstOrder": s[1], "secondThis": s[2] == slot_addr, "secondOrder": s[3]})
+
+    # 0x006B9A54: 0x78E574(dst, name, suffix) builds the language .bin and the _j.dat names.
+    build = (b"\x8b\x0d" + struct.pack("<I", scratch + 0x3C)
+             + b"\x8b\x44\x24\x04\x89\x81" + struct.pack("<I", scratch)
+             + b"\x8b\x44\x24\x08\x89\x81" + struct.pack("<I", scratch + 4)
+             + b"\x8b\x44\x24\x0c\x89\x81" + struct.pack("<I", scratch + 8)
+             + b"\x83\x05" + struct.pack("<I", scratch + 0x3C) + b"\x0c\xc3")
+    for language in (0, 1, 2, 3, 4, 5, -1):
+        _, _, cap = run(read, 0x006B9A54, 183, [strings], memory=[
+            (0x00A9CD44, struct.pack("<i", language)), (strings, b"bm_ene\0"), (scratch, bytes(0x40)), (0x0078E574, build)],
+            capture=[(scratch, 0x40)])
+        s = bytes(cap[scratch])
+        calls = []
+        for i in range(struct.unpack_from("<I", s, 0x3C)[0] // 12):
+            dst, src, suffix = struct.unpack_from("<3I", s, i * 12)
+            calls.append({"destination": dst, "sourceIsName": src == strings, "suffix": bytes(read(suffix, 8)).split(b"\0")[0].decode()})
+        vectors.append({"entry": 0x006B9A54, "language": language, "name": "bm_ene", "calls": calls})
+
+    submit = (b"\x89\x0d" + struct.pack("<I", scratch + 0x40)
+              + b"\x56\x57\x89\xce\xbf" + struct.pack("<I", scratch) + b"\xb9\x03\x00\x00\x00\xf3\xa5\x5f\x5e\xc3")
+    for entry, length in ((0x006B9B44, 62), (0x006B9B84, 60)):
+        for a, b, c in ((0x00051234, 0x0000ABCD, 0x00077777), (-1, 0x8001, -2)):
+            args = [a, b] + ([c] if entry == 0x006B9B84 else [])
+            _, _, cap = run(read, entry, length, args, memory=[
+                (0x00A9CD68, struct.pack("<i", c)), (scratch, bytes(0x44)), (0x008003E0, submit)], capture=[(scratch, 0x44)])
+            s = bytes(cap[scratch])
+            vectors.append({"entry": entry, "first": a, "second": b, "third": c,
+                            "submitted": struct.unpack_from("<I", s, 0x40)[0] != 0, "recordHex": s[0:12].hex()})
+    write("006B96C4_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4724,6 +4822,7 @@ def main():
     flagged_record_vectors(read)
     text_append_vectors(read)
     text_source_vectors(read)
+    global_store_and_range_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

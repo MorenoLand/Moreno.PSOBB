@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using PsoBB.Mathematics;
+using PsoBB.Rendering;
 
 namespace PsoBB.Game;
 
@@ -2910,6 +2912,195 @@ public static class SlotRequests
 		ArgumentNullException.ThrowIfNull(second);
 		first(value);
 		second(BinaryPrimitives.ReadUInt16LittleEndian(targetIdCell.AsSpan(0)), value);
+	}
+
+	/// <summary>The 0x006B96C4 scale defaults: stores 1.0, 8.0 and 1.5 to the floats at <c>0xA9558C</c>..<c>0xA95594</c>.</summary>
+	[Original(0x006B96C4)]
+	public static void StoreDefaultScales(float[] scales)
+	{
+		ArgumentNullException.ThrowIfNull(scales);
+		scales[0] = 1.0f;
+		scales[1] = 8.0f;
+		scales[2] = 1.5f;
+	}
+
+	/// <summary>The 0x006B96E4 text target store: the two arguments go to <c>0xA9550C</c> and the text cursor <c>0xA95510</c>.</summary>
+	[Original(0x006B96E4)]
+	public static void StoreTextTarget(int buffer, int cursor, int[] bufferCell, int[] cursorCell)
+	{
+		ArgumentNullException.ThrowIfNull(bufferCell);
+		ArgumentNullException.ThrowIfNull(cursorCell);
+		bufferCell[0] = buffer;
+		cursorCell[0] = cursor;
+	}
+
+	/// <summary>
+	/// The 0x006B96F8 word store: the low words of cells 0, 1 and 2 (<c>0xA954CC</c>) go to <c>0xA95588</c>,
+	/// <c>0xA954FC</c> and <c>0xA95500</c>.
+	/// </summary>
+	[Original(0x006B96F8)]
+	public static void StoreCellWords(byte[] cells, byte[] first, byte[] second, byte[] third)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(first);
+		ArgumentNullException.ThrowIfNull(second);
+		ArgumentNullException.ThrowIfNull(third);
+		cells.AsSpan(0, 2).CopyTo(first);
+		cells.AsSpan(4, 2).CopyTo(second);
+		cells.AsSpan(8, 2).CopyTo(third);
+	}
+
+	/// <summary>
+	/// The 0x006B9720 range flags: takes the X, Z and radius integers at table cells <paramref name="origin"/>,
+	/// +1 and +2 (byte-wrapped) as floats; for slots 0..3 (0x68D5A8) clears table cell
+	/// <paramref name="firstFlag"/>+i (byte-wrapped) and sets it to 1 when the slot's XZ position (+0x38/+0x40)
+	/// lies strictly inside the radius (0x78EA50 squared distance below the squared radius).
+	/// </summary>
+	[Original(0x006B9720)]
+	public static void FlagSlotsInRange(byte origin, byte firstFlag, int[] table, Func<int, byte[]?> findSlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		var centre = new Vector3(table[origin], 0f, table[(byte)(origin + 1)]);
+		double radius = (float)table[(byte)(origin + 2)];
+		for (int i = 0; i < 4; i++)
+		{
+			int flag = (byte)(firstFlag + i);
+			table[flag] = 0;
+			byte[]? slot = findSlot(i);
+			if (slot is null)
+			{
+				continue;
+			}
+			var position = new Vector3(BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(0x38)), BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(0x3C)),
+				BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(0x40)));
+			if (radius * radius > StageCellVisibility.PlanarDistanceSquaredXZ(position, centre))
+			{
+				table[flag] = 1;
+			}
+		}
+	}
+
+	/// <summary>The 0x006B9870 flag clear: stores 0 to <c>0x9C6094</c>.</summary>
+	[Original(0x006B9870)]
+	public static void ClearScriptFlag(int[] flag)
+	{
+		ArgumentNullException.ThrowIfNull(flag);
+		flag[0] = 0;
+	}
+
+	/// <summary>The 0x006B987C flag set: stores 1 to <c>0x9C6094</c>.</summary>
+	[Original(0x006B987C)]
+	public static void SetScriptFlag(int[] flag)
+	{
+		ArgumentNullException.ThrowIfNull(flag);
+		flag[0] = 1;
+	}
+
+	/// <summary>The 0x006B98E4 state clear: zeroes the eleven dwords at <c>0xA95514</c>.</summary>
+	[Original(0x006B98E4)]
+	public static void ClearTextState(uint[] state)
+	{
+		ArgumentNullException.ThrowIfNull(state);
+		Array.Clear(state, 0, 11);
+	}
+
+	/// <summary>The 0x006B990C handle reset: stores -1 to <c>0xA95F70</c>.</summary>
+	[Original(0x006B990C)]
+	public static void ResetPrimaryHandle(int[] handle)
+	{
+		ArgumentNullException.ThrowIfNull(handle);
+		handle[0] = -1;
+	}
+
+	/// <summary>The 0x006B9924 handle reset: stores -1 to <c>0xA95F64</c>.</summary>
+	[Original(0x006B9924)]
+	public static void ResetSecondaryHandle(int[] handle)
+	{
+		ArgumentNullException.ThrowIfNull(handle);
+		handle[0] = -1;
+	}
+
+	/// <summary>
+	/// The 0x006B993C target refresh: for the target slot (0x68D5A8 on the full <c>0xA9C4F4</c> dword) runs the
+	/// thiscalls 0x693660 and then 0x68CDA4.
+	/// </summary>
+	[Original(0x006B993C)]
+	public static void RefreshTargetSlot(byte[] targetIdCell, Func<int, byte[]?> findSlot, Action<byte[]> first, Action<byte[]> second)
+	{
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(first);
+		ArgumentNullException.ThrowIfNull(second);
+		byte[]? slot = findSlot(BinaryPrimitives.ReadInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+		{
+			return;
+		}
+		first(slot);
+		second(slot);
+	}
+
+	/// <summary>The language suffixes 0x006B9A54 picks for <c>0xA9CD44</c> 0..4 (<c>0x969B68</c>..<c>0x969B88</c>).</summary>
+	public static readonly string[] LanguageBinSuffixes = ["_j.bin", "_e.bin", "_g.bin", "_f.bin", "_s.bin"];
+
+	/// <summary>The data suffix at <c>0x969B90</c>.</summary>
+	public const string DataSuffix = "_j.dat";
+
+	/// <summary>
+	/// The 0x006B9A54 file names: builds (0x78E574) the language .bin name into <c>0xA95604</c> with the suffix
+	/// for <paramref name="language"/> (<c>_e.bin</c> outside 0..4), then the <c>_j.dat</c> name into <c>0xA955E4</c>.
+	/// </summary>
+	[Original(0x006B9A54)]
+	public static void BuildLanguageFileNames(int language, string name, byte[] binName, byte[] dataName, Action<byte[], string, string> build)
+	{
+		ArgumentNullException.ThrowIfNull(binName);
+		ArgumentNullException.ThrowIfNull(dataName);
+		ArgumentNullException.ThrowIfNull(build);
+		build(binName, name, (uint)language < (uint)LanguageBinSuffixes.Length ? LanguageBinSuffixes[language] : LanguageBinSuffixes[1]);
+		build(dataName, name, DataSuffix);
+	}
+
+	/// <summary>
+	/// The 0x006B9B44 notice record: submits through 0x8003E0 a 12-byte record (0x75, 3, bytes 2..3 unset, the
+	/// low words of both arguments, the low word of <c>0xA9CD68</c>, a zero word).
+	/// </summary>
+	[Original(0x006B9B44)]
+	public static void SubmitStoredNoticeRecord(int first, int second, byte[] valueCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(valueCell);
+		SubmitNoticeRecord(first, second, BinaryPrimitives.ReadInt32LittleEndian(valueCell.AsSpan(0)), submit);
+	}
+
+	/// <summary>The 0x006B9B84 notice record: as 0x006B9B44 with the third word from the third argument.</summary>
+	[Original(0x006B9B84)]
+	public static void SubmitNoticeRecord(int first, int second, int third, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[12];
+		record[0] = 0x75;
+		record[1] = 3;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(4), (ushort)first);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(6), (ushort)second);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(8), (ushort)third);
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B9BC0 file-name reset: zeroes <c>0xA95624</c>, <c>0xA955E0</c> and the 32-byte names at
+	/// <c>0xA95604</c> and <c>0xA955E4</c>.
+	/// </summary>
+	[Original(0x006B9BC0)]
+	public static void ClearFileNames(int[] binState, int[] dataState, byte[] binName, byte[] dataName)
+	{
+		ArgumentNullException.ThrowIfNull(binState);
+		ArgumentNullException.ThrowIfNull(dataState);
+		ArgumentNullException.ThrowIfNull(binName);
+		ArgumentNullException.ThrowIfNull(dataName);
+		binState[0] = 0;
+		dataState[0] = 0;
+		binName.AsSpan(0, 32).Clear();
+		dataName.AsSpan(0, 32).Clear();
 	}
 
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
