@@ -1,0 +1,57 @@
+[
+	{
+		"entry": 7027640,
+		"srcIndex": 0,
+		"targetIndex": 4,
+		"found": true,
+		"idHex": "34120000",
+		"frameTenHex": "78563412",
+		"recordHex": "ca06ffff0a141e0000000000000000003412000078563412",
+		"slotHex": "00401240",
+		"tableSlotHex": "34120000"
+	},
+	{
+		"entry": 7027640,
+		"srcIndex": 3,
+		"targetIndex": 5,
+		"found": true,
+		"idHex": "34120000",
+		"frameTenHex": "78563412",
+		"recordHex": "ca06ffff5aaabb0000000000000000003412000078563412",
+		"slotHex": "00401240",
+		"tableSlotHex": "34120000"
+	},
+	{
+		"entry": 7027640,
+		"srcIndex": 0,
+		"targetIndex": 4,
+		"found": false,
+		"idHex": "34120000",
+		"frameTenHex": "78563412",
+		"recordHex": "",
+		"slotHex": "00000000",
+		"tableSlotHex": "ffffffff"
+	},
+	{
+		"entry": 7027892,
+		"srcIndex": 0,
+		"targetIndex": 6,
+		"found": true,
+		"idHex": "34120000",
+		"frameTenHex": "78563412",
+		"recordHex": "ca06ffff0a141e5aaabbcc28323c2d113412000078563412",
+		"slotHex": "00401240",
+		"tableSlotHex": "34120000"
+	},
+	{
+		"entry": 7027892,
+		"srcIndex": 1,
+		"targetIndex": 7,
+		"found": true,
+		"idHex": "34120000",
+		"frameTenHex": "78563412",
+		"recordHex": "ca06ffff141e5aaabbcc28323c2d11223412000078563412",
+		"slotHex": "00401240",
+		"tableSlotHex": "34120000"
+	}
+]

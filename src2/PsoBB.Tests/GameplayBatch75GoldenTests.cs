@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.Text.Json;
 using PsoBB.Game;
 using Xunit;
@@ -1042,6 +1043,48 @@ public sealed class GameplayBatch75GoldenTests
 			Assert.Equal(expectedRecord.Length > 0, recordSeen is not null);
 			if (recordSeen is not null)
 				Assert.Equal(expectedRecord, recordSeen);
+		}
+	}
+
+	[Fact]
+	public void SubmitSelectionChange_MatchesUnicornGolden()
+	{
+		foreach (JsonElement vector in RunSelectionChangeVectors(0x006B3BB8, SlotRequests.SubmitSelectionChange))
+		{
+		}
+	}
+
+	[Fact]
+	public void SubmitSelectionChangeWide_MatchesUnicornGolden()
+	{
+		foreach (JsonElement vector in RunSelectionChangeVectors(0x006B3CB4, SlotRequests.SubmitSelectionChangeWide))
+		{
+		}
+	}
+
+	private static IEnumerable<JsonElement> RunSelectionChangeVectors(int entry, Action<byte, byte, int[], byte[], Func<ushort, byte[]?>, Action<byte[]>, Func<byte[], byte[], int>, Func<ushort, int>, Action<byte[]>> run)
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B3BB8_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			if (vector.GetProperty("entry").GetInt32() != entry)
+				continue;
+			byte srcIndex = (byte)vector.GetProperty("srcIndex").GetUInt32();
+			byte targetIndex = (byte)vector.GetProperty("targetIndex").GetUInt32();
+			bool found = vector.GetProperty("found").GetBoolean();
+			int[] tableCopy = (int[])table.Clone();
+			byte[] targetIdCell = [0x22, 0x22, 0x00, 0x00];
+			byte[]? recordSeen = null;
+			run(srcIndex, targetIndex, tableCopy, targetIdCell, _ => found ? new byte[8] : null, _ => { }, (slotSeenSeen, frameSeen) => { BinaryPrimitives.WriteUInt32LittleEndian(frameSeen.AsSpan(0x10), 0x12345678); return 3; }, _ => 0x1234, recordSeenSeen => recordSeen = recordSeenSeen);
+
+			byte[] expectedRecord = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+			Assert.Equal(expectedRecord.Length > 0, recordSeen is not null);
+			if (recordSeen is not null)
+				Assert.Equal(expectedRecord, recordSeen);
+			int expectedSlot = (int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("tableSlotHex").GetString()!).AsSpan(0));
+			Assert.Equal(expectedSlot, tableCopy[targetIndex]);
+			yield return vector;
 		}
 	}
 

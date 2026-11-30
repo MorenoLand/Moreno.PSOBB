@@ -897,6 +897,70 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Shared core for the 0x006B3BB8 family: looks up the target-id global (0xA9C4F4) through
+	/// 0x68D5A8 (table[targetIndex] = -1 when absent), builds a frame of
+	/// <paramref name="sourceCount"/> byte-truncated table bytes via <paramref name="initFrame"/>,
+	/// resolves the id through 0x5E3AAC, queries <paramref name="queryFrame"/>(slot, frame) —
+	/// table[targetIndex] = -1 when it returns &lt;= 0 — then submits the kind-0xCA/6 record
+	/// (0xFFFF, frame+0/+4/+8, id, frame+0x10) through 0x800518 and stores the id into
+	/// table[targetIndex].
+	/// </summary>
+	private static void SubmitSelectionChangeCore(byte srcIndex, byte targetIndex, int sourceCount, int[] table, byte[] targetIdCell, Func<ushort, byte[]?> findTargetSlot, Action<byte[]> initFrame, Func<byte[], byte[], int> queryFrame, Func<ushort, int> resolveId, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findTargetSlot);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(queryFrame);
+		ArgumentNullException.ThrowIfNull(resolveId);
+		ArgumentNullException.ThrowIfNull(submit);
+		ushort targetId = BinaryPrimitives.ReadUInt16LittleEndian(targetIdCell.AsSpan(0));
+		byte[]? slot = findTargetSlot((ushort)BinaryPrimitives.ReadUInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+		{
+			table[targetIndex] = -1;
+			return;
+		}
+		byte[] frame = new byte[0x14];
+		initFrame(frame);
+		for (int i = 0; i < sourceCount; i++)
+		{
+			frame[i] = (byte)table[(byte)(srcIndex + i)];
+		}
+		int id = resolveId(targetId);
+		if (queryFrame(slot, frame) <= 0)
+		{
+			table[targetIndex] = -1;
+			return;
+		}
+		byte[] record = new byte[0x18];
+		record[0] = 0xCA;
+		record[1] = 6;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), 0xFFFF);
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(4), BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(0)));
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(8), BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(4)));
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(0xC), BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(8)));
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(0x10), (uint)id);
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(0x14), BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(0x10)));
+		submit(record);
+		table[targetIndex] = id;
+	}
+
+	/// <summary>The 0x006B3BB8 variant copying three table bytes into the frame.</summary>
+	[Original(0x006B3BB8)]
+	public static void SubmitSelectionChange(byte srcIndex, byte targetIndex, int[] table, byte[] targetIdCell, Func<ushort, byte[]?> findTargetSlot, Action<byte[]> initFrame, Func<byte[], byte[], int> queryFrame, Func<ushort, int> resolveId, Action<byte[]> submit)
+	{
+		SubmitSelectionChangeCore(srcIndex, targetIndex, 3, table, targetIdCell, findTargetSlot, initFrame, queryFrame, resolveId, submit);
+	}
+
+	/// <summary>The 0x006B3CB4 variant copying twelve table bytes into the frame.</summary>
+	[Original(0x006B3CB4)]
+	public static void SubmitSelectionChangeWide(byte srcIndex, byte targetIndex, int[] table, byte[] targetIdCell, Func<ushort, byte[]?> findTargetSlot, Action<byte[]> initFrame, Func<byte[], byte[], int> queryFrame, Func<ushort, int> resolveId, Action<byte[]> submit)
+	{
+		SubmitSelectionChangeCore(srcIndex, targetIndex, 12, table, targetIdCell, findTargetSlot, initFrame, queryFrame, resolveId, submit);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

@@ -1829,6 +1829,78 @@ def table_teardown_vectors(read):
     write("006B3B0C_family.json", teardown_vectors)
 
 
+def table_selection_change_vectors(read):
+    """Batch 96: the 0x006B3BB8/0x006B3CB4 selection-change submitters."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    slot_addr = 0x40124000
+    fs_base = 0x40106000
+    stub_lookup = b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    stub_lookup_none = b"\x31\xC0\xC3"
+    stub_frame = b"\xC3"
+    stub_resolve = b"\xB8\x34\x12\x00\x00\xC3"
+    stub_query = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr)
+        + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\xC7\x40\x10\x78\x56\x34\x12"
+        + b"\xB8\x03\x00\x00\x00"
+        + b"\xC2\x04\x00"
+    )
+    stub_submit = b"\x89\x0D" + struct.pack("<I", mark_addr + 8) + b"\x31\xC0\xC3"
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    change_vectors = []
+    for entry, src, dst, lookup in (
+        (0x006B3BB8, 0, 4, stub_lookup),
+        (0x006B3BB8, 3, 5, stub_lookup),
+        (0x006B3BB8, 0, 4, stub_lookup_none),
+        (0x006B3CB4, 0, 6, stub_lookup),
+        (0x006B3CB4, 1, 7, stub_lookup),
+    ):
+        _, _, cap = run(
+            read, entry, 0, [src, dst],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A9C4F4, struct.pack("<I", 0x2222)),
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x0068D5A8, lookup),
+                (0x005D6A3C, stub_frame),
+                (0x005E3AAC, stub_resolve),
+                (0x0068EC44, stub_query),
+                (0x00800518, stub_submit),
+                (mark_addr, bytes(16)),
+                (slot_addr, bytes(8)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 16), (table_addr, 56)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        frame_base = struct.unpack_from("<I", mark, 4)[0]
+        record_base = struct.unpack_from("<I", mark, 8)[0]
+        window = cap[stack_base - 0x100]
+        record_hex = ""
+        if record_base:
+            offset = record_base - (stack_base - 0x100)
+            record_hex = bytes(window[offset:offset + 0x18]).hex()
+        slot_ptr = struct.unpack_from("<I", mark, 0)[0]
+        final_table = bytes(cap[table_addr])
+        change_vectors.append({
+            "entry": entry,
+            "srcIndex": src,
+            "targetIndex": dst,
+            "found": lookup is stub_lookup,
+            "idHex": struct.pack("<I", 0x1234).hex(),
+            "frameTenHex": "78563412",
+            "recordHex": record_hex,
+            "slotHex": struct.pack("<I", slot_ptr).hex(),
+            "tableSlotHex": final_table[dst * 4 : dst * 4 + 4].hex(),
+        })
+    write("006B3BB8_family.json", change_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2059,6 +2131,7 @@ def main():
     table_view_floats_vectors(read)
     table_selection_reset_vectors(read)
     table_teardown_vectors(read)
+    table_selection_change_vectors(read)
 
 
 def player_slot_vectors(read):
