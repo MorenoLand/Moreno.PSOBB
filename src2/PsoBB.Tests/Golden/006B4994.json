@@ -1,0 +1,77 @@
+[
+	{
+		"selection": 0,
+		"stateHex": "ffffffff1100000012000000120000000000000000000000000000000000000000000000",
+		"stateSeen": [
+			-1,
+			17,
+			18,
+			18,
+			0,
+			0,
+			0,
+			0,
+			0
+		]
+	},
+	{
+		"selection": 5,
+		"stateHex": "ffffffff6600000067000000670000000000000000000000000000000000000000000000",
+		"stateSeen": [
+			-1,
+			102,
+			103,
+			103,
+			0,
+			0,
+			0,
+			0,
+			0
+		]
+	},
+	{
+		"selection": 17,
+		"stateHex": "ffffffff3201000033010000330100000000000000000000000000000000000000000000",
+		"stateSeen": [
+			-1,
+			306,
+			307,
+			307,
+			0,
+			0,
+			0,
+			0,
+			0
+		]
+	},
+	{
+		"selection": 18,
+		"stateHex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		"stateSeen": [
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766
+		]
+	},
+	{
+		"selection": 34,
+		"stateHex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		"stateSeen": [
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766,
+			-1431655766
+		]
+	}
+]

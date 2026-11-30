@@ -1343,6 +1343,33 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B4994 palette selector: returns without writing when the selection global
+	/// (<c>0xA954CC</c>) exceeds 0x11 (unsigned); otherwise reads the dword at
+	/// paletteTable[selection * 4] and fills the 0x24-byte state block (<c>0xAC9D4C</c>):
+	/// -1 at +0, the value at +4, value+1 at +8 and +0xC, zeros at +0x10..+0x20.
+	/// </summary>
+	[Original(0x006B4994)]
+	public static void SelectPaletteEntry(byte[] selectionCell, byte[] paletteTable, byte[] stateBlock)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(paletteTable);
+		ArgumentNullException.ThrowIfNull(stateBlock);
+		uint selection = BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0));
+		if (selection > 0x11)
+			return;
+		uint value = BinaryPrimitives.ReadUInt32LittleEndian(paletteTable.AsSpan((int)selection * 4));
+		BinaryPrimitives.WriteInt32LittleEndian(stateBlock.AsSpan(0x00), -1);
+		BinaryPrimitives.WriteUInt32LittleEndian(stateBlock.AsSpan(0x04), value);
+		BinaryPrimitives.WriteUInt32LittleEndian(stateBlock.AsSpan(0x08), value + 1);
+		BinaryPrimitives.WriteUInt32LittleEndian(stateBlock.AsSpan(0x0C), value + 1);
+		BinaryPrimitives.WriteUInt32LittleEndian(stateBlock.AsSpan(0x10), 0);
+		BinaryPrimitives.WriteUInt32LittleEndian(stateBlock.AsSpan(0x14), 0);
+		BinaryPrimitives.WriteUInt32LittleEndian(stateBlock.AsSpan(0x18), 0);
+		BinaryPrimitives.WriteUInt32LittleEndian(stateBlock.AsSpan(0x1C), 0);
+		BinaryPrimitives.WriteUInt32LittleEndian(stateBlock.AsSpan(0x20), 0);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

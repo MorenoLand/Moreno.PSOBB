@@ -2354,6 +2354,36 @@ def window_slice(cap, stack_base, address, length):
     return window[offset : offset + length]
 
 
+def table_palette_select_vectors(read):
+    """Batch 102: the 0x006B4994 palette selector (18-dword palette, state block fill)."""
+    palette_addr = 0x969740
+    state_addr = 0xAC9D4C
+    fs_base = 0x40106000
+    palette_values = [(index + 1) * 0x11 for index in range(18)]
+    palette_bytes = b"".join(struct.pack("<I", value) for value in palette_values)
+    palette_vectors = []
+    for selection in (0, 5, 17, 18, 0x22):
+        _, _, cap = run(
+            read, 0x006B4994, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", selection)),
+                (palette_addr, palette_bytes),
+                (state_addr, bytes([0xAA]) * 0x24),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(state_addr, 0x24)],
+            fs_base=fs_base,
+        )
+        state = struct.unpack_from("<9i", bytes(cap[state_addr]), 0)
+        palette_vectors.append({
+            "selection": selection,
+            "stateHex": bytes(cap[state_addr]).hex(),
+            "stateSeen": list(state),
+        })
+    write("006B4994.json", palette_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2590,6 +2620,7 @@ def main():
     table_resolve_entry_vectors(read)
     table_small_actions_vectors(read)
     table_span_wrappers_vectors(read)
+    table_palette_select_vectors(read)
 
 
 def player_slot_vectors(read):

@@ -1387,6 +1387,23 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SelectPaletteEntry_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B4994.json");
+		byte[] paletteTable = new byte[72];
+		for (int i = 0; i < 18; i++)
+			BinaryPrimitives.WriteUInt32LittleEndian(paletteTable.AsSpan(i * 4), (uint)((i + 1) * 0x11));
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] selectionCell = BitConverter.GetBytes(vector.GetProperty("selection").GetUInt32());
+			byte[] stateBlock = new byte[0x24];
+			stateBlock.AsSpan().Fill(0xAA);
+			SlotRequests.SelectPaletteEntry(selectionCell, paletteTable, stateBlock);
+			Assert.Equal(vector.GetProperty("stateHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(stateBlock));
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
