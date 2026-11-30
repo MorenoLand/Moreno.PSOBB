@@ -2220,6 +2220,75 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B801C descriptor record: looks up the object for the id global (<c>0xA954CC</c>) via 0x5C5528 and,
+	/// when found, builds a 28-byte record (0xD6, 7, the low word of the target id <c>0xA9C4F4</c>, the cleared and
+	/// then filled 20-byte 0x5C425C descriptor at +4, and the low byte of <c>0xA954D0</c> at +0x18), runs the
+	/// thiscall 0x61CDB0 on the item at +4 and submits the record through 0x800518.
+	/// </summary>
+	[Original(0x006B801C)]
+	public static void SubmitDescriptorRecord(byte[] idCell, byte[] indexCell, byte[] targetIdCell, Func<int, byte[]?> findObject, Action<byte[], byte[]> describe, Action<byte[], int> finalizeItem, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findObject);
+		ArgumentNullException.ThrowIfNull(describe);
+		ArgumentNullException.ThrowIfNull(finalizeItem);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte low = indexCell[0];
+		byte[]? found = findObject(BinaryPrimitives.ReadInt32LittleEndian(idCell.AsSpan(0)));
+		if (found is null)
+		{
+			return;
+		}
+		byte[] descriptor = new byte[0x14];
+		describe(found, descriptor);
+		byte[] record = new byte[0x1C];
+		record[0] = 0xD6;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), 0xFFFF);
+		record[1] = 7;
+		PsoBB.Save.CharacterSaveFixup.ClearItem(record.AsSpan(4, 0x14));
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		descriptor.CopyTo(record, 4);
+		record[0x18] = low;
+		finalizeItem(record, 4);
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B80AC cell store: table[index] = the dword global <c>0xA9CD44</c>, index = the full
+	/// <c>0xA954CC</c> dword.
+	/// </summary>
+	[Original(0x006B80AC)]
+	public static void StoreCellFromGlobal(byte[] indexCell, byte[] valueCell, int[] table)
+	{
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(table);
+		table[BinaryPrimitives.ReadInt32LittleEndian(indexCell.AsSpan(0))] = BinaryPrimitives.ReadInt32LittleEndian(valueCell.AsSpan(0));
+	}
+
+	/// <summary>
+	/// The 0x006B810C dword pair: table[index] = the dword at +0x20 of the target slot's (0x68D5A8 on
+	/// <c>0xA9C4F4</c>) +0x2B4 sub-record, or -1 without a slot; table[index+1] (untruncated) = the dword at +0x220
+	/// of the 0x6C1BD4(0xFFFF) system record, or -1 when that pointer plus 0x21C wraps to zero.
+	/// </summary>
+	[Original(0x006B810C)]
+	public static void StoreSlotAndSystemDwords(byte index, int[] table, byte[] targetIdCell, Func<int, uint> findSlot, Func<int, uint> getSystemRecord, Func<uint, int> readDword)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(getSystemRecord);
+		ArgumentNullException.ThrowIfNull(readDword);
+		uint slot = findSlot(BinaryPrimitives.ReadInt32LittleEndian(targetIdCell.AsSpan(0)));
+		table[index] = slot != 0 ? readDword((uint)readDword(slot + 0x2B4) + 0x20) : -1;
+		uint record = getSystemRecord(0xFFFF);
+		table[index + 1] = record + 0x21C != 0 ? readDword(record + 0x220) : -1;
+	}
+
+	/// <summary>
 	/// The 0x006B63A4 ratio block: builds ten float ratios table[index+2k] / table[index+2k+1]
 	/// (untruncated pointer indexing) in a 40-byte block and hands it to the absorbed 0x4DEF94
 	/// (thiscall, this = the block).

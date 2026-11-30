@@ -2355,6 +2355,70 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void DescriptorRecordAndCellDwords_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B801C_family.json");
+		Assert.Equal(8, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006B801C)
+			{
+				byte[] objectPage = new byte[0x10];
+				byte[] pattern = Convert.FromHexString(vector.GetProperty("patternHex").GetString()!);
+				bool found = vector.GetProperty("found").GetBoolean();
+				int lookupArg = -1;
+				byte[]? submitted = null;
+				bool finalizeAtItem = false;
+				SlotRequests.SubmitDescriptorRecord(BitConverter.GetBytes(vector.GetProperty("id").GetUInt32()),
+					BitConverter.GetBytes(vector.GetProperty("indexValue").GetUInt32()),
+					BitConverter.GetBytes(vector.GetProperty("targetId").GetUInt32()),
+					id => { lookupArg = id; return found ? objectPage : null; },
+					(obj, buffer) => { Assert.Same(objectPage, obj); pattern.CopyTo(buffer, 0); },
+					(record, offset) => { finalizeAtItem = offset == 4; record[offset] ^= 0x5A; },
+					record => submitted = record);
+				Assert.Equal(vector.GetProperty("lookupArg").GetInt32(), lookupArg);
+				Assert.Equal(vector.GetProperty("submitted").GetBoolean(), submitted is not null);
+				Assert.Equal(vector.GetProperty("finalizeAtItem").GetBoolean(), finalizeAtItem);
+				if (submitted is not null)
+				{
+					Assert.Equal(0x1C, submitted.Length);
+					Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!).AsSpan(0, 0x19).ToArray(), submitted.AsSpan(0, 0x19).ToArray());
+				}
+			}
+			else if (entry == 0x006B80AC)
+			{
+				int[] table = new int[512];
+				SlotRequests.StoreCellFromGlobal(BitConverter.GetBytes(vector.GetProperty("index").GetInt32()), BitConverter.GetBytes(vector.GetProperty("value").GetInt32()), table);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("tableHex").GetString()!), MemoryMarshal.AsBytes(table.AsSpan()).ToArray());
+			}
+			else
+			{
+				const uint slotAddress = 0x4012C000, subAddress = 0x4012C800, recordPage = 0x4012D000;
+				int index = vector.GetProperty("index").GetInt32();
+				bool slotFound = vector.GetProperty("slotFound").GetBoolean();
+				uint recordPointer = vector.GetProperty("recordKind").GetString() == "page" ? recordPage : 0xFFFFFDE4;
+				int[] table = new int[512];
+				table[index] = table[index + 1] = 0x0BADF00D;
+				int lookupArg = -1, systemArg = -1;
+				SlotRequests.StoreSlotAndSystemDwords((byte)index, table, BitConverter.GetBytes(0x00030002),
+					id => { lookupArg = id; return slotFound ? slotAddress : 0u; },
+					arg => { systemArg = arg; return recordPointer; },
+					address => address switch
+					{
+						slotAddress + 0x2B4 => (int)subAddress,
+						subAddress + 0x20 => 0x0A0B0C0D,
+						recordPage + 0x220 => -123456,
+						_ => throw new InvalidOperationException($"unexpected read 0x{address:X8}"),
+					});
+				Assert.Equal(vector.GetProperty("lookupArg").GetInt32(), lookupArg);
+				Assert.Equal(vector.GetProperty("systemArg").GetInt32(), systemArg);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("pairHex").GetString()!), MemoryMarshal.AsBytes(table.AsSpan(index, 2)).ToArray());
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
