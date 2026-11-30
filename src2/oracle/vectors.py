@@ -3567,6 +3567,72 @@ def span_record_vectors(read):
     write("006B7714_family.json", vectors)
 
 
+def span_record_extended_vectors(read):
+    """Batch 118: the 0x006B781C twin and the 0x006B78A0/0x006B7930/0x006B79C4 extended span records."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    scratch = 0x4012A000
+    result_page = 0x4012B000
+    init_stub = (b"\x8b\x44\x24\x04"
+                 + b"\xc7\x00" + struct.pack("<I", 0x11111111)
+                 + b"\xc7\x40\x04" + struct.pack("<I", 0x22222222)
+                 + b"\xc7\x40\x08" + struct.pack("<I", 0x33333333)
+                 + b"\xc3")
+
+    def submit_stub(ret_zero):
+        code = (b"\x8b\x54\x24\x08" + b"\x89\x15" + struct.pack("<I", scratch)
+                + b"\x8b\x44\x24\x08" + b"\x8b\x10" + b"\x89\x15" + struct.pack("<I", scratch + 4)
+                + b"\x8b\x50\x04" + b"\x89\x15" + struct.pack("<I", scratch + 8)
+                + b"\x8b\x54\x24\x04" + b"\x89\x15" + struct.pack("<I", scratch + 12)
+                + b"\x8b\x54\x24\x0c" + b"\x89\x15" + struct.pack("<I", scratch + 16))
+        return code + (b"\x31\xc0\xc3" if ret_zero else b"\xb8" + struct.pack("<I", result_page) + b"\xc3")
+
+    seeds = [0x1111, -5, 0x0AAA, 7, 0x3333, 16777217, -123456789, 0x7FFFFFFF, -1]
+    vectors = []
+    for entry, size, call_target, r_word in (
+        (0x006B781C, 130, 0x00662474, 0xBEEF),
+        (0x006B78A0, 143, 0x006625CC, 0xCAFE),
+        (0x006B7930, 148, 0x006622F4, 0xF00D),
+        (0x006B79C4, 195, 0x00662798, 0x8001),
+    ):
+        for index_a, index_b, path in ((9, 30, "ok"), (0xFC, 3, "ok"), (9, 30, "ret0")):
+            seed_idx = [(index_a + k) & 0xFF for k in range(9)]
+            table = bytearray(0x400)
+            for i, value in zip(seed_idx, seeds):
+                struct.pack_into("<i", table, i * 4, value)
+            struct.pack_into("<i", table, index_b * 4, 0x07777777)
+            struct.pack_into("<i", table, index_b * 4 + 4, 0x05555555)
+            result_data = bytearray(b"\xA5" * 0xD0)
+            struct.pack_into("<H", result_data, 0x1C, r_word)
+            eax, _, cap = run(read, entry, size, [index_a, index_b], memory=[
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, bytes(table)),
+                (result_page, bytes(result_data)),
+                (scratch, bytes(20)),
+                (0x0080CA60, init_stub),
+                (call_target, submit_stub(path == "ret0")),
+            ], capture=[(stack_base - 0x100, 0x180), (scratch, 20), (table_addr, 0x400), (result_page, 0xD0)])
+            window = bytes(cap[stack_base - 0x100])
+            base = window.find(struct.pack("<I", 0x11111111))
+            assert base >= 0, f"{entry:#x} {path}: record marker not found"
+            record = window[base : base + 0x3C]
+            args = bytes(cap[scratch])
+            record_addr = stack_base - 0x100 + base
+            assert struct.unpack_from("<I", args, 12)[0] == record_addr, f"{entry:#x}: arg1 is not the record"
+            assert struct.unpack_from("<I", args, 16)[0] == record_addr, f"{entry:#x}: arg3 is not the record"
+            arg2_index = (struct.unpack_from("<I", args, 0)[0] - table_addr) // 4
+            table_after = bytes(cap[table_addr])
+            vectors.append({
+                "entry": entry, "indexA": index_a, "indexB": index_b, "path": path,
+                "seedIndexes": seed_idx, "seedValues": seeds, "preB": 0x07777777, "preB1": 0x05555555,
+                "recordHex": record.hex(), "arg2Index": arg2_index, "arg2Hex": args[4:12].hex(),
+                "slotHex": table_after[index_b * 4 : index_b * 4 + 8].hex(),
+                "resultHex": bytes(result_data).hex(), "resultAfterHex": bytes(cap[result_page]).hex(),
+                "eax": eax,
+            })
+    write("006B781C_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -3815,6 +3881,7 @@ def main():
     table_span_config_vectors(read)
     table_word_entry_vectors(read)
     span_record_vectors(read)
+    span_record_extended_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

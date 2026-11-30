@@ -1956,6 +1956,119 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B781C twin: byte-identical to 0x006B7714 except the submit callee is 0x662474.
+	/// </summary>
+	[Original(0x006B781C)]
+	public static int SubmitSpanRecordFromTableAlt(byte indexA, byte indexB, int[] table, Action<byte[]> initRecord, Func<byte[], int, byte[]?> submitRecord)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initRecord);
+		ArgumentNullException.ThrowIfNull(submitRecord);
+		byte[] record = new byte[0x3C];
+		initRecord(record);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0xC), table[indexA]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x10), table[(byte)(indexA + 1)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x14), table[(byte)(indexA + 2)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x24), table[(byte)(indexA + 3)]);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), table[(byte)(indexA + 4)]);
+		byte[]? result = submitRecord(record, indexA);
+		if (result == null)
+		{
+			return 0;
+		}
+		int word = BinaryPrimitives.ReadUInt16LittleEndian(result.AsSpan(0x1C));
+		table[indexB] = word;
+		return word;
+	}
+
+	/// <summary>
+	/// The 0x006B78A0 record: like 0x006B7714 but table[indexA+4] goes to +0x28 as a float32 and the raw
+	/// dword at +0x30 is table[indexA+5]; the submit callee is 0x6625CC (record, indexA).
+	/// </summary>
+	[Original(0x006B78A0)]
+	public static int SubmitSpanRecordExtendedFromTable(byte indexA, byte indexB, int[] table, Action<byte[]> initRecord, Func<byte[], int, byte[]?> submitRecord)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initRecord);
+		ArgumentNullException.ThrowIfNull(submitRecord);
+		byte[] record = new byte[0x3C];
+		initRecord(record);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0xC), table[indexA]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x10), table[(byte)(indexA + 1)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x14), table[(byte)(indexA + 2)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x24), table[(byte)(indexA + 3)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x28), table[(byte)(indexA + 4)]);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), table[(byte)(indexA + 5)]);
+		byte[]? result = submitRecord(record, indexA);
+		if (result == null)
+		{
+			return 0;
+		}
+		int word = BinaryPrimitives.ReadUInt16LittleEndian(result.AsSpan(0x1C));
+		table[indexB] = word;
+		return word;
+	}
+
+	/// <summary>
+	/// The 0x006B7930 record: float32 table[indexA..+3] at +0xC/+0x10/+0x14/+0x24, raw table[indexA+4] at +0x30
+	/// and float32 table[indexA+5] at +0x28, submitted to 0x6622F4 with the table slot of indexB (not indexA).
+	/// </summary>
+	[Original(0x006B7930)]
+	public static int SubmitSpanRecordExtendedToSlot(byte indexA, byte indexB, int[] table, Action<byte[]> initRecord, Func<byte[], int, byte[]?> submitRecord)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initRecord);
+		ArgumentNullException.ThrowIfNull(submitRecord);
+		byte[] record = new byte[0x3C];
+		initRecord(record);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0xC), table[indexA]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x10), table[(byte)(indexA + 1)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x14), table[(byte)(indexA + 2)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x24), table[(byte)(indexA + 3)]);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), table[(byte)(indexA + 4)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x28), table[(byte)(indexA + 5)]);
+		byte[]? result = submitRecord(record, indexB);
+		if (result == null)
+		{
+			return 0;
+		}
+		int word = BinaryPrimitives.ReadUInt16LittleEndian(result.AsSpan(0x1C));
+		table[indexB] = word;
+		return word;
+	}
+
+	/// <summary>
+	/// The 0x006B79C4 record: the 0x006B7930 layout submitted to 0x662798 with indexA; a returned record gets
+	/// float32 table[indexA+6..+8] at +0xC0/+0xC4/+0xC8 before its +0x1C word lands in table[indexB].
+	/// </summary>
+	[Original(0x006B79C4)]
+	public static int SubmitSpanRecordExtendedWithTriple(byte indexA, byte indexB, int[] table, Action<byte[]> initRecord, Func<byte[], int, byte[]?> submitRecord)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initRecord);
+		ArgumentNullException.ThrowIfNull(submitRecord);
+		byte[] record = new byte[0x3C];
+		initRecord(record);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0xC), table[indexA]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x10), table[(byte)(indexA + 1)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x14), table[(byte)(indexA + 2)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x24), table[(byte)(indexA + 3)]);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), table[(byte)(indexA + 4)]);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(0x28), table[(byte)(indexA + 5)]);
+		byte[]? result = submitRecord(record, indexA);
+		if (result == null)
+		{
+			return 0;
+		}
+		BinaryPrimitives.WriteSingleLittleEndian(result.AsSpan(0xC0), table[(byte)(indexA + 6)]);
+		BinaryPrimitives.WriteSingleLittleEndian(result.AsSpan(0xC4), table[(byte)(indexA + 7)]);
+		BinaryPrimitives.WriteSingleLittleEndian(result.AsSpan(0xC8), table[(byte)(indexA + 8)]);
+		int word = BinaryPrimitives.ReadUInt16LittleEndian(result.AsSpan(0x1C));
+		table[indexB] = word;
+		return word;
+	}
+
+	/// <summary>
 	/// The 0x006B63A4 ratio block: builds ten float ratios table[index+2k] / table[index+2k+1]
 	/// (untruncated pointer indexing) in a 40-byte block and hands it to the absorbed 0x4DEF94
 	/// (thiscall, this = the block).

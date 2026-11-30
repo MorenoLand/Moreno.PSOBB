@@ -2162,6 +2162,66 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSpanRecordExtended_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B781C_family.json");
+		Assert.Equal(12, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			int indexA = vector.GetProperty("indexA").GetInt32();
+			int indexB = vector.GetProperty("indexB").GetInt32();
+			bool nullResult = vector.GetProperty("path").GetString() == "ret0";
+			int[] table = new int[256];
+			JsonElement seedIndexes = vector.GetProperty("seedIndexes");
+			JsonElement seedValues = vector.GetProperty("seedValues");
+			for (int i = 0; i < seedIndexes.GetArrayLength(); i++)
+			{
+				table[seedIndexes[i].GetInt32()] = seedValues[i].GetInt32();
+			}
+			table[indexB] = vector.GetProperty("preB").GetInt32();
+			table[indexB + 1] = vector.GetProperty("preB1").GetInt32();
+			byte[]? seen = null;
+			int seenIndex = -1;
+			byte[] seenArg2 = new byte[8];
+			bool initCalled = false;
+			byte[] pointee = Convert.FromHexString(vector.GetProperty("resultHex").GetString()!);
+			Action<byte[]> init = r =>
+			{
+				initCalled = true;
+				BinaryPrimitives.WriteInt32LittleEndian(r.AsSpan(0), 0x11111111);
+				BinaryPrimitives.WriteInt32LittleEndian(r.AsSpan(4), 0x22222222);
+				BinaryPrimitives.WriteInt32LittleEndian(r.AsSpan(8), 0x33333333);
+			};
+			Func<byte[], int, byte[]?> submit = (record, index) =>
+			{
+				seen = (byte[])record.Clone();
+				seenIndex = index;
+				BinaryPrimitives.WriteInt32LittleEndian(seenArg2.AsSpan(0), table[index]);
+				BinaryPrimitives.WriteInt32LittleEndian(seenArg2.AsSpan(4), table[index + 1]);
+				return nullResult ? null : pointee;
+			};
+			int result = entry switch
+			{
+				0x006B781C => SlotRequests.SubmitSpanRecordFromTableAlt((byte)indexA, (byte)indexB, table, init, submit),
+				0x006B78A0 => SlotRequests.SubmitSpanRecordExtendedFromTable((byte)indexA, (byte)indexB, table, init, submit),
+				0x006B7930 => SlotRequests.SubmitSpanRecordExtendedToSlot((byte)indexA, (byte)indexB, table, init, submit),
+				0x006B79C4 => SlotRequests.SubmitSpanRecordExtendedWithTriple((byte)indexA, (byte)indexB, table, init, submit),
+				_ => throw new InvalidOperationException($"unexpected entry {entry:X}"),
+			};
+			Assert.True(initCalled);
+			Assert.Equal(vector.GetProperty("arg2Index").GetInt32(), seenIndex);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("arg2Hex").GetString()!), seenArg2);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), seen);
+			Assert.Equal((int)vector.GetProperty("eax").GetUInt32(), result);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("resultAfterHex").GetString()!), pointee);
+			byte[] slot = Convert.FromHexString(vector.GetProperty("slotHex").GetString()!);
+			Assert.Equal(BitConverter.ToInt32(slot, 0), table[indexB]);
+			Assert.Equal(BitConverter.ToInt32(slot, 4), table[indexB + 1]);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
