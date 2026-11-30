@@ -30,13 +30,22 @@ public interface IAttachedHandleStepHost
 	/// <summary>0x007127B0: releases a handle.</summary>
 	void ReleaseHandle(uint handle);
 
-	/// <summary>0x006C0B88: step 0.</summary>
+	/// <summary>0x0073EC50: looks up a text by id.</summary>
+	uint GetText(int id);
+
+	/// <summary>0x0073C7E8: creates a notice with its text at a point.</summary>
+	uint CreateNotice(uint text, float x, float y, int flags);
+
+	/// <summary>0x00735874: creates a panel from a text.</summary>
+	uint CreatePanel(uint text);
+
+	/// <summary>0x006C0B88: step 0 (<see cref="AttachedHandleSteps.Open"/>).</summary>
 	void RunStep0(uint instance);
 
 	/// <summary>0x006BFF28: step 1.</summary>
 	void RunStep1(uint instance);
 
-	/// <summary>0x006C0B30: step 3.</summary>
+	/// <summary>0x006C0B30: step 3 (<see cref="AttachedHandleSteps.Cancel"/>).</summary>
 	void RunStep3(uint instance);
 }
 
@@ -80,7 +89,40 @@ public static class AttachedHandleSteps
 	/// then (or at once with no button) calls the callback at +0x1C, if any, and sets bit 0 of the word at +8.
 	/// </summary>
 	[Original(0x006BFE60)]
-	public static void Confirm(uint instance, INativeMemory memory, IAttachedHandleStepHost host)
+	public static void Confirm(uint instance, INativeMemory memory, IAttachedHandleStepHost host) => Respond(instance, 0x1C, memory, host);
+
+	/// <summary>
+	/// 0x006C0B88: step 0. Opens the notice (text 0x31 at (444, 84)) into +0x34 when there is none, labelling it with
+	/// message (+0x2C, +0x30) when it was created; opens the panel (text 0x2D) into +0x38 when there is none; then
+	/// moves to step 1.
+	/// </summary>
+	[Original(0x006C0B88)]
+	public static void Open(uint instance, INativeMemory memory, IAttachedHandleStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (memory.ReadUInt32(instance + 0x34) == 0)
+		{
+			uint notice = host.CreateNotice(host.GetText(0x31), 444f, 84f, 1);
+			memory.WriteUInt32(instance + 0x34, notice);
+			uint text = host.GetMessage((int)memory.ReadUInt32(instance + 0x2C), (int)memory.ReadUInt32(instance + 0x30));
+			if (notice != 0)
+			{
+				host.SetButtonText(notice, text, 0x81);
+			}
+		}
+		if (memory.ReadUInt32(instance + 0x38) == 0)
+		{
+			memory.WriteUInt32(instance + 0x38, host.CreatePanel(host.GetText(0x2D)));
+		}
+		memory.WriteUInt32(instance + 0x24, 1);
+	}
+
+	/// <summary>0x006C0B30: step 3, <see cref="Confirm"/> with the cancel callback at +0x20.</summary>
+	[Original(0x006C0B30)]
+	public static void Cancel(uint instance, INativeMemory memory, IAttachedHandleStepHost host) => Respond(instance, 0x20, memory, host);
+
+	private static void Respond(uint instance, uint callbackOffset, INativeMemory memory, IAttachedHandleStepHost host)
 	{
 		ArgumentNullException.ThrowIfNull(memory);
 		ArgumentNullException.ThrowIfNull(host);
@@ -97,7 +139,7 @@ public static class AttachedHandleSteps
 				return;
 			}
 		}
-		uint callback = memory.ReadUInt32(instance + 0x1C);
+		uint callback = memory.ReadUInt32(instance + callbackOffset);
 		if (callback != 0)
 		{
 			host.InvokeCallback(callback, instance);

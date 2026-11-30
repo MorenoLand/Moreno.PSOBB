@@ -4469,6 +4469,9 @@ public sealed class GameplayBatch75GoldenTests
 		public void RunStep1(uint instance) => Calls.Add([8, instance, 0, 0, 0, 0, 0, 0]);
 		public void RunStep0(uint instance) => Calls.Add([9, instance, 0, 0, 0, 0, 0, 0]);
 		public void InvokeCallback(uint callback, uint instance) => Calls.Add([10, 0, instance, 0, 0, 0, 0, 0]);
+		public uint GetText(int id) => throw new InvalidOperationException();
+		public uint CreateNotice(uint text, float x, float y, int flags) => throw new InvalidOperationException();
+		public uint CreatePanel(uint text) => throw new InvalidOperationException();
 	}
 
 	[Fact]
@@ -4501,6 +4504,54 @@ public sealed class GameplayBatch75GoldenTests
 			}
 			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
 			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+		}
+	}
+
+	private sealed class LoggingOpenCancelHost(bool activated, bool pressed, uint notice) : IAttachedHandleStepHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public float[] Point { get; } = new float[2];
+		public bool IsButtonActivated(uint button) { Calls.Add([1, button, 0, 0, 0, 0, 0, 0]); return activated; }
+		public int ActivePad() { Calls.Add([2, 0, 0, 0, 0, 0, 0, 0]); return 2; }
+		public bool IsPressed(uint pad, uint mask) { Calls.Add([3, pad, mask, 0, 0, 0, 0, 0]); return pressed; }
+		public uint GetMessage(int group, int id) { Calls.Add([4, 0, (uint)group, (uint)id, 0, 0, 0, 0]); return (uint)id + 0x50000; }
+		public void SetButtonText(uint button, uint text, int flags) => Calls.Add([5, button, text, (uint)flags, 0, 0, 0, 0]);
+		public uint GetText(int id) { Calls.Add([6, 0, (uint)id, 0, 0, 0, 0, 0]); return (uint)id + 0x10000; }
+		public uint CreateNotice(uint text, float x, float y, int flags) { Calls.Add([7, 0, text, 0, (uint)flags, 0, 0, 0]); Point[0] = x; Point[1] = y; return notice; }
+		public uint CreatePanel(uint text) { Calls.Add([8, 0, text, 0, 0, 0, 0, 0]); return 0x4015E000; }
+		public void InvokeCallback(uint callback, uint instance) => Calls.Add([9, 0, instance, 0, 0, 0, 0, 0]);
+		public void ReleaseHandle(uint handle) => throw new InvalidOperationException();
+		public void RunStep0(uint instance) => throw new InvalidOperationException();
+		public void RunStep1(uint instance) => throw new InvalidOperationException();
+		public void RunStep3(uint instance) => throw new InvalidOperationException();
+	}
+
+	[Fact]
+	public void AttachedHandleOpenCancel_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C0B30_family.json");
+		Assert.Equal(10, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] mask = new byte[4];
+			BinaryPrimitives.WriteUInt32LittleEndian(mask, 0x200);
+			RegionMemory memory = new RegionMemory().Map(address, instance).Map(AttachedHandleSteps.ConfirmMaskGlobal, mask);
+			LoggingOpenCancelHost host = new(vector.GetProperty("activated").GetInt32() != 0, vector.GetProperty("pressed").GetInt32() != 0,
+				vector.GetProperty("notice").GetUInt32());
+			if (vector.GetProperty("entry").GetInt32() == 0x006C0B30)
+				AttachedHandleSteps.Cancel(address, memory, host);
+			else
+				AttachedHandleSteps.Open(address, memory, host);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			// The point is passed by stack pointer in the original; compare its contents instead.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] == 7))
+				row[3] = 0;
+			Assert.Equal(expected, host.Calls);
+			if (expected.Any(r => r[0] == 7))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
 		}
 	}
 

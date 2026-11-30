@@ -5968,6 +5968,50 @@ def attached_handle_steps_vectors(read):
     write("006BFE24_family.json", vectors)
 
 
+def attached_handle_open_cancel_vectors(read):
+    """Batch 156: the attached-handle object's step 0 (0x006C0B88, opens notice and panel) and step 3 (0x006C0B30, cancel)."""
+    scratch, code_page, obj = 0x4012A000, 0x40180000, 0x4012B000
+    result_activated, result_pressed, point = scratch + 0xC8, scratch + 0xCC, scratch + 0xD0
+    load = lambda address: b"\xa1" + struct.pack("<I", address)
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    stubs = [(0x0073B170, quest_window_logger(scratch, 1, load(result_activated) + b"\xc3")), (0x00694C6C, quest_window_logger(scratch, 2, b"\xb8\x02\x00\x00\x00\xc3")),
+             (0x007C1160, quest_window_logger(scratch, 3, load(result_pressed) + b"\xc2\x04\x00")),
+             (0x00792FE8, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3")),
+             (0x0073AE38, quest_window_logger(scratch, 5, b"\xc2\x08\x00")), (0x0073EC50, quest_window_logger(scratch, 6, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+             (0x0073C7E8, quest_window_logger(scratch, 7, copy2 + load(scratch + 0xD8) + b"\xc3")),
+             (0x00735874, quest_window_logger(scratch, 8, b"\xb8\x00\xe0\x15\x40\xc3")), (0x40170000, quest_window_logger(scratch, 9, b"\xc3"))]
+    args = {1: (True, 0), 2: (False, 0), 3: (True, 1), 4: (False, 2), 5: (True, 2), 6: (False, 1), 7: (False, 3), 8: (False, 1), 9: (False, 1)}
+    callback = code_page + 0x80 * 8
+    cases = [  # (entry, length, fields, activated, pressed, notice)
+        (0x006C0B30, 85, {0x34: 0, 0x20: callback}, 0, 0, 0), (0x006C0B30, 85, {0x34: 0x4015C000, 0x20: callback}, 0, 1, 0),
+        (0x006C0B30, 85, {0x34: 0x4015C000, 0x20: callback}, 1, 0, 0), (0x006C0B30, 85, {0x34: 0x4015C000, 0x20: callback}, 1, 1, 0),
+        (0x006C0B30, 85, {0x34: 0, 0x20: 0}, 0, 0, 0),
+        (0x006C0B88, 125, {0x34: 0, 0x38: 0, 0x2C: 0xC, 0x30: 0x65}, 0, 0, 0x4015A000), (0x006C0B88, 125, {0x34: 0, 0x38: 0x4015D000, 0x2C: 0xC, 0x30: 0x65}, 0, 0, 0x4015A000),
+        (0x006C0B88, 125, {0x34: 0, 0x38: 0, 0x2C: 3, 0x30: 7}, 0, 0, 0), (0x006C0B88, 125, {0x34: 0x4015C000, 0x38: 0}, 0, 0, 0x4015A000),
+        (0x006C0B88, 125, {0x34: 0x4015C000, 0x38: 0x4015D000}, 0, 0, 0x4015A000),
+    ]
+    vectors = []
+    for entry, length, fields, activated, pressed, notice in cases:
+        image = bytearray((i * 11 + 8) & 0xFF for i in range(0x40))
+        for offset, value in fields.items():
+            struct.pack_into("<I", image, offset, value)
+        state = bytearray(0x400)
+        struct.pack_into("<3I", state, 0xC8, activated, pressed, 0)
+        struct.pack_into("<I", state, 0xD8, notice)
+        memory = [(scratch, bytes(state)), (obj, bytes(image)), (0x00A0F674, struct.pack("<I", 0x00000200))]
+        for index, (address, stub) in enumerate(stubs):
+            memory.append((code_page + 0x80 * index, stub))
+            if address != 0x40170000:
+                memory.append((address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3"))
+        _, _, cap = run(read, entry, length, [], registers={"ecx": obj}, memory=memory, capture=[(scratch, 0x400), (obj, 0x40)])
+        captured = bytes(cap[scratch])
+        vectors.append({"entry": entry, "objectAddress": obj, "objectHex": bytes(image).hex(), "activated": activated, "pressed": pressed,
+                        "notice": notice, "point": list(struct.unpack_from("<2f", captured, 0xD0)),
+                        "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex()})
+    write("006C0B30_family.json", vectors)
+
+
+
 
 
 
@@ -6274,6 +6318,7 @@ def main():
     quest_file_header_vectors(read)
     quest_board_state_vectors(read)
     attached_handle_steps_vectors(read)
+    attached_handle_open_cancel_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
