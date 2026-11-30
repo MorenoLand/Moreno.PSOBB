@@ -1917,6 +1917,46 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitGroupAverageAndSpanWordRecord_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B6B30_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		byte[] slot = new byte[0x700];
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x690), 10f);
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x694), 20f);
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x698), 30f);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			bool found = vector.GetProperty("found").GetBoolean();
+			int[] tableCopy = new int[256];
+			Array.Copy(table, tableCopy, table.Length);
+			if (entry == 0x006B6B30)
+			{
+				slot.AsSpan(0x690, 12).Fill(0);
+				BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x690), 10f);
+				BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x694), 20f);
+				BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x698), 30f);
+				SlotRequests.SubmitGroupAverage(index, index, tableCopy, _ => found ? slot : null);
+				byte[] expectedTotals = Convert.FromHexString(vector.GetProperty("slotFloatsHex").GetString()!);
+				Assert.Equal(expectedTotals, slot.AsSpan(0x690, 12).ToArray());
+				continue;
+			}
+			byte[]? recordSeen = null;
+			SlotRequests.SubmitSpanWordRecord(index, tableCopy, _ => found ? new byte[8] : null, recordSeenSeen => recordSeen = recordSeenSeen);
+			if (vector.GetProperty("recordHex").GetString()!.Length > 0)
+			{
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), recordSeen);
+			}
+			else
+			{
+				Assert.Null(recordSeen);
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

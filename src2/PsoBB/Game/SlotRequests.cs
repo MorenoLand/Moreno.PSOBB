@@ -1650,6 +1650,61 @@ public static class SlotRequests
 		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
 	}
 
+	/// <summary>
+	/// The 0x006B6B30 group average: slot = table[groupIndex] via 0x68D5A8 (absent or the slot's
+	/// signed word at +0x32C == 2 -> no write); total = (float)table[valueIndex] +
+	/// table[(byte)(valueIndex+1)] / table[(byte)(valueIndex+2)] (the division only when the
+	/// divisor is > 0, all indexes byte-truncated); the machine's fst sequence replicates total
+	/// to slot+0x690/+0x69C/+0x698/+0x694.
+	/// </summary>
+	[Original(0x006B6B30)]
+	public static void SubmitGroupAverage(byte groupIndex, byte valueIndex, int[] table, Func<int, byte[]?> findSlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		byte[]? slot = findSlot(table[groupIndex]);
+		if (slot is null || (short)BinaryPrimitives.ReadInt16LittleEndian(slot.AsSpan(0x32C)) == 2)
+			return;
+		float total = table[valueIndex];
+		int next = table[(byte)(valueIndex + 1)];
+		int limit = table[(byte)(valueIndex + 2)];
+		if (limit > 0)
+		{
+			total += (float)next / limit;
+		}
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x690), total);
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x69C), total);
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x698), total);
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x694), total);
+	}
+
+	/// <summary>
+	/// The 0x006B6FB8 span query: builds a kind 0x42/3 12-byte record (0xFFFF word? no — the low
+	/// word of table[(byte)(index+3)] at +2, float table[index] at +4, float table[index+2] at
+	/// +8) and resolves the same word through 0x68D5A8 — found -> submits through the thiscall
+	/// sink 0x8003E0; absent -> no submit.
+	/// </summary>
+	[Original(0x006B6FB8)]
+	public static void SubmitSpanWordRecord(byte index, int[] table, Func<int, byte[]?> findSlot, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(submit);
+		float first = table[index];
+		float second = table[index + 2];
+		ushort word = (ushort)table[(byte)(index + 3)];
+		byte[]? slot = findSlot(word);
+		if (slot is null)
+			return;
+		byte[] record = new byte[12];
+		record[0] = 0x42;
+		record[1] = 3;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), word);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(4), first);
+		BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(8), second);
+		submit(record);
+	}
+
 	/// <summary>Writes the low byte of the value global (0xA954D0) through the pointer global (0xA954CC) (<c>0x006B6DEC</c>).</summary>
 	[Original(0x006B6DEC)]
 	public static void WritePointerByte(byte[] pointerCell, byte[] valueCell, byte[] destination)
