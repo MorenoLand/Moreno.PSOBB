@@ -6784,6 +6784,57 @@ def quest_flag_editor_vectors(read):
     write("006C1004_family.json", vectors)
 
 
+def quest_flag_editor_step_vectors(read):
+    """Batch 172: the quest flag editor's 0x006C1070 navigation, 0x006C1304 draw and 0x006C1044 update."""
+    scratch, code_page, obj = 0x40140000, 0x40180000, 0x4012B000
+    config = scratch + 0x3C0
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    test = lambda k: b"\x8b\x44\x24\x04\x85\x05" + struct.pack("<I", config + 4 * k) + b"\x0f\x95\xc0\x0f\xb6\xc0\xc2\x04\x00"
+    stubs = [(0x007C1160, quest_window_logger(scratch, 7, test(3))), (0x007C1100, quest_window_logger(scratch, 60, test(4))),
+             (0x007C11A0, quest_window_logger(scratch, 61, test(5))), (0x006BB254, quest_window_logger(scratch, 57, value(2))),
+             (0x006BB100, quest_window_logger(scratch, 58, b"\xc3")), (0x006BB1A8, quest_window_logger(scratch, 59, b"\xc3")),
+             (0x007C0424, quest_window_logger(scratch, 62, b"\xc3")), (0x007BECD4, quest_window_logger(scratch, 63, b"\xc3")),
+             (0x007C0368, quest_window_logger(scratch, 64, b"\xc3"))]
+    args = {7: (True, 1), 60: (True, 1), 61: (True, 1), 57: (False, 1), 58: (False, 1), 59: (False, 1), 62: (False, 0), 63: (False, 0), 64: (False, 0)}
+    masks = {0x00A0F664: 0x4, 0x00A0F668: 0x8, 0x00A0F66C: 0x10, 0x00A0F670: 0x20, 0x00A0F674: 0x40, 0x00A0F684: 0x1, 0x00A0F688: 0x2}
+    lengths = {0x006C1070: 565, 0x006C1304: 257, 0x006C1044: 41}
+    UP, DOWN, LEFT, RIGHT, PLEFT, PRIGHT, OK = 0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40
+    def fields(row=3, last=13, column=10, last_length=0x31, hold=0, pad=1, start=225):
+        return {0x30: pad, 0x38: start, 0x3C: row, 0x40: last, 0x44: column, 0x48: last_length, 0x4C: hold}
+    cases = [  # (entry, fields, (flag, pressed, held, released))
+        (0x006C1070, fields(row=0), (0, UP, 0, 0)), (0x006C1070, fields(row=5), (0, UP, 0, 0)),
+        (0x006C1070, fields(row=13), (0, DOWN, 0, 0)), (0x006C1070, fields(row=3), (0, DOWN, 0, 0)),
+        (0x006C1070, fields(row=0), (0, UP | DOWN, 0, 0)), (0x006C1070, fields(row=2, column=0), (0, LEFT, 0, 0)),
+        (0x006C1070, fields(row=2, column=74), (0, RIGHT, 0, 0)), (0x006C1070, fields(hold=15), (0, 0, LEFT, 0)),
+        (0x006C1070, fields(hold=3), (0, 0, LEFT, 0)), (0x006C1070, fields(hold=15), (0, 0, LEFT | RIGHT, 0)),
+        (0x006C1070, fields(hold=9), (0, 0, 0, LEFT)), (0x006C1070, fields(hold=9), (0, 0, RIGHT, RIGHT)),
+        (0x006C1070, fields(column=10), (0, PLEFT, 0, 0)), (0x006C1070, fields(column=60), (0, PRIGHT, 0, 0)),
+        (0x006C1070, fields(row=13, column=0), (0, LEFT, 0, 0)), (0x006C1070, fields(row=13, column=48), (0, RIGHT, 0, 0)),
+        (0x006C1070, fields(row=13, column=0, last_length=0), (0, LEFT, 0, 0)), (0x006C1070, fields(row=13, column=3, last_length=-5), (0, 0, 0, 0)),
+        (0x006C1070, fields(column=200), (0, 0, 0, 0)), (0x006C1070, fields(column=-200), (0, 0, 0, 0)),
+        (0x006C1070, fields(row=12, pad=3, hold=20), (0, 0xFF, 0xFF, 0xFF)), (0x006C1070, fields(row=-4, last=-2), (0, UP, 0, 0)),
+        (0x006C1304, fields(row=3, start=225), (0, 0, 0, 0)), (0x006C1304, fields(row=13, start=975), (1, 0, 0, 0)),
+        (0x006C1304, fields(row=13, start=975, last_length=100), (0, 0, 0, 0)), (0x006C1304, fields(row=13, start=975, last_length=-3), (0, 0, 0, 0)),
+        (0x006C1304, fields(row=13, start=975, last_length=0), (0, 0, 0, 0)), (0x006C1304, fields(row=4, start=0x7FFFFFF0), (0, 0, 0, 0)),
+        (0x006C1044, fields(row=3, column=74), (1, RIGHT | OK, 0, 0)), (0x006C1044, fields(row=13, column=2), (0, OK | UP, LEFT, 0)),
+        (0x006C1044, fields(), (0, 0, 0, RIGHT))]
+    vectors = []
+    for entry, values, settings in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x50))
+        for offset, field in values.items():
+            struct.pack_into("<i", image, offset, field)
+        work = bytearray(0x2000)
+        for k, setting in enumerate((0, 0) + settings):
+            struct.pack_into("<i", work, 0x3C0 + 4 * k, setting)
+        memory = [(scratch, bytes(work)), (obj, bytes(image))] + [(address, struct.pack("<I", mask)) for address, mask in masks.items()]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, lengths[entry], [], registers={"ecx": obj}, memory=memory, capture=[(scratch, 0x2000), (obj, 0x50)])
+        vectors.append({"entry": entry, "objectAddress": obj, "settings": [0, 0] + list(settings), "objectHex": bytes(image).hex(),
+                        "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex()})
+    write("006C1070_family.json", vectors)
+
+
 
 
 
@@ -7115,6 +7166,7 @@ def main():
     buffered_save_build_vectors(read)
     buffered_save_submit_vectors(read)
     quest_flag_editor_vectors(read)
+    quest_flag_editor_step_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

@@ -5269,6 +5269,11 @@ public sealed class GameplayBatch75GoldenTests
 		public int GetFlag(int index) { Calls.Add([57, 0, (uint)index, 0, 0, 0, 0, 0]); return settings[2]; }
 		public void SetFlag(int index) => Calls.Add([58, 0, (uint)index, 0, 0, 0, 0, 0]);
 		public void ClearFlag(int index) => Calls.Add([59, 0, (uint)index, 0, 0, 0, 0, 0]);
+		public bool IsHeld(uint pad, uint mask) => throw new InvalidOperationException();
+		public bool IsReleased(uint pad, uint mask) => throw new InvalidOperationException();
+		public void PreparePads() => throw new InvalidOperationException();
+		public void PollPads() => throw new InvalidOperationException();
+		public void FinishPads() => throw new InvalidOperationException();
 	}
 
 	[Fact]
@@ -5310,6 +5315,50 @@ public sealed class GameplayBatch75GoldenTests
 			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
 			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
 			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
+	private sealed class LoggingQuestFlagEditorStepHost(int[] settings) : IQuestFlagEditorHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public bool IsPressed(uint pad, uint mask) { Calls.Add([7, pad, mask, 0, 0, 0, 0, 0]); return (mask & (uint)settings[3]) != 0; }
+		public bool IsHeld(uint pad, uint mask) { Calls.Add([60, pad, mask, 0, 0, 0, 0, 0]); return (mask & (uint)settings[4]) != 0; }
+		public bool IsReleased(uint pad, uint mask) { Calls.Add([61, pad, mask, 0, 0, 0, 0, 0]); return (mask & (uint)settings[5]) != 0; }
+		public int GetFlag(int index) { Calls.Add([57, 0, (uint)index, 0, 0, 0, 0, 0]); return settings[2]; }
+		public void SetFlag(int index) => Calls.Add([58, 0, (uint)index, 0, 0, 0, 0, 0]);
+		public void ClearFlag(int index) => Calls.Add([59, 0, (uint)index, 0, 0, 0, 0, 0]);
+		public void PreparePads() => Calls.Add([62, 0, 0, 0, 0, 0, 0, 0]);
+		public void PollPads() => Calls.Add([63, 0, 0, 0, 0, 0, 0, 0]);
+		public void FinishPads() => Calls.Add([64, 0, 0, 0, 0, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void QuestFlagEditorSteps_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C1070_family.json");
+		Assert.Equal(31, vectors.Length);
+		RegionMemory memory = new();
+		foreach ((uint address, uint mask) in new[] { (0x00A0F664u, 0x4u), (0x00A0F668u, 0x8u), (0x00A0F66Cu, 0x10u), (0x00A0F670u, 0x20u),
+			(0x00A0F674u, 0x40u), (0x00A0F684u, 0x1u), (0x00A0F688u, 0x2u) })
+			memory.Map(address, BitConverter.GetBytes(mask));
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			LoggingQuestFlagEditorStepHost host = new(vector.GetProperty("settings").EnumerateArray().Select(s => s.GetInt32()).ToArray());
+			switch (vector.GetProperty("entry").GetInt32())
+			{
+				case 0x006C1070:
+					QuestFlagEditor.Navigate(instance, memory, host);
+					break;
+				case 0x006C1304:
+					QuestFlagEditor.Draw(instance, host);
+					break;
+				default:
+					QuestFlagEditor.Update(instance, memory, host);
+					break;
+			}
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
 		}
 	}
 
