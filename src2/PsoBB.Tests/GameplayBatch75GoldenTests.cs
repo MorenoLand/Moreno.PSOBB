@@ -1557,6 +1557,65 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitCompoundQueryChains_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B5424_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte targetIndex = (byte)vector.GetProperty("targetIndex").GetUInt32();
+			byte[] selectionCell = [0x22, 0x22, 0x00, 0x00];
+			byte[] byteCell = [0x01, 0x00, 0x00, 0x00];
+			byte[] pointerCell = [0x77, 0x77, 0x00, 0x00];
+			byte[] targetIdCell = [0x22, 0x22, 0x00, 0x00];
+			byte[] slot = new byte[0x700];
+			byte[]? frameSeen = null;
+			int[] ctorArgs = new int[2];
+			int? querySlotMark = null;
+			int? commitSlotMark = null;
+			if (entry == 0x006B5424)
+			{
+				byte[] byteDestination = new byte[1];
+				SlotRequests.CopySelectionIdByteAlt(selectionCell, byteDestination);
+				Assert.Equal(vector.GetProperty("byteCellHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(byteDestination));
+				continue;
+			}
+			if (entry == 0x006B5430)
+			{
+				byte[] wordSpan = new byte[16];
+				wordSpan.AsSpan().Fill(0x5A);
+				SlotRequests.ClearWordSpan(wordSpan);
+				Assert.Equal(vector.GetProperty("wordSpanHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(wordSpan));
+				continue;
+			}
+			if (entry == 0x006B54F4)
+			{
+				bool found = vector.GetProperty("found").GetBoolean();
+				bool zeroEvaluate = vector.GetProperty("evaluateFrameHex").GetString() == "00000000";
+				SlotRequests.SubmitCompoundSlotQuery(selectionCell, byteCell, pointerCell, targetIdCell, table, _ => found ? slot : null, (frame, argA, argB) => { ctorArgs[0] = argA; ctorArgs[1] = argB; frameSeen = frame; }, frame => zeroEvaluate ? 0 : 1, (slotSeen, frameSeenSeen) => { querySlotMark = 1; return 3; }, (slotSeen, frameSeenSeen) => { commitSlotMark = 1; });
+				byte[] expectedFrame = Convert.FromHexString(vector.GetProperty("frameHex").GetString()!);
+				Assert.Equal(expectedFrame.Length > 0, frameSeen is not null);
+				if (frameSeen is not null)
+				{
+					Assert.Equal(expectedFrame, frameSeen.AsSpan(0, 8).ToArray());
+					Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(Convert.FromHexString(vector.GetProperty("ctorArgEbpHex").GetString()!).AsSpan(0)), ctorArgs[0]);
+					Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(Convert.FromHexString(vector.GetProperty("ctorArgEdiHex").GetString()!).AsSpan(0)), ctorArgs[1]);
+				}
+				Assert.Equal(vector.GetProperty("querySlotHex").GetString() != "00000000", querySlotMark is not null);
+				Assert.Equal(vector.GetProperty("commitSlotHex").GetString() != "00000000", commitSlotMark is not null);
+				continue;
+			}
+			bool queryFound = vector.GetProperty("queryFound").GetBoolean();
+			int[] tableCopy = new int[256];
+			Array.Copy(table, tableCopy, table.Length);
+			SlotRequests.SubmitByteQueryWriteback(targetIndex, tableCopy, () => 0x5A, (_, _) => { }, frame => queryFound ? slot : null);
+			int expectedSlot = (int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("tableSlotHex").GetString()!).AsSpan(0));
+			Assert.Equal(expectedSlot, tableCopy[targetIndex]);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

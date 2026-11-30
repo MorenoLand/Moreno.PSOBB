@@ -1581,6 +1581,76 @@ public static class SlotRequests
 		query(word, frame);
 	}
 
+	/// <summary>Copies the low byte of the selection global (<c>0xA954CC</c>) into a byte cell (<c>0x006B5424</c> writes <c>0xA95526</c>).</summary>
+	[Original(0x006B5424)]
+	public static void CopySelectionIdByteAlt(byte[] selectionCell, byte[] byteCell)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(byteCell);
+		byteCell[0] = (byte)BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0));
+	}
+
+	/// <summary>Clears eight consecutive words in a cell (<c>0x006B5430</c> writes <c>0xA94AD8..0xA94AE6</c>).</summary>
+	[Original(0x006B5430)]
+	public static void ClearWordSpan(byte[] wordSpan)
+	{
+		ArgumentNullException.ThrowIfNull(wordSpan);
+		wordSpan.AsSpan(0, 16).Clear();
+	}
+
+	/// <summary>
+	/// The 0x006B54F4 compound query: returns without action unless the word selection global
+	/// (<c>0xA954CC</c>) equals the target-id global (0xA9C4F4) and the slot through 0x68D5A8 is
+	/// found; then ctor 0x5D6464 over an 8-byte frame with (table[byteCell byte], pointerCell
+	/// dword), 0x5D66C0 must return exactly 1, 0x68EC44(slot, frame) must return &gt; 0, and
+	/// 0x68F3CC(slot, frame) commits.
+	/// </summary>
+	[Original(0x006B54F4)]
+	public static void SubmitCompoundSlotQuery(byte[] selectionCell, byte[] byteCell, byte[] pointerCell, byte[] targetIdCell, int[] table, Func<ushort, byte[]?> findSlot, Action<byte[], int, int> initFrame, Func<byte[], int> evaluate, Func<byte[], byte[], int> queryFrame, Action<byte[], byte[]> commitFrame)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(byteCell);
+		ArgumentNullException.ThrowIfNull(pointerCell);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(evaluate);
+		ArgumentNullException.ThrowIfNull(queryFrame);
+		ArgumentNullException.ThrowIfNull(commitFrame);
+		ushort selection = BinaryPrimitives.ReadUInt16LittleEndian(selectionCell.AsSpan(0));
+		if (selection != BinaryPrimitives.ReadUInt32LittleEndian(targetIdCell.AsSpan(0)))
+			return;
+		byte[]? slot = findSlot(selection);
+		if (slot is null)
+			return;
+		byte[] frame = new byte[8];
+		initFrame(frame, table[BinaryPrimitives.ReadInt32LittleEndian(byteCell.AsSpan(0))], BinaryPrimitives.ReadInt32LittleEndian(pointerCell.AsSpan(0)));
+		if (evaluate(frame) != 1)
+			return;
+		if (queryFrame(slot, frame) <= 0)
+			return;
+		commitFrame(slot, frame);
+	}
+
+	/// <summary>
+	/// The 0x006B5684 byte query: reads a byte through the absorbed 0x6BD288, ctor 0x5D6464 over
+	/// an 8-byte frame with it, then 0x4DAA98(&amp;frame) — table[targetIndex] = query returned
+	/// non-null ? 1 : 0.
+	/// </summary>
+	[Original(0x006B5684)]
+	public static void SubmitByteQueryWriteback(byte targetIndex, int[] table, Func<byte> readByte, Action<byte[], byte> initFrame, Func<byte[], byte[]?> query)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(readByte);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(query);
+		byte[] frame = new byte[8];
+		byte value = readByte();
+		initFrame(frame, value);
+		table[targetIndex] = query(frame) is not null ? 1 : 0;
+	}
+
 	/// <summary>
 	/// The 0x006B4BF4 query: builds a 6-byte frame (ctor 0x5D6A3C, then byte-truncated
 	/// table[targetIndex+3..targetIndex+8]) and returns the id resolved from the word target-id

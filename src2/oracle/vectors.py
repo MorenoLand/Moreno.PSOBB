@@ -2290,6 +2290,8 @@ def table_span_wrappers_vectors(read):
                 index, dispatch_stub = variant
                 memory.append((0x006BA474, dispatch_stub))
                 args = [index]
+            if entry == 0x006B5684 and evaluate is stub_query_obj_none:
+                memory.append((0x004DAA98, stub_query_obj_none))
             _, _, cap = run(
                 read, entry, 0, args,
                 registers={"fpcw": 0x027F},
@@ -2619,6 +2621,133 @@ def table_selection_copies_vectors(read):
     write("006B52EC_family.json", copy_vectors)
 
 
+def table_compound_query_vectors(read):
+    """Batch 106b: the 0x006B5424/5430 wrappers and the compound query chains 0x006B54F4/0x006B5684."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    slot_addr = 0x40124000
+    word_span_addr = 0xA94AD8
+    byte_cell_addr = 0xA95526
+    id_cell_addr = 0xA114AC
+    alt_cell_addr = 0xAAFC94
+    gate_cell_addr = 0xA8FCB4
+    lock_cell_addr = 0xAAFC90
+    fs_base = 0x40106000
+    stub_frame = b"\xC3"
+    stub_submit = b"\x89\x0D" + struct.pack("<I", mark_addr) + b"\x31\xC0\xC3"
+    stub_lookup = b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    stub_lookup_none = b"\x31\xC0\xC3"
+    stub_ctor = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr)
+        + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 8)
+        + b"\x31\xC0\xC2\x08\x00"
+    )
+    stub_evaluate = b"\xB8\x01\x00\x00\x00\xC3"
+    stub_evaluate_zero = b"\x31\xC0\xC3"
+    stub_query_frame = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr + 12)
+        + b"\x8B\x44\x24\x08\x89\x15" + struct.pack("<I", mark_addr + 16)
+        + b"\xB8\x03\x00\x00\x00\xC2\x04\x00"
+    )
+    stub_commit = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr + 20)
+        + b"\x8B\x44\x24\x08\x89\x15" + struct.pack("<I", mark_addr + 24)
+        + b"\x31\xC0\xC2\x04\x00"
+    )
+    stub_read_byte = b"\xB8\x5A\x00\x00\x00\xC3"
+    stub_query_obj = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 28)
+        + b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    )
+    stub_query_obj_none = b"\x31\xC0\xC3"
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    compound_vectors = []
+    for entry, dst, lookup, evaluate in (
+        (0x006B5424, 0, stub_lookup, stub_evaluate),
+        (0x006B5430, 0, stub_lookup, stub_evaluate),
+        (0x006B54F4, 4, stub_lookup, stub_evaluate),
+        (0x006B54F4, 9, stub_lookup, stub_evaluate_zero),
+        (0x006B54F4, 10, stub_lookup_none, stub_evaluate),
+        (0x006B5684, 4, stub_lookup, stub_evaluate),
+        (0x006B5684, 9, stub_lookup, stub_evaluate),
+        (0x006B5684, 10, stub_lookup, stub_query_obj_none),
+    ):
+        args = [] if entry in (0x006B5424, 0x006B5430) else [dst]
+        memory = [
+            (0x00A954CC, struct.pack("<I", 0x2222)),
+            (0x00A954D0, struct.pack("<I", 1)),
+            (0x00A954D4, struct.pack("<I", 0x7777)),
+            (0x00A9C4F4, struct.pack("<I", 0x2222)),
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, table_bytes),
+            (0x0068D5A8, lookup),
+            (0x005D6A3C, stub_frame),
+            (0x005D6464, stub_ctor),
+            (0x005D66C0, evaluate),
+            (0x0068EC44, stub_query_frame),
+            (0x0068F3CC, stub_commit),
+            (0x006BD288, stub_read_byte),
+            (0x004DAA98, stub_query_obj_none if evaluate is stub_query_obj_none else stub_query_obj),
+            (0x00A95A8C, struct.pack("<I", 0x40127000)),
+            (0x40127000, bytes(8)),
+            (word_span_addr, bytes([0x5A]) * 16),
+            (byte_cell_addr, bytes(1)),
+            (id_cell_addr, bytes(4)),
+            (alt_cell_addr, bytes(4)),
+            (gate_cell_addr, struct.pack("<I", 7)),
+            (lock_cell_addr, struct.pack("<I", 7)),
+            (mark_addr, bytes(40)),
+            (slot_addr, bytes(8)),
+            (fs_base, bytes(8)),
+        ]
+        capture = [(stack_base - 0x100, 0x180), (mark_addr, 40)]
+        if entry == 0x006B5424:
+            capture.append((byte_cell_addr, 1))
+        if entry == 0x006B5430:
+            capture.append((word_span_addr, 16))
+        if entry == 0x006B5684:
+            capture.append((table_addr + dst * 4, 4))
+        _, _, cap = run(
+            read, entry, 0, args,
+            registers={"fpcw": 0x027F},
+            memory=memory,
+            capture=capture,
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        vector = {"entry": entry, "targetIndex": dst}
+        if entry == 0x006B5424:
+            vector["byteCellHex"] = bytes(cap[byte_cell_addr]).hex()
+        elif entry == 0x006B5430:
+            vector["wordSpanHex"] = bytes(cap[word_span_addr]).hex()
+        elif entry == 0x006B54F4:
+            frame_base = struct.unpack_from("<I", mark, 0)[0]
+            window = cap[stack_base - 0x100]
+            frame_offset = frame_base - (stack_base - 0x100)
+            vector["frameHex"] = bytes(window[frame_offset : frame_offset + 8]).hex() if frame_base else ""
+            vector["found"] = lookup is stub_lookup
+            vector["ctorThisHex"] = mark[0:4].hex()
+            vector["ctorArgEbpHex"] = mark[4:8].hex()
+            vector["ctorArgEdiHex"] = mark[8:12].hex()
+            vector["evaluateFrameHex"] = mark[12:16].hex()
+            vector["querySlotHex"] = mark[16:20].hex()
+            vector["queryFrameHex"] = mark[20:24].hex()
+            vector["commitSlotHex"] = mark[24:28].hex()
+            vector["commitFrameHex"] = mark[28:32].hex()
+        else:
+            query_frame = struct.unpack_from("<I", mark, 28)[0]
+            window = cap[stack_base - 0x100]
+            frame_offset = query_frame - (stack_base - 0x100)
+            vector["queryFrameHex"] = bytes(window[frame_offset : frame_offset + 8]).hex() if query_frame else ""
+            vector["queryFound"] = evaluate is not stub_query_obj_none
+            vector["tableSlotHex"] = bytes(cap[table_addr + dst * 4]).hex()
+        compound_vectors.append(vector)
+    write("006B5424_family.json", compound_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2859,6 +2988,7 @@ def main():
     table_stream_span_vectors(read)
     table_bytes_for_id_vectors(read)
     table_selection_copies_vectors(read)
+    table_compound_query_vectors(read)
     table_state_span_vectors(read)
 
 
