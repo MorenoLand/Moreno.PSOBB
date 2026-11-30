@@ -1470,6 +1470,64 @@ def camera_snap_vectors(read):
     write("004D3E90.json", vectors)
 
 
+def table_record_family_vectors(read):
+    """Batch 92: table-record wrappers 0x006B3450/34BC/3528/3594."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    fs_base = 0x40106000
+    stub_init = b"\xC3"
+    stub_inner = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x10\x89\x15" + struct.pack("<I", mark_addr + 8)
+        + b"\x8B\x50\x04\x89\x15" + struct.pack("<I", mark_addr + 12)
+        + b"\x8B\x50\x08\x89\x15" + struct.pack("<I", mark_addr + 16)
+        + b"\x31\xC0\xC3"
+    )
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    record_vectors = []
+    for entry in (0x006B3450, 0x006B34BC, 0x006B3528, 0x006B3594):
+        for index in (0, 3):
+            _, _, cap = run(
+                read, entry, 0, [index],
+                registers={"fpcw": 0x027F},
+                memory=[
+                    (0x00A954B0, struct.pack("<I", table_addr)),
+                    (0x00A954D0, struct.pack("<I", 0x1234)),
+                    (table_addr, table_bytes),
+                    (0x0080CA60, stub_init),
+                    (0x00661FC8, stub_inner),
+                    (0x006621B0, stub_inner),
+                    (0x00662474, stub_inner),
+                    (0x006625CC, stub_inner),
+                    (mark_addr, bytes(20)),
+                    (fs_base, bytes(8)),
+                ],
+                capture=[(stack_base - 0x100, 0x140), (mark_addr, 20)],
+                fs_base=fs_base,
+            )
+            mark = cap[mark_addr]
+            record_base = struct.unpack_from("<I", mark, 0)[0]
+            window = cap[stack_base - 0x100]
+            offset = record_base - (stack_base - 0x100)
+            record = bytes(window[offset:offset + 0x38])
+            record_vectors.append({
+                "entry": entry,
+                "index": index,
+                "tailHex": record[0:12].hex(),
+                "floatHex": record[0x0C:0x18].hex(),
+                "float4Hex": record[0x24:0x28].hex(),
+                "float5Hex": record[0x28:0x2C].hex(),
+                "dwordHex": record[0x30:0x34].hex(),
+                "innerArg1Hex": mark[0:4].hex(),
+                "innerArg2Hex": mark[4:8].hex(),
+                "innerDerefHex": mark[8:20].hex(),
+            })
+    write("006B3450_family.json", record_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -1693,6 +1751,7 @@ def main():
     partner_technique_vectors(read)
     partner_ai_member_vectors(read)
     slot_request_vectors(read)
+    table_record_family_vectors(read)
 
 
 def player_slot_vectors(read):
@@ -18001,68 +18060,6 @@ def slot_request_vectors(read):
             "floatsHex": mark.hex(),
         })
     write("006B2D18.json", triple_vectors)
-
-    stub_80ca60 = (b"\x8B\x44\x24\x04"
-                   + b"\xC7\x00\xDDCCBBAA"
-                   + b"\xC7\x40\x08\x44776655"
-                   + b"\xC7\x40\x0C\x00123456"
-                   + b"\xC7\x40\x3C\xEFBEADDE"
-                   + b"\xC2\x04\x00")
-    stub_661fc8 = (b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", MARK4)
-                   + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", MARK4 + 4)
-                   + b"\x8B\x00\xA3" + struct.pack("<I", MARK4 + 8)
-                   + b"\x8B\x40\x04\xA3" + struct.pack("<I", MARK4 + 12)
-                   + b"\x8B\x40\x08\xA3" + struct.pack("<I", MARK4 + 16)
-                   + b"\x31\xC0\xC3")
-    RECORD = 0x40120000
-
-    record_vectors = []
-    for entry, index in (
-        (0x006B3450, 0),
-        (0x006B34BC, 0),
-        (0x006B3528, 0),
-        (0x006B3594, 0),
-        (0x006B3450, 3),
-        (0x006B34BC, 3),
-        (0x006B3528, 3),
-        (0x006B3594, 3),
-    ):
-        table_buf = bytearray(56)
-        vals = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
-        for i, val in enumerate(vals):
-            struct.pack_into("<i", table_buf, i * 4, val)
-        _, _, cap = run(
-            read, entry, 0, [index],
-            registers={"fpcw": 0x027F},
-            memory=[
-                (0x00A954B0, struct.pack("<I", TABLE)),
-                (TABLE, bytes(table_buf)),
-                (0x0080CA60, stub_80ca60),
-                (0x00661FC8, stub_661fc8),
-                (0x006621B0, stub_661fc8),
-                (0x00662474, stub_661fc8),
-                (0x006625CC, stub_661fc8),
-                (RECORD, bytes(0x38)),
-                (MARK4, bytes(20)),
-                (FS_BASE, bytes(8)),
-            ],
-            capture=[(RECORD, 0x38), (MARK4, 20)],
-            fs_base=FS_BASE,
-        )
-        record = bytes(cap[RECORD])
-        mark = bytes(cap[MARK4])
-        record_vectors.append({
-            "entry": entry,
-            "index": index,
-            "tailHex": record[0:12].hex(),
-            "floatHex": record[0x0C:0x18].hex(),
-            "float4Hex": record[0x24:0x28].hex(),
-            "dwordHex": record[0x30:0x34].hex(),
-            "innerArg1Hex": mark[0:4].hex(),
-            "innerArg2Hex": mark[4:8].hex(),
-            "innerDerefHex": mark[8:20].hex(),
-        })
-    write("006B3450_family.json", record_vectors)
 
     release_vectors = []
     for ident, param, arg, stub, busy_mask in (
