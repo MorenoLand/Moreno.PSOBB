@@ -1732,6 +1732,47 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSelectionGroupAndSpanRecord_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B6448_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		byte[] source = new byte[0x48];
+		for (int i = 0; i < 0x40; i++)
+			source[i] = (byte)i;
+		byte[] pointerTable = new byte[12];
+		BinaryPrimitives.WriteUInt32LittleEndian(pointerTable.AsSpan(0), 0x10);
+		BinaryPrimitives.WriteUInt32LittleEndian(pointerTable.AsSpan(4), 0x20);
+		BinaryPrimitives.WriteUInt32LittleEndian(pointerTable.AsSpan(8), 0x30);
+		byte[] slotMarker = new byte[8];
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006B6448)
+			{
+				byte targetIndex = (byte)vector.GetProperty("targetIndex").GetUInt32();
+				bool found = vector.GetProperty("found").GetBoolean();
+				byte[] selectionCell = [0x06, 0x00, 0x00, 0x00];
+				byte[] valueCell = [0x5A, 0x5A, 0x5A, 0x5A];
+				byte[] frame = new byte[0x38];
+				byte[]? applyResult = null;
+				int applyValue = 0;
+				SlotRequests.SubmitSelectionGroup(selectionCell, valueCell, table, f => Array.Copy(f, frame, f.Length), tail => found ? slotMarker : null, (result, value) => { applyResult = result; applyValue = value; });
+				Assert.Equal(found, applyResult is not null);
+				Assert.Equal(vector.GetProperty("applyValueHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(BitConverter.GetBytes(applyValue)));
+				continue;
+			}
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			int offset = vector.GetProperty("offset").GetInt32();
+			byte[]? recordSeen = null;
+			SlotRequests.SubmitSpanRecordFromTable(index, pointerTable, source, BitConverter.GetBytes(offset), recordSeenSeen => recordSeen = recordSeenSeen);
+			byte[] expectedRecord = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+			Assert.Equal(expectedRecord.Length > 0, recordSeen is not null);
+			if (recordSeen is not null)
+				Assert.Equal(expectedRecord, recordSeen);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

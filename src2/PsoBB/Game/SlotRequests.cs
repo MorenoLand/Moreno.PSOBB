@@ -1531,6 +1531,59 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B6448 selection group: byte index from the selection global (0xA954CC), dword
+	/// value from 0xA954D0; ctor 0x80CA60 over a 0x38-byte frame, fills frame+0x10/+0x14/+0x18
+	/// (f32 table[idx..idx+2]), +0x28 (f32 table[idx+3]) and +0x34 (dword table[idx+4], all
+	/// byte-truncated), then 0x615E70(&amp;frame[4]) — non-null result is applied to the value
+	/// through the thiscall 0x616650(result, value).
+	/// </summary>
+	[Original(0x006B6448)]
+	public static void SubmitSelectionGroup(byte[] selectionCell, byte[] valueCell, int[] table, Action<byte[]> initFrame, Func<byte[], byte[]?> query, Action<byte[], int> apply)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(query);
+		ArgumentNullException.ThrowIfNull(apply);
+		byte index = (byte)BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0));
+		int value = BinaryPrimitives.ReadInt32LittleEndian(valueCell.AsSpan(0));
+		byte[] frame = new byte[0x38];
+		initFrame(frame);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x10), table[index]);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x14), table[(byte)(index + 1)]);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x18), table[(byte)(index + 2)]);
+		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x28), table[(byte)(index + 3)]);
+		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x34), table[(byte)(index + 4)]);
+		byte[]? result = query(frame.AsSpan(4, 8).ToArray());
+		if (result is not null)
+		{
+			apply(result, value);
+		}
+	}
+
+	/// <summary>
+	/// The 0x006B64D8 span record: entry = pointerTable[index] (a dword), offset = offsetCell —
+	/// entry + offset == 0 returns without submitting; otherwise copies 0x24 bytes from
+	/// source[entry + offset] into a record and submits it through the absorbed cdecl 0x77A70C.
+	/// </summary>
+	[Original(0x006B64D8)]
+	public static void SubmitSpanRecordFromTable(ushort index, byte[] pointerTable, byte[] source, byte[] offsetCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(pointerTable);
+		ArgumentNullException.ThrowIfNull(source);
+		ArgumentNullException.ThrowIfNull(offsetCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		int entry = (int)BinaryPrimitives.ReadUInt32LittleEndian(pointerTable.AsSpan(index * 4));
+		int offset = BinaryPrimitives.ReadInt32LittleEndian(offsetCell.AsSpan(0));
+		if (entry + offset == 0)
+			return;
+		byte[] record = new byte[0x24];
+		Buffer.BlockCopy(source, entry + offset, record, 0, 0x24);
+		submit(record);
+	}
+
+	/// <summary>
 	/// The 0x006B63A4 ratio block: builds ten float ratios table[index+2k] / table[index+2k+1]
 	/// (untruncated pointer indexing) in a 40-byte block and hands it to the absorbed 0x4DEF94
 	/// (thiscall, this = the block).

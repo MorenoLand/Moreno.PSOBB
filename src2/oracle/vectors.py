@@ -2956,6 +2956,94 @@ def table_ratio_block_vectors(read):
     write("006B63A4.json", ratio_vectors)
 
 
+def table_selection_group_vectors(read):
+    """Batch 111: the 0x006B6448 selection group and the 0x006B64D8 span record."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    fs_base = 0x40106000
+    stub_frame = b"\xC3"
+    stub_query_found = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr)
+        + b"\xB8" + struct.pack("<I", 0x40124000) + b"\xC3"
+    )
+    stub_query_none = b"\x31\xC0\xC3"
+    stub_apply = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 8)
+        + b"\x31\xC0\xC2\x04\x00"
+    )
+    stub_span_submit = b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr) + b"\x31\xC0\xC3"
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    group_vectors = []
+    for entry, dst, found in (
+        (0x006B6448, 4, True),
+        (0x006B6448, 9, False),
+    ):
+        _, _, cap = run(
+            read, entry, 0, [dst],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", 6)),
+                (0x00A954D0, struct.pack("<I", 0x5A5A5A5A)),
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x0080CA60, stub_frame),
+                (0x00615E70, stub_query_found if found else stub_query_none),
+                (0x00616650, stub_apply),
+                (mark_addr, bytes(12)),
+                (0x40124000, bytes(8)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 12)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        apply_result = struct.unpack_from("<I", mark, 4)[0]
+        apply_value = struct.unpack_from("<i", mark, 8)[0]
+        group_vectors.append({
+            "entry": entry,
+            "targetIndex": dst,
+            "found": found,
+            "applyResultHex": struct.pack("<I", apply_result).hex(),
+            "applyValueHex": struct.pack("<i", apply_value).hex(),
+        })
+    pointer_table_addr = 0x40125000
+    source_addr = 0x40126000
+    source_bytes = bytes(range(0x40))
+    for offset in (0x10, 0):
+        _, _, cap = run(
+            read, 0x006B64D8, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954AC, struct.pack("<I", pointer_table_addr)),
+                (pointer_table_addr, struct.pack("<3I", source_addr + 0x10, 0x10, 0x20)),
+                (0x00A954A8, struct.pack("<i", offset)),
+                (source_addr, source_bytes),
+                (0x0077A70C, stub_span_submit),
+                (mark_addr, bytes(8)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 8)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        record_base = struct.unpack_from("<I", mark, 0)[0]
+        window = cap[stack_base - 0x100]
+        record_hex = ""
+        if record_base:
+            offset_in_window = record_base - (stack_base - 0x100)
+            record_hex = bytes(window[offset_in_window : offset_in_window + 0x24]).hex()
+        group_vectors.append({
+            "entry": 0x006B64D8,
+            "index": 0,
+            "offset": offset,
+            "recordHex": record_hex,
+        })
+    write("006B6448_family.json", group_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -3201,6 +3289,7 @@ def main():
     table_word_list_flag_vectors(read)
     table_ratio_block_vectors(read)
     table_group_counter_vectors(read)
+    table_selection_group_vectors(read)
     table_state_span_vectors(read)
 
 
