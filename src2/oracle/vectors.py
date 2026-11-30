@@ -4263,6 +4263,38 @@ def short_record_and_slot_status_vectors(read):
     write("006B90B8_family.json", vectors)
 
 
+def flagged_record_vectors(read):
+    """Batch 128: 0x006B920C / 0x006B9294 / 0x006B932C records via 0x8003E0, 0x006B93C4 global store."""
+    scratch = 0x4012A000
+    vectors = []
+
+    def submit(size):
+        return (b"\x89\x0d" + struct.pack("<I", scratch + 0x40)
+                + b"\x56\x57\x89\xce\xbf" + struct.pack("<I", scratch) + b"\xb9" + struct.pack("<I", size // 4) + b"\xf3\xa5\x5f\x5e\xc3")
+
+    cell_sets = ((0x11223344, 0x55667788, 0x99AABBCC, 0xDDEEFF01, 0x12345678, 0x9ABCDEF0, 0x0F1E2D3C, 0x4B5A6978),
+                 (0xFFFFFFFF, 0, 0x80, 0x7F, 0x100, 0xFFFF0001, 0x00018000, 0xFFFE7FFF))
+    for entry, size, length in ((0x006B920C, 0x24, 133), (0x006B9294, 0x2C, 150), (0x006B932C, 0x2C, 150)):
+        for cells, target in zip(cell_sets, (0x00051234, 0xFFFF8001)):
+            _, _, cap = run(read, entry, length, [], memory=[
+                (0x00A954CC, struct.pack("<8I", *cells)),
+                (0x00A9C4F4, struct.pack("<I", target)),
+                (scratch, bytes(0x44)),
+                (0x008003E0, submit(size)),
+            ], capture=[(scratch, 0x44)])
+            s = bytes(cap[scratch])
+            vectors.append({"entry": entry, "cells": list(cells), "target": target,
+                            "submitted": struct.unpack_from("<I", s, 0x40)[0] != 0, "recordHex": s[0:size].hex()})
+
+    for value in (0x12345678, -1):
+        _, _, cap = run(read, 0x006B93C4, 11, [], memory=[
+            (0x00A954CC, struct.pack("<i", value)),
+            (0x009F766C, struct.pack("<I", 0xEEEEEEEE)),
+        ], capture=[(0x009F766C, 4)])
+        vectors.append({"entry": 0x006B93C4, "value": value, "stored": struct.unpack("<i", bytes(cap[0x009F766C]))[0]})
+    write("006B920C_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4521,6 +4553,7 @@ def main():
     record_copy_and_preset_vectors(read)
     cell_record_submit_vectors(read)
     short_record_and_slot_status_vectors(read)
+    flagged_record_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

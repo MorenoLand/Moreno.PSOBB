@@ -2789,6 +2789,83 @@ public static class SlotRequests
 		submit(record);
 	}
 
+	/// <summary>
+	/// The 0x006B920C pair record: submits through 0x8003E0 a 0x24-byte record (0xD8, 9, the low word of the
+	/// target id <c>0xA9C4F4</c>; the low bytes of cells 1..3 at +4; cells 0 and 4 at +0x18 and +0x1C; the low
+	/// words of cells 5 and 6 at +0x20 and +0x22); the cells start at <c>0xA954CC</c>.
+	/// </summary>
+	[Original(0x006B920C)]
+	public static void SubmitCellPairRecord(byte[] cells, byte[] targetIdCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[0x24];
+		record[0] = 0xD8;
+		record[1] = 9;
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		record[4] = cells[4];
+		record[5] = cells[8];
+		record[6] = cells[12];
+		cells.AsSpan(0, 4).CopyTo(record.AsSpan(0x18));
+		cells.AsSpan(16, 4).CopyTo(record.AsSpan(0x1C));
+		cells.AsSpan(20, 2).CopyTo(record.AsSpan(0x20));
+		cells.AsSpan(24, 2).CopyTo(record.AsSpan(0x22));
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B9294 flagged record: <see cref="SubmitFlaggedCellRecord(byte[], byte[], int, Action{byte[]})"/>
+	/// with flag 0.
+	/// </summary>
+	[Original(0x006B9294)]
+	public static void SubmitClearedFlagRecord(byte[] cells, byte[] targetIdCell, Action<byte[]> submit) => SubmitFlaggedCellRecord(cells, targetIdCell, 0, submit);
+
+	/// <summary>
+	/// The 0x006B932C flagged record: <see cref="SubmitFlaggedCellRecord(byte[], byte[], int, Action{byte[]})"/>
+	/// with flag 1.
+	/// </summary>
+	[Original(0x006B932C)]
+	public static void SubmitSetFlagRecord(byte[] cells, byte[] targetIdCell, Action<byte[]> submit) => SubmitFlaggedCellRecord(cells, targetIdCell, 1, submit);
+
+	/// <summary>
+	/// Shared body of 0x6B9294 / 0x6B932C: submits through 0x8003E0 a 0x2C-byte record (0xDA, 0x0B, the low word
+	/// of the target id <c>0xA9C4F4</c>; the low bytes of cells 1..3 at +4; cells 0, 4 and 5 at +0x18, +0x1C and
+	/// +0x20; the flag at +0x24; the low words of cells 6 and 7 at +0x28 and +0x2A).
+	/// </summary>
+	public static void SubmitFlaggedCellRecord(byte[] cells, byte[] targetIdCell, int flag, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[0x2C];
+		record[0] = 0xDA;
+		record[1] = 0x0B;
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		record[4] = cells[4];
+		record[5] = cells[8];
+		record[6] = cells[12];
+		cells.AsSpan(0, 4).CopyTo(record.AsSpan(0x18));
+		cells.AsSpan(16, 8).CopyTo(record.AsSpan(0x1C));
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x24), flag);
+		cells.AsSpan(24, 2).CopyTo(record.AsSpan(0x28));
+		cells.AsSpan(28, 2).CopyTo(record.AsSpan(0x2A));
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B93C4 selection store: copies the <c>0xA954CC</c> dword into the global <c>0x9F766C</c>.
+	/// </summary>
+	[Original(0x006B93C4)]
+	public static void StoreSelectionGlobal(byte[] cell, int[] selection)
+	{
+		ArgumentNullException.ThrowIfNull(cell);
+		ArgumentNullException.ThrowIfNull(selection);
+		selection[0] = BinaryPrimitives.ReadInt32LittleEndian(cell.AsSpan(0));
+	}
+
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
 	{
 		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));
