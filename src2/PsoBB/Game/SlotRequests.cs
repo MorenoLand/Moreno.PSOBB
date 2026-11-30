@@ -961,6 +961,53 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B3E30 query chain: returns without writing when <paramref name="targetIndex"/> is
+	/// over 0xF4; otherwise resolves the target-id global (0xA9C4F4) through 0x68D5A8 (absent ->
+	/// table[targetIndex] = -1), walks slot+0xDF4 through 0x6A6A60(table[value]) and 0x6A60DC
+	/// (each null -> -1), fills a 12-byte frame through 0x5C425C, stores the frame bytes into
+	/// table[targetIndex..] (zero-extended, except sign-extended at +7/+9/+11, indexes byte-truncated),
+	/// and notifies the slot through 0x68EE54(slot, 1, table[value]).
+	/// </summary>
+	[Original(0x006B3E30)]
+	public static void SubmitQueryBytes(byte value, byte targetIndex, int[] table, byte[] targetIdCell, Func<ushort, byte[]?> findTargetSlot, Func<byte[], int, byte[]?> queryEntry, Func<byte[], byte[]?> resolveEntry, Action<byte[]> buildFrame, Action<byte[], int, int> notify)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findTargetSlot);
+		ArgumentNullException.ThrowIfNull(queryEntry);
+		ArgumentNullException.ThrowIfNull(resolveEntry);
+		ArgumentNullException.ThrowIfNull(buildFrame);
+		ArgumentNullException.ThrowIfNull(notify);
+		if (targetIndex > 0xF4)
+			return;
+		byte[]? slot = findTargetSlot((ushort)BinaryPrimitives.ReadUInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+		{
+			table[targetIndex] = -1;
+			return;
+		}
+		byte[]? entry = queryEntry(slot, table[value]);
+		if (entry is null)
+		{
+			table[targetIndex] = -1;
+			return;
+		}
+		byte[]? subject = resolveEntry(entry);
+		if (subject is null)
+		{
+			table[targetIndex] = -1;
+			return;
+		}
+		byte[] frame = new byte[12];
+		buildFrame(frame);
+		for (int i = 0; i < 12; i++)
+		{
+			table[(byte)(targetIndex + i)] = i is 7 or 9 or 11 ? (sbyte)frame[i] : frame[i];
+		}
+		notify(slot, 1, table[value]);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
