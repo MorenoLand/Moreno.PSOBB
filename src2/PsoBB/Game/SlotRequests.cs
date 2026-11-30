@@ -2705,6 +2705,90 @@ public static class SlotRequests
 		submit(record);
 	}
 
+	/// <summary>
+	/// The 0x006B90B8 short record: submits through 0x8003E0 a 12-byte record (0xDE, 2, the low word of the
+	/// target id <c>0xA9C4F4</c>, the low bytes of cells 0 and 1, the low words of cells 2 and 3; bytes 10 and 11
+	/// left unset); the cells start at <c>0xA954CC</c>.
+	/// </summary>
+	[Original(0x006B90B8)]
+	public static void SubmitByteWordRecord(byte[] cells, byte[] targetIdCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[12];
+		record[0] = 0xDE;
+		record[1] = 2;
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		record[4] = cells[0];
+		record[5] = cells[4];
+		cells.AsSpan(8, 2).CopyTo(record.AsSpan(6));
+		cells.AsSpan(12, 2).CopyTo(record.AsSpan(8));
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B9104 short record: submits through 0x8003E0 a 12-byte record (0xE1, 3, the low word of the
+	/// target id <c>0xA9C4F4</c>, the low bytes of cells 0..2, a zero byte, the low words of cells 3 and 4); the
+	/// cells start at <c>0xA954CC</c>.
+	/// </summary>
+	[Original(0x006B9104)]
+	public static void SubmitTripleByteRecord(byte[] cells, byte[] targetIdCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cells);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[12];
+		record[0] = 0xE1;
+		record[1] = 3;
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		record[4] = cells[0];
+		record[5] = cells[4];
+		record[6] = cells[8];
+		cells.AsSpan(12, 2).CopyTo(record.AsSpan(8));
+		cells.AsSpan(16, 2).CopyTo(record.AsSpan(10));
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B915C slot status record: zeroes the dword at <c>0xA955AC</c> and clears the pending item at
+	/// <c>0xA95598</c>, then for the target slot (0x68D5A8 on <c>0xA9C4F4</c>) submits through 0x800518 a 16-byte
+	/// record (0xE2, 4, the low word of the target id, the low byte of <c>0xA954CC</c>, the low byte of
+	/// <c>0xAAFCA0</c>, the low byte of the thiscall 0x7BA980 on the slot, a zero byte, and the slot's dwords at
+	/// +0x38 and +0x40).
+	/// </summary>
+	[Original(0x006B915C)]
+	public static void SubmitSlotStatusRecord(byte[] cellCell, byte[] targetIdCell, byte[] modeCell, byte[] pending, Func<int, byte[]?> findSlot, Func<byte[], int> query, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cellCell);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(modeCell);
+		ArgumentNullException.ThrowIfNull(pending);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(query);
+		ArgumentNullException.ThrowIfNull(submit);
+		BinaryPrimitives.WriteInt32LittleEndian(pending.AsSpan(0x14), 0);
+		PsoBB.Save.CharacterSaveFixup.ClearItem(pending.AsSpan(0, 0x14));
+		byte[]? slot = findSlot(BinaryPrimitives.ReadInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+		{
+			return;
+		}
+		byte[] record = new byte[16];
+		record[0] = 0xE2;
+		record[1] = 4;
+		record[2] = targetIdCell[0];
+		record[3] = targetIdCell[1];
+		record[4] = cellCell[0];
+		record[5] = modeCell[0];
+		record[6] = (byte)query(slot);
+		slot.AsSpan(0x38, 4).CopyTo(record.AsSpan(8));
+		slot.AsSpan(0x40, 4).CopyTo(record.AsSpan(12));
+		submit(record);
+	}
+
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
 	{
 		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));

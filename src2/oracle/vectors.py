@@ -4213,6 +4213,56 @@ def cell_record_submit_vectors(read):
     write("006B8EEC_family.json", vectors)
 
 
+def short_record_and_slot_status_vectors(read):
+    """Batch 127: 0x006B90B8 / 0x006B9104 short records via 0x8003E0, 0x006B915C slot status record via 0x800518."""
+    scratch = 0x4012A000
+    slot_addr = 0x4012C000
+    vectors = []
+
+    def submit(target, size):
+        return (b"\x89\x0d" + struct.pack("<I", scratch + 0x40)
+                + b"\x56\x57\x89\xce\xbf" + struct.pack("<I", scratch) + b"\xb9" + struct.pack("<I", size // 4) + b"\xf3\xa5\x5f\x5e\xc3")
+
+    cell_sets = ((0x11223344, 0x55667788, 0x99AABBCC, 0xDDEEFF01, 0x12345678), (0xFFFFFFFF, 0, 0x80, 0x7F, 0xFFFF0001))
+    for entry, length in ((0x006B90B8, 74), (0x006B9104, 88)):
+        for cells, target in zip(cell_sets, (0x00051234, 0xFFFF8001)):
+            _, _, cap = run(read, entry, length, [], memory=[
+                (0x00A954CC, struct.pack("<5I", *cells)),
+                (0x00A9C4F4, struct.pack("<I", target)),
+                (scratch, bytes(0x44)),
+                (0x008003E0, submit(target, 12)),
+            ], capture=[(scratch, 0x44)])
+            s = bytes(cap[scratch])
+            vectors.append({"entry": entry, "cells": list(cells), "target": target,
+                            "submitted": struct.unpack_from("<I", s, 0x40)[0] != 0, "recordHex": s[0:12].hex()})
+
+    for slot_found, cell, mode, word, target in ((True, 0x11223344, 0x0000AB07, 0x12345681, 0x00051234), (True, -1, 0xFFFFFFFF, 0xFF, 0xFFFF8001),
+                                                 (False, 5, 6, 7, 0x00000009)):
+        find_slot = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 0x48)
+                     + (b"\xb8" + struct.pack("<I", slot_addr) if slot_found else b"\x31\xc0") + b"\xc3")
+        query = b"\x89\x0d" + struct.pack("<I", scratch + 0x4C) + b"\xb8" + struct.pack("<I", word) + b"\xc3"
+        slot = bytearray(0x50)
+        struct.pack_into("<i", slot, 0x38, -1234567)
+        struct.pack_into("<I", slot, 0x40, 0xCAFEBABE)
+        _, _, cap = run(read, 0x006B915C, 153, [], memory=[
+            (0x00A954CC, struct.pack("<i", cell)),
+            (0x00A9C4F4, struct.pack("<I", target)),
+            (0x00AAFCA0, struct.pack("<I", mode)),
+            (0x00A95598, bytes([0xEE]) * 0x18),
+            (scratch, bytes(0x50)),
+            (slot_addr, bytes(slot)),
+            (0x0068D5A8, find_slot),
+            (0x007BA980, query),
+            (0x00800518, submit(target, 16)),
+        ], capture=[(scratch, 0x50), (0x00A95598, 0x18)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B915C, "slotFound": slot_found, "cell": cell, "mode": mode, "word": word, "target": target,
+                        "slotArg": struct.unpack_from("<I", s, 0x48)[0], "queryOnSlot": struct.unpack_from("<I", s, 0x4C)[0] == slot_addr,
+                        "submitted": struct.unpack_from("<I", s, 0x40)[0] != 0, "recordHex": s[0:16].hex(),
+                        "pendingHex": bytes(cap[0x00A95598]).hex()})
+    write("006B90B8_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4470,6 +4520,7 @@ def main():
     effect_table_and_arg_push_vectors(read)
     record_copy_and_preset_vectors(read)
     cell_record_submit_vectors(read)
+    short_record_and_slot_status_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

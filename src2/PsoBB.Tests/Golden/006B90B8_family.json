@@ -1,0 +1,93 @@
+[
+	{
+		"entry": 7049400,
+		"cells": [
+			287454020,
+			1432778632,
+			2578103244,
+			3723427585,
+			305419896
+		],
+		"target": 332340,
+		"submitted": true,
+		"recordHex": "de0234124488ccbb01ff0000"
+	},
+	{
+		"entry": 7049400,
+		"cells": [
+			4294967295,
+			0,
+			128,
+			127,
+			4294901761
+		],
+		"target": 4294934529,
+		"submitted": true,
+		"recordHex": "de020180ff0080007f000000"
+	},
+	{
+		"entry": 7049476,
+		"cells": [
+			287454020,
+			1432778632,
+			2578103244,
+			3723427585,
+			305419896
+		],
+		"target": 332340,
+		"submitted": true,
+		"recordHex": "e10334124488cc0001ff7856"
+	},
+	{
+		"entry": 7049476,
+		"cells": [
+			4294967295,
+			0,
+			128,
+			127,
+			4294901761
+		],
+		"target": 4294934529,
+		"submitted": true,
+		"recordHex": "e1030180ff0080007f000100"
+	},
+	{
+		"entry": 7049564,
+		"slotFound": true,
+		"cell": 287454020,
+		"mode": 43783,
+		"word": 305419905,
+		"target": 332340,
+		"slotArg": 332340,
+		"queryOnSlot": true,
+		"submitted": true,
+		"recordHex": "e2043412440781007929edffbebafeca",
+		"pendingHex": "000000000000000000000000ffffffff0000000000000000"
+	},
+	{
+		"entry": 7049564,
+		"slotFound": true,
+		"cell": -1,
+		"mode": 4294967295,
+		"word": 255,
+		"target": 4294934529,
+		"slotArg": 4294934529,
+		"queryOnSlot": true,
+		"submitted": true,
+		"recordHex": "e2040180ffffff007929edffbebafeca",
+		"pendingHex": "000000000000000000000000ffffffff0000000000000000"
+	},
+	{
+		"entry": 7049564,
+		"slotFound": false,
+		"cell": 5,
+		"mode": 6,
+		"word": 7,
+		"target": 9,
+		"slotArg": 9,
+		"queryOnSlot": false,
+		"submitted": false,
+		"recordHex": "00000000000000000000000000000000",
+		"pendingHex": "000000000000000000000000ffffffff0000000000000000"
+	}
+]

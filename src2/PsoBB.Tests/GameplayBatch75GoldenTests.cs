@@ -2734,6 +2734,53 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void ShortRecordAndSlotStatus_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B90B8_family.json");
+		Assert.Equal(7, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte[] targetIdCell = BitConverter.GetBytes(vector.GetProperty("target").GetUInt32());
+			byte[]? submitted = null;
+			Action<byte[]> submit = record => submitted = record;
+			byte[] expected = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+			if (entry == 0x006B915C)
+			{
+				bool slotFound = vector.GetProperty("slotFound").GetBoolean();
+				byte[] slot = new byte[0x50];
+				BitConverter.GetBytes(-1234567).CopyTo(slot, 0x38);
+				BitConverter.GetBytes(0xCAFEBABE).CopyTo(slot, 0x40);
+				byte[] pending = Enumerable.Repeat((byte)0xEE, 0x18).ToArray();
+				int slotArg = 0, word = (int)vector.GetProperty("word").GetUInt32();
+				bool queryOnSlot = false;
+				SlotRequests.SubmitSlotStatusRecord(BitConverter.GetBytes(vector.GetProperty("cell").GetInt32()), targetIdCell, BitConverter.GetBytes(vector.GetProperty("mode").GetUInt32()), pending,
+					id => { slotArg = id; return slotFound ? slot : null; },
+					s => { queryOnSlot = ReferenceEquals(s, slot); return word; },
+					submit);
+				Assert.Equal(vector.GetProperty("slotArg").GetUInt32(), unchecked((uint)slotArg));
+				Assert.Equal(vector.GetProperty("queryOnSlot").GetBoolean(), queryOnSlot);
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("pendingHex").GetString()!), pending);
+				Assert.Equal(vector.GetProperty("submitted").GetBoolean(), submitted is not null);
+				if (submitted is not null)
+					Assert.Equal(expected, submitted);
+				continue;
+			}
+			uint[] cellValues = vector.GetProperty("cells").EnumerateArray().Select(e => e.GetUInt32()).ToArray();
+			byte[] cells = MemoryMarshal.AsBytes(cellValues.AsSpan()).ToArray();
+			if (entry == 0x006B90B8)
+				SlotRequests.SubmitByteWordRecord(cells, targetIdCell, submit);
+			else
+				SlotRequests.SubmitTripleByteRecord(cells, targetIdCell, submit);
+			Assert.Equal(vector.GetProperty("submitted").GetBoolean(), submitted is not null);
+			Assert.NotNull(submitted);
+			Assert.Equal(12, submitted.Length);
+			int compared = entry == 0x006B90B8 ? 10 : 12;
+			Assert.Equal(expected.AsSpan(0, compared).ToArray(), submitted.AsSpan(0, compared).ToArray());
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
