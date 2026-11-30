@@ -1957,6 +1957,59 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitCutsceneBridge_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B71A8_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006B71A8)
+			{
+				byte positionIndex = (byte)vector.GetProperty("positionIndex").GetUInt32();
+				byte wordIndex = (byte)vector.GetProperty("wordIndex").GetUInt32();
+				bool found = vector.GetProperty("found").GetBoolean();
+				byte[] slot = new byte[0x48];
+				SlotRequests.SubmitSlotCutscenePositions(positionIndex, wordIndex, table, word => found ? slot : null);				if (found)
+				{
+					Assert.Equal(vector.GetProperty("slotFloatsHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(slot.AsSpan(0x38, 12).ToArray()));
+				}
+				continue;
+			}
+			if (entry == 0x006B7204)
+			{
+				int index = vector.GetProperty("index").GetInt32();
+				int[] tableCopy = new int[256];
+				Array.Copy(table, tableCopy, table.Length);
+				SlotRequests.SubmitCutsceneFixedViewFromTable(BitConverter.GetBytes((uint)index), tableCopy);
+				var cutsceneEye = PsoBB.Rendering.FieldCameraController.CutsceneEye;
+				Assert.Equal(tableCopy[index], System.BitConverter.SingleToInt32Bits(cutsceneEye.X));
+				Assert.Equal(tableCopy[index + 1], System.BitConverter.SingleToInt32Bits(cutsceneEye.Y));
+				Assert.Equal(tableCopy[index + 2], System.BitConverter.SingleToInt32Bits(cutsceneEye.Z));
+				continue;
+			}
+			if (entry == 0x006B7254)
+			{
+				int index = vector.GetProperty("index").GetInt32();
+				int[] tableCopy = new int[256];
+				Array.Copy(table, tableCopy, table.Length);
+				SlotRequests.SubmitCutscenePlayerViewFromTable(BitConverter.GetBytes((uint)0x10), selectionCell: BitConverter.GetBytes((uint)index), table: tableCopy);
+				var cutsceneEye = PsoBB.Rendering.FieldCameraController.CutsceneEye;
+				Assert.Equal(tableCopy[0x10], System.BitConverter.SingleToInt32Bits(cutsceneEye.X));
+				Assert.Equal(tableCopy[0x11], System.BitConverter.SingleToInt32Bits(cutsceneEye.Y));
+				Assert.Equal(tableCopy[0x12], System.BitConverter.SingleToInt32Bits(cutsceneEye.Z));
+				continue;
+			}
+			if (entry == 0x006B7290)
+			{
+				PsoBB.Rendering.FieldCameraController.CutsceneViewFlags = 7;
+				SlotRequests.ClearSlotCutsceneView();
+				Assert.Equal(0, PsoBB.Rendering.FieldCameraController.CutsceneViewFlags);
+			}
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

@@ -1,0 +1,80 @@
+[
+	{
+		"entry": 7041448,
+		"positionIndex": 0,
+		"wordIndex": 4,
+		"wordHex": "0000",
+		"slotFloatsHex": "00a02a4500b03b4500c04c45",
+		"floatsSeen": [
+			2730.0,
+			3003.0,
+			3276.0
+		],
+		"found": true
+	},
+	{
+		"entry": 7041448,
+		"positionIndex": 2,
+		"wordIndex": 9,
+		"wordHex": "0000",
+		"slotFloatsHex": "000000000000000000000000",
+		"floatsSeen": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"found": false
+	},
+	{
+		"entry": 7041540,
+		"index": 0,
+		"eyeSeen": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"targetSeen": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"entry": 7041540,
+		"index": 2,
+		"eyeSeen": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"targetSeen": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"entry": 7041620,
+		"index": 0,
+		"eyeSeen": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"selHex": "0000"
+	},
+	{
+		"entry": 7041620,
+		"index": 3,
+		"eyeSeen": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"selHex": "0000"
+	},
+	{
+		"entry": 7041680,
+		"flagHex": "07000000"
+	}
+]

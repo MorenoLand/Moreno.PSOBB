@@ -3301,6 +3301,139 @@ def table_group_average_vectors(read):
     write("006B6B30_family.json", average_vectors)
 
 
+def table_cutscene_bridge_vectors(read):
+    """Batch 116: the cutscene bridge wrappers 0x006B71A8/7204/7254/7290."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    slot_addr = 0x40124000
+    flag_addr = 0x8F1788
+    fs_base = 0x40106000
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    stub_lookup = b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    stub_lookup_none = b"\x31\xC0\xC3"
+    stub_frame = b"\xC3"
+    stub_clear = b"\x31\xC0\xC3"
+    stub_fixed = (
+        b"\x8B\x54\x24\x08\x89\x15" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 8)
+        + b"\x8B\x10\x89\x15" + struct.pack("<I", mark_addr + 12)
+        + b"\x8B\x50\x04\x89\x15" + struct.pack("<I", mark_addr + 16)
+        + b"\x8B\x50\x08\x89\x15" + struct.pack("<I", mark_addr + 20)
+        + b"\x8B\x44\x24\x08\x8B\x10\x89\x15" + struct.pack("<I", mark_addr + 24)
+        + b"\x8B\x50\x04\x89\x15" + struct.pack("<I", mark_addr + 28)
+        + b"\x8B\x50\x08\x89\x15" + struct.pack("<I", mark_addr + 32)
+        + b"\x31\xC0\xC3"
+    )
+    stub_player = (
+        b"\x8B\x44\x24\x08\x66\x89\x15" + struct.pack("<I", mark_addr + 16)
+        + b"\x8B\x54\x24\x04\x89\x15" + struct.pack("<I", mark_addr + 12)
+        + b"\x8B\x02\xA3" + struct.pack("<I", mark_addr + 20)
+        + b"\x8B\x42\x04\xA3" + struct.pack("<I", mark_addr + 24)
+        + b"\x8B\x42\x08\xA3" + struct.pack("<I", mark_addr + 28)
+        + b"\x31\xC0\xC3"
+    )
+    bridge_vectors = []
+    for position_index, word_index, lookup in ((0, 4, stub_lookup), (2, 9, stub_lookup_none)):
+        _, _, cap = run(
+            read, 0x006B71A8, 0, [position_index, word_index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x00662A0C, lookup),
+                (mark_addr, bytes(4)),
+                (slot_addr, bytes(0x48)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 4), (slot_addr + 0x38, 12)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        word = struct.unpack_from("<H", mark, 0)[0]
+        floats = struct.unpack_from("<3f", bytes(cap[slot_addr + 0x38]), 0)
+        bridge_vectors.append({
+            "entry": 0x006B71A8,
+            "positionIndex": position_index,
+            "wordIndex": word_index,
+            "wordHex": struct.pack("<H", word).hex(),
+            "slotFloatsHex": bytes(cap[slot_addr + 0x38]).hex(),
+            "floatsSeen": [round(value, 2) for value in floats],
+            "found": lookup is stub_lookup,
+        })
+    for index in (0, 2):
+        _, _, cap = run(
+            read, 0x006B7204, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", index)),
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x004D8610, stub_fixed),
+                (mark_addr, bytes(40)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 40)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        eye_base = struct.unpack_from("<I", mark, 8)[0]
+        target_base = struct.unpack_from("<I", mark, 4)[0]
+        window = cap[stack_base - 0x100]
+        eye_offset = eye_base - (stack_base - 0x100)
+        target_offset = target_base - (stack_base - 0x100)
+        eye = struct.unpack_from("<3f", window, eye_offset)
+        target = struct.unpack_from("<3f", window, target_offset)
+        bridge_vectors.append({
+            "entry": 0x006B7204,
+            "index": index,
+            "eyeSeen": [round(value, 2) for value in eye],
+            "targetSeen": [round(value, 2) for value in target],
+        })
+    for index in (0, 3):
+        _, _, cap = run(
+            read, 0x006B7254, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", index)),
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x004D865C, stub_player),
+                (mark_addr, bytes(40)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 32)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        eye_base = struct.unpack_from("<I", mark, 12)[0]
+        window = cap[stack_base - 0x100]
+        eye_offset = eye_base - (stack_base - 0x100)
+        eye = struct.unpack_from("<3f", window, eye_offset)
+        sel = struct.unpack_from("<H", mark, 16)[0]
+        bridge_vectors.append({
+            "entry": 0x006B7254,
+            "index": index,
+            "eyeSeen": [round(value, 2) for value in eye],
+            "selHex": struct.pack("<H", sel).hex(),
+        })
+    _, _, cap = run(
+        read, 0x006B7290, 0, [],
+        memory=[
+            (flag_addr, struct.pack("<I", 7)),
+            (0x004D869C, stub_clear),
+            (fs_base, bytes(8)),
+        ],
+        capture=[(flag_addr, 4)],
+        fs_base=fs_base,
+    )
+    bridge_vectors.append({
+        "entry": 0x006B7290,
+        "flagHex": bytes(cap[flag_addr]).hex(),
+    })
+    write("006B71A8_family.json", bridge_vectors)
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -3546,6 +3679,7 @@ def main():
     table_batch114_vectors(read)
     table_word_list_flag_vectors(read)
     table_group_average_vectors(read)
+    table_cutscene_bridge_vectors(read)
     table_group_average_vectors(read)
     table_pointer_write_vectors(read)
     table_ratio_block_vectors(read)

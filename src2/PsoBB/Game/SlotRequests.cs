@@ -1651,6 +1651,77 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B71A8 slot position fill: f32 table[wordIndex..wordIndex+2] staged on the frame,
+	/// the low word of table[positionIndex] resolved through the absorbed 0x662A0C — found ->
+	/// the three floats land at slot+0x38/+0x3C/+0x40.
+	/// </summary>
+	[Original(0x006B71A8)]
+	public static void SubmitSlotCutscenePositions(byte positionIndex, byte wordIndex, int[] table, Func<ushort, byte[]?> findSlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		float first = table[wordIndex];
+		float second = table[wordIndex + 1];
+		float third = table[wordIndex + 2];
+		ushort word = (ushort)table[positionIndex];
+		byte[]? slot = findSlot(word);
+		if (slot is null)
+			return;
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x38), first);
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x3C), second);
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(0x40), third);
+	}
+
+	/// <summary>
+	/// The 0x006B7204 cutscene view: six dwords table[selection..selection+5] from the selection
+	/// global (0xA954CC, a dword index) staged as (eye, target) Vector3s and forwarded to the
+	/// ported 0x4D8610 cutscene fixed view.
+	/// </summary>
+	[Original(0x006B7204)]
+	public static void SubmitCutsceneFixedViewFromTable(byte[] selectionCell, int[] table)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(table);
+		int index = (int)BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0));
+		var eye = new PsoBB.Mathematics.Vector3(
+			System.BitConverter.Int32BitsToSingle(table[index]),
+			System.BitConverter.Int32BitsToSingle(table[index + 1]),
+			System.BitConverter.Int32BitsToSingle(table[index + 2]));
+		var target = new PsoBB.Mathematics.Vector3(
+			System.BitConverter.Int32BitsToSingle(table[index + 3]),
+			System.BitConverter.Int32BitsToSingle(table[index + 4]),
+			System.BitConverter.Int32BitsToSingle(table[index + 5]));
+		PsoBB.Rendering.FieldCameraFollowMode.SetCutsceneFixedView(eye, target);
+	}
+
+	/// <summary>
+	/// The 0x006B7254 cutscene player view: three dwords table[offset..offset+2] from the offset
+	/// global (0xA954D0) staged as the eye Vector3, the word selection global (0xA954CC) as the
+	/// target client id, forwarded to the ported 0x4D865C cutscene player view.
+	/// </summary>
+	[Original(0x006B7254)]
+	public static void SubmitCutscenePlayerViewFromTable(byte[] offsetCell, byte[] selectionCell, int[] table)
+	{
+		ArgumentNullException.ThrowIfNull(offsetCell);
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(table);
+		int offset = (int)BinaryPrimitives.ReadUInt32LittleEndian(offsetCell.AsSpan(0));
+		short targetClientId = (short)BinaryPrimitives.ReadUInt16LittleEndian(selectionCell.AsSpan(0));
+		var eye = new PsoBB.Mathematics.Vector3(
+			System.BitConverter.Int32BitsToSingle(table[offset]),
+			System.BitConverter.Int32BitsToSingle(table[offset + 1]),
+			System.BitConverter.Int32BitsToSingle(table[offset + 2]));
+		PsoBB.Rendering.FieldCameraFollowMode.SetCutscenePlayerView(eye, targetClientId);
+	}
+
+	/// <summary>The 0x006B7290 thunk: clears all cutscene camera overrides through the ported 0x4D869C.</summary>
+	[Original(0x006B7290)]
+	public static void ClearSlotCutsceneView()
+	{
+		PsoBB.Rendering.FieldCameraFollowMode.ClearCutsceneView();
+	}
+
+	/// <summary>
 	/// The 0x006B6B30 group average: slot = table[groupIndex] via 0x68D5A8 (absent or the slot's
 	/// signed word at +0x32C == 2 -> no write); total = (float)table[valueIndex] +
 	/// table[(byte)(valueIndex+1)] / table[(byte)(valueIndex+2)] (the division only when the
