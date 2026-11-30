@@ -107,6 +107,20 @@ public static class SaveFileCheck
 		return status != 0 ? status : unchecked((int)FileSize(files, name));
 	}
 
+	/// <summary>
+	/// The device-level existence check by name alone (<c>0x0082C15C</c>): in this image it always stores and returns
+	/// <see cref="MissingStatus"/>.
+	/// </summary>
+	/// <param name="name">The address of the name the caller passes; unused.</param>
+	/// <returns><see cref="MissingStatus"/>.</returns>
+	[Original(0x0082C15C)]
+	public static int Probe(uint name)
+	{
+		_ = name;
+		LastStatus = MissingStatus;
+		return MissingStatus;
+	}
+
 	/// <summary>Clears the shared status word and returns zero.</summary>
 	/// <returns>Zero.</returns>
 	[Original(0x0082C21C)]

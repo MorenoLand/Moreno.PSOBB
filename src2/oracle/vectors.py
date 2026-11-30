@@ -6489,6 +6489,70 @@ def quest_board_update_vectors(read):
     write("006BE3B8_family.json", vectors)
 
 
+def buffered_save_vectors(read):
+    """Batch 167: the buffered save object's 0x006C009C dispatch, need and space checks, size measure and notice."""
+    scratch, code_page, obj, other = 0x40140000, 0x40180000, 0x4012B000, 0x4012C000
+    cursor, point, config = scratch + 0xE0, scratch + 0xD0, scratch + 0x3C0
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    notice = [(0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+              (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00"))]
+    space = [(0x0082C15C, quest_window_logger(scratch, 30, value(0))), (0x0082C22C, quest_window_logger(scratch, 31, value(1))),
+             (0x006DC358, quest_window_logger(scratch, 32, value(2))), (0x008002F0, quest_window_logger(scratch, 33, value(3)))]
+    table = struct.unpack("<22I", bytes(read(0x009CEA40, 88)))
+    steps = [(table[2 * i], quest_window_logger(scratch, 100 + i, b"\xc3")) for i in range(11)]
+    args = {3: (True, 2), 5: (True, 2), 30: (False, 1), 31: (False, 2), 32: (False, 1), 33: (False, 1)}
+    args.update({100 + i: (True, 0) for i in range(11)})
+    lengths = {0x006C009C: 23, 0x006C00B4: 19, 0x006C00C8: 19, 0x006C00DC: 53, 0x006C0114: 81, 0x006C0978: 133, 0x006C0A00: 102, 0x006C0A68: 11}
+    cases = []  # (entry, fields, live object, live fields, stubbed results or None for the real callees, stack)
+    cases += [(0x006C009C, {0x42C: state}, 0, {}, None, []) for state in range(11)]
+    for entry in (0x006C00B4, 0x006C00C8):
+        cases += [(entry, {}, 0, {}, None, []), (entry, {}, obj, {0x460: 7, 0x464: 0x80000001}, None, []), (entry, {}, other, {0x460: 3, 0x464: 9}, None, [])]
+    cases += [(0x006C00DC, {}, 0, {}, None, []), (0x006C00DC, {}, obj, {0x454: 0, 0x464: 12501}, None, []),
+              (0x006C00DC, {}, obj, {0x454: 1, 0x464: 12499}, None, []), (0x006C00DC, {}, obj, {0x454: 7, 0x464: 5}, None, []),
+              (0x006C00DC, {}, other, {0x454: 0, 0x464: 0x7FFFFFFF}, (0, -5, 0, 0), []),
+              (0x006C00DC, {}, other, {0x454: 3, 0x464: 10}, (0, 10, 0, 0), []), (0x006C00DC, {}, other, {0x454: 3, 0x464: 0x80000000}, (0, 1, 0, 0), [])]
+    cases += [(0x006C0114, {}, 0, {}, None, [a & 0xFFFFFFFF, b & 0xFFFFFFFF, c, 0x77777777]) for a, b, c in
+              ((0, 0, 0), (1, 2, 1), (0x3FFD, 7, 0), (-1, -9, 3), (0x7FFFFFF0, 0x40, 1), (13, 0x20000, 2))]
+    cases += [(0x006C0A00, {0x47C: 0}, 0, {}, None, [0x00123456]), (0x006C0A00, {0x47C: 0x4015F800}, 0, {}, None, [0x00ABCDEF])]
+    cases += [(0x006C0A68, {0x42C: 3}, 0, {}, None, []), (0x006C0A68, {0x42C: 0xA}, 0, {}, None, [])]
+    check = lambda fields, live, live_fields, results: (0x006C0978, fields, live, live_fields, results, [])
+    cases += [check({0x454: 0, 0x460: 5}, 0, {}, (0, 9, 0, 9)), check({0x454: 0, 0x460: 5}, other, {0x464: 9}, (1, 8, 0, 9)),
+              check({0x454: 2, 0x460: 5}, other, {0x464: 9}, (-251, 9, 0, 5)), check({0x454: 2, 0x460: 5}, other, {0x464: 9}, (-251, 9, 0, 4)),
+              check({0x454: 2, 0x460: 5}, 0, {}, (7, 0, 0xFFF, 5)), check({0x454: 2, 0x460: 5}, 0, {}, (7, 0, 0x1000, 9)),
+              check({0x454: 2, 0x460: 0x80000000}, 0, {}, (7, -1, -3, -100)), check({0x454: 4, 0x460: 5}, other, {0x464: 0x80000000}, (7, -255, 0, 9)),
+              check({0x454: 0, 0x460: 0x1000}, obj, None, None), check({0x454: 1, 0x460: 0x1001, 0x464: 12500}, obj, None, None),
+              check({0x454: 1, 0x460: 0, 0x464: 12501}, obj, None, None), check({0x454: 5, 0x460: 0, 0x464: 0}, other, {0x464: 0}, None),
+              check({0x454: 5, 0x460: 0}, other, {0x464: 0xFFFFFF00}, None)]
+    vectors = []
+    for entry, fields, live, live_fields, results, stack in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x480))
+        for offset, word in fields.items():
+            struct.pack_into("<I", image, offset, word)
+        other_image = bytearray((i * 7 + 2) & 0xFF for i in range(0x480))
+        for offset, word in (live_fields or {}).items():
+            struct.pack_into("<I", image if live == obj else other_image, offset, word)
+        work = bytearray(0x2000)
+        for k, word in enumerate(results or ()):
+            struct.pack_into("<i", work, 0x3C0 + 4 * k, word)
+        stubs = (notice if entry == 0x006C0A00 else steps if entry == 0x006C009C else space if results is not None else [])
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (other, bytes(other_image)), (0x00A95D3C, struct.pack("<I", live)),
+                  (0x00A95D38, struct.pack("<I", 0x55555555)), (0x00ACBA30, struct.pack("<i", 0x7B))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        eax, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": obj}, memory=memory,
+                          capture=[(scratch, 0x2000), (obj, 0x480), (0x00A95D38, 4), (0x00ACBA30, 4)])
+        captured = bytes(cap[scratch])
+        vectors.append({"entry": entry, "objectAddress": obj, "live": live, "liveIsObject": live == obj, "results": list(results) if results is not None else None,
+                        "args": [struct.unpack("<i", struct.pack("<I", s))[0] for s in stack], "objectHex": bytes(image).hex(),
+                        "otherHex": bytes(other_image).hex(), "notice": 0x4015F000, "returned": struct.unpack("<i", struct.pack("<I", eax))[0],
+                        "point": list(struct.unpack_from("<2f", captured, 0xD0)), "calls": quest_window_calls(cap, scratch, args),
+                        "objectAfterHex": bytes(cap[obj]).hex(), "size": struct.unpack("<I", bytes(cap[0x00A95D38]))[0],
+                        "status": struct.unpack("<i", bytes(cap[0x00ACBA30]))[0]})
+    write("006C0978_family.json", vectors)
+
+
+
 
 
 
@@ -6811,6 +6875,7 @@ def main():
     quest_board_confirm_back_vectors(read)
     quest_board_finish_vectors(read)
     quest_board_update_vectors(read)
+    buffered_save_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

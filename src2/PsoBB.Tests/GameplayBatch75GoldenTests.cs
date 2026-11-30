@@ -4961,6 +4961,89 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingBufferedSaveHost(uint notice, int[]? results) : IBufferedSaveHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public float[] Point { get; } = new float[2];
+		public int Probe(uint name) => Stubbed(30, name, 0) ?? PsoBB.Save.SaveFileCheck.Probe(name);
+		public int FreeBlocks(uint handle, int skip) => Stubbed(31, handle, 1, (uint)skip) ?? PsoBB.Save.SaveFileCheck.FreeBlocks(handle, skip);
+		public int BuildMode(uint handle) => Stubbed(32, handle, 2) ?? PsoBB.Save.SystemSave.BuildMode();
+		public int FreeSlots(uint handle) => Stubbed(33, handle, 3) ?? PsoBB.Save.SystemSave.FreeSlots();
+		public uint OpenNotice(uint subobject, uint text, float x, float y) { Calls.Add([5, subobject, text, 0, 0, 0, 0, 0]); Point[0] = x; Point[1] = y; return notice; }
+		public void SetNoticeText(uint subobject, uint text, int flags) => Calls.Add([3, subobject, text, (uint)flags, 0, 0, 0, 0]);
+
+		private int? Stubbed(uint ident, uint first, int result, uint second = 0)
+		{
+			if (results is null)
+				return null;
+			Calls.Add([ident, 0, first, second, 0, 0, 0, 0]);
+			return results[result];
+		}
+	}
+
+	[Fact]
+	public void BufferedSave_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C0978_family.json");
+		Assert.Equal(47, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] other = Convert.FromHexString(vector.GetProperty("otherHex").GetString()!);
+			byte[] size = BitConverter.GetBytes(0x55555555u);
+			RegionMemory memory = new RegionMemory().Map(address, instance).Map(0x4012C000, other)
+				.Map(ResourceHolders.RenderObjectGlobal, BitConverter.GetBytes(vector.GetProperty("live").GetUInt32()))
+				.Map(BufferedSave.SaveSizeGlobal, size);
+			JsonElement resultsElement = vector.GetProperty("results");
+			LoggingBufferedSaveHost host = new(vector.GetProperty("notice").GetUInt32(),
+				resultsElement.ValueKind == JsonValueKind.Null ? null : resultsElement.EnumerateArray().Select(r => r.GetInt32()).ToArray());
+			int[] args = vector.GetProperty("args").EnumerateArray().Select(a => a.GetInt32()).ToArray();
+			PsoBB.Save.SaveFileCheck.LastStatus = 0x7B;
+			int expected = vector.GetProperty("returned").GetInt32();
+			switch (vector.GetProperty("entry").GetInt32())
+			{
+				case 0x006C009C:
+					BufferedSave.Step(instance, state => host.Calls.Add([100 + state, address, 0, 0, 0, 0, 0, 0]));
+					break;
+				case 0x006C00B4:
+					Assert.Equal(expected, BufferedSave.NeededBlocks(memory));
+					break;
+				case 0x006C00C8:
+					Assert.Equal(expected, BufferedSave.NeededSlots(memory));
+					break;
+				case 0x006C00DC:
+					Assert.Equal(expected, BufferedSave.MissingBlocks(memory, host));
+					break;
+				case 0x006C0114:
+					Assert.Equal(expected, BufferedSave.MeasureSave(memory, args[0], args[1], args[2]));
+					break;
+				case 0x006C0978:
+					Assert.Equal(expected, BufferedSave.CheckSpace(instance, address, memory, host));
+					break;
+				case 0x006C0A00:
+					BufferedSave.ShowNotice(instance, address, (uint)args[0], host);
+					break;
+				default:
+					BufferedSave.MoveToClose(instance);
+					break;
+			}
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("size").GetUInt32(), BitConverter.ToUInt32(size));
+			Assert.Equal(vector.GetProperty("status").GetInt32(), PsoBB.Save.SaveFileCheck.LastStatus);
+			// The notice's opening text and point are stack pointers in the original; compare the point's contents instead.
+			uint[][] calls = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in calls.Where(r => r[0] == 5))
+			{
+				row[2] = 0;
+				row[3] = 0;
+			}
+			Assert.Equal(calls, host.Calls);
+			if (calls.Any(r => r[0] == 5))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
