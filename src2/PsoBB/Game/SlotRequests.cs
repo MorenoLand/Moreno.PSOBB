@@ -2898,6 +2898,20 @@ public static class SlotRequests
 		submit(record);
 	}
 
+	/// <summary>
+	/// The 0x006B96A4 target notify: runs 0x6163A0(value) and then 0x616A2C(low word of the target id
+	/// <c>0xA9C4F4</c>, value).
+	/// </summary>
+	[Original(0x006B96A4)]
+	public static void NotifyTargetValue(int value, byte[] targetIdCell, Action<int> first, Action<int, int> second)
+	{
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(first);
+		ArgumentNullException.ThrowIfNull(second);
+		first(value);
+		second(BinaryPrimitives.ReadUInt16LittleEndian(targetIdCell.AsSpan(0)), value);
+	}
+
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
 	{
 		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));

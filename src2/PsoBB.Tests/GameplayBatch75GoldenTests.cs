@@ -2908,6 +2908,68 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void TextSourceCommands_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B9590_family.json");
+		Assert.Equal(15, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x006B96A4)
+			{
+				int firstArg = 0, secondTarget = 0, secondArg = 0, order = 0, firstOrder = 0, secondOrder = 0;
+				SlotRequests.NotifyTargetValue(vector.GetProperty("arg").GetInt32(), BitConverter.GetBytes(vector.GetProperty("target").GetUInt32()),
+					value => { firstArg = value; firstOrder = ++order; },
+					(target, value) => { secondTarget = target; secondArg = value; secondOrder = ++order; });
+				Assert.Equal(vector.GetProperty("firstArg").GetInt32(), firstArg);
+				Assert.Equal(vector.GetProperty("secondTarget").GetInt32(), secondTarget);
+				Assert.Equal(vector.GetProperty("secondArg").GetInt32(), secondArg);
+				Assert.Equal(vector.GetProperty("firstBeforeSecond").GetBoolean(), firstOrder < secondOrder);
+				continue;
+			}
+			byte[] buffer = Enumerable.Repeat((byte)0xEE, 0x100).ToArray();
+			int[] cursor = [6];
+			switch (entry)
+			{
+				case 0x006B9590:
+					Assert.Equal(0x0092C4CC, vector.GetProperty("formatAddress").GetInt32());
+					Assert.Equal("%s", vector.GetProperty("formatText").GetString());
+					ScriptTextCommands.AppendChallengeTitle(buffer, cursor, () => vector.GetProperty("title").GetString()!);
+					break;
+				case 0x006B95C8:
+				{
+					byte[] pending = new byte[0x18];
+					Assert.Equal(0x00A95598, vector.GetProperty("describeThis").GetInt32());
+					ScriptTextCommands.AppendPendingItemName(pending, buffer, cursor, item => { Assert.Same(pending, item); return vector.GetProperty("name").GetString()!; });
+					break;
+				}
+				case 0x006B95F8:
+					ScriptTextCommands.AppendStoredText(vector.GetProperty("text").GetString()!, buffer, cursor);
+					break;
+				case 0x006B9608:
+					ScriptTextCommands.AppendStoredAltText(vector.GetProperty("text").GetString()!, buffer, cursor);
+					break;
+				case 0x006B9618:
+				{
+					byte[] record = new byte[0x2900];
+					Encoding.Unicode.GetBytes(vector.GetProperty("text").GetString()!).CopyTo(record, 0x2880);
+					bool found = vector.GetProperty("found").GetBoolean();
+					ScriptTextCommands.AppendSystemName(buffer, cursor, arg => { Assert.Equal(0xFFFF, arg); return found ? record : null; });
+					break;
+				}
+				case 0x006B9640:
+					ScriptTextCommands.AppendTextOrError(vector.GetProperty("text").GetString()!, buffer, cursor);
+					break;
+				default:
+					ScriptTextCommands.AppendPointedTextOrError(vector.GetProperty("text").GetString()!, buffer, cursor);
+					break;
+			}
+			Assert.Equal(vector.GetProperty("cursorAdvance").GetInt32(), cursor[0] - 6);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("bufferHex").GetString()!), buffer);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 namespace PsoBB.Game;
 
@@ -84,5 +85,85 @@ public static class ScriptTextCommands
 		string suffix = getSuffix();
 		string text = prefix + " " + suffix;
 		AppendText(text.Length > 63 ? text[..63] : text, buffer, cursor);
+	}
+
+	/// <summary>The fallback system name at <c>0x969A3C</c>.</summary>
+	public const string ErrorText = "Error";
+
+	/// <summary>The fallback for an empty string at <c>0x969A48</c>.</summary>
+	public const string ErrorUpperText = "ERROR";
+
+	/// <summary>Characters kept by the commands that format into a 64-character stack buffer and zero character 63.</summary>
+	public const int FormattedLimit = 63;
+
+	private static string CutFormatted(string text) => text.Length > FormattedLimit ? text[..FormattedLimit] : text;
+
+	/// <summary>
+	/// The 0x006B9590 title append: appends <c>swprintf("%s", title)</c> with the challenge title from 0x4DA868,
+	/// cut to 63 characters.
+	/// </summary>
+	[Original(0x006B9590)]
+	public static void AppendChallengeTitle(byte[] buffer, int[] cursor, Func<string> getTitle)
+	{
+		ArgumentNullException.ThrowIfNull(getTitle);
+		AppendText(CutFormatted(getTitle()), buffer, cursor);
+	}
+
+	/// <summary>
+	/// The 0x006B95C8 item-name append: appends the name the thiscall 0x5D2AAC writes for the pending item at
+	/// <c>0xA95598</c>, cut to 63 characters.
+	/// </summary>
+	[Original(0x006B95C8)]
+	public static void AppendPendingItemName(byte[] pendingItem, byte[] buffer, int[] cursor, Func<byte[], string> describe)
+	{
+		ArgumentNullException.ThrowIfNull(pendingItem);
+		ArgumentNullException.ThrowIfNull(describe);
+		AppendText(CutFormatted(describe(pendingItem)), buffer, cursor);
+	}
+
+	/// <summary>The 0x006B95F8 append of the stored string at <c>0xA95540</c>.</summary>
+	[Original(0x006B95F8)]
+	public static void AppendStoredText(string storedText, byte[] buffer, int[] cursor) => AppendText(storedText, buffer, cursor);
+
+	/// <summary>The 0x006B9608 append of the stored string at <c>0xA95560</c>.</summary>
+	[Original(0x006B9608)]
+	public static void AppendStoredAltText(string storedText, byte[] buffer, int[] cursor) => AppendText(storedText, buffer, cursor);
+
+	/// <summary>
+	/// The 0x006B9618 system-name append: appends the string at +0x2880 of the 0x6C1BD4(0xFFFF) system record,
+	/// or <see cref="ErrorText"/> without one.
+	/// </summary>
+	[Original(0x006B9618)]
+	public static void AppendSystemName(byte[] buffer, int[] cursor, Func<int, byte[]?> getSystemRecord)
+	{
+		ArgumentNullException.ThrowIfNull(getSystemRecord);
+		byte[]? record = getSystemRecord(0xFFFF);
+		AppendText(record is null ? ErrorText : ReadWideString(record, 0x2880), buffer, cursor);
+	}
+
+	/// <summary>
+	/// The 0x006B9640 append of the string at <c>0xA49870</c>, or <see cref="ErrorUpperText"/> when it is empty.
+	/// </summary>
+	[Original(0x006B9640)]
+	public static void AppendTextOrError(string text, byte[] buffer, int[] cursor)
+	{
+		ArgumentNullException.ThrowIfNull(text);
+		AppendText(text.Length == 0 || text[0] == '\0' ? ErrorUpperText : text, buffer, cursor);
+	}
+
+	/// <summary>
+	/// The 0x006B9670 append of the string pointed to by <c>0xA9A9A4</c>, or <see cref="ErrorUpperText"/> when it
+	/// is empty.
+	/// </summary>
+	[Original(0x006B9670)]
+	public static void AppendPointedTextOrError(string text, byte[] buffer, int[] cursor) => AppendTextOrError(text, buffer, cursor);
+
+	/// <summary>Reads a terminated UTF-16 string from <paramref name="source"/> at <paramref name="offset"/>.</summary>
+	public static string ReadWideString(byte[] source, int offset)
+	{
+		ArgumentNullException.ThrowIfNull(source);
+		ReadOnlySpan<char> chars = MemoryMarshal.Cast<byte, char>(source.AsSpan(offset, (source.Length - offset) & ~1));
+		int end = chars.IndexOf('\0');
+		return new string(end >= 0 ? chars[..end] : chars);
 	}
 }

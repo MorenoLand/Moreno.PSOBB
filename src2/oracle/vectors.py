@@ -4395,6 +4395,74 @@ def text_append_vectors(read):
     write("006B941C_family.json", vectors)
 
 
+def text_source_vectors(read):
+    """Batch 130: 0x006B9590..0x006B9670 text commands appending titles, item names and global strings; 0x006B96A4."""
+    scratch = 0x4012A000
+    text_buf = 0x40131000
+    strings = 0x40132000
+    vectors = []
+
+    def text_memory(extra):
+        return [(text_buf, bytes([0xEE]) * 0x100), (0x00A95510, struct.pack("<I", text_buf + 6)), (strings, bytes(0x200)), (scratch, bytes(0x40))] + extra
+
+    def text_result(cap):
+        cursor = struct.unpack("<I", bytes(cap[0x00A95510]))[0]
+        return {"cursorAdvance": cursor - (text_buf + 6), "bufferHex": bytes(cap[text_buf]).hex()}
+
+    capture = [(text_buf, 0x100), (0x00A95510, 4), (scratch, 0x40)]
+    wide = lambda text: (text + "\0").encode("utf-16-le")
+    # swprintf("%s", s) stub: records buffer and format, then copies s like the real "%s" conversion.
+    swprintf_s = (b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 0x20)
+                  + b"\x56\x57\x8b\x7c\x24\x0c\x8b\x74\x24\x14"
+                  + b"\x66\x8b\x06\x66\x89\x07\x83\xc6\x02\x83\xc7\x02\x66\x85\xc0\x75\xf0\x5f\x5e\xc3")
+    for title in ("Hunter", "", "T" * 63):
+        _, _, cap = run(read, 0x006B9590, 56, [], memory=text_memory([
+            (strings, wide(title)), (0x004DA868, b"\xb8" + struct.pack("<I", strings) + b"\xc3"), (0x00857E29, swprintf_s)]), capture=capture)
+        fmt = struct.unpack_from("<I", bytes(cap[scratch]), 0x20)[0]
+        vectors.append({"entry": 0x006B9590, "title": title, "formatAddress": fmt,
+                        "formatText": bytes(read(fmt, 8)).decode("utf-16-le").split("\0")[0], **text_result(cap)})
+
+    for name, terminate in (("Saber", True), ("N" * 64, False)):
+        encoded = name.encode("utf-16-le") + (b"\0\0" if terminate else b"")
+        describe = (b"\x89\x0d" + struct.pack("<I", scratch + 0x24)
+                    + b"\x56\x57\x8b\x7c\x24\x0c\xbe" + struct.pack("<I", strings) + b"\xb9" + struct.pack("<I", len(encoded))
+                    + b"\xf3\xa4\x5f\x5e\xc2\x04\x00")
+        _, _, cap = run(read, 0x006B95C8, 47, [], memory=text_memory([(strings, encoded), (0x005D2AAC, describe)]), capture=capture)
+        vectors.append({"entry": 0x006B95C8, "name": name, "terminated": terminate,
+                        "describeThis": struct.unpack_from("<I", bytes(cap[scratch]), 0x24)[0], **text_result(cap)})
+
+    for entry, address in ((0x006B95F8, 0x00A95540), (0x006B9608, 0x00A95560)):
+        _, _, cap = run(read, entry, 13, [], memory=text_memory([(address, wide("Global"))]), capture=capture)
+        vectors.append({"entry": entry, "text": "Global", **text_result(cap)})
+
+    record_page = 0x40140000
+    for found in (True, False):
+        system = b"\xb8" + struct.pack("<I", record_page if found else 0) + b"\xc3"
+        record = bytearray(0x2900)
+        record[0x2880:0x2880 + 14] = wide("Player")
+        _, _, cap = run(read, 0x006B9618, 40, [], memory=text_memory([(record_page, bytes(record)), (0x006C1BD4, system)]), capture=capture)
+        vectors.append({"entry": 0x006B9618, "found": found, "text": "Player", **text_result(cap)})
+
+    for entry, length in ((0x006B9640, 47), (0x006B9670, 49)):
+        for text in ("Ragol", ""):
+            extra = [(0x00A49870, wide(text))] if entry == 0x006B9640 else [(strings + 0x100, wide(text)), (0x00A9A9A4, struct.pack("<I", strings + 0x100))]
+            _, _, cap = run(read, entry, length, [], memory=text_memory(extra), capture=capture)
+            vectors.append({"entry": entry, "text": text, **text_result(cap)})
+
+    for arg, target in ((0x1234, 0x00051234), (-1, 0xFFFF8001)):
+        first = b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch) + b"\xff\x05" + struct.pack("<I", scratch + 0x10) + b"\xc3"
+        second = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 4) + b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 8)
+                  + b"\xa1" + struct.pack("<I", scratch + 0x10) + b"\xa3" + struct.pack("<I", scratch + 0x14) + b"\xc3")
+        _, _, cap = run(read, 0x006B96A4, 30, [arg], memory=[
+            (0x00A9C4F4, struct.pack("<I", target)), (scratch, bytes(0x20)), (0x006163A0, first), (0x00616A2C, second)],
+            capture=[(scratch, 0x20)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B96A4, "arg": arg, "target": target,
+                        "firstArg": struct.unpack_from("<i", s, 0)[0], "secondTarget": struct.unpack_from("<i", s, 4)[0],
+                        "secondArg": struct.unpack_from("<i", s, 8)[0], "firstBeforeSecond": struct.unpack_from("<I", s, 0x14)[0] == 1})
+    write("006B9590_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4655,6 +4723,7 @@ def main():
     short_record_and_slot_status_vectors(read)
     flagged_record_vectors(read)
     text_append_vectors(read)
+    text_source_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
