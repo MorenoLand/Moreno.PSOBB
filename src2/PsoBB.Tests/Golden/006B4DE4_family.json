@@ -1,0 +1,56 @@
+[
+	{
+		"entry": 7032292,
+		"index": 0,
+		"recordHex": "0503ffff000000005a5a3301"
+	},
+	{
+		"entry": 7032368,
+		"index": 0,
+		"recordHex": "0503ffff000000005a5a3300"
+	},
+	{
+		"entry": 7032628,
+		"index": 0,
+		"slotFloatsHex": "0000f041000048420000f042",
+		"floatsSeen": [
+			30.0,
+			50.0,
+			120.0
+		],
+		"found": true
+	},
+	{
+		"entry": 7032628,
+		"index": 3,
+		"slotFloatsHex": "000020410000a0410000f041",
+		"floatsSeen": [
+			10.0,
+			20.0,
+			30.0
+		],
+		"found": false
+	},
+	{
+		"entry": 7032740,
+		"index": 0,
+		"slotFloatsHex": "0000f041000048420000f042",
+		"floatsSeen": [
+			30.0,
+			50.0,
+			120.0
+		],
+		"found": true
+	},
+	{
+		"entry": 7032740,
+		"index": 3,
+		"slotFloatsHex": "000020410000a0410000f041",
+		"floatsSeen": [
+			10.0,
+			20.0,
+			30.0
+		],
+		"found": false
+	}
+]

@@ -2479,6 +2479,66 @@ def table_bytes_for_id_vectors(read):
     write("006B4BF4.json", id_vectors)
 
 
+def table_state_span_vectors(read):
+    """Batch 105: the kind 5/3 record pair 0x006B4DE4/0x006B4E30 and the float accumulators 0x006B4F34/0x006B4FA4."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    slot_addr = 0x40124000
+    fs_base = 0x40106000
+    stub_submit = b"\x89\x0D" + struct.pack("<I", mark_addr) + b"\x31\xC0\xC3"
+    stub_lookup = b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    stub_lookup_none = b"\x31\xC0\xC3"
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    span_vectors = []
+    for entry, index, lookup in (
+        (0x006B4DE4, 0, stub_lookup),
+        (0x006B4E30, 0, stub_lookup),
+        (0x006B4F34, 0, stub_lookup),
+        (0x006B4F34, 3, stub_lookup_none),
+        (0x006B4FA4, 0, stub_lookup),
+        (0x006B4FA4, 3, stub_lookup_none),
+    ):
+        args = [] if entry in (0x006B4DE4, 0x006B4E30) else [index]
+        memory = [
+            (0x00A954CC, struct.pack("<I", 0x3333)),
+            (0x00A954D0, struct.pack("<I", 0x5A5A5A5A)),
+            (0x00A9C4F4, struct.pack("<I", 0x2222)),
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, table_bytes),
+            (0x0068D5A8, lookup),
+            (0x008003E0, stub_submit),
+            (mark_addr, bytes(8)),
+            (slot_addr, bytes(0x6BC)),
+            (fs_base, bytes(8)),
+        ]
+        if entry == 0x006B4F34:
+            memory.append((slot_addr + 0x6A0, struct.pack("<3f", 10.0, 20.0, 30.0)))
+        if entry == 0x006B4FA4:
+            memory.append((slot_addr + 0x6AC, struct.pack("<3f", 10.0, 20.0, 30.0)))
+        capture_offset = 0x6A0 if entry == 0x006B4F34 else 0x6AC
+        _, _, cap = run(
+            read, entry, 0, args,
+            registers={"fpcw": 0x027F},
+            memory=memory,
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 8), (slot_addr + capture_offset, 12)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        vector = {"entry": entry, "index": index}
+        if entry in (0x006B4DE4, 0x006B4E30):
+            record_base = struct.unpack_from("<I", mark, 0)[0]
+            vector["recordHex"] = bytes(window_slice(cap, stack_base, record_base, 12)).hex() if record_base else ""
+        else:
+            floats = struct.unpack_from("<3f", bytes(cap[slot_addr + capture_offset]), 0)
+            vector["slotFloatsHex"] = bytes(cap[slot_addr + capture_offset]).hex()
+            vector["floatsSeen"] = [round(value, 2) for value in floats]
+            vector["found"] = lookup is stub_lookup
+        span_vectors.append(vector)
+    write("006B4DE4_family.json", span_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2718,6 +2778,7 @@ def main():
     table_palette_select_vectors(read)
     table_stream_span_vectors(read)
     table_bytes_for_id_vectors(read)
+    table_state_span_vectors(read)
 
 
 def player_slot_vectors(read):

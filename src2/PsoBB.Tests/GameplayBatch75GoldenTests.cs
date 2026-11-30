@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using PsoBB.Game;
@@ -1446,6 +1447,53 @@ public sealed class GameplayBatch75GoldenTests
 			int result = SlotRequests.SubmitTableBytesForId(targetIndex, tableCopy, targetIdCell, frame => frameSeen = frame, id => vector.GetProperty("idHex").GetString() == "34120000" ? 0x1234 : 0);
 			Assert.Equal(Convert.FromHexString(vector.GetProperty("frameHex").GetString()!), frameSeen!.AsSpan(0, 6).ToArray());
 			Assert.Equal((int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("idHex").GetString()!).AsSpan(0)), result);
+		}
+	}
+
+	[Fact]
+	public void SubmitStateSpanAndFloatAccumulators_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B4DE4_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			byte[] selectionCell = [0x33, 0x33, 0x00, 0x00];
+			byte[] valueCell = [0x5A, 0x5A, 0x5A, 0x5A];
+			if (entry is 0x006B4DE4 or 0x006B4E30)
+			{
+				byte[]? recordSeen = null;
+				if (entry == 0x006B4DE4)
+				{
+					SlotRequests.SubmitStateSpanRecord(selectionCell, valueCell, recordSeenSeen => recordSeen = recordSeenSeen);
+				}
+				else
+				{
+					SlotRequests.SubmitStateSpanRecordClear(selectionCell, valueCell, recordSeenSeen => recordSeen = recordSeenSeen);
+				}
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("recordHex").GetString()!), recordSeen);
+				continue;
+			}
+			int[] tableCopy = new int[256];
+			Array.Copy(table, tableCopy, table.Length);
+			byte[] slot = new byte[0x6BC];
+			int baseOffset = entry == 0x006B4F34 ? 0x6A0 : 0x6AC;
+			BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(baseOffset), 10f);
+			BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(baseOffset + 4), 20f);
+			BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(baseOffset + 8), 30f);
+			bool found = vector.GetProperty("found").GetBoolean();
+			if (entry == 0x006B4F34)
+			{
+				SlotRequests.AddTableFloatsToSlotA(index, tableCopy, _ => found ? slot : null);
+			}
+			else
+			{
+				SlotRequests.AddTableFloatsToSlotB(index, tableCopy, _ => found ? slot : null);
+			}
+			float[] expectedFloats = vector.GetProperty("floatsSeen").EnumerateArray().Select(value => value.GetSingle()).ToArray();
+			for (int i = 0; i < 3; i++)
+				Assert.Equal(expectedFloats[i], BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(baseOffset + i * 4)));
 		}
 	}
 

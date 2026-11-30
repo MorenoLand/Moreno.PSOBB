@@ -1439,6 +1439,76 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B4DE4 record: kind 5/3 with 0xFFFF at +2, zeros at +4/+6, the low word of the
+	/// value global (<c>0xA954D0</c>) at +8, the low byte of the selection global
+	/// (<c>0xA954CC</c>) at +0xA and 1 at +0xB, through the thiscall sink <c>0x8003E0</c>.
+	/// </summary>
+	[Original(0x006B4DE4)]
+	public static void SubmitStateSpanRecord(byte[] selectionCell, byte[] valueCell, Action<byte[]> submit)
+	{
+		SubmitStateSpanRecordCore(selectionCell, valueCell, 1, submit);
+	}
+
+	/// <summary>The 0x006B4E30 variant of the kind 5/3 record with 0 at +0xB.</summary>
+	[Original(0x006B4E30)]
+	public static void SubmitStateSpanRecordClear(byte[] selectionCell, byte[] valueCell, Action<byte[]> submit)
+	{
+		SubmitStateSpanRecordCore(selectionCell, valueCell, 0, submit);
+	}
+
+	private static void SubmitStateSpanRecordCore(byte[] selectionCell, byte[] valueCell, byte tail, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[12];
+		record[0] = 5;
+		record[1] = 3;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), 0xFFFF);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(8), (ushort)BinaryPrimitives.ReadUInt32LittleEndian(valueCell.AsSpan(0)));
+		record[0xA] = (byte)BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0));
+		record[0xB] = tail;
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B4F34 float accumulator: resolves table[index] through the absorbed 0x68D5A8
+	/// (absent -> no write) and adds (float)table[(byte)(index+1)], table[(byte)(index+2)],
+	/// table[(byte)(index+3)] onto the slot floats at +0x6A0/+0x6A4/+0x6A8.
+	/// </summary>
+	[Original(0x006B4F34)]
+	public static void AddTableFloatsToSlotA(byte index, int[] table, Func<int, byte[]?> findSlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		byte[]? slot = findSlot(table[index]);
+		if (slot is null)
+			return;
+		AddSlotFloat(slot, 0x6A0, table[(byte)(index + 1)]);
+		AddSlotFloat(slot, 0x6A4, table[(byte)(index + 2)]);
+		AddSlotFloat(slot, 0x6A8, table[(byte)(index + 3)]);
+	}
+
+	/// <summary>The 0x006B4FA4 variant accumulating onto the slot floats at +0x6AC/+0x6B0/+0x6B4.</summary>
+	[Original(0x006B4FA4)]
+	public static void AddTableFloatsToSlotB(byte index, int[] table, Func<int, byte[]?> findSlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		byte[]? slot = findSlot(table[index]);
+		if (slot is null)
+			return;
+		AddSlotFloat(slot, 0x6AC, table[(byte)(index + 1)]);
+		AddSlotFloat(slot, 0x6B0, table[(byte)(index + 2)]);
+		AddSlotFloat(slot, 0x6B4, table[(byte)(index + 3)]);
+	}
+
+	private static void AddSlotFloat(byte[] slot, int offset, int value)
+	{
+		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(offset), BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(offset)) + value);
+	}
+
+	/// <summary>
 	/// The 0x006B4BF4 query: builds a 6-byte frame (ctor 0x5D6A3C, then byte-truncated
 	/// table[targetIndex+3..targetIndex+8]) and returns the id resolved from the word target-id
 	/// global (0xA9C4F4) through the absorbed 0x5E3AAC; the frame itself is not passed on.
