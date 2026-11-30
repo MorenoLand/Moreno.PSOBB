@@ -1,0 +1,422 @@
+[
+	{
+		"entry": 7062112,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": false,
+		"index": 3,
+		"result": 0
+	},
+	{
+		"entry": 7062136,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": false,
+		"index": 3,
+		"value": 2882338819,
+		"changed": []
+	},
+	{
+		"entry": 7062112,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"index": 0,
+		"result": 4096
+	},
+	{
+		"entry": 7062136,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"index": 0,
+		"value": 2882338816,
+		"changed": [
+			[
+				0,
+				2882338816
+			]
+		]
+	},
+	{
+		"entry": 7062112,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"index": 5,
+		"result": 4131
+	},
+	{
+		"entry": 7062136,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"index": 5,
+		"value": 2882338821,
+		"changed": [
+			[
+				5,
+				2882338821
+			]
+		]
+	},
+	{
+		"entry": 7062112,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"index": 255,
+		"result": 5881
+	},
+	{
+		"entry": 7062136,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"index": 255,
+		"value": 2882339071,
+		"changed": [
+			[
+				255,
+				2882339071
+			]
+		]
+	},
+	{
+		"entry": 7062160,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": false,
+		"result": 9872200
+	},
+	{
+		"entry": 7062160,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"result": 1074974744
+	},
+	{
+		"entry": 7062228,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": false,
+		"cleared": 0,
+		"clearArgs": [
+			0,
+			0,
+			0
+		]
+	},
+	{
+		"entry": 7062228,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"cleared": 1,
+		"clearArgs": [
+			1074970624,
+			0,
+			1024
+		]
+	},
+	{
+		"entry": 7063088,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": false,
+		"word": 0,
+		"result": 0,
+		"selectedOn": 0
+	},
+	{
+		"entry": 7063088,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"word": 2,
+		"result": 1,
+		"selectedOn": 0
+	},
+	{
+		"entry": 7063088,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"word": 65533,
+		"result": 0,
+		"selectedOn": 0
+	},
+	{
+		"entry": 7063088,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"word": 3,
+		"result": 1,
+		"selectedOn": 0
+	},
+	{
+		"entry": 7063124,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": false,
+		"word": 0,
+		"result": -1,
+		"selectedOn": 0
+	},
+	{
+		"entry": 7063124,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"word": 2,
+		"result": 119,
+		"selectedOn": 1074978816
+	},
+	{
+		"entry": 7063124,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"word": 65533,
+		"result": 119,
+		"selectedOn": 1074978816
+	},
+	{
+		"entry": 7063124,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"word": 3,
+		"result": 119,
+		"selectedOn": 1074978816
+	},
+	{
+		"entry": 7063148,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": false,
+		"word": 0,
+		"result": -1,
+		"selectedOn": 0
+	},
+	{
+		"entry": 7063148,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"word": 2,
+		"result": 119,
+		"selectedOn": 1074978816
+	},
+	{
+		"entry": 7063148,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"word": 65533,
+		"result": -1,
+		"selectedOn": 0
+	},
+	{
+		"entry": 7063148,
+		"holder": 1074966528,
+		"array": 1074970624,
+		"data": 1074974720,
+		"child": 1074978816,
+		"present": true,
+		"word": 3,
+		"result": 119,
+		"selectedOn": 1074978816
+	},
+	{
+		"entry": 7063312,
+		"text": "ABC",
+		"regionHex": "eeeeeeee410042004300000000000000000000000000eeee"
+	},
+	{
+		"entry": 7063312,
+		"text": "ABCDEFGH",
+		"regionHex": "eeeeeeee410042004300440045004600470048000000eeee"
+	},
+	{
+		"entry": 7063312,
+		"text": "ABCDEFGHIJK",
+		"regionHex": "eeeeeeee410042004300440045004600470048000000eeee"
+	},
+	{
+		"entry": 7063312,
+		"text": "",
+		"regionHex": "eeeeeeee000000000000000000000000000000000000eeee"
+	},
+	{
+		"entry": 7066900,
+		"regionHex": "eeeeeeeeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeeeeeeee"
+	},
+	{
+		"entry": 7063340,
+		"regionHex": "eeeeeeeeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeeeeeeee"
+	},
+	{
+		"entry": 7063348,
+		"floor": -1,
+		"value": 4659,
+		"regionHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7063376,
+		"floor": -1,
+		"regionHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7063348,
+		"floor": 0,
+		"value": 4660,
+		"regionHex": "eeeeeeee34120000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7063376,
+		"floor": 0,
+		"regionHex": "eeeeeeeeffffffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7063348,
+		"floor": 7,
+		"value": 4667,
+		"regionHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee3b120000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7063376,
+		"floor": 7,
+		"regionHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7063348,
+		"floor": 17,
+		"value": 4677,
+		"regionHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee45120000eeeeeeee"
+	},
+	{
+		"entry": 7063376,
+		"floor": 17,
+		"regionHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffeeeeeeee"
+	},
+	{
+		"entry": 7063348,
+		"floor": 18,
+		"value": 4678,
+		"regionHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7063376,
+		"floor": 18,
+		"regionHex": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	},
+	{
+		"entry": 7064108,
+		"kind": 5,
+		"wanted": 5,
+		"result": 1
+	},
+	{
+		"entry": 7064108,
+		"kind": 5,
+		"wanted": 6,
+		"result": 0
+	},
+	{
+		"entry": 7064108,
+		"kind": -1,
+		"wanted": -1,
+		"result": 1
+	},
+	{
+		"entry": 7064028,
+		"tree": "mixed",
+		"base": 1075052544,
+		"nodesHex": "0000000000000000000000000000000000000000000000002000144000000000000000000700000010000000000000004000144000000000000000000000000000000000030000002000000000000000a00014400000000060001440000000000000000007000000300000000000000080001440000000000000000000000000000000000200000040000000000000000000000000000000c00014400000000000000000070000005100000000000000000000000000000000000000000000000000000007000000600000000000000000000000000000000000000000000000",
+		"nodesAfterHex": "0000000000000000000000000000000000000000000000002000144000000000000000000700000011000000000000004000144000000000000000000000000000000000030000002000000000000000a00014400000000060001440000000000000000007000000310000000000000080001440000000000000000000000000000000000200000040000000000000000000000000000000c00014400000000000000000070000005100000000000000000000000000000000000000000000000000000007000000610000000000000000000000000000000000000000000000"
+	},
+	{
+		"entry": 7064024,
+		"tree": "mixed",
+		"base": 1075052544,
+		"nodesHex": "0000000000000000000000000000000000000000000000002000144000000000000000000700000010000000000000004000144000000000000000000000000000000000030000002000000000000000a00014400000000060001440000000000000000007000000300000000000000080001440000000000000000000000000000000000200000040000000000000000000000000000000c00014400000000000000000070000005100000000000000000000000000000000000000000000000000000007000000600000000000000000000000000000000000000000000000",
+		"nodesAfterHex": "0000000000000000000000000000000000000000000000002000144000000000000000000700000011000000000000004000144000000000000000000000000000000000030000002000000000000000a00014400000000060001440000000000000000007000000310000000000000080001440000000000000000000000000000000000200000040000000000000000000000000000000c00014400000000000000000070000005100000000000000000000000000000000000000000000000000000007000000610000000000000000000000000000000000000000000000"
+	},
+	{
+		"entry": 7064028,
+		"tree": "empty",
+		"base": 1075052544,
+		"nodesHex": "0000000000000000000000000000000000000000000000000000000000000000",
+		"nodesAfterHex": "0000000000000000000000000000000000000000000000000000000000000000"
+	},
+	{
+		"entry": 7064024,
+		"tree": "empty",
+		"base": 1075052544,
+		"nodesHex": "0000000000000000000000000000000000000000000000000000000000000000",
+		"nodesAfterHex": "0000000000000000000000000000000000000000000000000000000000000000"
+	},
+	{
+		"entry": 7064028,
+		"tree": "nested",
+		"base": 1075052544,
+		"nodesHex": "00000000000000000000000000000000000000000000000020001440000000000000000001000000100000000000000000000000000000004000144000000000000000000100000020000000000000000000000000000000600014400000000000000000070000003000000000000000000000000000000080001440000000000000000007000000400000000000000000000000000000000000000000000000",
+		"nodesAfterHex": "00000000000000000000000000000000000000000000000020001440000000000000000001000000100000000000000000000000000000004000144000000000000000000100000020000000000000000000000000000000600014400000000000000000070000003100000000000000000000000000000080001440000000000000000007000000400000000000000000000000000000000000000000000000"
+	},
+	{
+		"entry": 7064024,
+		"tree": "nested",
+		"base": 1075052544,
+		"nodesHex": "00000000000000000000000000000000000000000000000020001440000000000000000001000000100000000000000000000000000000004000144000000000000000000100000020000000000000000000000000000000600014400000000000000000070000003000000000000000000000000000000080001440000000000000000007000000400000000000000000000000000000000000000000000000",
+		"nodesAfterHex": "00000000000000000000000000000000000000000000000020001440000000000000000001000000100000000000000000000000000000004000144000000000000000000100000020000000000000000000000000000000600014400000000000000000070000003100000000000000000000000000000080001440000000000000000007000000400000000000000000000000000000000000000000000000"
+	}
+]

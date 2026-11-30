@@ -5187,6 +5187,97 @@ def quest_script_holder_factory_vectors(read):
     write("006BBE4C_family.json", vectors)
 
 
+def quest_script_helper_vectors(read):
+    """Batch 141: 0x006BC260..0x006BCA2C holder registers, script data, floor slots, short name and child kill helpers."""
+    scratch = 0x4012A000
+    holder, array, data, child = 0x4012B000, 0x4012C000, 0x4012D000, 0x4012E000
+    code_page = 0x40180000
+    vectors = []
+    array_bytes = b"".join(struct.pack("<I", 0x1000 + 7 * i) for i in range(0x100))
+
+    def holder_image(**fields):
+        image = bytearray([0xEE]) * 0x1B0
+        for offset, value in fields.items():
+            struct.pack_into("<I", image, int(offset[1:], 16), value)
+        return bytes(image)
+
+    common = {"holder": holder, "array": array, "data": data, "child": child}
+    for present, index in ((False, 3), (True, 0), (True, 5), (True, 255)):
+        eax, _, _ = run(read, 0x006BC260, 22, [holder if present else 0, index],
+                        memory=[(holder, holder_image(o2C=array)), (array, array_bytes)])
+        vectors.append({"entry": 0x006BC260, **common, "present": present, "index": index, "result": eax})
+        _, _, cap = run(read, 0x006BC278, 23, [holder if present else 0, index, 0xABCD0000 + index],
+                        memory=[(holder, holder_image(o2C=array)), (array, array_bytes)], capture=[(array, 0x400)])
+        after = bytes(cap[array])
+        vectors.append({"entry": 0x006BC278, **common, "present": present, "index": index, "value": 0xABCD0000 + index,
+                        "changed": [[i, struct.unpack_from("<I", after, 4 * i)[0]] for i in range(0x100) if after[4 * i:4 * i + 4] != array_bytes[4 * i:4 * i + 4]]})
+    for present in (False, True):
+        eax, _, _ = run(read, 0x006BC290, 25, [], memory=[(0x00A95AA8, struct.pack("<I", holder if present else 0)), (holder, holder_image(o19C=data))])
+        vectors.append({"entry": 0x006BC290, **common, "present": present, "result": eax})
+
+    memset_log = b"".join(b"\x8b\x44\x24" + bytes([4 * (k + 1)]) + b"\xa3" + struct.pack("<I", scratch + 4 * k) for k in range(3)) + b"\xff\x05" + struct.pack("<I", scratch + 12) + b"\xc3"
+    for present in (False, True):
+        _, _, cap = run(read, 0x006BC2D4, 24, [], registers={"ecx": holder}, memory=[
+            (holder, holder_image(o2C=array if present else 0)), (scratch, bytes(0x20)), (code_page, memset_log),
+            (0x0086B688, b"\x68" + struct.pack("<I", code_page) + b"\xc3")], capture=[(scratch, 0x10)])
+        s = struct.unpack("<4I", bytes(cap[scratch]))
+        vectors.append({"entry": 0x006BC2D4, **common, "present": present, "cleared": s[3], "clearArgs": list(s[:3])})
+
+    selected = b"\x89\x0d" + struct.pack("<I", scratch) + b"\xb8\x77\x00\x00\x00\xc3"
+    for entry, length, offset in ((0x006BC630, 33, 0xA0), (0x006BC654, 22, 0xA0), (0x006BC66C, 30, 0x1C)):
+        for present, word in ((False, 0), (True, 2), (True, 0xFFFD), (True, 3)):
+            image = holder_image(**{f"o{offset:X}": child if present else 0})
+            child_image = bytearray([0xEE]) * 0x90
+            struct.pack_into("<H", child_image, 0x84, word)
+            eax, _, cap = run(read, entry, length, [], registers={"ecx": holder}, memory=[
+                (holder, image), (child, bytes(child_image)), (scratch, bytes(0x10)), (code_page, selected),
+                (0x007365F4, b"\x68" + struct.pack("<I", code_page) + b"\xc3")], capture=[(scratch, 4)])
+            vectors.append({"entry": entry, **common, "present": present, "word": word, "result": struct.unpack("<i", struct.pack("<I", eax))[0],
+                            "selectedOn": struct.unpack("<I", bytes(cap[scratch]))[0]})
+
+    source = 0x4012F000
+    for text in ("ABC", "ABCDEFGH", "ABCDEFGHIJK", ""):
+        _, _, cap = run(read, 0x006BC710, 25, [], registers={"eax": source}, memory=[
+            (source, text.encode("utf-16-le") + b"\x00\x00"), (0x00A95A88, bytes([0xEE]) * 0x18)], capture=[(0x00A95A88, 0x18)])
+        vectors.append({"entry": 0x006BC710, "text": text, "regionHex": bytes(cap[0x00A95A88]).hex()})
+
+    slots = bytes([0xEE]) * 0x50
+    for entry, length in ((0x006BD514, 96), (0x006BC72C, 6)):
+        _, _, cap = run(read, entry, length, [], memory=[(0x00A9587C, slots)], capture=[(0x00A9587C, 0x50)])
+        vectors.append({"entry": entry, "regionHex": bytes(cap[0x00A9587C]).hex()})
+    for floor in (-1, 0, 7, 17, 18):
+        _, _, cap = run(read, 0x006BC734, 26, [floor, 0x1234 + floor], memory=[(0x00A9587C, slots)], capture=[(0x00A9587C, 0x50)])
+        vectors.append({"entry": 0x006BC734, "floor": floor, "value": 0x1234 + floor, "regionHex": bytes(cap[0x00A9587C]).hex()})
+        _, _, cap = run(read, 0x006BC750, 26, [floor], memory=[(0x00A9587C, slots)], capture=[(0x00A9587C, 0x50)])
+        vectors.append({"entry": 0x006BC750, "floor": floor, "regionHex": bytes(cap[0x00A9587C]).hex()})
+
+    for kind, wanted in ((5, 5), (5, 6), (-1, -1)):
+        eax, _, _ = run(read, 0x006BCA2C, 18, [wanted], registers={"ecx": holder}, memory=[(holder, struct.pack("<2i", 0, kind))])
+        vectors.append({"entry": 0x006BCA2C, "kind": kind, "wanted": wanted, "result": eax})
+
+    # 0x006BC9DC (eax = parent) / 0x006BC9D8 (parent on the stack): children at +0x18, siblings at +0x10, kind at +4;
+    # a child whose kind matches [0x9CEA28] gets bit 0 of word +8, any other child is searched in turn.
+    base = 0x40140000
+    trees = {
+        "mixed": {0: (0, 0, [1, 2, 5]), 1: (7, 0x10, []), 2: (3, 0x20, [3, 4]), 3: (7, 0x30, []), 4: (2, 0x40, [6]), 5: (7, 0x51, []), 6: (7, 0x60, [])},
+        "empty": {0: (0, 0, [])},
+        "nested": {0: (0, 0, [1]), 1: (1, 0x10, [2]), 2: (1, 0x20, [3]), 3: (7, 0x30, [4]), 4: (7, 0x40, [])},
+    }
+    for name, tree in trees.items():
+        image = bytearray(0x20 * len(tree))
+        for node, (kind, word, children) in tree.items():
+            struct.pack_into("<iH", image, 0x20 * node + 4, kind, word)
+            struct.pack_into("<I", image, 0x20 * node + 0x18, base + 0x20 * children[0] if children else 0)
+            for left, right in zip(children, children[1:] + [None]):
+                struct.pack_into("<I", image, 0x20 * left + 0x10, base + 0x20 * right if right is not None else 0)
+        for entry, length, stack, registers in ((0x006BC9DC, 77, [], {"eax": base}), (0x006BC9D8, 81, [base], None)):
+            _, _, cap = run(read, entry, length, stack, registers=registers, memory=[(base, bytes(image)), (0x009CEA28, struct.pack("<i", 7))],
+                            capture=[(base, len(image))])
+            vectors.append({"entry": entry, "tree": name, "base": base, "nodesHex": bytes(image).hex(), "nodesAfterHex": bytes(cap[base]).hex()})
+    write("006BC260_family.json", vectors)
+
+
+
 
 
 
@@ -5463,6 +5554,7 @@ def main():
     resource_holder_destructor_vectors(read)
     quest_script_holder_construct_vectors(read)
     quest_script_holder_factory_vectors(read)
+    quest_script_helper_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using PsoBB.Core;
 
 namespace PsoBB.Game;
 
@@ -326,6 +327,38 @@ public static class ResourceHolders
 		loader.StoreGlobal(IdleHolderGlobal, address);
 		loader.ParseScript(Read(instance, 0x19C), address + 0x24);
 		BinaryPrimitives.WriteInt32LittleEndian(instance.AsSpan(0x1A4), 0);
+	}
+
+	/// <summary>The 0x006BC630 test: whether the control at +0xA0 of a 0xB3AF28 holder has bit 1 of its word +0x84.</summary>
+	[Original(0x006BC630)]
+	public static bool IsTripleHolderControlActive(uint holder, INativeMemory memory)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		uint control = memory.ReadUInt32(holder + 0xA0);
+		return control != 0 && (memory.ReadUInt16(control + 0x84) & 2) != 0;
+	}
+
+	/// <summary>The 0x006BC654 query: the selected value (0x7365F4) of the control at +0xA0, or -1 without one.</summary>
+	[Original(0x006BC654)]
+	public static int GetTripleHolderSelection(uint holder, INativeMemory memory, Func<uint, int> selectedValue)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(selectedValue);
+		uint control = memory.ReadUInt32(holder + 0xA0);
+		return control != 0 ? selectedValue(control) : -1;
+	}
+
+	/// <summary>
+	/// The 0x006BC66C query: the selected value (0x7365F4) of the control at +0x1C when bit 1 of its word +0x84 is set,
+	/// otherwise -1.
+	/// </summary>
+	[Original(0x006BC66C)]
+	public static int GetActiveControlSelection(uint holder, INativeMemory memory, Func<uint, int> selectedValue)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(selectedValue);
+		uint control = memory.ReadUInt32(holder + 0x1C);
+		return control != 0 && (memory.ReadUInt16(control + 0x84) & 2) != 0 ? selectedValue(control) : -1;
 	}
 
 	private static uint AllocateBuffer(byte[] instance, int size, IQuestScriptHolderLoader loader)

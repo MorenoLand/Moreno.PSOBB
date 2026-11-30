@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using PsoBB.Core;
 using PsoBB.Game;
 using PsoBB.Quests;
 using Xunit;
@@ -3712,6 +3713,148 @@ public sealed class GameplayBatch75GoldenTests
 			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
 			Assert.Equal(vector.GetProperty("globals").EnumerateArray().Select(x => x.GetUInt32()), factory.Globals);
 			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
+	private sealed class RegionMemory : INativeMemory
+	{
+		private readonly List<(uint Base, byte[] Bytes)> _regions = [];
+		public RegionMemory Map(uint address, byte[] bytes) { _regions.Add((address, bytes)); return this; }
+		private Span<byte> At(uint address, int length)
+		{
+			foreach ((uint start, byte[] bytes) in _regions)
+				if (address >= start && address - start + (uint)length <= (uint)bytes.Length)
+					return bytes.AsSpan((int)(address - start), length);
+			throw new InvalidOperationException($"Unmapped 0x{address:X8}.");
+		}
+		public ushort ReadUInt16(uint address) => BinaryPrimitives.ReadUInt16LittleEndian(At(address, 2));
+		public void WriteUInt16(uint address, ushort value) => BinaryPrimitives.WriteUInt16LittleEndian(At(address, 2), value);
+		public uint ReadUInt32(uint address) => BinaryPrimitives.ReadUInt32LittleEndian(At(address, 4));
+		public void WriteUInt32(uint address, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(At(address, 4), value);
+	}
+
+	[Fact]
+	public void QuestScriptHelpers_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BC260_family.json");
+		Assert.Equal(49, vectors.Length);
+		static byte[] Holder(params (int Offset, uint Value)[] fields)
+		{
+			byte[] image = Enumerable.Repeat((byte)0xEE, 0x1B0).ToArray();
+			foreach ((int offset, uint value) in fields)
+				BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(offset), value);
+			return image;
+		}
+		static int[] Slots(string regionHex)
+		{
+			byte[] region = Convert.FromHexString(regionHex);
+			return Enumerable.Range(0, 20).Select(i => BinaryPrimitives.ReadInt32LittleEndian(region.AsSpan(4 * i))).ToArray();
+		}
+		int[] initialSlots = Enumerable.Repeat(unchecked((int)0xEEEEEEEE), 20).ToArray();
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			uint holder = vector.TryGetProperty("holder", out JsonElement h) ? h.GetUInt32() : 0;
+			uint array = vector.TryGetProperty("array", out JsonElement a) ? a.GetUInt32() : 0;
+			uint child = vector.TryGetProperty("child", out JsonElement c) ? c.GetUInt32() : 0;
+			bool present = vector.TryGetProperty("present", out JsonElement p) && p.GetBoolean();
+			byte[] arrayBytes = Enumerable.Range(0, 0x100).SelectMany(i => BitConverter.GetBytes((uint)(0x1000 + 7 * i))).ToArray();
+			switch (entry)
+			{
+				case 0x006BC260:
+				{
+					var memory = new RegionMemory().Map(holder, Holder((0x2C, array))).Map(array, arrayBytes);
+					Assert.Equal(vector.GetProperty("result").GetUInt32(), QuestScriptState.GetHolderRegister(present ? holder : 0, vector.GetProperty("index").GetInt32(), memory));
+					break;
+				}
+				case 0x006BC278:
+				{
+					byte[] before = (byte[])arrayBytes.Clone();
+					var memory = new RegionMemory().Map(holder, Holder((0x2C, array))).Map(array, arrayBytes);
+					QuestScriptState.SetHolderRegister(present ? holder : 0, vector.GetProperty("index").GetInt32(), vector.GetProperty("value").GetUInt32(), memory);
+					var changed = Enumerable.Range(0, 0x100).Where(i => !arrayBytes.AsSpan(4 * i, 4).SequenceEqual(before.AsSpan(4 * i, 4)))
+						.Select(i => new[] { (long)i, BinaryPrimitives.ReadUInt32LittleEndian(arrayBytes.AsSpan(4 * i)) });
+					Assert.Equal(vector.GetProperty("changed").EnumerateArray().Select(x => x.EnumerateArray().Select(y => y.GetInt64()).ToArray()), changed);
+					break;
+				}
+				case 0x006BC290:
+				{
+					var memory = new RegionMemory().Map(holder, Holder((0x19C, vector.GetProperty("data").GetUInt32())));
+					Assert.Equal(vector.GetProperty("result").GetUInt32(), QuestScriptState.GetScriptDataAddress(present ? holder : 0, memory));
+					break;
+				}
+				case 0x006BC2D4:
+				{
+					var memory = new RegionMemory().Map(holder, Holder((0x2C, present ? array : 0)));
+					int cleared = 0;
+					uint[] args = [0, 0, 0];
+					QuestScriptState.ClearHolderRegisters(holder, memory, (d, v, n) => { cleared++; args = [d, (uint)v, (uint)n]; });
+					Assert.Equal(vector.GetProperty("cleared").GetInt32(), cleared);
+					Assert.Equal(vector.GetProperty("clearArgs").EnumerateArray().Select(x => x.GetUInt32()), args);
+					break;
+				}
+				case 0x006BC630:
+				case 0x006BC654:
+				case 0x006BC66C:
+				{
+					byte[] control = Enumerable.Repeat((byte)0xEE, 0x90).ToArray();
+					BinaryPrimitives.WriteUInt16LittleEndian(control.AsSpan(0x84), (ushort)vector.GetProperty("word").GetInt32());
+					int offset = entry == 0x006BC66C ? 0x1C : 0xA0;
+					var memory = new RegionMemory().Map(holder, Holder((offset, present ? child : 0))).Map(child, control);
+					uint selectedOn = 0;
+					Func<uint, int> select = s => { selectedOn = s; return 0x77; };
+					int result = entry switch
+					{
+						0x006BC630 => ResourceHolders.IsTripleHolderControlActive(holder, memory) ? 1 : 0,
+						0x006BC654 => ResourceHolders.GetTripleHolderSelection(holder, memory, select),
+						_ => ResourceHolders.GetActiveControlSelection(holder, memory, select),
+					};
+					Assert.Equal(vector.GetProperty("result").GetInt32(), result);
+					Assert.Equal(vector.GetProperty("selectedOn").GetUInt32(), selectedOn);
+					break;
+				}
+				case 0x006BC710:
+				{
+					byte[] region = Convert.FromHexString(vector.GetProperty("regionHex").GetString()!);
+					char[] name = Enumerable.Repeat('', 10).ToArray();
+					QuestScriptState.StoreShortName((vector.GetProperty("text").GetString() + "\0").AsSpan(), name);
+					Assert.Equal(MemoryMarshal.Cast<byte, char>(region.AsSpan(4, 20)).ToArray(), name);
+					break;
+				}
+				case 0x006BD514:
+				case 0x006BC72C:
+				case 0x006BC734:
+				case 0x006BC750:
+				{
+					int[] all = (int[])initialSlots.Clone();
+					int[] slots = new int[QuestScriptState.FloorSlotCount];
+					Array.Copy(all, 1, slots, 0, slots.Length);
+					if (entry == 0x006BD514) QuestScriptState.ResetFloorSlots(slots);
+					else if (entry == 0x006BC72C) QuestScriptState.ResetFloorSlotsWrapper(slots);
+					else if (entry == 0x006BC734) QuestScriptState.SetFloorSlot(vector.GetProperty("floor").GetInt32(), vector.GetProperty("value").GetInt32(), slots);
+					else QuestScriptState.ClearFloorSlot(vector.GetProperty("floor").GetInt32(), slots);
+					Array.Copy(slots, 0, all, 1, slots.Length);
+					Assert.Equal(Slots(vector.GetProperty("regionHex").GetString()!), all);
+					break;
+				}
+				case 0x006BCA2C:
+				{
+					byte[] node = new byte[8];
+					BinaryPrimitives.WriteInt32LittleEndian(node.AsSpan(4), vector.GetProperty("kind").GetInt32());
+					Assert.Equal(vector.GetProperty("result").GetInt32() == 1, NativeObjectTree.IsKind(0x4012B000, vector.GetProperty("wanted").GetInt32(), new RegionMemory().Map(0x4012B000, node)));
+					break;
+				}
+				default:
+				{
+					byte[] nodes = Convert.FromHexString(vector.GetProperty("nodesHex").GetString()!);
+					uint root = vector.GetProperty("base").GetUInt32();
+					var memory = new RegionMemory().Map(root, nodes);
+					if (entry == 0x006BC9DC) NativeObjectTree.MarkChildrenOfKind(root, 7, memory);
+					else NativeObjectTree.MarkChildrenOfKindFromStack(root, 7, memory);
+					Assert.Equal(vector.GetProperty("nodesAfterHex").GetString(), Convert.ToHexString(nodes).ToLowerInvariant());
+					break;
+				}
+			}
 		}
 	}
 
