@@ -5552,6 +5552,51 @@ def marked_holder_construct_vectors(read):
     write("006BCEF8_family.json", vectors)
 
 
+def triple_holder_construct_vectors(read):
+    """Batch 146: 0x006BD31C constructor of the 0xB3AF28 quest name window and its 0x006BD2A4 factory."""
+    scratch, code_page = 0x4012A000, 0x40180000
+    obj, control = 0x4012B000, 0x4012F000
+    args = dict(QUEST_WINDOW_ARGS)
+    args.update({16: (False, 1), 17: (True, 1), 18: (False, 0), 19: (False, 4), 20: (False, 2), 21: (True, 2)})
+    vectors = []
+    cases = ((0x006BD31C, 438, [], 0x4012D000, 0x00A95FF0, 0x4012E000), (0x006BD31C, 438, [], 0x4012D000, 0, 0x4012E000),
+             (0x006BD31C, 438, [], 0, 0x00A95FF0, 0), (0x006BD2A4, 117, [obj], 0x4012D000, 0x00A95FF0, 0x4012E000), (0x006BD2A4, 117, [0], 0, 0, 0))
+    for entry, length, allocations, panel, name, button in cases:
+        image = bytearray(0x400)
+        struct.pack_into("<I", image, 0xE0, scratch + 0xC0)
+        for i, value in enumerate(allocations):
+            struct.pack_into("<I", image, 0xC0 + 4 * i, value)
+        point = scratch + 0xD0
+        stubs = quest_window_stubs(scratch, control) + [
+            (0x00735874, quest_window_logger(scratch, 16, b"\xb8" + struct.pack("<I", panel) + b"\xc3")),
+            (0x00736138, quest_window_logger(scratch, 17, b"\xc2\x04\x00")),
+            (0x006BD4D4, quest_window_logger(scratch, 18, b"\xb8" + struct.pack("<I", name) + b"\xc3")),
+            (0x00857E29, quest_window_logger(scratch, 19, b"\xc3")),
+            (0x0073A888, quest_window_logger(scratch, 20, b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15"
+                                             + struct.pack("<I", point + 4) + b"\xb8" + struct.pack("<I", button) + b"\xc3")),
+            (0x0073AE38, quest_window_logger(scratch, 21, b"\xc2\x08\x00")),
+        ]
+        memory = [(scratch, bytes(image)), (obj, bytes([0xEE]) * 0xB0), (control, bytes([0xEE]) * 0x84 + b"\x34\x12" + bytes([0xEE]) * 0x7A),
+                  (0x009CEA38, struct.pack("<i", 6)), (0x40135000, bytes(0x200))]
+        for index, (address, body) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        registers = {"ecx": obj} if entry == 0x006BD31C else None
+        eax, _, cap = run(read, entry, length, [0x00ABC999], registers=registers, memory=memory,
+                          capture=[(scratch, 0x400), (obj, 0xB0), (control, 0x100), (0x40135000, 4)], fs_base=0x40135000)
+        calls = quest_window_calls(cap, scratch, args)
+        for call in calls:
+            if call[0] == 19 and call[3] == 0x0092C4CC:
+                call[5] = 0
+            if call[0] == 20:
+                call[3:5] = list(struct.unpack_from("<2I", bytes(cap[scratch]), 0xD0))
+        vectors.append({"entry": entry, "objectAddress": obj, "parent": 0x00ABC999, "kind": 6, "control": control, "allocations": allocations,
+                        "panel": panel, "name": name, "button": button, "returned": eax, "calls": calls,
+                        "objectHex": bytes(cap[obj]).hex(), "controlFlags": struct.unpack_from("<H", bytes(cap[control]), 0x84)[0],
+                        "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)})
+    write("006BD2A4_family.json", vectors)
+
+
+
 
 
 
@@ -5838,6 +5883,7 @@ def main():
     quest_shared_thread_and_teardown_vectors(read)
     render_object_construct_vectors(read)
     marked_holder_construct_vectors(read)
+    triple_holder_construct_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

@@ -51,8 +51,26 @@ public interface IQuestWindowHost
 	/// <summary>0x7361D0: places a label.</summary>
 	void SetLabelPosition(uint label, float x, float y);
 
-	/// <summary>0x736458: refreshes a label.</summary>
+	/// <summary>0x736458: refreshes a label or panel.</summary>
 	void RefreshLabel(uint label);
+
+	/// <summary>0x735874: creates a panel from a text; zero on failure.</summary>
+	uint CreatePanel(uint text);
+
+	/// <summary>0x736138: sets a panel's width (thiscall on the panel).</summary>
+	void SetPanelWidth(uint panel, float width);
+
+	/// <summary>0x6BD4D4: the text of the selected quest record, or zero.</summary>
+	uint GetSelectedQuestText();
+
+	/// <summary>0x857E29: <c>swprintf</c> into <paramref name="destination"/>; <paramref name="second"/> is 0 for a one-string format.</summary>
+	void FormatText(uint destination, uint format, uint first, uint second);
+
+	/// <summary>0x73A888: creates a button from a text at the given position; zero on failure.</summary>
+	uint CreateButton(uint text, float x, float y);
+
+	/// <summary>0x73AE38: sets a button's text (thiscall on the button).</summary>
+	void SetButtonText(uint button, uint text, int flags);
 }
 
 /// <summary>The quest window holders that <see cref="ResourceHolders"/> tears down.</summary>
@@ -111,6 +129,83 @@ public static class QuestWindows
 		if (address != 0)
 		{
 			ConstructMarkedHolder(host.Resolve(address), address, parent, kind, style, host, memory);
+		}
+		return address;
+	}
+
+	/// <summary>The size of the 0xB3AF28 quest name window.</summary>
+	public const int TripleHolderSize = 0xA8;
+
+	/// <summary>The <c>"%s %s"</c> format (<c>0x92C4F8</c>) of the quest name with the selected record's text.</summary>
+	public const uint NameAndTextFormat = 0x0092C4F8;
+
+	/// <summary>The <c>"%s"</c> format (<c>0x92C4CC</c>) of the quest name alone.</summary>
+	public const uint NameOnlyFormat = 0x0092C4CC;
+
+	/// <summary>The quest short name the window shows (<c>0xA95A8C</c>).</summary>
+	public const uint QuestShortName = 0x00A95A8C;
+
+	/// <summary>
+	/// The 0x006BD31C constructor of the quest name window <see cref="ResourceHolders.DestroyTripleHolder"/> tears down:
+	/// base constructor under <paramref name="parent"/>, vtable <c>0xB3AF28</c>, the kind (<c>[0x9CEA38]</c>) at +4; a
+	/// panel at +0xA0 from text 0x59 (width 104, refreshed, then 0x791748(0)) when created; a label at +0x9C from text
+	/// 0x58 whose text is the quest name (with the selected record's text when there is one) formatted at +0x1C and cut
+	/// to 63 characters, placed at (442, 64), refreshed and given bit 0x80 of its word +0x84; and a button at +0xA4 from
+	/// text 0x57 at (332, 80) with message 0x48. The original faults when the label is not created.
+	/// </summary>
+	[Original(0x006BD31C)]
+	public static void ConstructTripleHolder(byte[] instance, uint address, uint parent, int kind, IQuestWindowHost host, INativeMemory memory)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(host);
+		ArgumentNullException.ThrowIfNull(memory);
+		host.ConstructBase(instance, parent);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance, 0x00B3AF28);
+		BinaryPrimitives.WriteInt32LittleEndian(instance.AsSpan(4), kind);
+		uint panel = host.CreatePanel(host.GetText(0x59));
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0xA0), panel);
+		if (panel != 0)
+		{
+			host.SetPanelWidth(panel, 104.0f);
+			host.RefreshLabel(panel);
+			host.Flush(0);
+		}
+		uint label = host.CreateLabel(host.GetText(0x58), 1);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x9C), label);
+		if (label != 0)
+		{
+			uint text = host.GetSelectedQuestText();
+			if (text != 0)
+			{
+				host.FormatText(address + 0x1C, NameAndTextFormat, QuestShortName, text);
+			}
+			else
+			{
+				host.FormatText(address + 0x1C, NameOnlyFormat, QuestShortName, 0);
+			}
+			BinaryPrimitives.WriteUInt16LittleEndian(instance.AsSpan(0x9A), 0);
+			host.SetLabelText(label, address + 0x1C, 0x81, 0);
+		}
+		host.SetLabelPosition(label, 442.0f, 64.0f);
+		host.RefreshLabel(label);
+		memory.WriteUInt16(label + 0x84, (ushort)(memory.ReadUInt16(label + 0x84) | 0x80));
+		uint button = host.CreateButton(host.GetText(0x57), 332.0f, 80.0f);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0xA4), button);
+		if (button != 0)
+		{
+			host.SetButtonText(button, host.GetMessageText(0x48), 0x81);
+		}
+	}
+
+	/// <summary>The 0x006BD2A4 factory: allocates and builds the quest name window, or returns 0 when allocation fails.</summary>
+	[Original(0x006BD2A4)]
+	public static uint CreateTripleHolder(uint parent, int kind, IQuestWindowHost host, INativeMemory memory)
+	{
+		ArgumentNullException.ThrowIfNull(host);
+		uint address = host.AllocateObject(TripleHolderSize);
+		if (address != 0)
+		{
+			ConstructTripleHolder(host.Resolve(address), address, parent, kind, host, memory);
 		}
 		return address;
 	}

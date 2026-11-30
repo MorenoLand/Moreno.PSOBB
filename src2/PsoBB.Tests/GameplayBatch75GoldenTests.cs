@@ -4064,8 +4064,14 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
-	private sealed class LoggingQuestWindowHost(uint objectAddress, byte[] instance, uint[] allocations) : IQuestWindowHost
+	private sealed class LoggingQuestWindowHost(uint objectAddress, byte[] instance, uint[] allocations, uint panel = 0, uint name = 0, uint button = 0) : IQuestWindowHost
 	{
+		public uint CreatePanel(uint text) { Log(16, 0, text); return panel; }
+		public void SetPanelWidth(uint target, float width) => Log(17, target, BitConverter.SingleToUInt32Bits(width));
+		public uint GetSelectedQuestText() { Log(18, 0); return name; }
+		public void FormatText(uint destination, uint format, uint first, uint second) => Log(19, 0, destination, format, first, second);
+		public uint CreateButton(uint text, float x, float y) { Log(20, 0, text, BitConverter.SingleToUInt32Bits(x), BitConverter.SingleToUInt32Bits(y)); return button; }
+		public void SetButtonText(uint target, uint text, int flags) => Log(21, target, text, (uint)flags);
 		private int _next;
 		public List<uint[]> Calls { get; } = [];
 		private void Log(uint ident, uint ecx, params uint[] args) => Calls.Add([ident, ecx, .. args, .. new uint[6 - args.Length]]);
@@ -4108,6 +4114,35 @@ public sealed class GameplayBatch75GoldenTests
 				QuestWindows.ConstructMarkedHolder(instance, address, parent, kind, style, host, memory);
 			else
 				returned = QuestWindows.CreateMarkedHolder(parent, kind, style, host, memory);
+			Assert.Equal(vector.GetProperty("returned").GetUInt32(), returned);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("controlFlags").GetUInt16(), BinaryPrimitives.ReadUInt16LittleEndian(control.AsSpan(0x84)));
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
+	[Fact]
+	public void TripleHolderConstruct_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BD2A4_family.json");
+		Assert.Equal(5, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0xB0).ToArray();
+			byte[] control = [.. Enumerable.Repeat((byte)0xEE, 0x84), 0x34, 0x12, .. Enumerable.Repeat((byte)0xEE, 0x7A)];
+			var memory = new RegionMemory().Map(vector.GetProperty("control").GetUInt32(), control);
+			var host = new LoggingQuestWindowHost(address, instance, vector.GetProperty("allocations").EnumerateArray().Select(x => x.GetUInt32()).ToArray(),
+				vector.GetProperty("panel").GetUInt32(), vector.GetProperty("name").GetUInt32(), vector.GetProperty("button").GetUInt32());
+			uint parent = vector.GetProperty("parent").GetUInt32();
+			int kind = vector.GetProperty("kind").GetInt32();
+			uint returned = address;
+			if (entry == 0x006BD31C)
+				QuestWindows.ConstructTripleHolder(instance, address, parent, kind, host, memory);
+			else
+				returned = QuestWindows.CreateTripleHolder(parent, kind, host, memory);
 			Assert.Equal(vector.GetProperty("returned").GetUInt32(), returned);
 			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
 			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
