@@ -5333,6 +5333,104 @@ def quest_script_thread_vectors(read):
     write("006BC76C_family.json", vectors)
 
 
+def quest_shared_thread_and_teardown_vectors(read):
+    """Batch 143: 0x006BCE9C/0x006BCDEC shared script thread, 0x006BD288/0x006BD4D4 selection, 0x006BD4F4/0x006BD7D8 resets,
+    0x006BD7F0, 0x006C0084, 0x006DAED4, 0x006DAF34 releases and the 0xB3B010/0xB3B020 destructors."""
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    code_page = 0x40180000
+    obj, holder, labels, records = 0x4012B000, 0x4012C000, 0x4012D000, 0x4012E000
+    vectors = []
+
+    def logger(ident, tail):
+        return (b"\x8b\x15" + struct.pack("<I", count) + b"\x6b\xd2\x14"
+                + b"\xc7\x82" + struct.pack("<II", log, ident)
+                + b"\x89\x8a" + struct.pack("<I", log + 4)
+                + b"".join(b"\x8b\x44\x24" + bytes([4 * k]) + b"\x89\x82" + struct.pack("<I", log + 4 + 4 * k) for k in (1, 2, 3))
+                + b"\xff\x05" + struct.pack("<I", count) + tail)
+
+    def read_log(cap, keep_ecx, args_of):
+        s = bytes(cap[scratch])
+        calls = []
+        for i in range(struct.unpack_from("<I", s, 0xF0)[0]):
+            ident, ecx, a1, a2, a3 = struct.unpack_from("<5I", s, 0x100 + 20 * i)
+            n = args_of.get(ident, 0)
+            calls.append([ident, ecx if ident in keep_ecx else 0, a1 if n > 0 else 0, a2 if n > 1 else 0, 0])
+        return calls
+
+    def stub_memory(stubs):
+        memory = []
+        for index, (address, body) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        return memory
+
+    # Shared thread: ident 1 base 0x8193CC (ecx, parent), 2 0x5CABA4(size), 3 attach 0x8172D4 (ecx, parent).
+    holder_image = bytearray((i * 29 + 3) & 0xFF for i in range(0x1A0))
+    struct.pack_into("<I", holder_image, 0x28, labels)
+    label_values = [5, -1, 0x30]
+    for entry, length, label, allocated, local in ((0x006BCE9C, 92, 0, True, True), (0x006BCE9C, 92, 1, True, True),
+                                                    (0x006BCDEC, 173, 2, True, True), (0x006BCDEC, 173, 0, False, True), (0x006BCDEC, 173, 0, True, False)):
+        memory = [(scratch, bytes(0x400)), (obj, bytes([0xEE]) * 0x198), (holder, bytes(holder_image)), (labels, struct.pack("<3i", *label_values)),
+                  (0x00A95AA8, struct.pack("<I", holder if local else 0)), (0x00A95AA0, struct.pack("<I", 0x11111111)),
+                  (0x00ACA384, struct.pack("<I", 0x00ABC384)), (0x009CEA2C, struct.pack("<i", 9)), (0x40135000, bytes(0x200))]
+        memory += stub_memory(((0x008193CC, logger(1, b"\xc2\x04\x00")), (0x005CABA4, logger(2, b"\xb8" + struct.pack("<I", obj if allocated else 0) + b"\xc3")),
+                               (0x008172D4, logger(3, b"\xc2\x04\x00"))))
+        stack, registers = ([holder, label], {"ecx": obj}) if entry == 0x006BCE9C else ([label], None)
+        eax, _, cap = run(read, entry, length, stack, registers=registers, memory=memory,
+                          capture=[(scratch, 0x400), (obj, 0x198), (0x00A95AA0, 4), (0x40135000, 4)], fs_base=0x40135000)
+        vectors.append({"entry": entry, "objectAddress": obj, "holder": holder, "labels": labels, "labelValues": label_values,
+                        "holderHex": bytes(holder_image).hex(), "kind": 9, "attachParent": 0x00ABC384, "label": label, "allocated": allocated,
+                        "local": local, "returned": eax, "calls": read_log(cap, {1, 3}, {1: 1, 2: 1, 3: 1}),
+                        "objectHex": bytes(cap[obj]).hex(), "sharedHolder": struct.unpack("<I", bytes(cap[0x00A95AA0]))[0],
+                        "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)})
+
+    record_values = [(0x100, 0x11), (0x200, 0x22), (0x300, -5)]
+    name_stub = logger(4, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")
+    for selected in (-1, 0, 2):
+        memory = [(0x00A95A84, struct.pack("<i", selected)), (0x00A95A88, struct.pack("<I", records)),
+                  (records, b"".join(struct.pack("<Ii", *r) for r in record_values)), (scratch, bytes(0x400))] + stub_memory(((0x00793050, name_stub),))
+        eax, _, _ = run(read, 0x006BD288, 26, [], memory=memory)
+        vectors.append({"entry": 0x006BD288, "selected": selected, "records": records, "recordValues": record_values, "result": struct.unpack("<i", struct.pack("<I", eax))[0]})
+        eax, _, cap = run(read, 0x006BD4D4, 31, [], memory=memory, capture=[(scratch, 0x400)])
+        vectors.append({"entry": 0x006BD4D4, "selected": selected, "records": records, "recordValues": record_values, "result": eax,
+                        "calls": read_log(cap, set(), {4: 1})})
+
+    _, _, cap = run(read, 0x006BD4F4, 31, [], memory=[(0x00A95A74, bytes([0xEE]) * 0x14)], capture=[(0x00A95A74, 0x14)])
+    vectors.append({"entry": 0x006BD4F4, "regionHex": bytes(cap[0x00A95A74]).hex()})
+    _, _, cap = run(read, 0x006BD7D8, 21, [], memory=[(0x00A958DC, bytes([0xEE]) * 0x1A0), (0x00AE7F00, struct.pack("<I", 1))],
+                    capture=[(0x00A958DC, 0x1A0)])
+    vectors.append({"entry": 0x006BD7D8, "regionHex": bytes(cap[0x00A958DC]).hex()})
+
+    # Teardown: ident 1 release 0x7127B0 (ecx), 2 base 0x8171E8 (ecx), 3 free 0x5C2F74 (arg), 7 free buffer 0x82E960 (arg).
+    teardown = ((0x007127B0, logger(1, b"\xc3")), (0x008171E8, logger(2, b"\xc3")), (0x005C2F74, logger(3, b"\xc3")), (0x0082E960, logger(7, b"\xc3")))
+    cases = [
+        (0x006C0084, 24, None, {0x34: 0x6100}), (0x006C0084, 24, None, {0x34: 0}),
+        (0x006DAED4, 37, None, {0x40C: 0x6200}), (0x006DAED4, 37, None, {0x40C: 0}),
+        (0x006DAF34, 30, None, {0x40C: 0x6300}), (0x006DAF34, 30, None, {0x40C: 0}),
+        (0x006BD7F0, 33, None, {0x494: 1, 0x428: 0x6400}), (0x006BD7F0, 33, None, {0x494: 1, 0x428: 0}), (0x006BD7F0, 33, None, {0x494: 0, 0x428: 0x6400}),
+        (0x006BD838, 116, None, {0x38: 0x6500, 0x34: 0x6600}), (0x006BD838, 116, None, {0x38: 0, 0x34: 0}),
+        (0x006BD814, 33, 1, {0x38: 0x6500, 0x34: 0}), (0x006BD814, 33, 0, {0x38: 0, 0x34: 0x6600}),
+        (0x006BD8D0, 238, None, {0x468: 0x7000, 0x46C: 0x7100, 0x478: 0x6700, 0x47C: 0x6800, 0x428: 0x6900}),
+        (0x006BD8D0, 238, None, {0x468: 0, 0x46C: 0, 0x478: 0, 0x47C: 0, 0x428: 0}),
+        (0x006BD8AC, 33, 1, {0x468: 0x7000, 0x46C: 0, 0x478: 0x6700, 0x47C: 0, 0x428: 0x6900}),
+        (0x006BD9C0, 41, 3, {0x468: 0, 0x46C: 0x7100, 0x478: 0, 0x47C: 0x6800, 0x428: 0}),
+    ]
+    for entry, length, delete, fields in cases:
+        image = bytearray([0xEE]) * 0x4A0
+        for offset, value in fields.items():
+            struct.pack_into("<I", image, offset, value)
+        memory = [(scratch, bytes(0x400)), (obj, bytes(image)), (0x00A95D3C, struct.pack("<I", 0x44444444)), (0x40135000, bytes(0x200))] + stub_memory(teardown)
+        this = obj + 0x1C if entry == 0x006BD9C0 else obj
+        _, _, cap = run(read, entry, length, [] if delete is None else [delete], registers={"ecx": this}, memory=memory,
+                        capture=[(scratch, 0x400), (obj, 0x4A0), (0x00A95D3C, 4), (0x40135000, 4)], fs_base=0x40135000)
+        vectors.append({"entry": entry, "objectAddress": obj, "delete": delete, "fields": [[k, v] for k, v in fields.items()],
+                        "calls": read_log(cap, {1, 2}, {3: 1, 7: 1}), "objectHex": bytes(cap[obj]).hex(),
+                        "global": struct.unpack("<I", bytes(cap[0x00A95D3C]))[0], "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)})
+    write("006BCDEC_family.json", vectors)
+
+
+
 
 
 
@@ -5613,6 +5711,7 @@ def main():
     quest_script_holder_factory_vectors(read)
     quest_script_helper_vectors(read)
     quest_script_thread_vectors(read)
+    quest_shared_thread_and_teardown_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

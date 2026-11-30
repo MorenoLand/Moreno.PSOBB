@@ -110,4 +110,46 @@ public static class QuestScriptState
 	/// <summary>The 0x006BC750 clear: sets slot <paramref name="floor"/> (0..17) to -1.</summary>
 	[Original(0x006BC750)]
 	public static void ClearFloorSlot(int floor, int[] slots) => SetFloorSlot(floor, -1, slots);
+
+	/// <summary>The text 0x006BD4D4 returns when no record is selected.</summary>
+	public const uint NoRecordText = 0x008F8818;
+
+	/// <summary>The bytes 0x006BD7D8 clears at <c>0xA958E0</c>.</summary>
+	public const int IdleStateSize = 0x198;
+
+	/// <summary>
+	/// 0x006BD288: the value (dword +4) of the selected 8-byte record (<c>[0xA95A84]</c> into <c>[0xA95A88]</c>), or -1
+	/// when none is selected.
+	/// </summary>
+	[Original(0x006BD288)]
+	public static int GetSelectedRecordValue(int selected, uint records, INativeMemory memory)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		return selected < 0 ? -1 : (int)memory.ReadUInt32((uint)(records + selected * 8 + 4));
+	}
+
+	/// <summary>
+	/// 0x006BD4D4: the text 0x793050 gives for the id (dword +0) of the selected record, or <see cref="NoRecordText"/>
+	/// when none is selected.
+	/// </summary>
+	[Original(0x006BD4D4)]
+	public static uint GetSelectedRecordText(int selected, uint records, INativeMemory memory, Func<uint, uint> lookupText)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(lookupText);
+		return selected < 0 ? NoRecordText : lookupText(memory.ReadUInt32((uint)(records + selected * 8)));
+	}
+
+	/// <summary>0x006BD4F4: stores 1.0, 8.0 and 1.5 to the script scales at <c>0xA95A78..0xA95A80</c>.</summary>
+	[Original(0x006BD4F4)]
+	public static void ResetScriptScales(Span<float> scales)
+	{
+		scales[0] = 1.0f;
+		scales[1] = 8.0f;
+		scales[2] = 1.5f;
+	}
+
+	/// <summary>0x006BD7D8: clears the 0x198-byte idle script state at <c>0xA958E0</c>.</summary>
+	[Original(0x006BD7D8)]
+	public static void ResetIdleState(Span<byte> state) => state[..IdleStateSize].Clear();
 }

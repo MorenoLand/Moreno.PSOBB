@@ -496,6 +496,120 @@ public static class ResourceHolders
 		FreeIfFlagged(instance, flags, host);
 	}
 
+	/// <summary>The global 0x006BD8D0 clears (<c>0xA95D3C</c>).</summary>
+	public const uint RenderObjectGlobal = 0x00A95D3C;
+
+	/// <summary>0x006C0084: releases and clears the handle at +0x34.</summary>
+	[Original(0x006C0084)]
+	public static void ReleaseAttachedHandle(Span<byte> instance, IResourceHolderHost host)
+	{
+		ArgumentNullException.ThrowIfNull(host);
+		ReleaseAt(instance, 0x34, host);
+	}
+
+	/// <summary>0x006DAF34: releases and clears the handle at +0x40C of the sub-object.</summary>
+	[Original(0x006DAF34)]
+	public static void ReleaseSubobjectHandle(Span<byte> subobject, IResourceHolderHost host)
+	{
+		ArgumentNullException.ThrowIfNull(host);
+		ReleaseAt(subobject, 0x40C, host);
+	}
+
+	/// <summary>0x006DAED4: the sub-object destructor: vtable <c>0xB3CB28</c>, then releases and clears +0x40C.</summary>
+	[Original(0x006DAED4)]
+	public static void DestroySubobject(Span<byte> subobject, IResourceHolderHost host)
+	{
+		ArgumentNullException.ThrowIfNull(host);
+		BinaryPrimitives.WriteUInt32LittleEndian(subobject, 0x00B3CB28);
+		ReleaseAt(subobject, 0x40C, host);
+	}
+
+	/// <summary>0x006BD7F0: when +0x494 is set, releases the handle of the sub-object at +0x1C and clears +0x494.</summary>
+	[Original(0x006BD7F0)]
+	public static void ReleasePendingSubobject(byte[] instance, IResourceHolderHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(host);
+		if (Read(instance, 0x494) != 0)
+		{
+			ReleaseSubobjectHandle(instance.AsSpan(0x1C), host);
+			BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x494), 0);
+		}
+	}
+
+	/// <summary>The 0x006BD838 destructor (vtable <c>0xB3B010</c>): releases +0x38, then +0x34 (0x6C0084).</summary>
+	[Original(0x006BD838)]
+	public static void DestroyAttachedHandleObject(byte[] instance, IResourceHolderHost host)
+	{
+		Begin(instance, host, 0x00B3B010);
+		Release(instance, 0x38, host);
+		ReleaseAttachedHandle(instance, host);
+		host.DestroyBase(instance);
+	}
+
+	/// <summary>The 0x006BD814 deleting destructor of <see cref="DestroyAttachedHandleObject"/>.</summary>
+	[Original(0x006BD814)]
+	public static void DeleteAttachedHandleObject(byte[] instance, int flags, IResourceHolderHost host)
+	{
+		DestroyAttachedHandleObject(instance, host);
+		FreeIfFlagged(instance, flags, host);
+	}
+
+	/// <summary>
+	/// The 0x006BD8D0 destructor (vtables <c>0xB3B020</c>, <c>0xB3B030</c> at +0x1C): frees the buffers at +0x468 and
+	/// +0x46C (0x82E960), releases +0x478 and +0x47C, clears <see cref="RenderObjectGlobal"/> and destroys the sub-object
+	/// at +0x1C (<see cref="DestroySubobject"/>).
+	/// </summary>
+	[Original(0x006BD8D0)]
+	public static void DestroyBufferedRenderObject(byte[] instance, IResourceHolderHost host)
+	{
+		Begin(instance, host, 0x00B3B020);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x1C), 0x00B3B030);
+		FreeBufferAt(instance, 0x468, host);
+		FreeBufferAt(instance, 0x46C, host);
+		Release(instance, 0x478, host);
+		Release(instance, 0x47C, host);
+		host.StoreGlobal(RenderObjectGlobal, 0);
+		DestroySubobject(instance.AsSpan(0x1C), host);
+		host.DestroyBase(instance);
+	}
+
+	/// <summary>The 0x006BD8AC deleting destructor of <see cref="DestroyBufferedRenderObject"/>.</summary>
+	[Original(0x006BD8AC)]
+	public static void DeleteBufferedRenderObject(byte[] instance, int flags, IResourceHolderHost host)
+	{
+		DestroyBufferedRenderObject(instance, host);
+		FreeIfFlagged(instance, flags, host);
+	}
+
+	/// <summary>
+	/// The 0x006BD9C0 adjustor thunk the +0x1C vtable uses: moves the pointer back to the object and runs
+	/// <see cref="DeleteBufferedRenderObject"/>; <paramref name="instance"/> is the whole object.
+	/// </summary>
+	[Original(0x006BD9C0)]
+	public static void DeleteBufferedRenderObjectFromSubobject(byte[] instance, int flags, IResourceHolderHost host) =>
+		DeleteBufferedRenderObject(instance, flags, host);
+
+	private static void FreeBufferAt(byte[] instance, int offset, IResourceHolderHost host)
+	{
+		uint buffer = Read(instance, offset);
+		if (buffer != 0)
+		{
+			host.FreeBuffer(buffer);
+			BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(offset), 0);
+		}
+	}
+
+	private static void ReleaseAt(Span<byte> instance, int offset, IResourceHolderHost host)
+	{
+		uint handle = BinaryPrimitives.ReadUInt32LittleEndian(instance[offset..]);
+		if (handle != 0)
+		{
+			host.ReleaseHandle(handle);
+			BinaryPrimitives.WriteUInt32LittleEndian(instance[offset..], 0);
+		}
+	}
+
 	private static void Begin(byte[] instance, IResourceHolderHost host, uint vtable)
 	{
 		ArgumentNullException.ThrowIfNull(instance);

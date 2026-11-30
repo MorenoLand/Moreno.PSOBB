@@ -103,6 +103,58 @@ public static class QuestScriptThreads
 		return Allocate(floorSlots[floor], localHolder, kind, memory, host);
 	}
 
+	/// <summary>The vtable the shared script thread gets.</summary>
+	public const uint SharedVtable = 0x00B3AEF8;
+
+	/// <summary>
+	/// The 0x006BCE9C constructor of the shared script thread: base constructor with no parent, vtable
+	/// <see cref="SharedVtable"/>, the kind (<c>[0x9CEA2C]</c>) at +4, a copy of the holder's script at +0x1C, the entry
+	/// of <paramref name="label"/> at +0x3C (an entry of -1 is kept as is) and +0x194 cleared; the thread becomes
+	/// <paramref name="sharedThread"/> (<c>[0xA95AA0]</c>).
+	/// </summary>
+	[Original(0x006BCE9C)]
+	public static void ConstructShared(byte[] instance, uint address, uint holder, int label, int kind, INativeMemory memory,
+		IQuestScriptThreadHost host, ref uint sharedThread)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		host.ConstructBase(instance, 0);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance, SharedVtable);
+		BinaryPrimitives.WriteInt32LittleEndian(instance.AsSpan(4), kind);
+		for (int offset = 0; offset < ScriptCopyLength; offset += 4)
+		{
+			BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x1C + offset), memory.ReadUInt32((uint)(holder + 0x24 + offset)));
+		}
+		uint labelTable = BinaryPrimitives.ReadUInt32LittleEndian(instance.AsSpan(0x20));
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x3C), memory.ReadUInt32((uint)(labelTable + label * 4)));
+		sharedThread = address;
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x194), 0);
+	}
+
+	/// <summary>
+	/// The 0x006BCDEC factory of the shared script thread: 0 without a local holder; otherwise allocates and builds it
+	/// (<see cref="ConstructShared"/>) and attaches it to <paramref name="attachParent"/> (<c>[0xACA384]</c>), which the
+	/// original does even when the allocation failed (with a null thread).
+	/// </summary>
+	[Original(0x006BCDEC)]
+	public static uint CreateShared(int label, uint localHolder, uint attachParent, int kind, INativeMemory memory,
+		IQuestScriptThreadHost host, ref uint sharedThread)
+	{
+		ArgumentNullException.ThrowIfNull(host);
+		if (localHolder == 0)
+		{
+			return 0;
+		}
+		uint thread = host.AllocateObject(ThreadSize);
+		if (thread != 0)
+		{
+			ConstructShared(host.Resolve(thread), thread, localHolder, label, kind, memory, host, ref sharedThread);
+		}
+		host.Attach(thread, attachParent);
+		return thread;
+	}
+
 	private static uint Allocate(int label, uint holder, int kind, INativeMemory memory, IQuestScriptThreadHost host)
 	{
 		uint thread = host.AllocateObject(ThreadSize);

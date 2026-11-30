@@ -3903,6 +3903,123 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingTeardownHost(uint objectAddress) : IResourceHolderHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public uint Global { get; private set; } = 0x44444444;
+		public void ReleaseHandle(uint handle) => Calls.Add([1, handle, 0, 0, 0]);
+		public void DestroyBase(byte[] instance) => Calls.Add([2, objectAddress, 0, 0, 0]);
+		public void Free(byte[] instance) => Calls.Add([3, 0, objectAddress, 0, 0]);
+		public void Flush(int value) => throw new InvalidOperationException();
+		public void ReleaseSharedHandles() => throw new InvalidOperationException();
+		public void ResetIdleState() => throw new InvalidOperationException();
+		public void FreeBuffer(uint buffer) => Calls.Add([7, 0, buffer, 0, 0]);
+		public byte[] Resolve(uint address) => throw new InvalidOperationException();
+		public void StoreGlobal(uint address, uint value)
+		{
+			Assert.Equal(ResourceHolders.RenderObjectGlobal, address);
+			Global = value;
+		}
+	}
+
+	[Fact]
+	public void QuestSharedThreadAndTeardown_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BCDEC_family.json");
+		Assert.Equal(30, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			switch (entry)
+			{
+				case 0x006BCE9C or 0x006BCDEC: SharedThread(vector, entry); break;
+				case 0x006BD288 or 0x006BD4D4: Selection(vector, entry); break;
+				case 0x006BD4F4:
+				{
+					byte[] region = Enumerable.Repeat((byte)0xEE, 0x14).ToArray();
+					QuestScriptState.ResetScriptScales(MemoryMarshal.Cast<byte, float>(region.AsSpan(4, 12)));
+					Assert.Equal(vector.GetProperty("regionHex").GetString(), Convert.ToHexString(region).ToLowerInvariant());
+					break;
+				}
+				case 0x006BD7D8:
+				{
+					byte[] region = Enumerable.Repeat((byte)0xEE, 0x1A0).ToArray();
+					QuestScriptState.ResetIdleState(region.AsSpan(4));
+					Assert.Equal(vector.GetProperty("regionHex").GetString(), Convert.ToHexString(region).ToLowerInvariant());
+					break;
+				}
+				default: Teardown(vector, entry); break;
+			}
+		}
+
+		static void SharedThread(JsonElement vector, int entry)
+		{
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x198).ToArray();
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			uint holder = vector.GetProperty("holder").GetUInt32();
+			byte[] labels = vector.GetProperty("labelValues").EnumerateArray().SelectMany(x => BitConverter.GetBytes(x.GetInt32())).ToArray();
+			var memory = new RegionMemory().Map(holder, Convert.FromHexString(vector.GetProperty("holderHex").GetString()!)).Map(vector.GetProperty("labels").GetUInt32(), labels);
+			var host = new LoggingThreadHost(vector, instance);
+			int kind = vector.GetProperty("kind").GetInt32();
+			int label = vector.GetProperty("label").GetInt32();
+			uint shared = 0x11111111;
+			uint returned = address;
+			if (entry == 0x006BCE9C)
+				QuestScriptThreads.ConstructShared(instance, address, holder, label, kind, memory, host, ref shared);
+			else
+				returned = QuestScriptThreads.CreateShared(label, vector.GetProperty("local").GetBoolean() ? holder : 0,
+					vector.GetProperty("attachParent").GetUInt32(), kind, memory, host, ref shared);
+			Assert.Equal(vector.GetProperty("returned").GetUInt32(), returned);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("sharedHolder").GetUInt32(), shared);
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+
+		static void Selection(JsonElement vector, int entry)
+		{
+			uint records = vector.GetProperty("records").GetUInt32();
+			byte[] table = vector.GetProperty("recordValues").EnumerateArray()
+				.SelectMany(r => BitConverter.GetBytes(r[0].GetUInt32()).Concat(BitConverter.GetBytes(r[1].GetInt32()))).ToArray();
+			var memory = new RegionMemory().Map(records, table);
+			int selected = vector.GetProperty("selected").GetInt32();
+			if (entry == 0x006BD288)
+			{
+				Assert.Equal(vector.GetProperty("result").GetInt32(), QuestScriptState.GetSelectedRecordValue(selected, records, memory));
+				return;
+			}
+			var calls = new List<uint[]>();
+			uint result = QuestScriptState.GetSelectedRecordText(selected, records, memory, id => { calls.Add([4, 0, id, 0, 0]); return id + 0x10000; });
+			Assert.Equal(vector.GetProperty("result").GetUInt32(), result);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), calls);
+		}
+
+		static void Teardown(JsonElement vector, int entry)
+		{
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x4A0).ToArray();
+			foreach (JsonElement field in vector.GetProperty("fields").EnumerateArray())
+				BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(field[0].GetInt32()), field[1].GetUInt32());
+			var host = new LoggingTeardownHost(vector.GetProperty("objectAddress").GetUInt32());
+			int flags = vector.GetProperty("delete").ValueKind == JsonValueKind.Null ? 0 : vector.GetProperty("delete").GetInt32();
+			switch (entry)
+			{
+				case 0x006C0084: ResourceHolders.ReleaseAttachedHandle(instance, host); break;
+				case 0x006DAED4: ResourceHolders.DestroySubobject(instance, host); break;
+				case 0x006DAF34: ResourceHolders.ReleaseSubobjectHandle(instance, host); break;
+				case 0x006BD7F0: ResourceHolders.ReleasePendingSubobject(instance, host); break;
+				case 0x006BD838: ResourceHolders.DestroyAttachedHandleObject(instance, host); break;
+				case 0x006BD814: ResourceHolders.DeleteAttachedHandleObject(instance, flags, host); break;
+				case 0x006BD8D0: ResourceHolders.DestroyBufferedRenderObject(instance, host); break;
+				case 0x006BD8AC: ResourceHolders.DeleteBufferedRenderObject(instance, flags, host); break;
+				default: ResourceHolders.DeleteBufferedRenderObjectFromSubobject(instance, flags, host); break;
+			}
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("global").GetUInt32(), host.Global);
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
