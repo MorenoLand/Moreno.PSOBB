@@ -1208,6 +1208,141 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B450C view builder: converts table[index..index+5] to floats and hands
+	/// (eye, target) to the absorbed cutscene fixed view 0x4D5D48.
+	/// </summary>
+	[Original(0x006B450C)]
+	public static void SubmitCutsceneFloatsFromTable(byte index, int[] table, Action<System.Numerics.Vector3, System.Numerics.Vector3> applyView)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(applyView);
+		System.Numerics.Vector3 eye = new(table[index], table[index + 1], table[index + 2]);
+		System.Numerics.Vector3 target = new(table[index + 3], table[index + 4], table[index + 5]);
+		applyView(eye, target);
+	}
+
+	/// <summary>
+	/// The 0x006B45C8 byte query: builds a 6-byte frame (ctor 0x5D6A3C, then byte-truncated
+	/// table[srcIndex..srcIndex+5]) and stores query(frame) != 0 ? 1 : 0 into table[targetIndex].
+	/// </summary>
+	[Original(0x006B45C8)]
+	public static void SubmitByteQueryFlag(byte srcIndex, byte targetIndex, int[] table, Action<byte[]> initFrame, Func<byte[], int> query)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(query);
+		byte[] frame = new byte[8];
+		initFrame(frame);
+		for (int i = 0; i < 6; i++)
+		{
+			frame[i] = (byte)table[(byte)(srcIndex + i)];
+		}
+		table[targetIndex] = query(frame) != 0 ? 1 : 0;
+	}
+
+	/// <summary>
+	/// The 0x006B4668 record: kind 0x67/4 with the selection global (<c>0xA954CC</c>) at +4 and
+	/// the value global (<c>0xA954D0</c>) at +8, through the thiscall sink <c>0x8003E0</c>.
+	/// </summary>
+	[Original(0x006B4668)]
+	public static void SubmitSelectionCounter(byte[] selectionCell, byte[] valueCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[16];
+		record[0] = 0x67;
+		record[1] = 4;
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(4), BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0)));
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(8), BinaryPrimitives.ReadUInt32LittleEndian(valueCell.AsSpan(0)));
+		submit(record);
+	}
+
+	/// <summary>Sets the follow-mode flag global <c>0x9C9558</c> to 1 (<c>0x006B46A0</c>).</summary>
+	[Original(0x006B46A0)]
+	public static void SetFollowModeFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 1);
+	}
+
+	/// <summary>Clears the follow-mode flag global <c>0x9C9558</c> to 0 (<c>0x006B46AC</c>).</summary>
+	[Original(0x006B46AC)]
+	public static void ClearFollowModeFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
+	}
+
+	/// <summary>
+	/// The 0x006B46E0 record: kind 5/3 with 0xFFFF at +2, zero words at +4 and +6, the low word of
+	/// table[index] at +8 and the bytes of table[(byte)(index+1..+2)] at +0xA/+0xB, through the
+	/// thiscall sink <c>0x8003E0</c>.
+	/// </summary>
+	[Original(0x006B46E0)]
+	public static void SubmitSlotStateBytes(byte index, int[] table, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[12];
+		record[0] = 5;
+		record[1] = 3;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(2), 0xFFFF);
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(8), (ushort)table[index]);
+		record[10] = (byte)table[(byte)(index + 1)];
+		record[11] = (byte)table[(byte)(index + 2)];
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B47E8 position ints: resolves table[idIndex] through the absorbed 0x68D5A8 (absent
+	/// -> no write) and stores the round-chop truncations of the slot floats at +0x38/+0x3C/+0x40
+	/// into table[targetIndex..targetIndex+2] (indexes byte-truncated).
+	/// </summary>
+	[Original(0x006B47E8)]
+	public static void SubmitSlotPositionInts(byte targetIndex, byte idIndex, int[] table, Func<int, byte[]?> findSlot)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		byte[]? slot = findSlot(table[idIndex]);
+		if (slot is null)
+			return;
+		table[targetIndex] = (int)BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(0x38));
+		table[(byte)(targetIndex + 1)] = (int)BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(0x3C));
+		table[(byte)(targetIndex + 2)] = (int)BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(0x40));
+	}
+
+	/// <summary>Sets the duplicate-dispatch flag global <c>0xAAFBD0</c> to 1 (<c>0x006B48A8</c>).</summary>
+	[Original(0x006B48A8)]
+	public static void SetDispatchFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 1);
+	}
+
+	/// <summary>Clears the duplicate-dispatch flag global <c>0xAAFBD0</c> to 0 (<c>0x006B48B4</c>).</summary>
+	[Original(0x006B48B4)]
+	public static void ClearDispatchFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
+	}
+
+	/// <summary>
+	/// The 0x006B48C0 span dispatch: hands (sign-extended word table[(byte)(index+2)],
+	/// table[index], table[(byte)(index+1)], table[(byte)(index+3)], table[(byte)(index+4)]) to
+	/// the absorbed 0x6BA474 — the +2 entry is read as a WORD and passed first.
+	/// </summary>
+	[Original(0x006B48C0)]
+	public static void SubmitSpanDispatch(byte index, int[] table, Action<int, int, int, int, int> dispatch)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(dispatch);
+		dispatch(
+			(short)table[(byte)(index + 2)],
+			table[index],
+			table[(byte)(index + 1)],
+			table[(byte)(index + 3)],
+			table[(byte)(index + 4)]);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's

@@ -2193,6 +2193,167 @@ def table_small_actions_vectors(read):
     write("006B42FC_family.json", small_vectors)
 
 
+def table_span_wrappers_vectors(read):
+    """Batch 101: the wrappers 0x006B450C..0x006B48C0 (view floats, byte query flag, records, flags, position ints, span dispatch)."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    slot_addr = 0x40124000
+    cell_a = 0x9C9558
+    cell_b = 0xAAFBD0
+    fs_base = 0x40106000
+    stub_submit = b"\x89\x0D" + struct.pack("<I", mark_addr) + b"\x31\xC0\xC3"
+    stub_frame = b"\xC3"
+    stub_query_cap_true = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x10\x89\x15" + struct.pack("<I", mark_addr + 8)
+        + b"\x8B\x40\x04\xA3" + struct.pack("<I", mark_addr + 12)
+        + b"\xB8\x01\x00\x00\x00\xC3"
+    )
+    stub_query_cap_false = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x10\x89\x15" + struct.pack("<I", mark_addr + 8)
+        + b"\x8B\x40\x04\xA3" + struct.pack("<I", mark_addr + 12)
+        + b"\x31\xC0\xC3"
+    )
+    stub_view = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\x8B\x54\x24\x08\x89\x15" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x10\x89\x15" + struct.pack("<I", mark_addr + 8)
+        + b"\x8B\x50\x04\x89\x15" + struct.pack("<I", mark_addr + 12)
+        + b"\x8B\x50\x08\x89\x15" + struct.pack("<I", mark_addr + 16)
+        + b"\x8B\x44\x24\x08\x8B\x10\x89\x15" + struct.pack("<I", mark_addr + 20)
+        + b"\x8B\x50\x04\x89\x15" + struct.pack("<I", mark_addr + 24)
+        + b"\x8B\x50\x08\x89\x15" + struct.pack("<I", mark_addr + 28)
+        + b"\x31\xC0\xC3"
+    )
+    stub_lookup = b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    stub_lookup_none = b"\x31\xC0\xC3"
+    stub_dispatch = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", mark_addr + 8)
+        + b"\x8B\x44\x24\x10\xA3" + struct.pack("<I", mark_addr + 12)
+        + b"\x8B\x44\x24\x14\xA3" + struct.pack("<I", mark_addr + 16)
+        + b"\xC3"
+    )
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    slot_floats = struct.pack("<3f", 1.5, -2.25, 100.75)
+    span_vectors = []
+    cases = (
+        (0x006B450C, (0, stub_view), (3, stub_view)),
+        (0x006B45C8, (0, 8, stub_query_cap_true), (3, 9, stub_query_cap_false), (5, 10, stub_query_cap_true)),
+        (0x006B4668, (0,)),
+        (0x006B46A0, (0,)),
+        (0x006B46AC, (0,)),
+        (0x006B46E0, (0,), (5,)),
+        (0x006B47E8, (4, 0, stub_lookup), (8, 1, stub_lookup_none)),
+        (0x006B48A8, (0,)),
+        (0x006B48B4, (0,)),
+        (0x006B48C0, (0, stub_dispatch), (5, stub_dispatch)),
+    )
+    for entry, *variants in cases:
+        for variant in variants:
+            memory = [
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x00A954CC, struct.pack("<I", 0x3333)),
+                (0x00A954D0, struct.pack("<I", 0x5A5A5A5A)),
+                (0x00AAFC80, struct.pack("<I", 0x777)),
+                (cell_a, struct.pack("<I", 7)),
+                (cell_b, struct.pack("<I", 7)),
+                (mark_addr, bytes(64)),
+                (slot_addr, bytes(0x48)),
+                (slot_addr + 0x38, slot_floats),
+                (fs_base, bytes(8)),
+                (0x008003E0, stub_submit),
+                (0x005D6A3C, stub_frame),
+                (0x006A4E50, stub_query_cap_true),
+            ]
+            args = []
+            if entry == 0x006B450C:
+                index, view_stub = variant
+                memory.append((0x004D5D48, view_stub))
+                args = [index]
+            elif entry == 0x006B45C8:
+                src, dst, query_stub = variant
+                memory.append((0x006C9294, query_stub))
+                args = [src, dst]
+            elif entry == 0x006B46E0:
+                args = [variant[0]]
+            elif entry == 0x006B47E8:
+                dst, id_index, lookup = variant
+                memory.append((0x0068D5A8, lookup))
+                args = [dst, id_index]
+            elif entry == 0x006B48C0:
+                index, dispatch_stub = variant
+                memory.append((0x006BA474, dispatch_stub))
+                args = [index]
+            _, _, cap = run(
+                read, entry, 0, args,
+                registers={"fpcw": 0x027F},
+                memory=memory,
+                capture=[(stack_base - 0x100, 0x180), (mark_addr, 64), (table_addr, 0x400), (cell_a, 4), (cell_b, 4)],
+                fs_base=fs_base,
+            )
+            mark = bytes(cap[mark_addr])
+            table_after = bytes(cap[table_addr])
+            vector = {"entry": entry}
+            if entry == 0x006B450C:
+                floats = struct.unpack_from("<6f", mark, 8)
+                vector.update({
+                    "index": variant[0],
+                    "eyeTargetHex": mark[8:32].hex(),
+                    "eyeSeen": [round(floats[0], 2), round(floats[1], 2), round(floats[2], 2)],
+                    "targetSeen": [round(floats[3], 2), round(floats[4], 2), round(floats[5], 2)],
+                })
+            elif entry == 0x006B45C8:
+                src, dst = variant[0], variant[1]
+                vector.update({
+                    "srcIndex": src,
+                    "targetIndex": dst,
+                    "queryFrameHex": mark[8:16].hex(),
+                    "tableSlotHex": table_after[dst * 4 : dst * 4 + 4].hex(),
+                })
+            elif entry == 0x006B4668:
+                record_base = struct.unpack_from("<I", mark, 0)[0]
+                vector["recordHex"] = bytes(window_slice(cap, stack_base, record_base, 16)).hex() if record_base else ""
+            elif entry == 0x006B46E0:
+                record_base = struct.unpack_from("<I", mark, 0)[0]
+                vector["index"] = variant[0]
+                vector["recordHex"] = bytes(window_slice(cap, stack_base, record_base, 12)).hex() if record_base else ""
+            elif entry == 0x006B47E8:
+                dst, id_index = variant[0], variant[1]
+                ints = struct.unpack_from("<3i", table_after, dst * 4)
+                vector.update({
+                    "targetIndex": dst,
+                    "idIndex": id_index,
+                    "found": lookup is stub_lookup,
+                    "intSpreadHex": table_after[dst * 4 : dst * 4 + 12].hex(),
+                    "intsSeen": list(ints),
+                })
+            elif entry in (0x006B48A8, 0x006B48B4):
+                vector["flagHex"] = bytes(cap[cell_b]).hex()
+            elif entry in (0x006B46A0, 0x006B46AC):
+                vector["flagHex"] = bytes(cap[cell_a]).hex()
+            elif entry == 0x006B48C0:
+                args_seen = struct.unpack_from("<5i", mark, 0)
+                vector.update({
+                    "index": variant[0],
+                    "dispatchHex": mark[0:20].hex(),
+                    "argsSeen": list(args_seen),
+                })
+            span_vectors.append(vector)
+    write("006B450C_family.json", span_vectors)
+
+
+def window_slice(cap, stack_base, address, length):
+    window = cap[stack_base - 0x100]
+    offset = address - (stack_base - 0x100)
+    return window[offset : offset + length]
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2428,6 +2589,7 @@ def main():
     table_query_frame_vectors(read)
     table_resolve_entry_vectors(read)
     table_small_actions_vectors(read)
+    table_span_wrappers_vectors(read)
 
 
 def player_slot_vectors(read):

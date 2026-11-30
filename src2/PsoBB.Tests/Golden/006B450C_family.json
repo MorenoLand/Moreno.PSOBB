@@ -1,0 +1,131 @@
+[
+	{
+		"entry": 7030028,
+		"index": 0,
+		"eyeTargetHex": "000020410000a0410000f0410000b44200a02a4500b03b45",
+		"eyeSeen": [
+			10.0,
+			20.0,
+			30.0
+		],
+		"targetSeen": [
+			90.0,
+			2730.0,
+			3003.0
+		]
+	},
+	{
+		"entry": 7030028,
+		"index": 3,
+		"eyeTargetHex": "0000b44200a02a4500b03b4500c04c450000204200004842",
+		"eyeSeen": [
+			90.0,
+			2730.0,
+			3003.0
+		],
+		"targetSeen": [
+			3276.0,
+			40.0,
+			50.0
+		]
+	},
+	{
+		"entry": 7030216,
+		"srcIndex": 0,
+		"targetIndex": 8,
+		"queryFrameHex": "0a141e5aaabb0000",
+		"tableSlotHex": "01000000"
+	},
+	{
+		"entry": 7030216,
+		"srcIndex": 3,
+		"targetIndex": 9,
+		"queryFrameHex": "5aaabbcc28320000",
+		"tableSlotHex": "00000000"
+	},
+	{
+		"entry": 7030216,
+		"srcIndex": 5,
+		"targetIndex": 10,
+		"queryFrameHex": "bbcc28323c2d0000",
+		"tableSlotHex": "01000000"
+	},
+	{
+		"entry": 7030376,
+		"recordHex": "67040000333300005a5a5a5a00000000"
+	},
+	{
+		"entry": 7030432,
+		"flagHex": "01000000"
+	},
+	{
+		"entry": 7030444,
+		"flagHex": "00000000"
+	},
+	{
+		"entry": 7030496,
+		"index": 0,
+		"recordHex": "0503ffff000000000a00141e"
+	},
+	{
+		"entry": 7030496,
+		"index": 5,
+		"recordHex": "0503ffff00000000bb0bcc28"
+	},
+	{
+		"entry": 7030760,
+		"targetIndex": 4,
+		"idIndex": 0,
+		"found": true,
+		"intSpreadHex": "01000000feffffff64000000",
+		"intsSeen": [
+			1,
+			-2,
+			100
+		]
+	},
+	{
+		"entry": 7030760,
+		"targetIndex": 8,
+		"idIndex": 1,
+		"found": false,
+		"intSpreadHex": "320000003c0000002d000000",
+		"intsSeen": [
+			50,
+			60,
+			45
+		]
+	},
+	{
+		"entry": 7030952,
+		"flagHex": "01000000"
+	},
+	{
+		"entry": 7030964,
+		"flagHex": "00000000"
+	},
+	{
+		"entry": 7030976,
+		"index": 0,
+		"dispatchHex": "1e0000000a000000140000005a000000aa0a0000",
+		"argsSeen": [
+			30,
+			10,
+			20,
+			90,
+			2730
+		]
+	},
+	{
+		"entry": 7030976,
+		"index": 5,
+		"dispatchHex": "28000000bb0b0000cc0c0000320000003c000000",
+		"argsSeen": [
+			40,
+			3003,
+			3276,
+			50,
+			60
+		]
+	}
+]
