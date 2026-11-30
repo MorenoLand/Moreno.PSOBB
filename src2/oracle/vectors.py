@@ -6243,6 +6243,34 @@ def quest_board_system_load_vectors(read):
     write("006BECE4_family.json", vectors)
 
 
+def quest_board_opening_notice_vectors(read):
+    """Batch 162: the board's 0x006BFB4C opening notice."""
+    scratch, code_page, obj = 0x4012A000, 0x40180000, 0x4012B000
+    point = scratch + 0xD0
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    stubs = [(0x007930DC, quest_window_logger(scratch, 2, b"\x8b\x44\x24\x04\x05\x00\x00\x02\x00\xc3")),
+             (0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+             (0x0073EC50, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+             (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+             (0x00792FE8, quest_window_logger(scratch, 12, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3"))]
+    args = {2: (False, 1), 3: (True, 2), 4: (False, 1), 5: (True, 2), 12: (False, 2)}
+    cases = [(0x4015F800, 0)] + [(0, kind) for kind in (0, 1, 2, 3, 4, 5, 6, 0xFFFFFFFF)]
+    vectors = []
+    for notice, kind in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x4A4))
+        struct.pack_into("<I", image, 0x494, notice)
+        struct.pack_into("<I", image, 0x4A0, kind)
+        memory = [(scratch, bytes(0x400)), (obj, bytes(image))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        _, _, cap = run(read, 0x006BFB4C, 645, [], registers={"ecx": obj}, memory=memory, capture=[(scratch, 0x400), (obj, 0x4A4)])
+        captured = bytes(cap[scratch])
+        vectors.append({"objectAddress": obj, "objectHex": bytes(image).hex(), "notice": 0x4015F000,
+                        "point": list(struct.unpack_from("<2f", captured, 0xD0)), "calls": quest_window_calls(cap, scratch, args),
+                        "objectAfterHex": bytes(cap[obj]).hex()})
+    write("006BFB4C_family.json", vectors)
+
+
 
 
 
@@ -6559,6 +6587,7 @@ def main():
     quest_board_prompt_vectors(read)
     quest_board_load_vectors(read)
     quest_board_system_load_vectors(read)
+    quest_board_opening_notice_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

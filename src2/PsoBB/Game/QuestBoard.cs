@@ -363,6 +363,47 @@ public static class QuestBoard
 		}
 	}
 
+	/// <summary>
+	/// 0x006BFB4C: when there is no notice at +0x494, opens one with the opening text for the board kind at +0x4A0:
+	/// message (0x2A, 0) for 0, message text 0x45 for 1, 0x60 for 2, and message (0x2A, 2/3/4) for 3/4/5; any other
+	/// kind shows nothing.
+	/// </summary>
+	[Original(0x006BFB4C)]
+	public static void ShowOpeningNotice(byte[] instance, uint address, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(host);
+		if (Read(instance, 0x494) != 0)
+		{
+			return;
+		}
+		uint text;
+		switch (Read(instance, 0x4A0))
+		{
+			case 0:
+				text = host.GetMessage(0x2A, 0);
+				break;
+			case 1:
+				text = host.GetMessageText(0x45);
+				break;
+			case 2:
+				text = host.GetMessageText(0x60);
+				break;
+			case 3:
+				text = host.GetMessage(0x2A, 2);
+				break;
+			case 4:
+				text = host.GetMessage(0x2A, 3);
+				break;
+			case 5:
+				text = host.GetMessage(0x2A, 4);
+				break;
+			default:
+				return;
+		}
+		ShowNotice(instance, address, text, host);
+	}
+
 	private static void Accept(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
 	{
 		ReleaseDialog(instance, host);
