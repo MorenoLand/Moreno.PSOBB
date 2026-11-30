@@ -427,6 +427,162 @@ public static class BufferedSave
 		}
 	}
 
+	/// <summary>
+	/// 0x006C0168: hands the encoded buffer (+0x46C, size +0x470) to the save call under the slot record's name
+	/// (<see cref="QuestBoard.SlotLoadRecord"/>) with a new work buffer of +0x458 blocks at +0x468; see <see cref="Submit"/>.
+	/// The result <see cref="QuestBoard.LoadFailed"/> moves to state 9, any other to state 2.
+	/// </summary>
+	[Original(0x006C0168)]
+	public static void SubmitSlot(byte[] instance, INativeMemory memory, IQuestBoardLoadHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		Submit(instance, memory, SlotSizeOffset, QuestBoard.SlotLoadRecord, Read(instance, HeaderBufferOffset), Read(instance, EncodedSizeOffset), 2, host);
+	}
+
+	/// <summary>
+	/// 0x006C040C: <see cref="SubmitSlot"/> for the system record (<see cref="QuestBoard.SystemLoadRecord"/>): its data
+	/// (+0x28) and size (+0x24) with a work buffer of +0x45C blocks; success moves to state 5.
+	/// </summary>
+	[Original(0x006C040C)]
+	public static void SubmitSystem(byte[] instance, INativeMemory memory, IQuestBoardLoadHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		Submit(instance, memory, SystemSizeOffset, QuestBoard.SystemLoadRecord, memory.ReadUInt32(QuestBoard.SystemLoadRecord + 0x28),
+			memory.ReadUInt32(QuestBoard.SystemLoadRecord + 0x24), 5, host);
+	}
+
+	/// <summary>
+	/// 0x006C0364: counts the countdown at +0x474 down; at zero (and outside a build mode) frees the buffers at +0x468
+	/// and +0x46C, then with system blocks at +0x45C moves to state 4, otherwise shows message (0x2A, 5) and moves to
+	/// state 0xB, then 0xA after the notice. Either way it clears <see cref="QuestBoard.ActiveBoardGlobal"/>.
+	/// </summary>
+	[Original(0x006C0364)]
+	public static void FinishSlot(byte[] instance, uint address, INativeMemory memory, IBufferedSaveStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (CountDown(instance) || SystemSave.BuildMode() != 0)
+		{
+			return;
+		}
+		Free(instance, BufferOffset, host);
+		Free(instance, HeaderBufferOffset, host);
+		if ((int)Read(instance, SystemSizeOffset) > 0)
+		{
+			Write(instance, StateOffset, 4);
+		}
+		else
+		{
+			ShowNotice(instance, address, host.GetMessage(0x2A, 5), host);
+			Write(instance, StateOffset, 0xB);
+			Write(instance, NextStateOffset, CloseState);
+		}
+		memory.WriteUInt32(QuestBoard.ActiveBoardGlobal, 0);
+	}
+
+	/// <summary>
+	/// 0x006C05F0: counts the countdown at +0x474 down; at zero (and outside a build mode) frees the buffer at +0x468,
+	/// shows message (0x2A, 5), moves to state 0xB (then 0xA after the notice) and clears
+	/// <see cref="QuestBoard.ActiveBoardGlobal"/>.
+	/// </summary>
+	[Original(0x006C05F0)]
+	public static void FinishSystem(byte[] instance, uint address, INativeMemory memory, IBufferedSaveStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (CountDown(instance) || SystemSave.BuildMode() != 0)
+		{
+			return;
+		}
+		Free(instance, BufferOffset, host);
+		ShowNotice(instance, address, host.GetMessage(0x2A, 5), host);
+		Write(instance, StateOffset, 0xB);
+		Write(instance, NextStateOffset, CloseState);
+		memory.WriteUInt32(QuestBoard.ActiveBoardGlobal, 0);
+	}
+
+	/// <summary>
+	/// The shared submit step: outside a build mode, frees +0x468 and allocates the blocks at
+	/// <paramref name="blocksOffset"/> there (stopping when that fails), then builds the 0x60-byte request: 0x12 bytes of
+	/// <see cref="QuestBoard.LoadPrefixName"/>, 0x22 bytes of the record's name at +0x12, the key
+	/// (<see cref="QuestBoard.LoadKeyGlobal"/>) at +0x34, word 1 at +0x4C, +0x4E and +0x54, and the data and size at +0x58
+	/// and +0x5C.
+	/// </summary>
+	private static void Submit(byte[] instance, INativeMemory memory, int blocksOffset, uint record, uint data, uint size, uint state, IQuestBoardLoadHost host)
+	{
+		if (SystemSave.BuildMode() != 0)
+		{
+			return;
+		}
+		uint old = Read(instance, BufferOffset);
+		if (old != 0)
+		{
+			host.FreeBuffer(old);
+			Write(instance, BufferOffset, 0);
+		}
+		uint buffer = host.Allocate(Read(instance, blocksOffset) << BlockShift);
+		Write(instance, BufferOffset, buffer);
+		if (buffer == 0)
+		{
+			return;
+		}
+		Span<byte> request = stackalloc byte[0x60];
+		request.Clear();
+		CopyString(memory, QuestBoard.LoadPrefixName, request[..0x12]);
+		CopyString(memory, record, request.Slice(0x12, 0x22));
+		for (int i = 0; i < 16; i += 4)
+		{
+			BinaryPrimitives.WriteUInt32LittleEndian(request[(0x34 + i)..], memory.ReadUInt32(QuestBoard.LoadKeyGlobal + (uint)i));
+		}
+		BinaryPrimitives.WriteUInt16LittleEndian(request[0x4C..], 1);
+		BinaryPrimitives.WriteUInt16LittleEndian(request[0x4E..], 1);
+		BinaryPrimitives.WriteUInt16LittleEndian(request[0x54..], 1);
+		BinaryPrimitives.WriteUInt32LittleEndian(request[0x58..], data);
+		BinaryPrimitives.WriteUInt32LittleEndian(request[0x5C..], size);
+		int result = host.LoadSave(Read(instance, BufferOffset), request);
+		Write(instance, StateOffset, result == QuestBoard.LoadFailed ? 9 : state);
+	}
+
+	private static bool CountDown(byte[] instance)
+	{
+		int countdown = (int)Read(instance, CountdownOffset);
+		if (countdown <= 0)
+		{
+			return false;
+		}
+		Write(instance, CountdownOffset, (uint)(countdown - 1));
+		return true;
+	}
+
+	private static void Free(byte[] instance, int offset, IBufferedSaveStepHost host)
+	{
+		uint buffer = Read(instance, offset);
+		if (buffer != 0)
+		{
+			host.FreeBuffer(buffer);
+			Write(instance, offset, 0);
+		}
+	}
+
+	private static void CopyString(INativeMemory memory, uint source, Span<byte> field)
+	{
+		for (int i = 0; i < field.Length; i++)
+		{
+			byte value = memory.ReadByte(source + (uint)i);
+			if (value == 0)
+			{
+				break;
+			}
+			field[i] = value;
+		}
+	}
+
 	private static uint Align(uint size) => (size + 3) & ~3u;
 
 	private static void Copy(INativeMemory memory, uint target, uint source, uint length)

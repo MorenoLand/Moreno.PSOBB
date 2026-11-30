@@ -6674,6 +6674,67 @@ def buffered_save_build_vectors(read):
     write("006C0830_family.json", vectors)
 
 
+def buffered_save_submit_vectors(read):
+    """Batch 170: the buffered save object's 0x006C0168/0x006C040C submits and 0x006C0364/0x006C05F0 finishes."""
+    scratch, code_page, obj = 0x40140000, 0x40180000, 0x4012B000
+    point, config, request = scratch + 0xD0, scratch + 0x3C0, scratch + 0x600
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    keep = (b"\x56\x57\x8b\x74\x24\x10\xbf" + struct.pack("<I", request) + b"\xb9\x60\x00\x00\x00\xf3\xa4\x5f\x5e\xa1"
+            + struct.pack("<I", config + 4) + b"\xc3")
+    stubs = [(0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+             (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+             (0x0082E960, quest_window_logger(scratch, 9, b"\xc3")),
+             (0x00792FE8, quest_window_logger(scratch, 12, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3")),
+             (0x0082E940, quest_window_logger(scratch, 46, value(0))), (0x0082C34C, quest_window_logger(scratch, 47, keep))]
+    args = {3: (True, 2), 5: (True, 2), 9: (False, 1), 12: (False, 2), 46: (False, 1), 47: (False, 2)}
+    lengths = {0x006C0168: 383, 0x006C040C: 382, 0x006C0364: 168, 0x006C05F0: 119}
+    globals_base = 0x00A95C40
+    FAILED = -256
+    cases = [  # (entry, fields, (allocation, result))
+        (0x006C0168, {0x468: 0x40170000, 0x458: 3, 0x46C: 0x40171000, 0x470: 0x2C}, (0x40172000, 5)),
+        (0x006C0168, {0x468: 0, 0x458: 1, 0x46C: 0x40171000, 0x470: 0x2C}, (0x40172000, FAILED)),
+        (0x006C0168, {0x468: 0x40170000, 0x458: 2, 0x46C: 0, 0x470: 0}, (0, 0)),
+        (0x006C0168, {0x468: 0, 0x458: 0, 0x46C: 7, 0x470: 9}, (0x40172000, -1)),
+        (0x006C040C, {0x468: 0x40170000, 0x45C: 2}, (0x40172000, 0)), (0x006C040C, {0x468: 0, 0x45C: 5}, (0x40172000, FAILED)),
+        (0x006C040C, {0x468: 0, 0x45C: 1}, (0, 0)),
+        (0x006C0364, {0x474: 3}, (0, 0)), (0x006C0364, {0x474: 1, 0x468: 5}, (0, 0)),
+        (0x006C0364, {0x474: 0, 0x468: 0x40170000, 0x46C: 0x40171000, 0x45C: 2}, (0, 0)),
+        (0x006C0364, {0x474: 0xFFFFFFFF, 0x468: 0, 0x46C: 0x40171000, 0x45C: 0, 0x47C: 0}, (0, 0)),
+        (0x006C0364, {0x474: 0, 0x468: 0x40170000, 0x46C: 0, 0x45C: 0x80000000, 0x47C: 0x4015F800}, (0, 0)),
+        (0x006C05F0, {0x474: 2}, (0, 0)), (0x006C05F0, {0x474: 0, 0x468: 0x40170000, 0x47C: 0}, (0, 0)),
+        (0x006C05F0, {0x474: 0x80000000, 0x468: 0, 0x47C: 0x4015F800}, (0, 0))]
+    vectors = []
+    for entry, fields, settings in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x480))
+        for offset, word in fields.items():
+            struct.pack_into("<I", image, offset, word)
+        work = bytearray(0x2000)
+        for k, word in enumerate(settings):
+            struct.pack_into("<i", work, 0x3C0 + 4 * k, word)
+        work[0x600:0x660] = b"\xcc" * 0x60
+        state = bytearray(0x140)
+        state[0:0x24] = b"SYSTEM_RECORD_NAME_0123456789ABCDEF"[:0x24]
+        struct.pack_into("<2I", state, 0x24, 0x1F4, 0x40173000)
+        state[0x60:0x75] = b"SLOT_NAME\x00garbage_tail"
+        key = bytes(range(0x30, 0x40))
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (globals_base, bytes(state)), (0x00A95E4C, key),
+                  (0x00AAB3AC, struct.pack("<I", 0x77777777))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, lengths[entry], [], registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x2000), (obj, 0x480), (0x00AAB3AC, 4)])
+        captured = bytes(cap[scratch])
+        calls = quest_window_calls(cap, scratch, args)
+        vectors.append({"entry": entry, "objectAddress": obj, "settings": list(settings), "objectHex": bytes(image).hex(),
+                        "globalsHex": bytes(state).hex(), "keyHex": key.hex(), "prefixHex": bytes(read(0x009CEAB4, 0x12)).hex(), "notice": 0x4015F000,
+                        "point": list(struct.unpack_from("<2f", captured, 0xD0)), "calls": calls,
+                        "requestHex": captured[0x600:0x660].hex() if any(c[0] == 47 for c in calls) else None,
+                        "objectAfterHex": bytes(cap[obj]).hex(), "active": struct.unpack("<I", bytes(cap[0x00AAB3AC]))[0]})
+    write("006C0168_family.json", vectors)
+
+
+
 
 
 
@@ -7002,6 +7063,7 @@ def main():
     buffered_save_vectors(read)
     buffered_save_step_vectors(read)
     buffered_save_build_vectors(read)
+    buffered_save_submit_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
