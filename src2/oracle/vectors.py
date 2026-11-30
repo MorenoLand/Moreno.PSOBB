@@ -3044,6 +3044,66 @@ def table_selection_group_vectors(read):
     write("006B6448_family.json", group_vectors)
 
 
+def table_span_variants_vectors(read):
+    """Batch 111b: the span-record variants 0x006B657C/6638/66C4 and the random clamp 0x006B6824."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    fs_base = 0x40106000
+    stub_span_submit = b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr) + b"\x31\xC0\xC3"
+    stub_read_random = b"\xB8\x30\x2A\x00\x00\xC3"
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    span_vectors = []
+    for entry, length in ((0x006B657C, 0x30), (0x006B6638, 0x20), (0x006B66C4, 0x30)):
+        _, _, cap = run(
+            read, entry, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954AC, struct.pack("<I", 0x40127000)),
+                (0x00A954A8, struct.pack("<I", 0x10)),
+                (0x40126000, bytes(range(0x40))),
+                (0x40127000, struct.pack("<3I", 0x40126000, 0x40126010, 0x40126020)),
+                (0x0077A9C4, stub_span_submit),
+                (0x0077AD04, stub_span_submit),
+                (0x0077AF50, stub_span_submit),
+                (mark_addr, bytes(8)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 8)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        record_base = struct.unpack_from("<I", mark, 0)[0]
+        window = cap[stack_base - 0x100]
+        offset = record_base - (stack_base - 0x100)
+        span_vectors.append({
+            "entry": entry,
+            "recordHex": bytes(window[offset : offset + length]).hex(),
+        })
+    for index_a, target_index, random_value in ((0, 8, 0x2A30), (0, 9, 0xFFFF), (1, 10, 0)):
+        _, _, cap = run(
+            read, 0x006B6824, 0, [index_a, target_index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x008587A5, b"\xB8" + struct.pack("<I", random_value) + b"\xC3"),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(table_addr + target_index * 4, 4)],
+            fs_base=fs_base,
+        )
+        span_vectors.append({
+            "entry": 0x006B6824,
+            "indexA": index_a,
+            "targetIndex": target_index,
+            "randomValue": random_value,
+            "tableSlotHex": bytes(cap[table_addr + target_index * 4]).hex(),
+        })
+    write("006B657C_family.json", span_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -3288,6 +3348,7 @@ def main():
     table_negated_release_vectors(read)
     table_word_list_flag_vectors(read)
     table_ratio_block_vectors(read)
+    table_span_variants_vectors(read)
     table_group_counter_vectors(read)
     table_selection_group_vectors(read)
     table_state_span_vectors(read)

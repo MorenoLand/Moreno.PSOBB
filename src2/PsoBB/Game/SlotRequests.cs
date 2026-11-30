@@ -1516,6 +1516,63 @@ public static class SlotRequests
 		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 1);
 	}
 
+	/// <summary>
+	/// The 0x006B657C span record: entry = pointerTable[index*2] (a dword), offset = offsetCell —
+	/// entry + offset == 0 returns without submitting; otherwise copies 0x30 bytes from
+	/// source[entry + offset] into a record and submits it through the absorbed cdecl 0x77A9C4.
+	/// </summary>
+	[Original(0x006B657C)]
+	public static void SubmitSpanRecordWide(ushort index, byte[] pointerTable, byte[] source, byte[] offsetCell, Action<byte[]> submit)
+	{
+		SubmitSpanRecordCore(index, pointerTable, source, offsetCell, 0x30, submit);
+	}
+
+	/// <summary>The 0x006B6638 variant copying 0x20 bytes through the absorbed cdecl 0x77AD04.</summary>
+	[Original(0x006B6638)]
+	public static void SubmitSpanRecordNarrow(ushort index, byte[] pointerTable, byte[] source, byte[] offsetCell, Action<byte[]> submit)
+	{
+		SubmitSpanRecordCore(index, pointerTable, source, offsetCell, 0x20, submit);
+	}
+
+	/// <summary>The 0x006B66C4 variant copying 0x30 bytes through the absorbed cdecl 0x77AF50.</summary>
+	[Original(0x006B66C4)]
+	public static void SubmitSpanRecordDword(ushort index, byte[] pointerTable, byte[] source, byte[] offsetCell, Action<byte[]> submit)
+	{
+		SubmitSpanRecordCore(index, pointerTable, source, offsetCell, 0x30, submit);
+	}
+
+	private static void SubmitSpanRecordCore(ushort index, byte[] pointerTable, byte[] source, byte[] offsetCell, int length, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(pointerTable);
+		ArgumentNullException.ThrowIfNull(source);
+		ArgumentNullException.ThrowIfNull(offsetCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		int entry = (int)BinaryPrimitives.ReadUInt32LittleEndian(pointerTable.AsSpan(index * 4));
+		int offset = BinaryPrimitives.ReadInt32LittleEndian(offsetCell.AsSpan(0));
+		if (entry + offset == 0)
+			return;
+		byte[] record = new byte[length];
+		Buffer.BlockCopy(source, entry + offset, record, 0, length);
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B6824 random clamp: t[targetIndex] = max(table[indexA],
+	/// round-chop(table[(byte)(indexA+1)] x readRandom() / 32768.0)) — the machine's extended
+	/// precision fild/fdiv/fmulp/fistp chain with the 32768.0 constant at 0x969944.
+	/// </summary>
+	[Original(0x006B6824)]
+	public static void SubmitRandomClamp(byte indexA, byte targetIndex, int[] table, Func<int> readRandom)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(readRandom);
+		int current = table[indexA];
+		int next = table[(byte)(indexA + 1)];
+		int random = readRandom();
+		int scaled = (int)(next * (random / 32768f));
+		table[targetIndex] = current > scaled ? current : scaled;
+	}
+
 	/// <summary>Sets the word-list flag global <c>0xA94AD4</c> to 1 (<c>0x006B5FFC</c>).</summary>
 	[Original(0x006B5FFC)]
 	public static void SetWordListFlag(byte[] cell)

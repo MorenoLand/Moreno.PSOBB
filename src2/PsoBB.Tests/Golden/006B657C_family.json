@@ -1,0 +1,35 @@
+[
+	{
+		"entry": 7038332,
+		"recordHex": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+	},
+	{
+		"entry": 7038520,
+		"recordHex": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+	},
+	{
+		"entry": 7038660,
+		"recordHex": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+	},
+	{
+		"entry": 7039012,
+		"indexA": 0,
+		"targetIndex": 8,
+		"randomValue": 10800,
+		"tableSlotHex": "0a000000"
+	},
+	{
+		"entry": 7039012,
+		"indexA": 0,
+		"targetIndex": 9,
+		"randomValue": 65535,
+		"tableSlotHex": "27000000"
+	},
+	{
+		"entry": 7039012,
+		"indexA": 1,
+		"targetIndex": 10,
+		"randomValue": 0,
+		"tableSlotHex": "14000000"
+	}
+]
