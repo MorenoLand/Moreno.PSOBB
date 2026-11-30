@@ -4072,6 +4072,9 @@ public sealed class GameplayBatch75GoldenTests
 		public void FormatText(uint destination, uint format, uint first, uint second) => Log(19, 0, destination, format, first, second);
 		public uint CreateButton(uint text, float x, float y) { Log(20, 0, text, BitConverter.SingleToUInt32Bits(x), BitConverter.SingleToUInt32Bits(y)); return button; }
 		public void SetButtonText(uint target, uint text, int flags) => Log(21, target, text, (uint)flags);
+		public uint GetRecordName(uint id) { Log(22, 0, id); return id + 0x40000; }
+		public void LayoutLabel(uint label) => Log(23, label);
+		public void SetLabelLimit(uint label, float limit) => Log(24, label, BitConverter.SingleToUInt32Bits(limit));
 		private int _next;
 		public List<uint[]> Calls { get; } = [];
 		private void Log(uint ident, uint ecx, params uint[] args) => Calls.Add([ident, ecx, .. args, .. new uint[6 - args.Length]]);
@@ -4147,6 +4150,31 @@ public sealed class GameplayBatch75GoldenTests
 			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
 			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
 			Assert.Equal(vector.GetProperty("controlFlags").GetUInt16(), BinaryPrimitives.ReadUInt16LittleEndian(control.AsSpan(0x84)));
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
+	[Fact]
+	public void PairHolderCreate_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BD0F8_family.json");
+		Assert.Equal(4, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Enumerable.Repeat((byte)0xEE, 0x30).ToArray();
+			var memory = new RegionMemory();
+			foreach (JsonElement list in vector.GetProperty("lists").EnumerateArray())
+				memory.Map(list[0].GetUInt32(), list[1].EnumerateArray().SelectMany(r => BitConverter.GetBytes(r[0].GetInt32()).Concat(BitConverter.GetBytes(r[1].GetInt32()))).ToArray());
+			uint[] allocations = [vector.GetProperty("allocated").GetBoolean() ? address : 0];
+			var host = new LoggingQuestWindowHost(address, instance, allocations, button: vector.GetProperty("button").GetUInt32());
+			uint recordList = 0x11111111;
+			uint returned = QuestWindows.CreatePairHolder(vector.GetProperty("parent").GetUInt32(), vector.GetProperty("kind").GetInt32(),
+				vector.GetProperty("mode").GetInt32() != 0, host, memory, ref recordList);
+			Assert.Equal(vector.GetProperty("returned").GetUInt32(), returned);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("recordList").GetUInt32(), recordList);
 			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
 		}
 	}

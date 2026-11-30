@@ -71,6 +71,15 @@ public interface IQuestWindowHost
 
 	/// <summary>0x73AE38: sets a button's text (thiscall on the button).</summary>
 	void SetButtonText(uint button, uint text, int flags);
+
+	/// <summary>0x793050: the name text of a quest record id.</summary>
+	uint GetRecordName(uint id);
+
+	/// <summary>0x736530: lays a list label out (thiscall on the label).</summary>
+	void LayoutLabel(uint label);
+
+	/// <summary>0x712624: sets a list label's limit (thiscall on the label).</summary>
+	void SetLabelLimit(uint label, float limit);
 }
 
 /// <summary>The quest window holders that <see cref="ResourceHolders"/> tears down.</summary>
@@ -206,6 +215,62 @@ public static class QuestWindows
 		if (address != 0)
 		{
 			ConstructTripleHolder(host.Resolve(address), address, parent, kind, host, memory);
+		}
+		return address;
+	}
+
+	/// <summary>The size of the 0xB3AF18 quest list window.</summary>
+	public const int PairHolderSize = 0x24;
+
+	/// <summary>The quest list records used when <c>[0xAAFDB8]</c> is zero.</summary>
+	public const uint QuestListRecords = 0x009CE920;
+
+	/// <summary>The quest list records used when <c>[0xAAFDB8]</c> is set.</summary>
+	public const uint AlternateQuestListRecords = 0x009CE9A0;
+
+	/// <summary>
+	/// 0x006BD0F8: allocates and builds (constructor inlined) the quest list window
+	/// <see cref="ResourceHolders.DestroyPairHolder"/> tears down, or returns 0 when allocation fails: base constructor
+	/// under <paramref name="parent"/>, vtable <c>0xB3AF18</c>, the kind (<c>[0x9CEA34]</c>) at +4; selects the record
+	/// list (<paramref name="recordList"/>, <c>[0xA95A88]</c>) by <paramref name="alternate"/> (<c>[0xAAFDB8]</c>); a
+	/// list label at +0x1C from text 0x5A with one line per 8-byte record up to an id of -1, placed at (216, 144), laid
+	/// out with a limit of 39000, then 0x791748(0); and a button at +0x20 from text 0x57 at (332, 80) with message 0x46.
+	/// </summary>
+	[Original(0x006BD0F8)]
+	public static uint CreatePairHolder(uint parent, int kind, bool alternate, IQuestWindowHost host, INativeMemory memory, ref uint recordList)
+	{
+		ArgumentNullException.ThrowIfNull(host);
+		ArgumentNullException.ThrowIfNull(memory);
+		uint address = host.AllocateObject(PairHolderSize);
+		if (address == 0)
+		{
+			return 0;
+		}
+		byte[] instance = host.Resolve(address);
+		host.ConstructBase(instance, parent);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance, 0x00B3AF18);
+		BinaryPrimitives.WriteInt32LittleEndian(instance.AsSpan(4), kind);
+		recordList = alternate ? AlternateQuestListRecords : QuestListRecords;
+		uint list = host.CreateLabel(host.GetText(0x5A), 0x19);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x1C), list);
+		for (int index = 0; ; index++)
+		{
+			uint id = memory.ReadUInt32((uint)(recordList + index * 8));
+			if (id == uint.MaxValue)
+			{
+				break;
+			}
+			host.SetLabelText(list, host.GetRecordName(id), 6, index);
+		}
+		host.SetLabelPosition(list, 216.0f, 144.0f);
+		host.LayoutLabel(list);
+		host.SetLabelLimit(list, 39000.0f);
+		host.Flush(0);
+		uint button = host.CreateButton(host.GetText(0x57), 332.0f, 80.0f);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x20), button);
+		if (button != 0)
+		{
+			host.SetButtonText(button, host.GetMessageText(0x46), 0x81);
 		}
 		return address;
 	}
