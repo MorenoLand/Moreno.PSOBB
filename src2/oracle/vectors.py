@@ -5741,6 +5741,31 @@ def language_script_holder_vectors(read):
     write("006BD574_family.json", vectors)
 
 
+def quest_name_entry_vectors(read):
+    """Batch 150: 0x006BC68C takes the entered quest name from the holder's input box (+0x1C)."""
+    scratch, code_page = 0x4012A000, 0x40180000
+    holder, box, text = 0x4012B000, 0x4012C000, 0x4012D000
+    vectors = []
+    args = {1: (True, 0), 2: (True, 0), 3: (False, 2), 4: (False, 1), 5: (True, 0), 6: (False, 1), 7: (True, 0)}
+    for has_box, has_input, compare, rejected in ((False, 1, 1, 0), (True, 0, 1, 0), (True, 1, 0, 0), (True, 1, 1, 1), (True, 1, -1, 0)):
+        ret = lambda value: b"\xb8" + struct.pack("<i", value) + b"\xc3"
+        stubs = [(0x0078ED14, quest_window_logger(scratch, 1, ret(has_input))), (0x0078ED4C, quest_window_logger(scratch, 2, ret(text))),
+                 (0x00858C4D, quest_window_logger(scratch, 3, ret(compare))), (0x00857E98, quest_window_logger(scratch, 4, b"\xc3")),
+                 (0x0078ED2C, quest_window_logger(scratch, 5, b"\xc3")), (0x00813F0C, quest_window_logger(scratch, 6, ret(rejected))),
+                 (0x006BC710, b"\x89\xc1" + quest_window_logger(scratch, 7, b"\xc3"))]
+        image = bytearray([0xEE]) * 0x40
+        struct.pack_into("<I", image, 0x1C, box if has_box else 0)
+        memory = [(scratch, bytes(0x400)), (holder, bytes(image))]
+        for index, (address, body) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, body), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        eax, _, cap = run(read, 0x006BC68C, 126, [], registers={"ecx": holder, "ebx": 0x5A5A5A5A, "ebp": 0x6B6B6B6B},
+                          memory=memory, capture=[(scratch, 0x400)])
+        vectors.append({"entry": 0x006BC68C, "holder": holder, "box": box if has_box else 0, "text": text, "hasInput": has_input,
+                        "compare": compare, "rejected": rejected, "result": eax, "calls": quest_window_calls(cap, scratch, args)})
+    write("006BC68C_family.json", vectors)
+
+
+
 
 
 
@@ -6035,6 +6060,7 @@ def main():
     pair_holder_create_vectors(read)
     quest_render_state_vectors(read)
     language_script_holder_vectors(read)
+    quest_name_entry_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

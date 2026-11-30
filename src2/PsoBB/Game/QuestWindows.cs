@@ -82,6 +82,31 @@ public interface IQuestWindowHost
 	void SetLabelLimit(uint label, float limit);
 }
 
+/// <summary>The native services 0x006BC68C calls to take a name from an input box.</summary>
+public interface IQuestNameEntryHost
+{
+	/// <summary>0x78ED14: nonzero when the box holds entered text.</summary>
+	int HasInput(uint box);
+
+	/// <summary>0x78ED4C: takes a copy of the box's text (freed by <see cref="FreeText"/>).</summary>
+	uint TakeText(uint box);
+
+	/// <summary>0x858C4D: compares two strings; zero when equal.</summary>
+	int CompareText(uint text, uint other);
+
+	/// <summary>0x857E98: frees a taken text.</summary>
+	void FreeText(uint text);
+
+	/// <summary>0x78ED2C: clears the box's input.</summary>
+	void ClearInput(uint box);
+
+	/// <summary>0x813F0C: nonzero when the text is not acceptable as a name.</summary>
+	int IsRejected(uint text);
+
+	/// <summary>0x6BC710: stores the text as the quest short name.</summary>
+	void StoreShortName(uint text);
+}
+
 /// <summary>The quest window holders that <see cref="ResourceHolders"/> tears down.</summary>
 public static class QuestWindows
 {
@@ -273,5 +298,41 @@ public static class QuestWindows
 			host.SetButtonText(button, host.GetMessageText(0x46), 0x81);
 		}
 		return address;
+	}
+
+	/// <summary>The empty text a name may not be (<c>0x8F8818</c>).</summary>
+	public const uint EmptyNameText = 0x008F8818;
+
+	/// <summary>
+	/// 0x006BC68C (thiscall on the window holder): takes the text entered in the input box at +0x1C. Returns 0 when there
+	/// is no box or no input; when the text is <see cref="EmptyNameText"/> (freed, then the input cleared) or rejected by
+	/// 0x813F0C (input cleared, then freed). Otherwise stores it as the quest short name, frees it and returns 1.
+	/// </summary>
+	[Original(0x006BC68C)]
+	public static int AcceptNameEntry(uint holder, INativeMemory memory, IQuestNameEntryHost host)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint box = memory.ReadUInt32(holder + 0x1C);
+		if (box == 0 || host.HasInput(box) == 0)
+		{
+			return 0;
+		}
+		uint text = host.TakeText(box);
+		if (host.CompareText(text, EmptyNameText) == 0)
+		{
+			host.FreeText(text);
+			host.ClearInput(memory.ReadUInt32(holder + 0x1C));
+			return 0;
+		}
+		if (host.IsRejected(text) != 0)
+		{
+			host.ClearInput(memory.ReadUInt32(holder + 0x1C));
+			host.FreeText(text);
+			return 0;
+		}
+		host.StoreShortName(text);
+		host.FreeText(text);
+		return 1;
 	}
 }

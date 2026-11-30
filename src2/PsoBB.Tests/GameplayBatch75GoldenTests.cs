@@ -4263,6 +4263,35 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingNameEntryHost(JsonElement vector) : IQuestNameEntryHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		private void Log(uint ident, uint ecx, uint a1 = 0, uint a2 = 0) => Calls.Add([ident, ecx, a1, a2, 0, 0, 0, 0]);
+		public int HasInput(uint box) { Log(1, box); return vector.GetProperty("hasInput").GetInt32(); }
+		public uint TakeText(uint box) { Log(2, box); return vector.GetProperty("text").GetUInt32(); }
+		public int CompareText(uint text, uint other) { Log(3, 0, text, other); return vector.GetProperty("compare").GetInt32(); }
+		public void FreeText(uint text) => Log(4, 0, text);
+		public void ClearInput(uint box) => Log(5, box);
+		public int IsRejected(uint text) { Log(6, 0, text); return vector.GetProperty("rejected").GetInt32(); }
+		public void StoreShortName(uint text) => Log(7, text);
+	}
+
+	[Fact]
+	public void QuestNameEntry_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BC68C_family.json");
+		Assert.Equal(5, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint holder = vector.GetProperty("holder").GetUInt32();
+			byte[] image = Enumerable.Repeat((byte)0xEE, 0x40).ToArray();
+			BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(0x1C), vector.GetProperty("box").GetUInt32());
+			var host = new LoggingNameEntryHost(vector);
+			Assert.Equal(vector.GetProperty("result").GetInt32(), QuestWindows.AcceptNameEntry(holder, new RegionMemory().Map(holder, image), host));
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
