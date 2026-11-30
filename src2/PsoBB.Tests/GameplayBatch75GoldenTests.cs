@@ -4735,6 +4735,34 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void QuestBoardSystemLoad_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BECE4_family.json");
+		Assert.Equal(11, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			RegionMemory memory = new RegionMemory()
+				.Map(QuestBoard.SystemLoadRecord, Convert.FromHexString(vector.GetProperty("blockHex").GetString()!))
+				.Map(QuestBoard.LoadKeyGlobal, Convert.FromHexString(vector.GetProperty("keyHex").GetString()!))
+				.Map(QuestBoard.LoadPrefixName, Convert.FromHexString(vector.GetProperty("prefixHex").GetString()!))
+				.Map(QuestRenderState.ModeGlobal, [(byte)vector.GetProperty("mode").GetInt32(), 0, 0, 0]);
+			LoggingBoardStepHost notices = new(0, 0, vector.GetProperty("notice").GetUInt32());
+			LoggingBoardLoadHost host = new(vector.GetProperty("allocation").GetUInt32(), vector.GetProperty("result").GetInt32());
+			QuestBoard.LoadSystem(instance, vector.GetProperty("objectAddress").GetUInt32(), memory, notices, host);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			// The point and the record are passed by stack pointer in the original; compare their contents instead.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] is 5 or 16))
+				row[3] = 0;
+			Assert.Equal(expected, notices.Calls.Concat(host.Calls));
+			if (expected.Any(r => r[0] == 5))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), notices.Point);
+			Assert.Equal(vector.GetProperty("recordHex").GetString(), Convert.ToHexString(host.Record).ToLowerInvariant());
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

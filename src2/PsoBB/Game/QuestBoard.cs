@@ -262,7 +262,46 @@ public static class QuestBoard
 		ArgumentNullException.ThrowIfNull(instance);
 		ArgumentNullException.ThrowIfNull(memory);
 		ArgumentNullException.ThrowIfNull(host);
-		if ((int)Read(instance, 0x45C) < 0 || SystemSave.BuildMode() != 0)
+		if ((int)Read(instance, 0x45C) < 0)
+		{
+			return;
+		}
+		LoadBody(instance, memory, record, sizeOffset, state, host);
+	}
+
+	/// <summary>The record 0x006BECE4 loads from (<c>0xA95C40</c>), laid out like <see cref="NamedLoadRecord"/>.</summary>
+	public const uint SystemLoadRecord = 0x00A95C40;
+
+	/// <summary>
+	/// 0x006BECE4: outside download mode 1 (<see cref="QuestRenderState.ModeGlobal"/>) shows message 0x41 on the
+	/// notice and moves to state 0x13. In mode 1 a negative handle (+0x45C) or a word at +0x24 of
+	/// <see cref="SystemLoadRecord"/> of zero or less moves to state 0x11; otherwise it loads the system save as the
+	/// other load steps do (size +0x46C), with state 0xF on success.
+	/// </summary>
+	[Original(0x006BECE4)]
+	public static void LoadSystem(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost notices, IQuestBoardLoadHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(notices);
+		ArgumentNullException.ThrowIfNull(host);
+		if ((sbyte)memory.ReadByte(QuestRenderState.ModeGlobal) != 1)
+		{
+			ShowNotice(instance, address, notices.GetMessageText(0x41), notices);
+			Write(instance, StateOffset, 0x13);
+			return;
+		}
+		if ((int)Read(instance, 0x45C) < 0 || (int)memory.ReadUInt32(SystemLoadRecord + 0x24) <= 0)
+		{
+			Write(instance, StateOffset, 0x11);
+			return;
+		}
+		LoadBody(instance, memory, SystemLoadRecord, 0x46C, 0xF, host);
+	}
+
+	private static void LoadBody(byte[] instance, INativeMemory memory, uint record, int sizeOffset, uint state, IQuestBoardLoadHost host)
+	{
+		if (SystemSave.BuildMode() != 0)
 		{
 			return;
 		}

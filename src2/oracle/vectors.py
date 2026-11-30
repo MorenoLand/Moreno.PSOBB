@@ -6198,6 +6198,51 @@ def quest_board_load_vectors(read):
     write("006BF068_family.json", vectors)
 
 
+def quest_board_system_load_vectors(read):
+    """Batch 161: the board's 0x006BECE4 system load."""
+    scratch, code_page, obj = 0x4012A000, 0x40180000, 0x4012B000
+    allocated, loaded, point, record = scratch + 0xC8, scratch + 0xCC, scratch + 0xD0, scratch + 0x300
+    copy = (b"\x56\x57\x8b\x74\x24\x10\xbf" + struct.pack("<I", record) + b"\xb9\x18\x00\x00\x00\xf3\xa5\x5f\x5e\xa1" + struct.pack("<I", loaded) + b"\xc3")
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    stubs = [(0x0082E960, quest_window_logger(scratch, 9, b"\xc3")),
+             (0x0082E940, quest_window_logger(scratch, 15, b"\xa1" + struct.pack("<I", allocated) + b"\xc3")),
+             (0x0082C34C, quest_window_logger(scratch, 16, copy)),
+             (0x007930DC, quest_window_logger(scratch, 2, b"\x8b\x44\x24\x04\x05\x00\x00\x02\x00\xc3")),
+             (0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+             (0x0073EC50, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+             (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00"))]
+    args = {9: (False, 1), 15: (False, 1), 16: (False, 2), 2: (False, 1), 3: (True, 2), 4: (False, 1), 5: (True, 2)}
+    cases = [  # (mode, notice, handle, count, size, old buffer, allocation, load result)
+        (0, 0x4015F800, 5, 3, 2, 0, 0x40190000, 2), (2, 0, 5, 3, 2, 0, 0x40190000, 2), (-1, 0, 5, 3, 2, 0, 0x40190000, 2),
+        (1, 0, -1, 3, 2, 0, 0x40190000, 2), (1, 0, 5, 0, 2, 0, 0x40190000, 2), (1, 0, 5, -4, 2, 0, 0x40190000, 2),
+        (1, 0, 5, 3, 0, 0x40170000, 0x40190000, 2), (1, 0, 5, 3, 2, 0x40170000, 0x40190000, 2), (1, 0, 5, 3, 2, 0, 0, 2),
+        (1, 0, 5, 3, 3, 0x40170000, 0x40190000, -256), (1, 0, 5, 3, 3, 0, 0x40190000, 0x55)]
+    vectors = []
+    for mode, notice, handle, count, size, old, allocation, result in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x4A0))
+        struct.pack_into("<iI", image, 0x45C, handle, old)
+        struct.pack_into("<i", image, 0x46C, size)
+        struct.pack_into("<I", image, 0x494, notice)
+        state = bytearray(0x400)
+        struct.pack_into("<Ii", state, 0xC8, allocation, result)
+        block = bytearray(0x30)
+        block[:0x26] = bytes(0x61 + (i % 26) for i in range(0x26)) if count == 3 and size == 3 else b"sys-name\x00".ljust(0x26, b"\x00")
+        struct.pack_into("<iI", block, 0x24, count, 0xCCCC0028)
+        key = bytes((0x30 + i * 11) & 0xFF for i in range(16))
+        memory = [(scratch, bytes(state)), (obj, bytes(image)), (0x00A95C40, bytes(block)), (0x00A95E4C, key),
+                  (0x00A95D50, struct.pack("<b3x", mode))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        _, _, cap = run(read, 0x006BECE4, 609, [], registers={"ecx": obj}, memory=memory, capture=[(scratch, 0x400), (obj, 0x4A0)])
+        captured = bytes(cap[scratch])
+        calls = quest_window_calls(cap, scratch, args)
+        vectors.append({"objectAddress": obj, "mode": mode, "objectHex": bytes(image).hex(), "blockHex": bytes(block).hex(), "keyHex": key.hex(),
+                        "prefixHex": bytes(read(0x009CEAB4, 0x12)).hex(), "allocation": allocation, "result": result, "notice": 0x4015F000,
+                        "point": list(struct.unpack_from("<2f", captured, 0xD0)), "calls": calls,
+                        "recordHex": captured[0x300:0x360].hex() if any(c[0] == 16 for c in calls) else "", "objectAfterHex": bytes(cap[obj]).hex()})
+    write("006BECE4_family.json", vectors)
+
+
 
 
 
@@ -6513,6 +6558,7 @@ def main():
     quest_board_notice_vectors(read)
     quest_board_prompt_vectors(read)
     quest_board_load_vectors(read)
+    quest_board_system_load_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
