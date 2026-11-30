@@ -83,6 +83,78 @@ public static class QuestBoard
 		host.StoreGlobal(ActiveBoardGlobal, 0);
 	}
 
+	/// <summary>The save name 0x006BEC38 writes under (<c>0x96BFA0</c>, "PSO______099").</summary>
+	public const uint SystemSaveName = 0x0096BFA0;
+
+	/// <summary>The global 0x006BF270 sets after a save (<c>0xA95D6C</c>).</summary>
+	public const uint RefreshGlobal = 0x00A95D6C;
+
+	/// <summary>0x006BEC38: saves the +0x46C bytes under <see cref="SystemSaveName"/>; on success state 0x10.</summary>
+	[Original(0x006BEC38)]
+	public static void SaveSystem(byte[] instance, uint address, IQuestBoardStepHost host) =>
+		Save(instance, address, SystemSaveName, 0x46C, 0x10, false, host);
+
+	/// <summary>0x006BEFB8: saves the +0x468 bytes under the name at +0x47D; on success state 0xD.</summary>
+	[Original(0x006BEFB8)]
+	public static void SaveNamed(byte[] instance, uint address, IQuestBoardStepHost host) =>
+		Save(instance, address, address + 0x47D, 0x468, 0xD, false, host);
+
+	/// <summary>0x006BF270: saves the +0x464 bytes under the name at +0x470; on success state 0xA and the refresh flag.</summary>
+	[Original(0x006BF270)]
+	public static void SaveSlot(byte[] instance, uint address, IQuestBoardStepHost host) =>
+		Save(instance, address, address + 0x470, 0x464, 0xA, true, host);
+
+	/// <summary>
+	/// 0x006BE90C: when the active pad holds either the confirm (<c>[0xA0F674]</c>) or cancel (<c>[0xA0F678]</c>) mask,
+	/// runs 0x79AC9C and moves to state 0x15.
+	/// </summary>
+	[Original(0x006BE90C)]
+	public static void AwaitDismiss(byte[] instance, INativeMemory memory, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (!host.IsPressed(Pad(host), memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal))
+			&& !host.IsPressed(Pad(host), memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal + 4)))
+		{
+			return;
+		}
+		host.Dismiss();
+		Write(instance, StateOffset, 0x15);
+	}
+
+	private static uint Pad(IQuestBoardStepHost host) => AttachedHandleSteps.PadStates + (uint)host.ActivePad() * 0x50;
+
+	/// <summary>
+	/// The shared save step: marks the board active, writes the save (handle +0x45C, buffer +0x460, size at
+	/// <paramref name="sizeOffset"/>); a non-zero result clears the active mark. On success it sets
+	/// <paramref name="state"/> and shows message 0xC on the sub-object's notice, opening the notice (text 0x31 at
+	/// (444, 84)) into +0x494 first when there is none.
+	/// </summary>
+	private static void Save(byte[] instance, uint address, uint name, int sizeOffset, uint state, bool refresh, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(host);
+		host.StoreGlobal(ActiveBoardGlobal, 1);
+		if (host.WriteSave(Read(instance, 0x45C), name, Read(instance, 0x460), Read(instance, sizeOffset)) != 0)
+		{
+			host.StoreGlobal(ActiveBoardGlobal, 0);
+			return;
+		}
+		Write(instance, StateOffset, state);
+		uint text = host.GetMessageText(0xC);
+		uint subobject = address + 0x1C;
+		if (Read(instance, 0x494) == 0)
+		{
+			Write(instance, 0x494, host.OpenNotice(subobject, host.GetText(0x31), 444f, 84f));
+		}
+		host.SetNoticeText(subobject, text, 0x81);
+		if (refresh)
+		{
+			host.StoreGlobal(RefreshGlobal, 1);
+		}
+	}
+
 	private static void FreeBuffer(byte[] instance, IResourceHolderHost host)
 	{
 		uint buffer = Read(instance, 0x460);
@@ -96,4 +168,35 @@ public static class QuestBoard
 	private static uint Read(byte[] instance, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(instance.AsSpan(offset));
 
 	private static void Write(byte[] instance, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(offset), value);
+}
+
+/// <summary>The calls the quest board's save and dismiss steps make.</summary>
+public interface IQuestBoardStepHost
+{
+	/// <summary>0x00828928: writes a save; zero on success.</summary>
+	int WriteSave(uint handle, uint name, uint buffer, uint size);
+
+	/// <summary>0x007930DC: looks up a message text by id.</summary>
+	uint GetMessageText(int id);
+
+	/// <summary>0x0073EC50: looks up a text by id.</summary>
+	uint GetText(int id);
+
+	/// <summary>0x006DBCF0: opens the sub-object's notice with its text at a point.</summary>
+	uint OpenNotice(uint subobject, uint text, float x, float y);
+
+	/// <summary>0x006DB5D4: sets the sub-object's notice text.</summary>
+	void SetNoticeText(uint subobject, uint text, int flags);
+
+	/// <summary>0x00694C6C: returns the active controller index.</summary>
+	int ActivePad();
+
+	/// <summary>0x007C1160: returns whether the controller state at <paramref name="pad"/> holds <paramref name="mask"/>.</summary>
+	bool IsPressed(uint pad, uint mask);
+
+	/// <summary>0x0079AC9C: the dismiss call.</summary>
+	void Dismiss();
+
+	/// <summary>Writes a global dword.</summary>
+	void StoreGlobal(uint address, uint value);
 }

@@ -4555,6 +4555,73 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingBoardStepHost(int saved, uint match, uint notice) : IQuestBoardStepHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public float[] Point { get; } = new float[2];
+		public uint ActiveBoard { get; private set; } = 0x77777777;
+		public uint Refresh { get; private set; } = 0x66666666;
+		public int WriteSave(uint handle, uint name, uint buffer, uint size) { Calls.Add([1, 0, handle, name, buffer, size, 0, 0]); return saved; }
+		public uint GetMessageText(int id) { Calls.Add([2, 0, (uint)id, 0, 0, 0, 0, 0]); return (uint)id + 0x20000; }
+		public void SetNoticeText(uint subobject, uint text, int flags) => Calls.Add([3, subobject, text, (uint)flags, 0, 0, 0, 0]);
+		public uint GetText(int id) { Calls.Add([4, 0, (uint)id, 0, 0, 0, 0, 0]); return (uint)id + 0x10000; }
+		public uint OpenNotice(uint subobject, uint text, float x, float y) { Calls.Add([5, subobject, text, 0, 0, 0, 0, 0]); Point[0] = x; Point[1] = y; return notice; }
+		public int ActivePad() { Calls.Add([6, 0, 0, 0, 0, 0, 0, 0]); return 1; }
+		public bool IsPressed(uint pad, uint mask) { Calls.Add([7, pad, mask, 0, 0, 0, 0, 0]); return mask == match; }
+		public void Dismiss() => Calls.Add([8, 0, 0, 0, 0, 0, 0, 0]);
+		public void StoreGlobal(uint address, uint value)
+		{
+			if (address == QuestBoard.ActiveBoardGlobal)
+				ActiveBoard = value;
+			else if (address == QuestBoard.RefreshGlobal)
+				Refresh = value;
+			else
+				throw new InvalidOperationException();
+		}
+	}
+
+	[Fact]
+	public void QuestBoardSave_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BEC38_family.json");
+		Assert.Equal(15, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] masks = new byte[8];
+			BinaryPrimitives.WriteUInt32LittleEndian(masks, 0x10);
+			BinaryPrimitives.WriteUInt32LittleEndian(masks.AsSpan(4), 0x20);
+			RegionMemory memory = new RegionMemory().Map(AttachedHandleSteps.ConfirmMaskGlobal, masks);
+			LoggingBoardStepHost host = new(vector.GetProperty("saved").GetInt32(), vector.GetProperty("match").GetUInt32(), vector.GetProperty("notice").GetUInt32());
+			switch (vector.GetProperty("entry").GetInt32())
+			{
+				case 0x006BEC38:
+					QuestBoard.SaveSystem(instance, address, host);
+					break;
+				case 0x006BEFB8:
+					QuestBoard.SaveNamed(instance, address, host);
+					break;
+				case 0x006BF270:
+					QuestBoard.SaveSlot(instance, address, host);
+					break;
+				default:
+					QuestBoard.AwaitDismiss(instance, memory, host);
+					break;
+			}
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			// The point is passed by stack pointer in the original; compare its contents instead.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] == 5))
+				row[3] = 0;
+			Assert.Equal(expected, host.Calls);
+			if (expected.Any(r => r[0] == 5))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
+			Assert.Equal(vector.GetProperty("activeBoard").GetUInt32(), host.ActiveBoard);
+			Assert.Equal(vector.GetProperty("refresh").GetUInt32(), host.Refresh);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
