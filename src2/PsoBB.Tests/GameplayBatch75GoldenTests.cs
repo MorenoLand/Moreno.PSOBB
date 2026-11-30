@@ -4334,6 +4334,32 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingDataReceiveHost : IQuestDataReceiveHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public void Copy(uint destination, uint source, uint size) => Calls.Add([1, 0, destination, source, size, 0, 0, 0]);
+		public void ReportProgress(uint received, uint expected) => Calls.Add([2, 0, received, expected, 0, 0, 0, 0]);
+		public void ReleaseHandle(uint handle) => Calls.Add([3, handle, 0, 0, 0, 0, 0, 0]);
+		public void CreateRenderObject() => Calls.Add([4, 0, 0, 0, 0, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void QuestDataReceive_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BDCEC_family.json");
+		Assert.Equal(13, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+			RegionMemory memory = new RegionMemory().Map(0x4012D000, Convert.FromHexString(vector.GetProperty("packetHex").GetString()!))
+				.Map(0x00A95BC0, globals);
+			LoggingDataReceiveHost host = new();
+			QuestRenderState.ReceiveChunk(vector.GetProperty("packet").GetUInt32(), memory, host);
+			Assert.Equal(vector.GetProperty("globalsAfterHex").GetString(), Convert.ToHexString(globals).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

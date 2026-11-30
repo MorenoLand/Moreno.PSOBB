@@ -5795,6 +5795,47 @@ def quest_block_cipher_vectors(read):
     write("006BDE7C_family.json", vectors)
 
 
+def quest_data_receive_vectors(read):
+    """Batch 152: 0x006BDCEC stores one quest data chunk into its named block and creates or releases the render object."""
+    scratch, code_page, packet = 0x4012A000, 0x40180000, 0x4012D000
+    stubs = [(0x0086B6B8, quest_window_logger(scratch, 1, b"\xc3")), (0x007836B0, quest_window_logger(scratch, 2, b"\xc3")),
+             (0x007127B0, quest_window_logger(scratch, 3, b"\xc3")), (0x006BDFF4, quest_window_logger(scratch, 4, b"\xc3"))]
+    args = {1: (False, 3), 2: (False, 2), 3: (True, 0), 4: (False, 0)}
+    names = [b"quest_a.bin", b"quest_b.dat", b"quest_c.pvr", b"quest_d.gsl"]
+    blocks = [0x00A95CE0, 0x00A95C80, 0x00A95C20, 0x00A95BC0]
+    cases = [  # (name index or None for null, chunk index, size, mode, flags D54..D60, handle)
+        (0, 1, 0x400, 0, (0, 0, 1, 0), 0x1234), (0, 2, 0x100, 0, (0, 0, 1, 0), 0x1234), (1, 0, 0x10, 1, (0, 1, 0, 1), 0),
+        (2, 3, 0x400, 1, (0, 0, 1, 1), 7), (3, 0, 0x20, 2, (0, 0, 0, 0), 5), (3, 0, 0x20, 2, (0, 0, 0, 0), 0),
+        (-1, 0, 0x30, 0, (0, 0, 1, 1), 9), (None, 0, 0, 0, (0, 0, 1, 1), 0), (None, 0, 0, 0, (0, 0, 0, 1), 3),
+        (None, 0, 0, 2, (1, 0, 0, 0), 0), (None, 0, 0, 3, (1, 1, 1, 1), 4), (None, 0, 0, 0xFF, (1, 1, 1, 1), 4),
+        (None, 0, 0, 1, (0, 1, 1, 1), 4),
+    ]
+    vectors = []
+    for name, chunk, size, mode, flags, handle in cases:
+        globals_ = bytearray(0x1B0)
+        for i, block in enumerate(blocks):
+            off = block - 0x00A95BC0
+            globals_[off:off + len(names[i])] = names[i]
+            struct.pack_into("<I", globals_, off + 0x48, 0x40140000 + 0x10000 * i)
+        struct.pack_into("<I", globals_, 0x18C, handle)
+        globals_[0x190] = mode
+        struct.pack_into("<4I", globals_, 0x194, *flags)
+        struct.pack_into("<2I", globals_, 0x1A4, 0x800, 0x2000)
+        body = bytearray(0x41C)
+        struct.pack_into("<I", body, 4, chunk)
+        body[8:8 + 11] = names[name] if name is not None and name >= 0 else b"quest_z.bin"
+        struct.pack_into("<I", body, 0x418, size)
+        memory = [(scratch, bytes(0x400)), (packet, bytes(body)), (0x00A95BC0, bytes(globals_))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        pointer = 0 if name is None else packet
+        _, _, cap = run(read, 0x006BDCEC, 399, [pointer], memory=memory, capture=[(scratch, 0x400), (0x00A95BC0, 0x1B0)])
+        vectors.append({"packet": pointer, "packetHex": bytes(body).hex(), "globalsHex": bytes(globals_).hex(),
+                        "calls": quest_window_calls(cap, scratch, args), "globalsAfterHex": bytes(cap[0x00A95BC0]).hex()})
+    write("006BDCEC_family.json", vectors)
+
+
+
 
 
 
@@ -6093,6 +6134,7 @@ def main():
     language_script_holder_vectors(read)
     quest_name_entry_vectors(read)
     quest_block_cipher_vectors(read)
+    quest_data_receive_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

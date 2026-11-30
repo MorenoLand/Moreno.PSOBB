@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using PsoBB.Core;
+using PsoBB.Crt;
 
 namespace PsoBB.Game;
 
@@ -136,4 +137,102 @@ public static class QuestRenderState
 		memory.WriteUInt32(0x00A95D68, 0);
 		memory.WriteUInt32(0x00A95D64, 0);
 	}
+
+	/// <summary>The download mode byte (<c>0xA95D50</c>): 0 waits for blocks 0 and 1, 1 for blocks 0 to 2, 2 for block 3.</summary>
+	public const uint ModeGlobal = 0x00A95D50;
+
+	/// <summary>The running byte total (<c>0xA95D64</c>), followed by the expected total at <c>0xA95D68</c>.</summary>
+	public const uint ReceivedGlobal = 0x00A95D64;
+
+	/// <summary>The expected byte total (<c>0xA95D68</c>).</summary>
+	public const uint ExpectedGlobal = 0x00A95D68;
+
+	/// <summary>The "block complete" flag for each of <see cref="RecordBlocks"/>, in the same order.</summary>
+	public static ReadOnlySpan<uint> CompleteFlags => [0x00A95D60, 0x00A95D5C, 0x00A95D58, 0x00A95D54];
+
+	/// <summary>
+	/// 0x006BDCEC: stores one received chunk. The chunk's 16-byte name at +8 picks the record block (an unknown name
+	/// returns at once); its <c>+0x418</c> bytes from +0x18 are copied to the block's buffer at chunk index (+4) times
+	/// 0x400, the running total grows and is reported, and a short chunk marks the block complete. With no chunk, or
+	/// after storing one, the mode byte decides whether enough blocks are complete to release the handle and create
+	/// the render object (modes 0 and 1) or only to release the handle (mode 2).
+	/// </summary>
+	[Original(0x006BDCEC)]
+	public static void ReceiveChunk(uint packet, INativeMemory memory, IQuestDataReceiveHost host)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (packet != 0)
+		{
+			byte[] name = Read16(memory, packet + 8);
+			int block = 0;
+			while (block < RecordBlocks.Length && CrtString.CompareCount(Read16(memory, RecordBlocks[block]), name, 0x10) != 0)
+			{
+				block++;
+			}
+			if (block == RecordBlocks.Length)
+			{
+				return;
+			}
+			uint size = memory.ReadUInt32(packet + 0x418);
+			uint buffer = memory.ReadUInt32(RecordBlocks[block] + 0x48);
+			host.Copy(buffer + (memory.ReadUInt32(packet + 4) << 10), packet + 0x18, size);
+			uint total = memory.ReadUInt32(ReceivedGlobal) + size;
+			memory.WriteUInt32(ReceivedGlobal, total);
+			host.ReportProgress(total, memory.ReadUInt32(ExpectedGlobal));
+			if (memory.ReadUInt32(packet + 0x418) < 0x400)
+			{
+				memory.WriteUInt32(CompleteFlags[block], 1);
+			}
+		}
+		sbyte mode = (sbyte)(memory.ReadUInt32(ModeGlobal) & 0xFF);
+		bool Complete(int block) => memory.ReadUInt32(CompleteFlags[block]) != 0;
+		if (mode == 2)
+		{
+			uint handle = memory.ReadUInt32(HandleGlobal);
+			if (Complete(3) && handle != 0)
+			{
+				host.ReleaseHandle(handle);
+				memory.WriteUInt32(HandleGlobal, 0);
+			}
+			return;
+		}
+		if ((mode != 0 && mode != 1) || !Complete(0) || !Complete(1) || (mode == 1 && !Complete(2)))
+		{
+			return;
+		}
+		uint current = memory.ReadUInt32(HandleGlobal);
+		if (current != 0)
+		{
+			host.ReleaseHandle(current);
+			memory.WriteUInt32(HandleGlobal, 0);
+		}
+		host.CreateRenderObject();
+	}
+
+	private static byte[] Read16(INativeMemory memory, uint address)
+	{
+		byte[] bytes = new byte[0x10];
+		for (int index = 0; index < 4; index++)
+		{
+			BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(index * 4), memory.ReadUInt32(address + (uint)(index * 4)));
+		}
+		return bytes;
+	}
+}
+
+/// <summary>The calls <see cref="QuestRenderState.ReceiveChunk"/> makes.</summary>
+public interface IQuestDataReceiveHost
+{
+	/// <summary>0x0086B6B8: copies <paramref name="size"/> bytes.</summary>
+	void Copy(uint destination, uint source, uint size);
+
+	/// <summary>0x007836B0: reports the bytes received so far against the expected total.</summary>
+	void ReportProgress(uint received, uint expected);
+
+	/// <summary>0x007127B0: releases the handle at <c>0xA95D4C</c>.</summary>
+	void ReleaseHandle(uint handle);
+
+	/// <summary>0x006BDFF4: creates the buffered render object.</summary>
+	void CreateRenderObject();
 }
