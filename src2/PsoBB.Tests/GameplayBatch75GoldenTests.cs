@@ -1498,6 +1498,65 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitSelectionCopiesAndWordFrameQuery_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B52EC_family.json");
+		int[] table = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			byte[] selectionCell = [0x33, 0x33, 0x00, 0x00];
+			byte[] destinationCell = [0x07, 0x00, 0x00, 0x00];
+			if (entry == 0x006B52EC)
+			{
+				SlotRequests.CopySelectionIdByte(selectionCell, destinationCell);
+				Assert.Equal(vector.GetProperty("valueHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(destinationCell.AsSpan(0, 1).ToArray()));
+				continue;
+			}
+			if (entry is 0x006B5314 or 0x006B5320)
+			{
+				if (entry == 0x006B5314)
+				{
+					SlotRequests.CopySelectionId(selectionCell, destinationCell);
+				}
+				else
+				{
+					SlotRequests.CopySelectionIdAlt(selectionCell, destinationCell);
+				}
+				Assert.Equal(vector.GetProperty("valueHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(destinationCell));
+				continue;
+			}
+			if (entry is 0x006B532C or 0x006B5338 or 0x006B5344 or 0x006B5350)
+			{
+				if (entry == 0x006B532C)
+				{
+					SlotRequests.SetSlotGateFlag(destinationCell);
+				}
+				else if (entry == 0x006B5338)
+				{
+					SlotRequests.ClearSlotGateFlag(destinationCell);
+				}
+				else if (entry == 0x006B5344)
+				{
+					SlotRequests.SetSlotLockFlag(destinationCell);
+				}
+				else
+				{
+					SlotRequests.ClearSlotLockFlag(destinationCell);
+				}
+				Assert.Equal(vector.GetProperty("valueHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(destinationCell));
+				continue;
+			}
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			byte[]? frameSeen = null;
+			ushort? wordSeen = null;
+			SlotRequests.SubmitWordFrameQuery(index, table, _ => { }, (wordSeenSeen, frameSeenSeen) => { wordSeen = wordSeenSeen; frameSeen = frameSeenSeen; });
+			Assert.Equal((ushort)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("wordHex").GetString()!).AsSpan(0)), wordSeen);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("frameHex").GetString()!), frameSeen!.AsSpan(0, 4).ToArray());
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

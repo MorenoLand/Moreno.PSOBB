@@ -1508,6 +1508,79 @@ public static class SlotRequests
 		BinaryPrimitives.WriteSingleLittleEndian(slot.AsSpan(offset), BinaryPrimitives.ReadSingleLittleEndian(slot.AsSpan(offset)) + value);
 	}
 
+	/// <summary>Copies the low byte of the selection global (<c>0xA954CC</c>) into a byte cell (<c>0x006B52EC</c> writes <c>0xA95520</c>).</summary>
+	[Original(0x006B52EC)]
+	public static void CopySelectionIdByte(byte[] selectionCell, byte[] byteCell)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(byteCell);
+		byteCell[0] = (byte)BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0));
+	}
+
+	/// <summary>Copies the selection global (<c>0xA954CC</c>) into a dword cell (<c>0x006B5314</c> writes <c>0xA114AC</c>).</summary>
+	[Original(0x006B5314)]
+	public static void CopySelectionId(byte[] selectionCell, byte[] idCell)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(idCell);
+		BinaryPrimitives.WriteUInt32LittleEndian(idCell.AsSpan(0), BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0)));
+	}
+
+	/// <summary>Copies the selection global (<c>0xA954CC</c>) into a dword cell (<c>0x006B5320</c> writes <c>0xAAFC94</c>).</summary>
+	[Original(0x006B5320)]
+	public static void CopySelectionIdAlt(byte[] selectionCell, byte[] idCell)
+	{
+		CopySelectionId(selectionCell, idCell);
+	}
+
+	/// <summary>Sets the gate flag global <c>0xA8FCB4</c> to 1 (<c>0x006B532C</c>).</summary>
+	[Original(0x006B532C)]
+	public static void SetSlotGateFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 1);
+	}
+
+	/// <summary>Clears the gate flag global <c>0xA8FCB4</c> to 0 (<c>0x006B5338</c>).</summary>
+	[Original(0x006B5338)]
+	public static void ClearSlotGateFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
+	}
+
+	/// <summary>Sets the lock flag global <c>0xAAFC90</c> to 1 (<c>0x006B5344</c>).</summary>
+	[Original(0x006B5344)]
+	public static void SetSlotLockFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 1);
+	}
+
+	/// <summary>Clears the lock flag global <c>0xAAFC90</c> to 0 (<c>0x006B5350</c>).</summary>
+	[Original(0x006B5350)]
+	public static void ClearSlotLockFlag(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), 0);
+	}
+
+	/// <summary>
+	/// The 0x006B536C word-frame query: ctor 0x5D6A3C over a frame pre-filled with the
+	/// byte-truncated table[index+1..index+3], then hands (the low word of table[index], frame)
+	/// to the absorbed cdecl 0x5CA9C8.
+	/// </summary>
+	[Original(0x006B536C)]
+	public static void SubmitWordFrameQuery(byte index, int[] table, Action<byte[]> initFrame, Action<ushort, byte[]> query)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(query);
+		ushort word = (ushort)table[index];
+		byte[] frame = new byte[8];
+		initFrame(frame);
+		frame[0] = (byte)table[(byte)(index + 1)];
+		frame[1] = (byte)table[(byte)(index + 2)];
+		frame[2] = (byte)table[(byte)(index + 3)];
+		query(word, frame);
+	}
+
 	/// <summary>
 	/// The 0x006B4BF4 query: builds a 6-byte frame (ctor 0x5D6A3C, then byte-truncated
 	/// table[targetIndex+3..targetIndex+8]) and returns the id resolved from the word target-id

@@ -2539,6 +2539,86 @@ def table_state_span_vectors(read):
     write("006B4DE4_family.json", span_vectors)
 
 
+def table_selection_copies_vectors(read):
+    """Batch 106: the selection-copy/flag wrappers 0x006B52EC..0x006B5350 and the word-frame query 0x006B536C."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    fs_base = 0x40106000
+    stub_frame = b"\xC3"
+    stub_query = (
+        b"\x8B\x54\x24\x08\x89\x15" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\x8B\x44\x24\x08\x8B\x10\x89\x15" + struct.pack("<I", mark_addr + 8)
+        + b"\x31\xC0\xC3"
+    )
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    copy_vectors = []
+    cases = (
+        (0x006B52EC, (0,)),
+        (0x006B5314, (0,)),
+        (0x006B5320, (0,)),
+        (0x006B532C, (0,), (1,)),
+        (0x006B5338, (0,)),
+        (0x006B5344, (0,), (1,)),
+        (0x006B5350, (0,)),
+        (0x006B536C, (0,), (3,)),
+    )
+    for entry, *variants in cases:
+        for variant in variants:
+            memory = [
+                (0x00A954CC, struct.pack("<I", 0x3333)),
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x00A95520, bytes(4)),
+                (0x00A114AC, bytes(4)),
+                (0x00AAFC94, bytes(4)),
+                (0x00A8FCB4, struct.pack("<I", 7)),
+                (0x00AAFC90, struct.pack("<I", 7)),
+                (0x005D6A3C, stub_frame),
+                (0x005CA9C8, stub_query),
+                (mark_addr, bytes(12)),
+                (fs_base, bytes(8)),
+            ]
+            args = []
+            if entry == 0x006B536C:
+                args = [variant[0]]
+            _, _, cap = run(
+                read, entry, 0, args,
+                registers={"fpcw": 0x027F},
+                memory=memory,
+                capture=[(stack_base - 0x100, 0x180), (mark_addr, 12),
+                         (0x00A95520, 4), (0x00A114AC, 4), (0x00AAFC94, 4), (0x00A8FCB4, 4), (0x00AAFC90, 4)],
+                fs_base=fs_base,
+            )
+            mark = bytes(cap[mark_addr])
+            vector = {"entry": entry}
+            if entry == 0x006B52EC:
+                vector["valueHex"] = bytes(cap[0x00A95520][:1]).hex()
+            elif entry == 0x006B5314:
+                vector["valueHex"] = bytes(cap[0x00A114AC]).hex()
+            elif entry == 0x006B5320:
+                vector["valueHex"] = bytes(cap[0x00AAFC94]).hex()
+            elif entry in (0x006B532C, 0x006B5338):
+                vector["valueHex"] = bytes(cap[0x00A8FCB4]).hex()
+            elif entry in (0x006B5344, 0x006B5350):
+                vector["valueHex"] = bytes(cap[0x00AAFC90]).hex()
+            else:
+                word = struct.unpack_from("<I", mark, 0)[0]
+                frame_base = struct.unpack_from("<I", mark, 4)[0]
+                window = cap[stack_base - 0x100]
+                offset = frame_base - (stack_base - 0x100)
+                frame = bytes(window[offset : offset + 4])
+                vector.update({
+                    "index": variant[0],
+                    "wordHex": struct.pack("<I", word & 0xFFFF).hex(),
+                    "frameHex": frame.hex(),
+                })
+            copy_vectors.append(vector)
+    write("006B52EC_family.json", copy_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2778,6 +2858,7 @@ def main():
     table_palette_select_vectors(read)
     table_stream_span_vectors(read)
     table_bytes_for_id_vectors(read)
+    table_selection_copies_vectors(read)
     table_state_span_vectors(read)
 
 
