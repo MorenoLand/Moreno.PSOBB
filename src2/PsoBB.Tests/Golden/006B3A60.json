@@ -1,0 +1,18 @@
+[
+	{
+		"entry": 7027296,
+		"index": 0,
+		"innerArg1Hex": "a8ffff2f",
+		"innerArg2Hex": "b4ffff2f",
+		"innerArg3Hex": "ffff0000",
+		"eyeTargetHex": "000020410000a0410000f0410000b44200a02a4500b03b45"
+	},
+	{
+		"entry": 7027296,
+		"index": 3,
+		"innerArg1Hex": "a8ffff2f",
+		"innerArg2Hex": "b4ffff2f",
+		"innerArg3Hex": "ffff0000",
+		"eyeTargetHex": "0000b44200a02a4500b03b4500c04c450000204200004842"
+	}
+]

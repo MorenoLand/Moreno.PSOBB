@@ -1642,6 +1642,123 @@ def table_record_writeback_vectors(read):
     write("006B368C.json", writeback_vectors)
 
 
+def table_record_fixed_vectors(read):
+    """Batch 94: the 0x006B3954 record wrapper (four floats, 65536/360 fixed-point int, three raw dwords)."""
+    stack_base = STACK
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    fs_base = 0x40106000
+    stub_init = b"\xC3"
+    stub_inner = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\x31\xC0\xC3"
+    )
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    fixed_vectors = []
+    for index in (0, 3, 5):
+        _, _, cap = run(
+            read, 0x006B3954, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (0x00A954D0, struct.pack("<I", 0x1234)),
+                (table_addr, table_bytes),
+                (0x0080CA60, stub_init),
+                (0x0065A3B4, stub_inner),
+                (mark_addr, bytes(4)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x180), (mark_addr, 4)],
+            fs_base=fs_base,
+        )
+        mark = cap[mark_addr]
+        record_base = struct.unpack_from("<I", mark, 0)[0]
+        window = cap[stack_base - 0x100]
+        offset = record_base - (stack_base - 0x100)
+        record = bytes(window[offset:offset + 0x48])
+        fixed_vectors.append({
+            "entry": 0x006B3954,
+            "index": index,
+            "tailHex": record[0:12].hex(),
+            "floatHex": record[0x0C:0x18].hex(),
+            "fixedHex": record[0x1C:0x20].hex(),
+            "float4Hex": record[0x24:0x28].hex(),
+            "dwordHex": record[0x30:0x3C].hex(),
+            "innerArg1Hex": mark[0:4].hex(),
+        })
+    write("006B3954.json", fixed_vectors)
+
+
+def table_view_floats_vectors(read):
+    """Batch 94: the 0x006B3A60 view-offset builder (six floats through the absorbed 0x4D85BC)."""
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    fs_base = 0x40106000
+    stub_apply = (
+        b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", mark_addr)
+        + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 8)
+        + b"\x8B\x10\x89\x15" + struct.pack("<I", mark_addr + 12)
+        + b"\x8B\x50\x04\x89\x15" + struct.pack("<I", mark_addr + 16)
+        + b"\x8B\x50\x08\x89\x15" + struct.pack("<I", mark_addr + 20)
+        + b"\x8B\x50\x0C\x89\x15" + struct.pack("<I", mark_addr + 24)
+        + b"\x8B\x50\x10\x89\x15" + struct.pack("<I", mark_addr + 28)
+        + b"\x8B\x50\x14\x89\x15" + struct.pack("<I", mark_addr + 32)
+        + b"\x31\xC0\xC3"
+    )
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    view_vectors = []
+    for index in (0, 3):
+        _, _, cap = run(
+            read, 0x006B3A60, 0, [index],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x004D85BC, stub_apply),
+                (mark_addr, bytes(36)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(mark_addr, 36)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        view_vectors.append({
+            "entry": 0x006B3A60,
+            "index": index,
+            "innerArg1Hex": mark[8:12].hex(),
+            "innerArg2Hex": mark[0:4].hex(),
+            "innerArg3Hex": mark[4:8].hex(),
+            "eyeTargetHex": mark[12:36].hex(),
+        })
+    write("006B3A60.json", view_vectors)
+
+
+def table_selection_reset_vectors(read):
+    """Batch 94: the 0x006B3AF4/0x006B3B00 selection-id resets."""
+    fs_base = 0x40106000
+    cell_a = 0xA95F68
+    cell_b = 0xA95F6C
+    reset_vectors = []
+    for entry, cell in ((0x006B3AF4, cell_a), (0x006B3B00, cell_b)):
+        _, _, cap = run(
+            read, entry, 0, [],
+            memory=[
+                (cell, struct.pack("<I", 0x1234)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(cell, 4)],
+            fs_base=fs_base,
+        )
+        reset_vectors.append({
+            "entry": entry,
+            "cellHex": bytes(cap[cell]).hex(),
+        })
+    write("006B3AF4_family.json", reset_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -1868,6 +1985,9 @@ def main():
     table_record_family_vectors(read)
     table_record_swap_vectors(read)
     table_record_writeback_vectors(read)
+    table_record_fixed_vectors(read)
+    table_view_floats_vectors(read)
+    table_selection_reset_vectors(read)
 
 
 def player_slot_vectors(read):

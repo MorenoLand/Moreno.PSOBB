@@ -787,6 +787,58 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B3954 variant: four conversions of table[index..index+3] into +0xC/+0x10/+0x14/+0x24
+	/// (untruncated indexes), the degree fixed-point trunc(table[index+4])*65536/360 into +0x1C, raw
+	/// dwords table[index+5..index+7] into +0x30..+0x38, and the record through the absorbed 0x65A3B4.
+	/// </summary>
+	[Original(0x006B3954)]
+	public static void SubmitTableRecordG(byte index, int[] table, Action<byte[]> initRecord, Action<byte[]> inner)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(initRecord);
+		ArgumentNullException.ThrowIfNull(inner);
+		byte[] record = new byte[0x48];
+		initRecord(record);
+		for (int i = 0; i < 4; i++)
+		{
+			BinaryPrimitives.WriteSingleLittleEndian(record.AsSpan(i < 3 ? 0x0C + i * 4 : 0x24), table[index + i]);
+		}
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x1C), (int)(table[index + 4] * 65536.0 / 360.0));
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x30), table[index + 5]);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x34), table[index + 6]);
+		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x38), table[index + 7]);
+		inner(record);
+	}
+
+	/// <summary>
+	/// The 0x006B3A60 view-offset builder: converts table[index..index+5] to floats and hands
+	/// (eye, target) to the absorbed 0x4D85BC with its 0xFFFF id argument.
+	/// </summary>
+	[Original(0x006B3A60)]
+	public static void SubmitViewFloatsFromTable(byte index, int[] table, Action<System.Numerics.Vector3, System.Numerics.Vector3> applyView)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(applyView);
+		System.Numerics.Vector3 eye = new(table[index], table[index + 1], table[index + 2]);
+		System.Numerics.Vector3 target = new(table[index + 3], table[index + 4], table[index + 5]);
+		applyView(eye, target);
+	}
+
+	/// <summary>Clears the selection id global <c>0xA95F68</c> (<c>0x006B3AF4</c>).</summary>
+	[Original(0x006B3AF4)]
+	public static void ResetSelectionId(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), -1);
+	}
+
+	/// <summary>Clears the aux selection id global <c>0xA95F6C</c> (<c>0x006B3B00</c>).</summary>
+	[Original(0x006B3B00)]
+	public static void ResetSelectionAuxId(byte[] cell)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(cell.AsSpan(0), -1);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
