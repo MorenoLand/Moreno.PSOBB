@@ -3476,99 +3476,6 @@ def table_span_config_vectors(read):
     write("006B74C8_family.json", config_vectors)
 
 
-
-def table_word_entry_vectors(read):
-    """Batch 117: the 0x006B7688 table word submit."""
-    table_addr = 0x4011D000
-    ptr_table_addr = 0x40126000
-    scratch = 0x4012A000
-    stub = (b"\x8b\x44\x24\x04" + b"\xa3" + struct.pack("<I", scratch)
-            + b"\x8b\x44\x24\x08" + b"\xa3" + struct.pack("<I", scratch + 4)
-            + b"\x8b\x44\x24\x0c" + b"\xa3" + struct.pack("<I", scratch + 8)
-            + b"\xb8\x34\x12\x00\x00" + b"\xc3")
-    cases = [
-        (3, 5, 4, 0x0000ABCD, -12345, 0x40129000, "ok"),
-        (7, 2, 1, 0x00002468, 777, 0x40129000, "ok"),
-        (3, 5, 4, 0x0000ABCD, -12345, 0xFFFFFFF0, "zero"),
-    ]
-    vectors = []
-    for index_a, index_b, word_index, t_a, t_b, ptr_entry, path in cases:
-        table = bytearray(0x400)
-        struct.pack_into("<i", table, index_a * 4, t_a)
-        struct.pack_into("<i", table, index_b * 4, t_b)
-        seed = [0, 0, 0, 0, 0]
-        seed[word_index] = ptr_entry
-        eax, _, cap = run(read, 0x006B7688, 67, [index_a, index_b, word_index], memory=[
-            (0x00A954A8, struct.pack("<I", 0x10)),
-            (0x00A954AC, struct.pack("<I", ptr_table_addr)),
-            (0x00A954B0, struct.pack("<I", table_addr)),
-            (ptr_table_addr, struct.pack("<5I", *seed)),
-            (0x007B44BC, stub),
-            (table_addr, bytes(table)),
-            (scratch, bytes(12)),
-        ], capture=[(scratch, 12)])
-        vectors.append({
-            "indexA": index_a, "indexB": index_b, "wordIndex": word_index,
-            "tA": t_a, "tB": t_b, "ptrEntry": struct.unpack("<i", struct.pack("<I", ptr_entry))[0],
-            "sum": (0x10 + (ptr_entry & 0xFFFFFFFF)) & 0xFFFFFFFF,
-            "path": path, "scratchHex": bytes(cap[scratch]).hex(), "eax": eax,
-        })
-    write("006B7688_family.json", vectors)
-
-
-def span_record_vectors(read):
-    """Batch 117: the 0x006B7714/0x006B7798 span record twins."""
-    stack_base = STACK
-    table_addr = 0x4011D000
-    scratch = 0x4012A000
-    result_page = 0x4012B000
-    init_stub = (b"\x8b\x44\x24\x04"
-                 + b"\xc7\x00" + struct.pack("<I", 0x11111111)
-                 + b"\xc7\x40\x04" + struct.pack("<I", 0x22222222)
-                 + b"\xc7\x40\x08" + struct.pack("<I", 0x33333333)
-                 + b"\xc3")
-    def submit_stub(ret_addr, ret_zero):
-        code = (b"\x8b\x54\x24\x08" + b"\x89\x14\x25" + struct.pack("<I", scratch)
-                + b"\x8b\x44\x24\x08" + b"\x8b\x10" + b"\x89\x14\x25" + struct.pack("<I", scratch + 4)
-                + b"\x8b\x50\x04" + b"\x89\x14\x25" + struct.pack("<I", scratch + 8))
-        return code + (b"\x31\xc0\xc3" if ret_zero else b"\xb8" + struct.pack("<I", ret_addr) + b"\xc3")
-    vectors = []
-    for entry, call_target, r_word in ((0x006B7714, 0x00661FC8, 0xBEEF), (0x006B7798, 0x006621B0, 0xDEAD)):
-        cases = [
-            (9, 6, [9, 10, 11, 12, 13], [0x1111, -5, 0x0AAA, 7, 0x3333], "ok"),
-            (0xFE, 6, [0xFE, 0xFF, 0, 1, 2], [30000, -7, 11, 22, 33], "ok"),
-            (9, 6, [9, 10, 11, 12, 13], [0x1111, -5, 0x0AAA, 7, 0x3333], "ret0"),
-        ]
-        for index_a, index_b, seed_idx, seed_val, path in cases:
-            table = bytearray(0x400)
-            for i, v in zip(seed_idx, seed_val):
-                struct.pack_into("<i", table, i * 4, v)
-            struct.pack_into("<i", table, index_b * 4, 0x07777777)
-            result_data = bytes(0x20)[:0x1C] + struct.pack("<H", r_word) + bytes(0x20)[0x1E:]
-            _, eax, cap = run(read, entry, 130, [index_a, index_b], memory=[
-                (0x00A954B0, struct.pack("<I", table_addr)),
-                (table_addr, bytes(table)),
-                (result_page, result_data),
-                (scratch, bytes(12)),
-                (0x0080CA60, init_stub),
-                (call_target, submit_stub(result_page, path == "ret0")),
-            ], capture=[(stack_base - 0x100, 0x180), (scratch, 12), (table_addr, 0x400)])
-            window = bytes(cap[stack_base - 0x100])
-            base = window.find(struct.pack("<I", 0x11111111))
-            assert base >= 0, f"{entry:#x} {path}: record marker not found"
-            record = window[base : base + 0x3C]
-            table_after = bytes(cap[table_addr])
-            vectors.append({
-                "entry": entry, "indexA": index_a, "indexB": index_b, "path": path,
-                "seedIndexes": seed_idx, "seedValues": seed_val, "preB": 0x07777777,
-                "recordHex": record.hex(), "arg2Hex": bytes(cap[scratch]).hex(),
-                "slotHex": table_after[index_b * 4 : index_b * 4 + 16].hex(),
-                "resultHex": result_data.hex(), "eax": eax,
-            })
-    write("006B7714_family.json", vectors)
-
-
-
 def table_word_entry_vectors(read):
     """Batch 117: the 0x006B7688 table word submit."""
     table_addr = 0x4011D000
@@ -3908,11 +3815,8 @@ def main():
     table_span_config_vectors(read)
     table_word_entry_vectors(read)
     span_record_vectors(read)
-    table_word_entry_vectors(read)
-    span_record_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
-    table_group_average_vectors(read)
     table_pointer_write_vectors(read)
     table_ratio_block_vectors(read)
     table_span_variants_vectors(read)
