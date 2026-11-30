@@ -2384,6 +2384,54 @@ def table_palette_select_vectors(read):
     write("006B4994.json", palette_vectors)
 
 
+def table_stream_span_vectors(read):
+    """Batch 103: the 0x006B4908 stream span opcode over the 0x6BA474 set-slot-action primitive."""
+    stack_base = STACK
+    mark_addr = 0x40119000
+    cursor_addr = 0xA954A4
+    buffer_ptr_addr = 0xA954A8
+    buffer_addr = 0x40127000
+    kinds_addr = 0xA95628
+    fs_base = 0x40106000
+    buffer_hex = "000502112e991122"
+    stub_submit = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr + 20)
+        + b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 24)
+        + b"\x8B\x44\x24\x08\xA3" + struct.pack("<I", mark_addr + 28)
+        + b"\x8B\x44\x24\x0C\xA3" + struct.pack("<I", mark_addr + 32)
+        + b"\x8B\x44\x24\x10\xA3" + struct.pack("<I", mark_addr + 36)
+        + b"\xB8\x34\x12\x00\x00\xC3"
+    )
+    stream_vectors = []
+    for cursor, buffer_hex in ((0, "000502112e991122"), (1, "000502112e991122"), (0, "000500112e991111"), (0, "000501112e991111"), (0, "000503112e991111")):
+        eax, _, cap = run(
+            read, 0x006B4908, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (cursor_addr, struct.pack("<I", cursor)),
+                (buffer_ptr_addr, struct.pack("<I", 0x40127000)),
+                (0x40127000, bytes.fromhex(buffer_hex)),
+                (kinds_addr, bytes([0x11]) * 36),
+                (0x0080C248, stub_submit),
+                (mark_addr, bytes(40)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(mark_addr, 40), (cursor_addr, 4), (kinds_addr, 36)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        stream_vectors.append({
+            "cursor": cursor,
+            "bufferHex": buffer_hex,
+            "cursorAfterHex": bytes(cap[cursor_addr]).hex(),
+            "resultHex": struct.pack("<I", eax & 0xFFFFFFFF).hex(),
+            "submitArgHex": mark[24:40].hex(),
+            "submitted": mark[20:24] != b"\x00\x00\x00\x00",
+            "flagsHex": bytes(cap[kinds_addr]).hex(),
+        })
+    write("006B4908.json", stream_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2621,6 +2669,7 @@ def main():
     table_small_actions_vectors(read)
     table_span_wrappers_vectors(read)
     table_palette_select_vectors(read)
+    table_stream_span_vectors(read)
 
 
 def player_slot_vectors(read):

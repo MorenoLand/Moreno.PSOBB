@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using PsoBB.Game;
 using Xunit;
@@ -1400,6 +1401,33 @@ public sealed class GameplayBatch75GoldenTests
 			stateBlock.AsSpan().Fill(0xAA);
 			SlotRequests.SelectPaletteEntry(selectionCell, paletteTable, stateBlock);
 			Assert.Equal(vector.GetProperty("stateHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(stateBlock));
+		}
+	}
+
+	[Fact]
+	public void SubmitStreamSpan_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B4908.json");
+		foreach (JsonElement vector in vectors)
+		{
+			uint cursor = vector.GetProperty("cursor").GetUInt32();
+			byte[] cursorCell = BitConverter.GetBytes(cursor);
+			byte[] buffer = Convert.FromHexString(vector.GetProperty("bufferHex").GetString()!);
+			ushort[] actionKinds = new ushort[18];
+			actionKinds.AsSpan().Fill(0x1111);
+			int[] submitArgs = new int[4];
+			bool submitted = false;
+			int result = SlotRequests.SubmitStreamSpan(cursorCell, buffer, actionKinds, (slot, action, argA, argB) => { submitted = true; submitArgs[0] = slot; submitArgs[1] = action; submitArgs[2] = argA; submitArgs[3] = argB; return 0x1234; });
+			Assert.Equal(cursor + 5, BinaryPrimitives.ReadUInt32LittleEndian(cursorCell.AsSpan(0)));
+			Assert.Equal((int)BinaryPrimitives.ReadUInt32LittleEndian(Convert.FromHexString(vector.GetProperty("resultHex").GetString()!).AsSpan(0)), result);
+			Assert.Equal(vector.GetProperty("submitted").GetBoolean(), submitted);
+			if (submitted)
+			{
+				byte[] expectedSubmit = Convert.FromHexString(vector.GetProperty("submitArgHex").GetString()!);
+				for (int i = 0; i < 4; i++)
+					Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(expectedSubmit.AsSpan(i * 4)), submitArgs[i]);
+			}
+			Assert.Equal(vector.GetProperty("flagsHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(MemoryMarshal.AsBytes(actionKinds.AsSpan())));
 		}
 	}
 

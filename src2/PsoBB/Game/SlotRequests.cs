@@ -1370,6 +1370,75 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006BA474 quest set-slot-action primitive: returns 0 when <paramref name="slotIndex"/>
+	/// exceeds 17 (the machine leaves the caller's eax there) and <paramref name="actionIndex"/>
+	/// when it exceeds 46; kinds 0 and 2 submit through the absorbed 0x80C248 (with 0 / argB as
+	/// the fourth argument) and store the kind in <paramref name="actionKinds"/>[slotIndex]; kinds
+	/// 1 and 3 store the kind without submitting; any other kind only returns the action index.
+	/// The submit runs before the flag store, as the machine orders it.
+	/// </summary>
+	[Original(0x006BA474)]
+	public static int SetSlotSpan(short kind, int slotIndex, int actionIndex, int argA, int argB, ushort[] actionKinds, Func<int, int, int, int, int> submit)
+	{
+		ArgumentNullException.ThrowIfNull(actionKinds);
+		ArgumentNullException.ThrowIfNull(submit);
+		if (slotIndex > 17)
+			return 0;
+		if (actionIndex > 46)
+			return actionIndex;
+		switch (kind)
+		{
+			case 0:
+			{
+				int result = submit(slotIndex, actionIndex, argA, 0);
+				actionKinds[slotIndex] = 0;
+				return result;
+			}
+			case 2:
+			{
+				int result = submit(slotIndex, actionIndex, argA, argB);
+				actionKinds[slotIndex] = 2;
+				return result;
+			}
+			case 1:
+			case 3:
+				actionKinds[slotIndex] = (ushort)kind;
+				return actionIndex;
+			default:
+				return actionIndex;
+		}
+	}
+
+	/// <summary>
+	/// The 0x006B4908 stream span opcode: reads five bytes through the absorbed quest reader
+	/// 0x6B4948 (buffer[cursor], cursor++) and returns <see cref="SetSlotSpan"/> dispatched as
+	/// (kind = third, slotIndex = first, actionIndex = second, argA = fourth, argB = fifth).
+	/// </summary>
+	[Original(0x006B4908)]
+	public static int SubmitStreamSpan(byte[] cursorCell, byte[] buffer, ushort[] actionKinds, Func<int, int, int, int, int> submit)
+	{
+		ArgumentNullException.ThrowIfNull(cursorCell);
+		ArgumentNullException.ThrowIfNull(buffer);
+		ArgumentNullException.ThrowIfNull(actionKinds);
+		ArgumentNullException.ThrowIfNull(submit);
+		int first = ReadStreamByte(cursorCell, buffer);
+		int second = ReadStreamByte(cursorCell, buffer);
+		int third = ReadStreamByte(cursorCell, buffer);
+		int fourth = ReadStreamByte(cursorCell, buffer);
+		int fifth = ReadStreamByte(cursorCell, buffer);
+		return SetSlotSpan((short)third, first, second, fourth, fifth, actionKinds, submit);
+	}
+
+	/// <summary>Mirrors the absorbed 0x6B4948 reader: buffer[cursor], then cursor++.</summary>
+	private static int ReadStreamByte(byte[] cursorCell, byte[] buffer)
+	{
+		int cursor = (int)BinaryPrimitives.ReadUInt32LittleEndian(cursorCell.AsSpan(0));
+		int value = buffer[cursor];
+		BinaryPrimitives.WriteUInt32LittleEndian(cursorCell.AsSpan(0), (uint)(cursor + 1));
+		return value;
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
