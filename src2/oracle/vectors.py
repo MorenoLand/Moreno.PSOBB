@@ -4132,6 +4132,60 @@ def effect_table_and_arg_push_vectors(read):
     write("006B8834_family.json", vectors)
 
 
+def record_copy_and_preset_vectors(read):
+    """Batch 125: 0x006B8C44 record copy into the table, 0x006B8D48 descriptor state, 0x006B8D98 preset selector."""
+    table_addr = 0x4011D000
+    scratch = 0x4012A000
+    object_page = 0x4012B000
+    vectors = []
+
+    fill = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch) + b"\x8b\x44\x24\x08\x8b\xc8"
+            + b"".join(b"\xc7\x41" + bytes([k * 4]) + struct.pack("<i", (k * 0x01010101 + 0x10203) * (-1 if k % 3 == 0 else 1)) for k in range(15))
+            + b"\xc3")
+    for word, index in ((0x12345, 3), (0xFFFF, 0x1F1), (0x0007, 0xF5)):
+        _, _, cap = run(read, 0x006B8C44, 150, [], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(0x500)),
+            (0x00A954CC, struct.pack("<ii", word, index)),
+            (scratch, bytes(4)),
+            (0x0077E2E0, fill),
+        ], capture=[(table_addr, 0x500), (scratch, 4)])
+        vectors.append({"entry": 0x006B8C44, "word": word, "index": index,
+                        "fillArg": struct.unpack("<i", bytes(cap[scratch]))[0], "tableHex": bytes(cap[table_addr]).hex()})
+
+    pattern = bytes(range(0x30, 0x44))
+    describe = (b"\x8b\x44\x24\x04"
+                + b"".join(b"\xc7\x40" + bytes([k]) + pattern[k:k + 4] for k in range(0, 20, 4))
+                + b"\xc2\x04\x00")
+    for found, answer, index in ((True, 7, 5), (True, 0, 0x1FF), (False, 1, 9)):
+        lookup = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch)
+                  + (b"\xb8" + struct.pack("<I", object_page) if found else b"\x31\xc0") + b"\xc3")
+        query = (b"\x56\x57\x89\xce\xbf" + struct.pack("<I", scratch + 8) + b"\xb9\x05\x00\x00\x00\xf3\xa5\x5f\x5e"
+                 + b"\xb8" + struct.pack("<i", answer) + b"\xc3")
+        _, _, cap = run(read, 0x006B8D48, 80, [], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(0x400)),
+            (0x00A954CC, struct.pack("<Ii", 0x00080004, index)),
+            (scratch, bytes(0x20)),
+            (object_page, bytes(0x10)),
+            (0x005C5528, lookup),
+            (0x005C425C, describe),
+            (0x005D29E4, query),
+        ], capture=[(table_addr, 0x400), (scratch, 0x20)])
+        s = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B8D48, "found": found, "answer": answer, "index": index, "patternHex": pattern.hex(),
+                        "lookupArg": struct.unpack_from("<I", s, 0)[0], "queriedHex": s[8:0x1C].hex(),
+                        "tableHex": bytes(cap[table_addr]).hex()})
+
+    for selection in (0, 7, 0x11, 0x12, 0xFFFFFFFF):
+        _, _, cap = run(read, 0x006B8D98, 217, [], memory=[
+            (0x00A954CC, struct.pack("<I", selection)),
+            (0x00AC9D4C, bytes([0xEE]) * 0x24),
+        ], capture=[(0x00AC9D4C, 0x24)])
+        vectors.append({"entry": 0x006B8D98, "selection": selection, "stateHex": bytes(cap[0x00AC9D4C]).hex()})
+    write("006B8C44_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -4387,6 +4441,7 @@ def main():
     slot_item_record_vectors(read)
     effect_and_handle_vectors(read)
     effect_table_and_arg_push_vectors(read)
+    record_copy_and_preset_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

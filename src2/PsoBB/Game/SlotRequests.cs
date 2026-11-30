@@ -2555,6 +2555,69 @@ public static class SlotRequests
 		table[index] = result != 0 ? 1 : 0;
 	}
 
+	/// <summary>
+	/// The 0x006B8C44 record copy: has 0x77E2E0(word of <c>0xA954CC</c>, buffer) fill a 15-dword record and copies
+	/// it to table[index..index+14] (index = the low byte of <c>0xA954D0</c>, the run itself untruncated).
+	/// </summary>
+	[Original(0x006B8C44)]
+	public static void CopyRecordToTable(byte[] idCell, byte[] indexCell, int[] table, Action<int, int[]> fill)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(fill);
+		byte index = indexCell[0];
+		int[] record = new int[15];
+		fill(BinaryPrimitives.ReadUInt16LittleEndian(idCell.AsSpan(0)), record);
+		record.CopyTo(table, index);
+	}
+
+	/// <summary>
+	/// The 0x006B8D48 descriptor state: table[low byte of <c>0xA954D0</c>] = 2 when no object answers the id
+	/// global (<c>0xA954CC</c>, 0x5C5528); otherwise 0 when the thiscall 0x5D29E4 on its 0x5C425C descriptor is
+	/// non-zero, else 1.
+	/// </summary>
+	[Original(0x006B8D48)]
+	public static void StoreDescriptorState(byte[] idCell, byte[] indexCell, int[] table, Func<int, byte[]?> findObject, Action<byte[], byte[]> describe, Func<byte[], int> query)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findObject);
+		ArgumentNullException.ThrowIfNull(describe);
+		ArgumentNullException.ThrowIfNull(query);
+		byte index = indexCell[0];
+		byte[]? found = findObject(BinaryPrimitives.ReadInt32LittleEndian(idCell.AsSpan(0)));
+		int state = 2;
+		if (found is not null)
+		{
+			byte[] descriptor = new byte[0x14];
+			describe(found, descriptor);
+			state = query(descriptor) != 0 ? 0 : 1;
+		}
+		table[index] = state;
+	}
+
+	private static readonly byte[] PresetIndexTable = BuildPresetIndexTable();
+
+	private static byte[] BuildPresetIndexTable()
+	{
+		byte[] values = new byte[18 * 4];
+		for (int k = 0; k < 18; k++)
+		{
+			BinaryPrimitives.WriteInt32LittleEndian(values.AsSpan(k * 4), k);
+		}
+		return values;
+	}
+
+	/// <summary>
+	/// The 0x006B8D98 preset selector: 0x6B4994 over the identity preset table copied from 0x969820 (0..17), so a
+	/// selection up to 0x11 (unsigned) fills the 0x24-byte state block (<c>0xAC9D4C</c>) with -1, the selection,
+	/// selection+1 twice and zeros.
+	/// </summary>
+	[Original(0x006B8D98)]
+	public static void SelectPresetEntry(byte[] selectionCell, byte[] stateBlock) => SelectPaletteEntry(selectionCell, PresetIndexTable, stateBlock);
+
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
 	{
 		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));
