@@ -6056,6 +6056,55 @@ def quest_board_save_vectors(read):
     write("006BEC38_family.json", vectors)
 
 
+def quest_board_notice_vectors(read):
+    """Batch 158: the board's 0x006BEB64 finish step and 0x006BEA90 notice-acknowledge step."""
+    scratch, code_page, obj, label = 0x4012A000, 0x40180000, 0x4012B000, 0x4012C000
+    idle, match, point = scratch + 0xC8, scratch + 0xCC, scratch + 0xD0
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    stubs = [(0x007930DC, quest_window_logger(scratch, 2, b"\x8b\x44\x24\x04\x05\x00\x00\x02\x00\xc3")),
+             (0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+             (0x0073EC50, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+             (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+             (0x00694C6C, quest_window_logger(scratch, 6, b"\xb8\x01\x00\x00\x00\xc3")),
+             (0x007C1160, quest_window_logger(scratch, 7, b"\x8b\x44\x24\x04\x3b\x05" + struct.pack("<I", match) + b"\x0f\x94\xc0\x0f\xb6\xc0\xc2\x04\x00")),
+             (0x0082E960, quest_window_logger(scratch, 9, b"\xc3")), (0x00760ACC, quest_window_logger(scratch, 10, b"\xc2\x04\x00")),
+             (0x006DB7B8, quest_window_logger(scratch, 11, b"\xa1" + struct.pack("<I", idle) + b"\xc3")),
+             (0x00792FE8, quest_window_logger(scratch, 12, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3"))]
+    args = {2: (False, 1), 3: (True, 2), 4: (False, 1), 5: (True, 2), 6: (False, 0), 7: (True, 1), 9: (False, 1), 10: (True, 1), 11: (True, 0), 12: (False, 2)}
+    cases = [  # (entry, length, fields, idle, match, label fields)
+        (0x006BEB64, 209, {0x460: 0x40170000, 0x48C: label, 0x494: 0x4015F800}, 0, 0, (0x0FFF, 0x44)),
+        (0x006BEB64, 209, {0x460: 0, 0x48C: label, 0x494: 0}, 0, 0, (0x0002, 0)),
+        (0x006BEB64, 209, {0x460: 0, 0x48C: 0, 0x494: 0}, 0, 0, None),
+        (0x006BEA90, 212, {0x494: 0x4015F800}, 0, 0x10, None), (0x006BEA90, 212, {0x494: 0x4015F800}, 1, 0x10, None),
+        (0x006BEA90, 212, {0x494: 0x4015F800}, 1, 0x20, None), (0x006BEA90, 212, {0x494: 0x4015F800}, 1, 0x40, None),
+        (0x006BEA90, 212, {0x494: 0}, 0, 0x20, None), (0x006BEA90, 212, {0x494: 0}, 0, 0x40, None),
+    ]
+    vectors = []
+    for entry, length, fields, idle_value, match_value, label_fields in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x4A0))
+        for offset, value in fields.items():
+            struct.pack_into("<I", image, offset, value)
+        label_image = bytearray(0x100)
+        if label_fields:
+            struct.pack_into("<H", label_image, 0x84, label_fields[0])
+            struct.pack_into("<I", label_image, 0x60, label_fields[1])
+        state = bytearray(0x400)
+        struct.pack_into("<2I", state, 0xC8, idle_value, match_value)
+        memory = [(scratch, bytes(state)), (obj, bytes(image)), (label, bytes(label_image)), (0x00A0F674, struct.pack("<2I", 0x10, 0x20)),
+                  (0x00AAB3AC, struct.pack("<I", 0x77777777))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, length, [], registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x400), (obj, 0x4A0), (label, 0x100), (0x00AAB3AC, 4)])
+        captured = bytes(cap[scratch])
+        vectors.append({"entry": entry, "objectAddress": obj, "label": label, "objectHex": bytes(image).hex(), "labelHex": bytes(label_image).hex(),
+                        "idle": idle_value, "match": match_value, "notice": 0x4015F000, "point": list(struct.unpack_from("<2f", captured, 0xD0)),
+                        "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex(),
+                        "labelAfterHex": bytes(cap[label]).hex(), "activeBoard": struct.unpack("<I", bytes(cap[0x00AAB3AC]))[0]})
+    write("006BEB64_family.json", vectors)
+
+
+
 
 
 
@@ -6366,6 +6415,7 @@ def main():
     attached_handle_steps_vectors(read)
     attached_handle_open_cancel_vectors(read)
     quest_board_save_vectors(read)
+    quest_board_notice_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

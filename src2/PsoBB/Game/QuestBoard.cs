@@ -69,16 +69,7 @@ public static class QuestBoard
 			return;
 		}
 		FreeBuffer(instance, host);
-		uint label = Read(instance, 0x48C);
-		if (label != 0)
-		{
-			memory.WriteUInt16(label + 0x84, (ushort)(memory.ReadUInt16(label + 0x84) & 0xFFFD));
-			uint child = memory.ReadUInt32(label + 0x60);
-			if (child != 0)
-			{
-				refreshChild(child, 1);
-			}
-		}
+		ReleaseLabel(instance, memory, refreshChild);
 		Write(instance, StateOffset, 0xE);
 		host.StoreGlobal(ActiveBoardGlobal, 0);
 	}
@@ -123,6 +114,84 @@ public static class QuestBoard
 		Write(instance, StateOffset, 0x15);
 	}
 
+	/// <summary>
+	/// 0x006BEB64: in the shipped build mode frees the buffer at +0x460, releases the label at +0x48C as
+	/// <see cref="CloseLabel"/> does, shows message 0x41 on the notice, moves to state 0x13 and clears
+	/// <see cref="ActiveBoardGlobal"/>.
+	/// </summary>
+	[Original(0x006BEB64)]
+	public static void FinishDelete(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (SystemSave.BuildMode() != 0)
+		{
+			return;
+		}
+		uint buffer = Read(instance, 0x460);
+		if (buffer != 0)
+		{
+			host.FreeBuffer(buffer);
+			Write(instance, 0x460, 0);
+		}
+		ReleaseLabel(instance, memory, host.RefreshChild);
+		ShowNotice(instance, address, host.GetMessageText(0x41), host);
+		Write(instance, StateOffset, 0x13);
+		host.StoreGlobal(ActiveBoardGlobal, 0);
+	}
+
+	/// <summary>
+	/// 0x006BEA90: waits while the notice at +0x494 exists and is still busy (0x6DB7B8 zero); then, when the active
+	/// pad holds the confirm or cancel mask, shows message (0x2A, 1) on the notice and moves to state 4.
+	/// </summary>
+	[Original(0x006BEA90)]
+	public static void AcknowledgeNotice(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (Read(instance, 0x494) != 0 && !host.IsNoticeIdle(address + 0x1C))
+		{
+			return;
+		}
+		if (!host.IsPressed(Pad(host), memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal))
+			&& !host.IsPressed(Pad(host), memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal + 4)))
+		{
+			return;
+		}
+		ShowNotice(instance, address, host.GetMessage(0x2A, 1), host);
+		Write(instance, StateOffset, 4);
+	}
+
+	/// <summary>
+	/// Shows <paramref name="text"/> (flags 0x81) on the notice of the sub-object at +0x1C, opening the notice (text
+	/// 0x31 at (444, 84)) into +0x494 first when there is none.
+	/// </summary>
+	private static void ShowNotice(byte[] instance, uint address, uint text, IQuestBoardStepHost host)
+	{
+		uint subobject = address + 0x1C;
+		if (Read(instance, 0x494) == 0)
+		{
+			Write(instance, 0x494, host.OpenNotice(subobject, host.GetText(0x31), 444f, 84f));
+		}
+		host.SetNoticeText(subobject, text, 0x81);
+	}
+
+	private static void ReleaseLabel(byte[] instance, INativeMemory memory, Action<uint, int> refreshChild)
+	{
+		uint label = Read(instance, 0x48C);
+		if (label != 0)
+		{
+			memory.WriteUInt16(label + 0x84, (ushort)(memory.ReadUInt16(label + 0x84) & 0xFFFD));
+			uint child = memory.ReadUInt32(label + 0x60);
+			if (child != 0)
+			{
+				refreshChild(child, 1);
+			}
+		}
+	}
+
 	private static uint Pad(IQuestBoardStepHost host) => AttachedHandleSteps.PadStates + (uint)host.ActivePad() * 0x50;
 
 	/// <summary>
@@ -142,13 +211,7 @@ public static class QuestBoard
 			return;
 		}
 		Write(instance, StateOffset, state);
-		uint text = host.GetMessageText(0xC);
-		uint subobject = address + 0x1C;
-		if (Read(instance, 0x494) == 0)
-		{
-			Write(instance, 0x494, host.OpenNotice(subobject, host.GetText(0x31), 444f, 84f));
-		}
-		host.SetNoticeText(subobject, text, 0x81);
+		ShowNotice(instance, address, host.GetMessageText(0xC), host);
 		if (refresh)
 		{
 			host.StoreGlobal(RefreshGlobal, 1);
@@ -193,6 +256,18 @@ public interface IQuestBoardStepHost
 
 	/// <summary>0x007C1160: returns whether the controller state at <paramref name="pad"/> holds <paramref name="mask"/>.</summary>
 	bool IsPressed(uint pad, uint mask);
+
+	/// <summary>0x0082E960: frees a buffer.</summary>
+	void FreeBuffer(uint buffer);
+
+	/// <summary>0x00760ACC: refreshes a label's child.</summary>
+	void RefreshChild(uint child, int value);
+
+	/// <summary>0x006DB7B8: returns whether the sub-object's notice is idle.</summary>
+	bool IsNoticeIdle(uint subobject);
+
+	/// <summary>0x00792FE8: looks up a message by group and id.</summary>
+	uint GetMessage(int group, int id);
 
 	/// <summary>0x0079AC9C: the dismiss call.</summary>
 	void Dismiss();

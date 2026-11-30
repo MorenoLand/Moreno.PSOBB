@@ -4555,7 +4555,7 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
-	private sealed class LoggingBoardStepHost(int saved, uint match, uint notice) : IQuestBoardStepHost
+	private sealed class LoggingBoardStepHost(int saved, uint match, uint notice, bool idle = false) : IQuestBoardStepHost
 	{
 		public List<uint[]> Calls { get; } = [];
 		public float[] Point { get; } = new float[2];
@@ -4569,6 +4569,10 @@ public sealed class GameplayBatch75GoldenTests
 		public int ActivePad() { Calls.Add([6, 0, 0, 0, 0, 0, 0, 0]); return 1; }
 		public bool IsPressed(uint pad, uint mask) { Calls.Add([7, pad, mask, 0, 0, 0, 0, 0]); return mask == match; }
 		public void Dismiss() => Calls.Add([8, 0, 0, 0, 0, 0, 0, 0]);
+		public void FreeBuffer(uint buffer) => Calls.Add([9, 0, buffer, 0, 0, 0, 0, 0]);
+		public void RefreshChild(uint child, int value) => Calls.Add([10, child, (uint)value, 0, 0, 0, 0, 0]);
+		public bool IsNoticeIdle(uint subobject) { Calls.Add([11, subobject, 0, 0, 0, 0, 0, 0]); return idle; }
+		public uint GetMessage(int group, int id) { Calls.Add([12, 0, (uint)group, (uint)id, 0, 0, 0, 0]); return (uint)id + 0x50000; }
 		public void StoreGlobal(uint address, uint value)
 		{
 			if (address == QuestBoard.ActiveBoardGlobal)
@@ -4619,6 +4623,38 @@ public sealed class GameplayBatch75GoldenTests
 				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
 			Assert.Equal(vector.GetProperty("activeBoard").GetUInt32(), host.ActiveBoard);
 			Assert.Equal(vector.GetProperty("refresh").GetUInt32(), host.Refresh);
+		}
+	}
+
+	[Fact]
+	public void QuestBoardNotice_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BEB64_family.json");
+		Assert.Equal(9, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] label = Convert.FromHexString(vector.GetProperty("labelHex").GetString()!);
+			byte[] masks = new byte[8];
+			BinaryPrimitives.WriteUInt32LittleEndian(masks, 0x10);
+			BinaryPrimitives.WriteUInt32LittleEndian(masks.AsSpan(4), 0x20);
+			RegionMemory memory = new RegionMemory().Map(AttachedHandleSteps.ConfirmMaskGlobal, masks).Map(vector.GetProperty("label").GetUInt32(), label);
+			LoggingBoardStepHost host = new(0, vector.GetProperty("match").GetUInt32(), vector.GetProperty("notice").GetUInt32(), vector.GetProperty("idle").GetInt32() != 0);
+			if (vector.GetProperty("entry").GetInt32() == 0x006BEB64)
+				QuestBoard.FinishDelete(instance, address, memory, host);
+			else
+				QuestBoard.AcknowledgeNotice(instance, address, memory, host);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("labelAfterHex").GetString(), Convert.ToHexString(label).ToLowerInvariant());
+			// The point is passed by stack pointer in the original; compare its contents instead.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] == 5))
+				row[3] = 0;
+			Assert.Equal(expected, host.Calls);
+			if (expected.Any(r => r[0] == 5))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
+			Assert.Equal(vector.GetProperty("activeBoard").GetUInt32(), host.ActiveBoard);
 		}
 	}
 
