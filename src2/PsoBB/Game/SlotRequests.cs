@@ -1596,7 +1596,7 @@ public static class SlotRequests
 		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x18), table[(byte)(index + 2)]);
 		BinaryPrimitives.WriteSingleLittleEndian(frame.AsSpan(0x28), table[(byte)(index + 3)]);
 		BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(0x34), table[(byte)(index + 4)]);
-		query(frame.AsSpan(4, 8).ToArray());
+		query(frame);
 	}
 
 	/// <summary>

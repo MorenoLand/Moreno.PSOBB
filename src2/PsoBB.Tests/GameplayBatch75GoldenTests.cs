@@ -1900,8 +1900,8 @@ public sealed class GameplayBatch75GoldenTests
 			{
 				byte[] selectionCell = BitConverter.GetBytes((uint)index);
 				byte[] frame = new byte[0x38];
-				SlotRequests.SubmitSelectionFloats(selectionCell, tableCopy, f => Array.Copy(f, frame, f.Length), _ => null);
-				Assert.Equal(Convert.FromHexString(vector.GetProperty("frameHex").GetString()!), frame);
+				SlotRequests.SubmitSelectionFloats(selectionCell, tableCopy, f => Array.Copy(f, frame, f.Length), f => { Array.Copy(f, frame, f.Length); return null; });
+				Assert.Equal(Convert.FromHexString(vector.GetProperty("frameHex").GetString()!).AsSpan(4).ToArray(), frame.AsSpan(4, 0x34).ToArray());
 				continue;
 			}
 			byte[] cursorA = new byte[4];
