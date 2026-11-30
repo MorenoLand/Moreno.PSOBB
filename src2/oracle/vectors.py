@@ -2056,6 +2056,78 @@ def table_query_frame_vectors(read):
     write("006B3F94.json", query_vectors)
 
 
+def table_resolve_entry_vectors(read):
+    """Batch 99: the 0x006B4120/0x006B41EC resolve chains (id from resolved+0xD8)."""
+    table_addr = 0x4011D000
+    mark_addr = 0x40119000
+    slot_addr = 0x40124000
+    entry_addr = 0x40125000
+    subject_addr = 0x40126000
+    fs_base = 0x40106000
+    stub_lookup = b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    stub_lookup_none = b"\x31\xC0\xC3"
+    stub_frame = b"\xC3"
+    stub_query = (
+        b"\x89\x0D" + struct.pack("<I", mark_addr)
+        + b"\x8B\x44\x24\x04"
+        + b"\x8B\x00\xA3" + struct.pack("<I", mark_addr + 4)
+        + b"\xB8" + struct.pack("<I", entry_addr) + b"\xC2\x04\x00"
+    )
+    stub_query_none = b"\x31\xC0\xC2\x04\x00"
+    stub_resolve = (
+        b"\xB8" + struct.pack("<I", subject_addr)
+        + b"\xC7\x80\xD8\x00\x00\x00\x34\x12\xCD\xAB"
+        + b"\xC3"
+    )
+    stub_resolve_none = b"\x31\xC0\xC3"
+    table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
+    table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
+    resolve_vectors = []
+    for entry, src, dst, lookup, query, resolve in (
+        (0x006B4120, 4, 8, stub_lookup, stub_query, stub_resolve),
+        (0x006B4120, 5, 9, stub_lookup, stub_query_none, stub_resolve),
+        (0x006B4120, 6, 10, stub_lookup, stub_query, stub_resolve_none),
+        (0x006B4120, 7, 11, stub_lookup_none, stub_query, stub_resolve),
+        (0x006B41EC, 0, 8, stub_lookup, stub_query, stub_resolve),
+        (0x006B41EC, 3, 9, stub_lookup, stub_query_none, stub_resolve),
+        (0x006B41EC, 1, 10, stub_lookup, stub_query, stub_resolve_none),
+        (0x006B41EC, 2, 11, stub_lookup_none, stub_query, stub_resolve),
+    ):
+        args = [src, dst]
+        _, _, cap = run(
+            read, entry, 0, args,
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A9C4F4, struct.pack("<I", 0x2222)),
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, table_bytes),
+                (0x0068D5A8, lookup),
+                (0x005D6A3C, stub_frame),
+                (0x006A4E50, query),
+                (0x006A60DC, resolve),
+                (mark_addr, bytes(8)),
+                (slot_addr, bytes(8)),
+                (entry_addr, bytes(8)),
+                (subject_addr, bytes(0xE0)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(mark_addr, 8), (table_addr, 0x400)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        table_after = bytes(cap[table_addr])
+        resolve_vectors.append({
+            "entry": entry,
+            "srcIndex": src,
+            "targetIndex": dst,
+            "mode": "full" if lookup is stub_lookup and query is stub_query and resolve is stub_resolve else ("slotNull" if lookup is stub_lookup_none else ("entryNull" if query is stub_query_none else "resolveNull")),
+            "querySlotHex": mark[0:4].hex(),
+            "queryFrameHex": mark[4:8].hex(),
+            "tableSlotHex": table_after[dst * 4 : dst * 4 + 4].hex(),
+        })
+    write("006B4120_family.json", resolve_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2289,6 +2361,7 @@ def main():
     table_selection_change_vectors(read)
     table_query_bytes_vectors(read)
     table_query_frame_vectors(read)
+    table_resolve_entry_vectors(read)
 
 
 def player_slot_vectors(read):

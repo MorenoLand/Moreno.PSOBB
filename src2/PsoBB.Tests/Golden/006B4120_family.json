@@ -1,0 +1,74 @@
+[
+	{
+		"entry": 7029024,
+		"srcIndex": 4,
+		"targetIndex": 8,
+		"mode": "full",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "aabbcc00",
+		"tableSlotHex": "3412cdab"
+	},
+	{
+		"entry": 7029024,
+		"srcIndex": 5,
+		"targetIndex": 9,
+		"mode": "entryNull",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "00000000",
+		"tableSlotHex": "ffffffff"
+	},
+	{
+		"entry": 7029024,
+		"srcIndex": 6,
+		"targetIndex": 10,
+		"mode": "resolveNull",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "cc283200",
+		"tableSlotHex": "ffffffff"
+	},
+	{
+		"entry": 7029024,
+		"srcIndex": 7,
+		"targetIndex": 11,
+		"mode": "slotNull",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "00000000",
+		"tableSlotHex": "ffffffff"
+	},
+	{
+		"entry": 7029228,
+		"srcIndex": 0,
+		"targetIndex": 8,
+		"mode": "full",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "0a141e00",
+		"tableSlotHex": "3412cdab"
+	},
+	{
+		"entry": 7029228,
+		"srcIndex": 3,
+		"targetIndex": 9,
+		"mode": "entryNull",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "00000000",
+		"tableSlotHex": "ffffffff"
+	},
+	{
+		"entry": 7029228,
+		"srcIndex": 1,
+		"targetIndex": 10,
+		"mode": "resolveNull",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "141e5a00",
+		"tableSlotHex": "ffffffff"
+	},
+	{
+		"entry": 7029228,
+		"srcIndex": 2,
+		"targetIndex": 11,
+		"mode": "slotNull",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "00000000",
+		"tableSlotHex": "ffffffff"
+	}
+]

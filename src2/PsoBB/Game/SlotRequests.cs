@@ -1058,6 +1058,62 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// Shared core for the 0x006B4120 family: resolves the target-id global (0xA9C4F4) through
+	/// 0x68D5A8 (absent -> table[targetIndex] = -1), builds an 8-byte frame (ctor via 0x5D6A3C,
+	/// then <paramref name="sourceCount"/> byte-truncated table bytes of table[srcIndex..] at
+	/// +0/+1/+2 and +4), walks it through 0x6A4E50 and 0x6A60DC (each null -> -1) and stores
+	/// the dword at resolved+0xD8 into table[targetIndex].
+	/// </summary>
+	private static void SubmitResolveEntryCore(byte srcIndex, byte targetIndex, int sourceCount, int[] table, byte[] targetIdCell, Func<ushort, byte[]?> findTargetSlot, Action<byte[]> initFrame, Func<byte[], byte[], byte[]?> queryEntry, Func<byte[], byte[]?> resolveEntry)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findTargetSlot);
+		ArgumentNullException.ThrowIfNull(initFrame);
+		ArgumentNullException.ThrowIfNull(queryEntry);
+		ArgumentNullException.ThrowIfNull(resolveEntry);
+		byte[]? slot = findTargetSlot((ushort)BinaryPrimitives.ReadUInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+		{
+			table[targetIndex] = -1;
+			return;
+		}
+		byte[] frame = new byte[8];
+		initFrame(frame);
+		for (int i = 0; i < sourceCount; i++)
+		{
+			frame[i < 3 ? i : 4] = (byte)table[(byte)(srcIndex + i)];
+		}
+		byte[]? entry = queryEntry(slot, frame);
+		if (entry is null)
+		{
+			table[targetIndex] = -1;
+			return;
+		}
+		byte[]? subject = resolveEntry(entry);
+		if (subject is null)
+		{
+			table[targetIndex] = -1;
+			return;
+		}
+		table[targetIndex] = BinaryPrimitives.ReadInt32LittleEndian(subject.AsSpan(0xD8));
+	}
+
+	/// <summary>The 0x006B4120 variant: two indexes - table[srcIndex..srcIndex+2] fills frame[0..2], the id lands in table[targetIndex].</summary>
+	[Original(0x006B4120)]
+	public static void SubmitTableIdFromEntry(byte srcIndex, byte targetIndex, int[] table, byte[] targetIdCell, Func<ushort, byte[]?> findTargetSlot, Action<byte[]> initFrame, Func<byte[], byte[], byte[]?> queryEntry, Func<byte[], byte[]?> resolveEntry)
+	{
+		SubmitResolveEntryCore(srcIndex, targetIndex, 3, table, targetIdCell, findTargetSlot, initFrame, queryEntry, resolveEntry);
+	}
+
+	/// <summary>The 0x006B41EC variant: frame[0..2] and frame[4] carry table[srcIndex..srcIndex+3].</summary>
+	[Original(0x006B41EC)]
+	public static void SubmitTableIdFromEntryWide(byte srcIndex, byte targetIndex, int[] table, byte[] targetIdCell, Func<ushort, byte[]?> findTargetSlot, Action<byte[]> initFrame, Func<byte[], byte[], byte[]?> queryEntry, Func<byte[], byte[]?> resolveEntry)
+	{
+		SubmitResolveEntryCore(srcIndex, targetIndex, 4, table, targetIdCell, findTargetSlot, initFrame, queryEntry, resolveEntry);
+	}
+
+	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
 	/// (<c>0x007B3D2C</c>) unless the target slot is missing, the id is zero, or the slot's
