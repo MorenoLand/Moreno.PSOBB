@@ -2756,29 +2756,26 @@ def table_group_counter_vectors(read):
     slot_addr = 0x40124000
     flag_addr = 0xA8EF94
     fs_base = 0x40106000
-    stub_submit = b"\x89\x0D" + struct.pack("<I", mark_addr) + b"\x31\xC0\xC3"
     stub_lookup = b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
     stub_lookup_none = b"\x31\xC0\xC3"
-    stub_query = (
-        b"\x89\x0D" + struct.pack("<I", mark_addr + 16)
-        + b"\x8B\x44\x24\x08\x89\x15" + struct.pack("<I", mark_addr + 20)
-        + b"\xB8\x03\x00\x00\x00\xC2\x04\x00"
-    )
-    stub_query_obj = (
-        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr + 28)
-        + b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
-    )
     stub_frame = b"\xC3"
     stub_resolve = b"\xB8\x34\x12\x00\x00\xC3"
+    stub_query_obj = (
+        b"\x8B\x44\x24\x04\xA3" + struct.pack("<I", mark_addr)
+        + b"\xB8" + struct.pack("<I", slot_addr) + b"\xC3"
+    )
+    stub_query_obj_none = b"\x31\xC0\xC3"
     table_values = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333]
     table_bytes = b"".join(struct.pack("<i", value) for value in table_values)
     group_vectors = []
     for entry, a, dst, lookup, query in (
-        (0x006B572C, 0, 8, stub_lookup, stub_query),
-        (0x006B572C, 1, 9, stub_lookup, stub_query),
-        (0x006B572C, 0, 10, stub_lookup_none, stub_query),
-        (0x006B5988, 0, 0, stub_lookup, stub_query),
-        (0x006B5994, 0, 0, stub_lookup, stub_query),
+        (0x006B572C, 0, 8, stub_lookup, None),
+        (0x006B572C, 1, 9, stub_lookup, None),
+        (0x006B572C, 0, 10, stub_lookup_none, None),
+        (0x006B5894, 0, 8, stub_lookup, stub_query_obj),
+        (0x006B5894, 3, 9, stub_lookup, stub_query_obj_none),
+        (0x006B5988, 0, 0, stub_lookup, stub_query_obj),
+        (0x006B5994, 0, 0, stub_lookup, stub_query_obj),
     ):
         args = []
         if entry == 0x006B572C:
@@ -2793,7 +2790,6 @@ def table_group_counter_vectors(read):
             (0x005D6A3C, stub_frame),
             (0x005E3AAC, stub_resolve),
             (0x004DAA98, query if query is not None else stub_query_obj),
-            (0x0068EC44, stub_query),
             (flag_addr, struct.pack("<I", 7)),
             (mark_addr, bytes(8)),
             (slot_addr, bytes(0x420)),
