@@ -1716,6 +1716,22 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SubmitRatioBlock_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B63A4.json");
+		int[] table = new int[32];
+		int[] seeded = [10, 20, 30, 90, 0x0AAA, 0x0BBB, 0x0CCC, 40, 50, 60, 45, 0x1111, 0x2222, 0x3333];
+		Array.Copy(seeded, table, seeded.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte index = (byte)vector.GetProperty("index").GetUInt32();
+			byte[]? blockSeen = null;
+			SlotRequests.SubmitRatioBlock(index, table, blockSeenSeen => blockSeen = blockSeenSeen);
+			Assert.Equal(Convert.FromHexString(vector.GetProperty("blockHex").GetString()!), blockSeen);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

@@ -1531,6 +1531,24 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B63A4 ratio block: builds ten float ratios table[index+2k] / table[index+2k+1]
+	/// (untruncated pointer indexing) in a 40-byte block and hands it to the absorbed 0x4DEF94
+	/// (thiscall, this = the block).
+	/// </summary>
+	[Original(0x006B63A4)]
+	public static void SubmitRatioBlock(byte index, int[] table, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] ratios = new byte[40];
+		for (int k = 0; k < 10; k++)
+		{
+			BinaryPrimitives.WriteSingleLittleEndian(ratios.AsSpan(k * 4), (float)table[index + k * 2] / table[index + k * 2 + 1]);
+		}
+		submit(ratios);
+	}
+
+	/// <summary>
 	/// The 0x006B5CB8 release: resolves table[indexA] through the absorbed 0x68D5A8 — absent ->
 	/// table[(byte)(indexB+1)] = 0; then 0x7772BC(slot, table[(byte)(indexA+1)]): non-zero ->
 	/// submits a kind-0xC9/2 record carrying the NEGATED table value through the thiscall sink
