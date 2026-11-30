@@ -115,6 +115,16 @@ public static class SystemSave
 	public static int BuildMode() => 0;
 
 	/// <summary>
+	/// Returns the free save slots, 0x1000 less <see cref="BuildMode"/> and never below zero (<c>0x008002F0</c>).
+	/// </summary>
+	[Original(0x008002F0)]
+	public static int FreeSlots()
+	{
+		int free = 0x1000 - BuildMode();
+		return free < 0 ? 0 : free;
+	}
+
+	/// <summary>
 	/// Returns the system version byte at <c>0x00793228</c>.
 	/// </summary>
 	[Original(0x00793228)]

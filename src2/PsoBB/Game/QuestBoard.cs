@@ -404,6 +404,79 @@ public static class QuestBoard
 		ShowNotice(instance, address, text, host);
 	}
 
+	/// <summary>The kind word the attached handle object takes (<c>0x9CEAAC</c>).</summary>
+	public const uint AttachedKindGlobal = 0x009CEAAC;
+
+	/// <summary>The callback 0x006BF6B8 stores at +0x1C and +0x20 of the object it attaches (<c>0x6BFE10</c>).</summary>
+	public const uint AttachedCallback = 0x006BFE10;
+
+	/// <summary>The free-block result that asks for the attached check object.</summary>
+	public const int FreeBlocksAttach = unchecked((int)0xFFFFFF03);
+
+	/// <summary>
+	/// 0x006BF6B8: the save-space check. With handle 0 unsupported (0x82C204) it waits for the cancel mask and then
+	/// shows message (0x2A, 1) and moves to state 4. Otherwise it reads the free blocks (0x82C22C(0, 0)):
+	/// <see cref="FreeBlocksAttach"/> allocates and constructs the attached check object (callbacks
+	/// <see cref="AttachedCallback"/>) and moves to state 0x16; -255 or -1 does nothing; fewer than +0x430 shows message
+	/// text 0x45 and moves to state 0x12. Otherwise, with <see cref="SystemSave.BuildMode"/> below 0x1000 and the free
+	/// slots (0x8002F0) at least +0x498, it replaces the dialog at +0x490 with a panel (0x735874, text 0x2D), shows
+	/// message text 0x40 and moves to state 6; failing that it shows message text 0x60 and moves to state 0x12.
+	/// </summary>
+	/// <remarks>The original writes the callbacks through a null object when the allocation fails, so that faults.</remarks>
+	[Original(0x006BF6B8)]
+	public static void CheckSpace(byte[] instance, uint address, INativeMemory memory, IQuestBoardCheckHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (!host.IsHandleSupported(0))
+		{
+			if (host.IsPressed(Pad(host), memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal + 4)))
+			{
+				ShowNotice(instance, address, host.GetMessage(0x2A, 1), host);
+				Write(instance, StateOffset, 4);
+			}
+			return;
+		}
+		int free = host.FreeBlocks(0, 0);
+		if (free == FreeBlocksAttach)
+		{
+			uint created = host.AllocateObject(0x3C);
+			if (created == 0)
+			{
+				throw new InvalidOperationException("The original writes the callbacks through a null object.");
+			}
+			byte[] attached = host.Resolve(created);
+			ResourceHolders.ConstructAttachedHandleObject(attached, address, 0, (int)memory.ReadUInt32(AttachedKindGlobal), host);
+			BinaryPrimitives.WriteUInt32LittleEndian(attached.AsSpan(0x1C), AttachedCallback);
+			BinaryPrimitives.WriteUInt32LittleEndian(attached.AsSpan(0x20), AttachedCallback);
+			Write(instance, StateOffset, 0x16);
+			return;
+		}
+		if (free == SaveFileCheck.InvalidHandleStatus || free == -1)
+		{
+			return;
+		}
+		if (free < (int)Read(instance, 0x430))
+		{
+			ShowNotice(instance, address, host.GetMessageText(0x45), host);
+			Write(instance, StateOffset, 0x12);
+			return;
+		}
+		int mode = SystemSave.BuildMode();
+		int slots = host.FreeSlots(0);
+		if (mode < 0x1000 && slots >= (int)Read(instance, 0x498))
+		{
+			ReleaseDialog(instance, host);
+			Write(instance, 0x490, host.CreatePanel(host.GetText(0x2D)));
+			ShowNotice(instance, address, host.GetMessageText(0x40), host);
+			Write(instance, StateOffset, 6);
+			return;
+		}
+		ShowNotice(instance, address, host.GetMessageText(0x60), host);
+		Write(instance, StateOffset, 0x12);
+	}
+
 	private static void Accept(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
 	{
 		ReleaseDialog(instance, host);
@@ -551,4 +624,20 @@ public interface IQuestBoardLoadHost
 
 	/// <summary>0x0082C34C: loads a save into <paramref name="buffer"/> as the 0x60-byte <paramref name="record"/> describes; the size read, or <see cref="QuestBoard.LoadFailed"/>.</summary>
 	int LoadSave(uint buffer, ReadOnlySpan<byte> record);
+}
+
+/// <summary>The calls the quest board's save-space check makes beyond the step calls.</summary>
+public interface IQuestBoardCheckHost : IQuestBoardStepHost, IRenderObjectHost
+{
+	/// <summary>0x0082C204: whether the save handle is supported (<see cref="SaveFileCheck.IsHandleSupported"/>).</summary>
+	bool IsHandleSupported(uint handle);
+
+	/// <summary>0x0082C22C: the free blocks on the save device (<see cref="SaveFileCheck.FreeBlocks"/>).</summary>
+	int FreeBlocks(uint handle, int skip);
+
+	/// <summary>0x008002F0: the free save slots (<see cref="SystemSave.FreeSlots"/>).</summary>
+	int FreeSlots(int card);
+
+	/// <summary>0x00735874: creates a panel from a text.</summary>
+	uint CreatePanel(uint text);
 }

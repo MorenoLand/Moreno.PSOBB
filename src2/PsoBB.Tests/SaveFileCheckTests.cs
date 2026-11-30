@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PsoBB.Data;
 using PsoBB.Save;
 
@@ -6,6 +7,7 @@ namespace PsoBB.Tests;
 /// <summary>
 /// Checks the state-9 file existence and length helpers and the shared status word.
 /// </summary>
+[Collection("Game state")]
 public sealed class SaveFileCheckTests
 {
 	[Fact]
@@ -94,6 +96,26 @@ public sealed class SaveFileCheckTests
 			bool found = _files.TryGetValue(name, out byte[]? stored);
 			data = found ? stored : ReadOnlyMemory<byte>.Empty;
 			return found;
+		}
+	}
+
+	[Fact]
+	public void FreeSpaceHelpers_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("0082C22C_family.json");
+		Assert.Equal(8, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int[] args = vector.GetProperty("args").EnumerateArray().Select(a => a.GetInt32()).ToArray();
+			SaveFileCheck.LastStatus = 0x7B;
+			int returned = vector.GetProperty("entry").GetInt32() switch
+			{
+				0x0082C22C => SaveFileCheck.FreeBlocks((uint)args[0], args[1]),
+				0x00844D38 => SaveFileCheck.DeviceFreeBytes(),
+				_ => SystemSave.FreeSlots(),
+			};
+			Assert.Equal(vector.GetProperty("returned").GetInt32(), returned);
+			Assert.Equal(vector.GetProperty("status").GetInt32(), SaveFileCheck.LastStatus);
 		}
 	}
 }

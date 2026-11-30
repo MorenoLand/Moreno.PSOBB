@@ -151,6 +151,24 @@ public static class SaveFileCheck
 		return files.Exists(name) ? (uint)files.GetLength(name) : 0;
 	}
 
+	/// <summary>The free bytes on the save device; <c>0x00844D38</c> is a constant in this image.</summary>
+	[Original(0x00844D38)]
+	public static int DeviceFreeBytes() => 0x30D40000;
+
+	/// <summary>
+	/// Returns the free space in 0x4000-byte blocks for <paramref name="handle"/> (<c>0x0082C22C</c>): the handle
+	/// check's status when it fails, zero when <paramref name="skip"/> is set, otherwise
+	/// <see cref="DeviceFreeBytes"/> / 0x4000.
+	/// </summary>
+	[Original(0x0082C22C)]
+	public static int FreeBlocks(uint handle, int skip)
+	{
+		int status = ValidateHandleCore(handle);
+		if (status != 0)
+			return status;
+		return skip != 0 ? 0 : DeviceFreeBytes() / 0x4000;
+	}
+
 	[Original(0x0082C208)]
 	private static bool TestHandle(uint handle) => handle < 2;
 

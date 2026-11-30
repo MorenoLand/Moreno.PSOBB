@@ -1,0 +1,69 @@
+[
+	{
+		"entry": 8569388,
+		"args": [
+			0,
+			0
+		],
+		"returned": 50000,
+		"status": 0
+	},
+	{
+		"entry": 8569388,
+		"args": [
+			1,
+			0
+		],
+		"returned": 50000,
+		"status": 0
+	},
+	{
+		"entry": 8569388,
+		"args": [
+			0,
+			1
+		],
+		"returned": 0,
+		"status": 0
+	},
+	{
+		"entry": 8569388,
+		"args": [
+			2,
+			0
+		],
+		"returned": -255,
+		"status": 123
+	},
+	{
+		"entry": 8569388,
+		"args": [
+			7,
+			1
+		],
+		"returned": -255,
+		"status": 123
+	},
+	{
+		"entry": 8670520,
+		"args": [],
+		"returned": 819200000,
+		"status": 123
+	},
+	{
+		"entry": 8389360,
+		"args": [
+			0
+		],
+		"returned": 4096,
+		"status": 123
+	},
+	{
+		"entry": 8389360,
+		"args": [
+			3
+		],
+		"returned": 4096,
+		"status": 123
+	}
+]

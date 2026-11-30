@@ -6271,6 +6271,71 @@ def quest_board_opening_notice_vectors(read):
     write("006BFB4C_family.json", vectors)
 
 
+def save_space_vectors(read):
+    """Batch 163: 0x0082C22C free blocks, 0x00844D38 device free bytes and 0x008002F0 free slots, run for real."""
+    vectors = []
+    for entry, length, stack in ((0x0082C22C, 50, [0, 0]), (0x0082C22C, 50, [1, 0]), (0x0082C22C, 50, [0, 1]), (0x0082C22C, 50, [2, 0]),
+                                 (0x0082C22C, 50, [7, 1]), (0x00844D38, 6, []), (0x008002F0, 26, [0]), (0x008002F0, 26, [3])):
+        eax, _, cap = run(read, entry, length, list(stack), memory=[(0x00ACBA30, struct.pack("<i", 0x7B))], capture=[(0x00ACBA30, 4)])
+        vectors.append({"entry": entry, "args": stack, "returned": struct.unpack("<i", struct.pack("<I", eax))[0],
+                        "status": struct.unpack("<i", bytes(cap[0x00ACBA30]))[0]})
+    write("0082C22C_family.json", vectors)
+
+
+def quest_board_check_space_vectors(read):
+    """Batch 163: the board's 0x006BF6B8 save-space check."""
+    scratch, code_page, obj, created = 0x4012A000, 0x40180000, 0x4012B000, 0x4012D000
+    config, match, point = scratch + 0x3C0, scratch + 0xCC, scratch + 0xD0
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    shared = [(0x007930DC, quest_window_logger(scratch, 2, b"\x8b\x44\x24\x04\x05\x00\x00\x02\x00\xc3")),
+              (0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+              (0x0073EC50, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+              (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+              (0x00694C6C, quest_window_logger(scratch, 6, b"\xb8\x01\x00\x00\x00\xc3")),
+              (0x007C1160, quest_window_logger(scratch, 7, b"\x8b\x44\x24\x04\x3b\x05" + struct.pack("<I", match) + b"\x0f\x94\xc0\x0f\xb6\xc0\xc2\x04\x00")),
+              (0x00792FE8, quest_window_logger(scratch, 12, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3")),
+              (0x007127B0, quest_window_logger(scratch, 14, b"\xc3")),
+              (0x00735874, quest_window_logger(scratch, 23, b"\x8b\x44\x24\x04\x05\x00\x00\x03\x00\xc3")),
+              (0x005CABA4, quest_window_logger(scratch, 24, value(3))),
+              (0x008193CC, quest_window_logger(scratch, 1, b"\xc2\x04\x00"))]
+    probes = [(0x0082C204, quest_window_logger(scratch, 20, value(0))), (0x0082C22C, quest_window_logger(scratch, 21, value(1))),
+              (0x008002F0, quest_window_logger(scratch, 22, value(2)))]
+    args = {1: (True, 1), 2: (False, 1), 3: (True, 2), 4: (False, 1), 5: (True, 2), 6: (False, 0), 7: (True, 1), 12: (False, 2), 14: (True, 0),
+            20: (False, 1), 21: (False, 2), 22: (False, 1), 23: (False, 1), 24: (False, 1)}
+    cases = [  # (real probes, supported, free, slots, match, fields)
+        (False, 0, 0, 0, 0x20, {0x494: 0}), (False, 0, 0, 0, 0x10, {0x494: 0x4015F800}),
+        (False, 1, -253, 0, 0, {0x494: 0}), (False, 1, -255, 0, 0, {}), (False, 1, -1, 0, 0, {}),
+        (False, 1, 5, 0, 0, {0x430: 10, 0x494: 0x4015F800}), (False, 1, -2, 0, 0, {0x430: 10, 0x494: 0}),
+        (False, 1, 10, 0x20, 0, {0x430: 10, 0x498: 0x20, 0x490: 0x4015E000, 0x494: 0x4015F800}),
+        (False, 1, 50000, 0x1000, 0, {0x430: 10, 0x498: 0x20, 0x490: 0, 0x494: 0}),
+        (False, 1, 50000, 3, 0, {0x430: 10, 0x498: 0x20, 0x490: 0x4015E000, 0x494: 0}),
+        (True, 0, 0, 0, 0, {0x430: 50000, 0x498: 0x1000, 0x490: 0x4015E000, 0x494: 0x4015F800}),
+        (True, 0, 0, 0, 0, {0x430: 50001, 0x494: 0x4015F800}), (True, 0, 0, 0, 0, {0x430: 10, 0x498: 0x1001, 0x494: 0})]
+    vectors = []
+    for real, supported, free, slots, match_value, fields in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x4A0))
+        for offset, field in fields.items():
+            struct.pack_into("<I", image, offset, field)
+        state = bytearray(0x400)
+        struct.pack_into("<I", state, 0xCC, match_value)
+        struct.pack_into("<IiiI", state, 0x3C0, supported, free, slots, created)
+        target = bytes((i * 7 + 1) & 0xFF for i in range(0x40))
+        memory = [(scratch, bytes(state)), (obj, bytes(image)), (created, target), (0x00A0F674, struct.pack("<2I", 0x10, 0x20)),
+                  (0x009CEAAC, struct.pack("<i", 0x0D)), (0x00ACBA30, struct.pack("<i", 0x7B)), (0x40106000, bytes(8))]
+        for index, (address, stub) in enumerate(shared + ([] if real else probes)):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        _, _, cap = run(read, 0x006BF6B8, 906, [], registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x400), (obj, 0x4A0), (created, 0x40), (0x00ACBA30, 4)], fs_base=0x40106000)
+        captured = bytes(cap[scratch])
+        vectors.append({"objectAddress": obj, "created": created, "real": real, "supported": supported, "free": free, "slots": slots,
+                        "match": match_value, "objectHex": bytes(image).hex(), "createdHex": target.hex(), "notice": 0x4015F000,
+                        "point": list(struct.unpack_from("<2f", captured, 0xD0)), "calls": quest_window_calls(cap, scratch, args),
+                        "objectAfterHex": bytes(cap[obj]).hex(), "createdAfterHex": bytes(cap[created]).hex(),
+                        "status": struct.unpack("<i", bytes(cap[0x00ACBA30]))[0]})
+    write("006BF6B8_family.json", vectors)
+
+
 
 
 
@@ -6588,6 +6653,8 @@ def main():
     quest_board_load_vectors(read)
     quest_board_system_load_vectors(read)
     quest_board_opening_notice_vectors(read)
+    save_space_vectors(read)
+    quest_board_check_space_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

@@ -4555,7 +4555,7 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
-	private sealed class LoggingBoardStepHost(int saved, uint match, uint notice, bool idle = false, int selection = 0, bool maskBits = false) : IQuestBoardStepHost
+	private class LoggingBoardStepHost(int saved, uint match, uint notice, bool idle = false, int selection = 0, bool maskBits = false) : IQuestBoardStepHost
 	{
 		public List<uint[]> Calls { get; } = [];
 		public float[] Point { get; } = new float[2];
@@ -4773,6 +4773,65 @@ public sealed class GameplayBatch75GoldenTests
 			LoggingBoardStepHost host = new(0, 0, vector.GetProperty("notice").GetUInt32());
 			QuestBoard.ShowOpeningNotice(instance, vector.GetProperty("objectAddress").GetUInt32(), host);
 			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			// The point is passed by stack pointer in the original; compare its contents instead.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] == 5))
+				row[3] = 0;
+			Assert.Equal(expected, host.Calls);
+			if (expected.Any(r => r[0] == 5))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
+		}
+	}
+
+	private sealed class LoggingBoardCheckHost(uint notice, uint match, bool real, int supported, int free, int slots, uint created, byte[] target)
+		: LoggingBoardStepHost(0, match, notice), IQuestBoardCheckHost
+	{
+		public bool IsHandleSupported(uint handle)
+		{
+			if (real)
+				return PsoBB.Save.SaveFileCheck.IsHandleSupported(handle);
+			Calls.Add([20, 0, handle, 0, 0, 0, 0, 0]);
+			return supported != 0;
+		}
+		public int FreeBlocks(uint handle, int skip)
+		{
+			if (real)
+				return PsoBB.Save.SaveFileCheck.FreeBlocks(handle, skip);
+			Calls.Add([21, 0, handle, (uint)skip, 0, 0, 0, 0]);
+			return free;
+		}
+		public int FreeSlots(int card)
+		{
+			if (real)
+				return PsoBB.Save.SystemSave.FreeSlots();
+			Calls.Add([22, 0, (uint)card, 0, 0, 0, 0, 0]);
+			return slots;
+		}
+		public uint CreatePanel(uint text) { Calls.Add([23, 0, text, 0, 0, 0, 0, 0]); return text + 0x30000; }
+		public void ConstructBase(byte[] instance, uint parent) => Calls.Add([1, created, parent, 0, 0, 0, 0, 0]);
+		public uint AllocateObject(int size) { Calls.Add([24, 0, (uint)size, 0, 0, 0, 0, 0]); return created; }
+		public byte[] Resolve(uint address) => address == created ? target : throw new InvalidOperationException();
+	}
+
+	[Fact]
+	public void QuestBoardCheckSpace_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BF6B8_family.json");
+		Assert.Equal(13, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] target = Convert.FromHexString(vector.GetProperty("createdHex").GetString()!);
+			byte[] masks = new byte[8];
+			BinaryPrimitives.WriteUInt32LittleEndian(masks, 0x10);
+			BinaryPrimitives.WriteUInt32LittleEndian(masks.AsSpan(4), 0x20);
+			RegionMemory memory = new RegionMemory().Map(AttachedHandleSteps.ConfirmMaskGlobal, masks).Map(QuestBoard.AttachedKindGlobal, [0x0D, 0, 0, 0]);
+			LoggingBoardCheckHost host = new(vector.GetProperty("notice").GetUInt32(), vector.GetProperty("match").GetUInt32(), vector.GetProperty("real").GetBoolean(),
+				vector.GetProperty("supported").GetInt32(), vector.GetProperty("free").GetInt32(), vector.GetProperty("slots").GetInt32(),
+				vector.GetProperty("created").GetUInt32(), target);
+			QuestBoard.CheckSpace(instance, vector.GetProperty("objectAddress").GetUInt32(), memory, host);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("createdAfterHex").GetString(), Convert.ToHexString(target).ToLowerInvariant());
 			// The point is passed by stack pointer in the original; compare its contents instead.
 			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
 			foreach (uint[] row in expected.Where(r => r[0] == 5))
