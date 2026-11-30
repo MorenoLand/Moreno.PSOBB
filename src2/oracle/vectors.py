@@ -4796,6 +4796,110 @@ def chunk_flag_and_destructor_vectors(read):
     write("006BA40C_family.json", vectors)
 
 
+def dual_child_construct_vectors(read):
+    """Batch 135: 0x006BA5B4 constructor of the 0xB3AB38 object (two 0x20-byte children at +0x44/+0x48)."""
+    scratch = 0x4012A000
+    log = scratch + 0x100
+    count = scratch + 0xF0
+    allocs = scratch + 0xE0
+    alloc_table = scratch + 0xD0
+    code_page = 0x40180000
+    obj = 0x4012B000
+    vectors = []
+
+    def logger(ident, tail):
+        return (b"\x8b\x15" + struct.pack("<I", count) + b"\xc1\xe2\x04"
+                + b"\xc7\x82" + struct.pack("<II", log, ident)
+                + b"\x89\x8a" + struct.pack("<I", log + 4)
+                + b"\x8b\x44\x24\x04\x89\x82" + struct.pack("<I", log + 8)
+                + b"\x8b\x44\x24\x08\x89\x82" + struct.pack("<I", log + 12)
+                + b"\xff\x05" + struct.pack("<I", count) + tail)
+
+    alloc_tail = (b"\xa1" + struct.pack("<I", allocs) + b"\x8b\x04\x85" + struct.pack("<I", alloc_table)
+                  + b"\xff\x05" + struct.pack("<I", allocs) + b"\xc3")
+    callees = ((0x004F7330, logger(1, b"\xc2\x04\x00")), (0x008581C5, logger(2, alloc_tail)),
+               (0x004FF798, logger(3, b"\xc3")), (0x004FF7BC, logger(4, b"\xc3")),
+               (0x004FF8E8, logger(5, b"\xc3")), (0x004FF90C, logger(6, b"\xc3")))
+    for first, second in ((0x40170000, 0x40170100), (0, 0x40170100), (0x40170000, 0), (0, 0)):
+        memory = [(scratch, bytes(0x300)), (alloc_table, struct.pack("<2I", first, second)), (obj, bytes([0xEE]) * 0x98),
+                  (0x00ACA37C, struct.pack("<I", 0x13572468)), (0x009CE4C0, struct.pack("<I", 0x24681357)),
+                  (0x40135000, bytes(0x200))]
+        for i, (address, body) in enumerate(callees):
+            memory += [(code_page + i * 0x100, body), (address, b"\x68" + struct.pack("<I", code_page + i * 0x100) + b"\xc3")]
+        _, _, cap = run(read, 0x006BA5B4, 375, [], registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x300), (obj, 0x98), (0x40135000, 4)], fs_base=0x40135000)
+        s = bytes(cap[scratch])
+        calls = [list(struct.unpack_from("<4I", s, 0x100 + 16 * i)) for i in range(struct.unpack_from("<I", s, 0xF0)[0])]
+        arity = {1: (True, 1), 2: (False, 1), 3: (True, 0), 4: (False, 2), 5: (True, 0), 6: (False, 2)}
+        for call in calls:
+            uses_this, args = arity[call[0]]
+            if not uses_this:
+                call[1] = 0
+            for k in range(args, 2):
+                call[2 + k] = 0
+        vectors.append({"entry": 0x006BA5B4, "objectAddress": obj, "baseArg": 0x13572468, "defaultWord": 0x24681357,
+                        "firstChild": first, "secondChild": second, "calls": calls,
+                        "objectHex": bytes(cap[obj]).hex(), "exceptionListRestored": bytes(cap[0x40135000]) == bytes(4)})
+    write("006BA5B4_family.json", vectors)
+
+
+def quest_flag_vectors(read):
+    """Batch 135: 0x006BB0D8..0x006BB254 quest flag bitset (0xA95680, 0x80 bytes per player 0xA9CD68), 0x006BAD94, 0x006BB0AC, 0x006BB0C0."""
+    scratch = 0x4012A000
+    obj = 0x4012B000
+    record_page = 0x40140000
+    vectors = []
+    pattern = bytes((i * 37 + 11) & 0xFF for i in range(0x200))
+
+    _, _, cap = run(read, 0x006BAD94, 31, [], memory=[(0x00A95654, bytes([0xEE]) * 12)], capture=[(0x00A95654, 12)])
+    vectors.append({"entry": 0x006BAD94, "regionA95654": bytes(cap[0x00A95654]).hex()})
+    eax, _, cap = run(read, 0x006BB0AC, 19, [], registers={"eax": 0x1234}, memory=[(scratch, bytes([0xEE]) * 0x10)], capture=[(scratch, 0x10)])
+    vectors.append({"entry": 0x006BB0AC, "scratchUnchanged": bytes(cap[scratch]) == bytes([0xEE]) * 0x10})
+    for present, word in ((True, 0x1236), (True, 0x0002), (False, 0)):
+        record = bytearray([0xEE]) * 0x20
+        struct.pack_into("<H", record, 0x1C, word)
+        _, _, cap = run(read, 0x006BB0C0, 24, [], memory=[
+            (0x00A98478, struct.pack("<I", obj if present else 0)), (obj, bytes(record))], capture=[(obj, 0x20)])
+        vectors.append({"entry": 0x006BB0C0, "present": present, "recordHex": bytes(record).hex(), "recordAfterHex": bytes(cap[obj]).hex()})
+
+    for found, arg in ((True, 0x00051234), (False, 0xFFFF)):
+        system = b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch) + b"\xb8" + struct.pack("<I", record_page if found else 0) + b"\xc3"
+        _, _, cap = run(read, 0x006BB0D8, 39, [arg], memory=[
+            (0x00A95680, pattern), (record_page, bytes([0xEE]) * 0x220), (scratch, bytes(0x10)), (0x006C1BD4, system),
+            (0x00AE7F00, struct.pack("<I", 1))],
+            capture=[(record_page, 0x220), (scratch, 4)])
+        vectors.append({"entry": 0x006BB0D8, "found": found, "arg": arg, "systemArg": struct.unpack("<I", bytes(cap[scratch]))[0],
+                        "recordAfterSha256": __import__("hashlib").sha256(bytes(cap[record_page])).hexdigest()})
+
+    indexes = (0, 1, 7, 8, 9, 15, 100, 1022, 1023, 1024, -1, 0x7FFFFFFF)
+    players = (0, 3, 4, -1)
+    for player in players:
+        for index in indexes:
+            for entry, length in ((0x006BB130, 119), (0x006BB1D8, 121)):
+                _, _, cap = run(read, entry, length, [], registers={"eax": index}, memory=[
+                    (0x00A9CD68, struct.pack("<i", player)), (0x00A9567C, bytes([0xEE]) * 4 + pattern + bytes([0xEE]) * 4)],
+                    capture=[(0x00A9567C, 0x208)])
+                after = bytes(cap[0x00A9567C])
+                changed = [[i - 4, after[i]] for i in range(0x208) if after[i] != (bytes([0xEE]) * 4 + pattern + bytes([0xEE]) * 4)[i]]
+                vectors.append({"entry": entry, "player": player, "index": index, "changed": changed, "guardsIntact": after[:4] == bytes([0xEE]) * 4 and after[-4:] == bytes([0xEE]) * 4})
+            eax, _, _ = run(read, 0x006BB254, 134, [index], memory=[(0x00A9CD68, struct.pack("<i", player)), (0x00A95680, pattern)])
+            vectors.append({"entry": 0x006BB254, "player": player, "index": index, "result": struct.unpack("<i", struct.pack("<I", eax))[0]})
+
+    for entry, length in ((0x006BB100, 42), (0x006BB1A8, 42)):
+        for mode, index in ((11, 0x00012345), (3, 9), (11, -1)):
+            scene = b"\xb8" + struct.pack("<I", mode) + b"\xc3"
+            send = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch) + b"\x8b\x44\x24\x08\xa3" + struct.pack("<I", scratch + 4)
+                    + b"\xff\x05" + struct.pack("<I", scratch + 8) + b"\xc3")
+            _, _, cap = run(read, entry, length, [index], memory=[
+                (0x00A9CD68, struct.pack("<i", 1)), (0x00A95680, pattern), (scratch, bytes(0x10)),
+                (0x007A61A4, scene), (0x006B9B44, send)], capture=[(scratch, 0x10), (0x00A95680, 0x200)])
+            s = struct.unpack("<3I", bytes(cap[scratch])[:12])
+            after = bytes(cap[0x00A95680])
+            vectors.append({"entry": entry, "mode": mode, "index": index, "player": 1, "sent": s[2], "sentFirst": s[0], "sentSecond": s[1],
+                            "changed": [[i, after[i]] for i in range(0x200) if after[i] != pattern[i]]})
+    write("006BAD94_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -5061,6 +5165,8 @@ def main():
     quest_file_load_vectors(read)
     quest_bin_parse_vectors(read)
     chunk_flag_and_destructor_vectors(read)
+    dual_child_construct_vectors(read)
+    quest_flag_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

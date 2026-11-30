@@ -1,0 +1,194 @@
+[
+	{
+		"entry": 7054772,
+		"objectAddress": 1074966528,
+		"baseArg": 324478056,
+		"defaultWord": 610800471,
+		"firstChild": 1075249152,
+		"secondChild": 1075249408,
+		"calls": [
+			[
+				1,
+				1074966528,
+				324478056,
+				0
+			],
+			[
+				2,
+				0,
+				32,
+				0
+			],
+			[
+				3,
+				1075249152,
+				0,
+				0
+			],
+			[
+				4,
+				0,
+				1074966584,
+				8
+			],
+			[
+				2,
+				0,
+				32,
+				0
+			],
+			[
+				5,
+				1075249408,
+				0,
+				0
+			],
+			[
+				6,
+				0,
+				1074966592,
+				8
+			]
+		],
+		"objectHex": "38abb30057136824eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000174000011740eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000",
+		"exceptionListRestored": true
+	},
+	{
+		"entry": 7054772,
+		"objectAddress": 1074966528,
+		"baseArg": 324478056,
+		"defaultWord": 610800471,
+		"firstChild": 0,
+		"secondChild": 1075249408,
+		"calls": [
+			[
+				1,
+				1074966528,
+				324478056,
+				0
+			],
+			[
+				2,
+				0,
+				32,
+				0
+			],
+			[
+				4,
+				0,
+				1074966584,
+				8
+			],
+			[
+				2,
+				0,
+				32,
+				0
+			],
+			[
+				5,
+				1075249408,
+				0,
+				0
+			],
+			[
+				6,
+				0,
+				1074966592,
+				8
+			]
+		],
+		"objectHex": "38abb30057136824eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000000011740eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000",
+		"exceptionListRestored": true
+	},
+	{
+		"entry": 7054772,
+		"objectAddress": 1074966528,
+		"baseArg": 324478056,
+		"defaultWord": 610800471,
+		"firstChild": 1075249152,
+		"secondChild": 0,
+		"calls": [
+			[
+				1,
+				1074966528,
+				324478056,
+				0
+			],
+			[
+				2,
+				0,
+				32,
+				0
+			],
+			[
+				3,
+				1075249152,
+				0,
+				0
+			],
+			[
+				4,
+				0,
+				1074966584,
+				8
+			],
+			[
+				2,
+				0,
+				32,
+				0
+			],
+			[
+				6,
+				0,
+				1074966592,
+				8
+			]
+		],
+		"objectHex": "38abb30057136824eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000174000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000",
+		"exceptionListRestored": true
+	},
+	{
+		"entry": 7054772,
+		"objectAddress": 1074966528,
+		"baseArg": 324478056,
+		"defaultWord": 610800471,
+		"firstChild": 0,
+		"secondChild": 0,
+		"calls": [
+			[
+				1,
+				1074966528,
+				324478056,
+				0
+			],
+			[
+				2,
+				0,
+				32,
+				0
+			],
+			[
+				4,
+				0,
+				1074966584,
+				8
+			],
+			[
+				2,
+				0,
+				32,
+				0
+			],
+			[
+				6,
+				0,
+				1074966592,
+				8
+			]
+		],
+		"objectHex": "38abb30057136824eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000",
+		"exceptionListRestored": true
+	}
+]

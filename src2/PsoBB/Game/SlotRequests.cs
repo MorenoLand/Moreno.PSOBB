@@ -3114,6 +3114,27 @@ public static class SlotRequests
 		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(0x1C), (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(0x1C)) | 2));
 	}
 
+	/// <summary>The 0x006BB0C0 record flag clear: clears bit 1 of the word at +0x1C of the record at <c>0xA98478</c>, if any.</summary>
+	[Original(0x006BB0C0)]
+	public static void ClearRecordUpdateFlag(byte[]? record)
+	{
+		if (record is null)
+		{
+			return;
+		}
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(0x1C), (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(0x1C)) & 0xFFFD));
+	}
+
+	/// <summary>The 0x006BAD94 scale defaults: stores 1.0, 8.0 and 1.5 to the floats at <c>0xA95654</c>..<c>0xA9565C</c>.</summary>
+	[Original(0x006BAD94)]
+	public static void StoreQuestDefaultScales(float[] scales) => StoreDefaultScales(scales);
+
+	/// <summary>The 0x006BB0AC trace hook: passes 0x40008 and a message to the empty 0x61CDB0, so it has no effect.</summary>
+	[Original(0x006BB0AC)]
+	public static void TraceQuestState()
+	{
+	}
+
 	private static int FindHandle(int id, byte[] rangeCells, IReadOnlyList<byte[]?> entities, int mode)
 	{
 		int start = BinaryPrimitives.ReadInt32LittleEndian(rangeCells.AsSpan(0));
