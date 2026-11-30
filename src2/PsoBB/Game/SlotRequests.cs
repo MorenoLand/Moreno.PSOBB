@@ -2159,6 +2159,67 @@ public static class SlotRequests
 	}
 
 	/// <summary>
+	/// The 0x006B7DCC store: passes the low word of the id global (<c>0xA954CC</c>) to the cdecl 0x6A9F60
+	/// and stores its result into table[low byte of <c>0xA954D0</c>], returning it.
+	/// </summary>
+	[Original(0x006B7DCC)]
+	public static int StoreWordIdQueryAtFirst(byte[] idCell, byte[] indexCell, int[] table, Func<int, int> query)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(query);
+		byte index = indexCell[0];
+		int value = query(BinaryPrimitives.ReadUInt16LittleEndian(idCell.AsSpan(0)));
+		table[index] = value;
+		return value;
+	}
+
+	/// <summary>
+	/// The 0x006B7DF0 twin of 0x006B7DCC: the callee is 0x6A9FE8 and the index is the low byte of <c>0xA954D4</c>.
+	/// </summary>
+	[Original(0x006B7DF0)]
+	public static int StoreWordIdQueryAtSecond(byte[] idCell, byte[] indexCell, int[] table, Func<int, int> query)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(query);
+		byte index = indexCell[0];
+		int value = query(BinaryPrimitives.ReadUInt16LittleEndian(idCell.AsSpan(0)));
+		table[index] = value;
+		return value;
+	}
+
+	/// <summary>
+	/// The 0x006B7F04 unpack: looks up the object for the id global (<c>0xA954CC</c>) via 0x5C5528 and has the
+	/// thiscall 0x5C425C fill a 12-byte descriptor, spread into table[index..index+11] (bytes 7, 9 and 11
+	/// sign-extended, index = the full <c>0xA954D0</c> dword); a missing object stores -1 at table[index].
+	/// </summary>
+	[Original(0x006B7F04)]
+	public static void UnpackDescriptorToTable(byte[] idCell, byte[] indexCell, int[] table, Func<int, byte[]?> findObject, Action<byte[], byte[]> describe)
+	{
+		ArgumentNullException.ThrowIfNull(idCell);
+		ArgumentNullException.ThrowIfNull(indexCell);
+		ArgumentNullException.ThrowIfNull(table);
+		ArgumentNullException.ThrowIfNull(findObject);
+		ArgumentNullException.ThrowIfNull(describe);
+		int index = BinaryPrimitives.ReadInt32LittleEndian(indexCell.AsSpan(0));
+		byte[]? found = findObject(BinaryPrimitives.ReadInt32LittleEndian(idCell.AsSpan(0)));
+		if (found is null)
+		{
+			table[index] = -1;
+			return;
+		}
+		byte[] descriptor = new byte[0x14];
+		describe(found, descriptor);
+		for (int k = 0; k < 12; k++)
+		{
+			table[index + k] = k is 7 or 9 or 11 ? (sbyte)descriptor[k] : descriptor[k];
+		}
+	}
+
+	/// <summary>
 	/// The 0x006B63A4 ratio block: builds ten float ratios table[index+2k] / table[index+2k+1]
 	/// (untruncated pointer indexing) in a 40-byte block and hands it to the absorbed 0x4DEF94
 	/// (thiscall, this = the block).

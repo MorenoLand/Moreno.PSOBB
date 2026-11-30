@@ -3729,6 +3729,58 @@ def table_cell_math_vectors(read):
     write("006B7AA8_family.json", vectors)
 
 
+def table_cell_lookup_vectors(read):
+    """Batch 120: the 0x006B7DCC/0x006B7DF0 word-id stores and the 0x006B7F04 descriptor unpack."""
+    table_addr = 0x4011D000
+    scratch = 0x4012A000
+    object_page = 0x4012B000
+    vectors = []
+    for entry, call_target, index_cell, result in ((0x006B7DCC, 0x006A9F60, 0x00A954D0, 0x13579BDF),
+                                                    (0x006B7DF0, 0x006A9FE8, 0x00A954D4, -42)):
+        for id_value, index in ((0xABCD1234, 7), (0x0000FFFF, 0xFF)):
+            stub = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch)
+                    + b"\xb8" + struct.pack("<i", result) + b"\xc3")
+            eax, _, cap = run(read, entry, 33, [], memory=[
+                (0x00A954B0, struct.pack("<I", table_addr)),
+                (table_addr, bytes(0x400)),
+                (0x00A954CC, struct.pack("<I", id_value)),
+                (0x00A954D0, struct.pack("<I", 0x77770000 | index)),
+                (0x00A954D4, struct.pack("<I", 0x66660000 | index)),
+                (scratch, bytes(4)),
+                (call_target, stub),
+            ], capture=[(table_addr, 0x400), (scratch, 4)])
+            vectors.append({"entry": entry, "id": id_value, "index": index, "result": result, "eax": eax,
+                            "callArg": struct.unpack_from("<I", bytes(cap[scratch]), 0)[0],
+                            "tableHex": bytes(cap[table_addr]).hex()})
+    pattern = bytes([0x01, 0x7F, 0x80, 0x81, 0xFE, 0xFF, 0x42, 0x9C, 0x10, 0xF0, 0x05, 0x80, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA, 0x99, 0x88, 0x77])
+    describe = (b"\x89\x0d" + struct.pack("<I", scratch)
+                + b"\x8b\x44\x24\x04"
+                + b"".join(b"\xc7\x40" + bytes([k]) + pattern[k:k + 4] for k in range(0, 20, 4))
+                + b"\xc2\x04\x00")
+    for id_value, index, found in ((0x00010005, 20, True), (0x00000003, 0x1F0, True), (0x00000009, 20, False)):
+        lookup = (b"\x8b\x44\x24\x04\xa3" + struct.pack("<I", scratch + 4)
+                  + (b"\xb8" + struct.pack("<I", object_page) if found else b"\x31\xc0") + b"\xc3")
+        table = bytearray(0x800)
+        for k in range(13):
+            struct.pack_into("<i", table, (index + k) * 4, 0x0BADF00D)
+        _, _, cap = run(read, 0x006B7F04, 174, [], memory=[
+            (0x00A954B0, struct.pack("<I", table_addr)),
+            (table_addr, bytes(table)),
+            (0x00A954CC, struct.pack("<I", id_value)),
+            (0x00A954D0, struct.pack("<I", index)),
+            (scratch, bytes(8)),
+            (object_page, bytes(0x10)),
+            (0x005C5528, lookup),
+            (0x005C425C, describe),
+        ], capture=[(table_addr, 0x800), (scratch, 8)])
+        args = bytes(cap[scratch])
+        vectors.append({"entry": 0x006B7F04, "id": id_value, "index": index, "found": found,
+                        "patternHex": pattern.hex(), "lookupArg": struct.unpack_from("<I", args, 4)[0],
+                        "thisIsObject": struct.unpack_from("<I", args, 0)[0] == object_page,
+                        "slotsHex": bytes(cap[table_addr])[index * 4 : index * 4 + 52].hex()})
+    write("006B7DCC_family.json", vectors)
+
+
 
 def main():
     """Write every fixture used by the tests."""
@@ -3979,6 +4031,7 @@ def main():
     span_record_vectors(read)
     span_record_extended_vectors(read)
     table_cell_math_vectors(read)
+    table_cell_lookup_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
