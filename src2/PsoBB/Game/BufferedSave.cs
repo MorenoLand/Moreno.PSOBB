@@ -45,6 +45,30 @@ public static class BufferedSave
 	/// <summary>The block size of the save device.</summary>
 	public const int BlockShift = 14;
 
+	/// <summary>The offset of the countdown the write steps reset.</summary>
+	public const int CountdownOffset = 0x474;
+
+	/// <summary>The offset of the save buffer.</summary>
+	public const int BufferOffset = 0x468;
+
+	/// <summary>The offset of the second buffer 0x006C0668 frees.</summary>
+	public const int HeaderBufferOffset = 0x46C;
+
+	/// <summary>The offset of the slot save's size in blocks.</summary>
+	public const int SlotSizeOffset = 0x458;
+
+	/// <summary>The offset of the system save's size in blocks.</summary>
+	public const int SystemSizeOffset = 0x45C;
+
+	/// <summary>The value the write steps reset the countdown to.</summary>
+	public const uint Countdown = 0x78;
+
+	/// <summary>The name of the system save that 0x006C058C writes (<c>0x96BFA0</c>).</summary>
+	public const uint SystemSaveName = 0x0096BFA0;
+
+	/// <summary>The pad mask that also dismisses a notice (<c>0xA0F698</c>).</summary>
+	public const uint DismissMaskGlobal = 0x00A0F698;
+
 	/// <summary>
 	/// 0x006C009C: runs the step for the state at +0x42C through the member table at <c>0x9CEA40</c>
 	/// (all with no <c>this</c> adjustment): 0 0x6C0A74, 1 0x6C0168, 2 0x6C02E8, 3 0x6C0364, 4 0x6C040C, 5 0x6C058C,
@@ -169,6 +193,132 @@ public static class BufferedSave
 		Write(instance, StateOffset, CloseState);
 	}
 
+	/// <summary>
+	/// 0x006C02E8: writes the slot save: marks the board active (<see cref="QuestBoard.ActiveBoardGlobal"/> = 1), then
+	/// writes the buffer at +0x468 (size +0x458) as the name at +0x434 with record <see cref="QuestBoard.SlotLoadRecord"/>
+	/// to device 0. A non-zero result clears the active mark; zero shows message (0x2A, 9), resets the countdown, moves
+	/// to state 3 and sets <see cref="QuestBoard.RefreshGlobal"/>.
+	/// </summary>
+	[Original(0x006C02E8)]
+	public static void WriteSlot(byte[] instance, uint address, INativeMemory memory, IBufferedSaveStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		memory.WriteUInt32(QuestBoard.ActiveBoardGlobal, 1);
+		ulong device = host.DeviceHandle(0);
+		if (host.WriteFile(device, QuestBoard.SlotLoadRecord, address + NameOffset, Read(instance, BufferOffset), Read(instance, SlotSizeOffset)) != 0)
+		{
+			memory.WriteUInt32(QuestBoard.ActiveBoardGlobal, 0);
+			return;
+		}
+		ShowNotice(instance, address, host.GetMessage(0x2A, 9), host);
+		Write(instance, CountdownOffset, Countdown);
+		Write(instance, StateOffset, 3);
+		memory.WriteUInt32(QuestBoard.RefreshGlobal, 1);
+	}
+
+	/// <summary>
+	/// 0x006C058C: writes the system save: marks the board active, then writes the buffer at +0x468 (size +0x45C) as
+	/// <see cref="SystemSaveName"/> with record <see cref="QuestBoard.SystemLoadRecord"/> to device 0. A non-zero result
+	/// clears the active mark; zero resets the countdown, moves to state 6 and sets <see cref="QuestBoard.RefreshGlobal"/>.
+	/// </summary>
+	[Original(0x006C058C)]
+	public static void WriteSystem(byte[] instance, INativeMemory memory, IBufferedSaveStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		memory.WriteUInt32(QuestBoard.ActiveBoardGlobal, 1);
+		ulong device = host.DeviceHandle(0);
+		if (host.WriteFile(device, QuestBoard.SystemLoadRecord, SystemSaveName, Read(instance, BufferOffset), Read(instance, SystemSizeOffset)) != 0)
+		{
+			memory.WriteUInt32(QuestBoard.ActiveBoardGlobal, 0);
+			return;
+		}
+		Write(instance, CountdownOffset, Countdown);
+		Write(instance, StateOffset, 6);
+		memory.WriteUInt32(QuestBoard.RefreshGlobal, 1);
+	}
+
+	/// <summary>
+	/// 0x006C0668: clears bit 4 of word +8 of <see cref="QuestRenderState.LinkedObjectGlobal"/>'s object, frees and clears
+	/// the buffers at +0x468 and +0x46C, resets the resources (<see cref="QuestRenderState.ResetResources"/>) and sets
+	/// bit 0 of the object's word +8.
+	/// </summary>
+	[Original(0x006C0668)]
+	public static void Finish(byte[] instance, INativeMemory memory, IBufferedSaveStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint linked = memory.ReadUInt32(QuestRenderState.LinkedObjectGlobal);
+		if (linked != 0)
+		{
+			memory.WriteUInt16(linked + 8, (ushort)(memory.ReadUInt16(linked + 8) & 0xFFEF));
+		}
+		foreach (int offset in (ReadOnlySpan<int>)[BufferOffset, HeaderBufferOffset])
+		{
+			uint buffer = Read(instance, offset);
+			if (buffer != 0)
+			{
+				host.FreeBuffer(buffer);
+				Write(instance, offset, 0);
+			}
+		}
+		host.ResetResources();
+		BinaryPrimitives.WriteUInt16LittleEndian(instance.AsSpan(8), (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(instance.AsSpan(8)) | 1));
+	}
+
+	/// <summary>0x006C06CC: the dismiss call, then state 7.</summary>
+	[Original(0x006C06CC)]
+	public static void Dismiss(byte[] instance, IBufferedSaveStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(host);
+		host.Dismiss();
+		Write(instance, StateOffset, 7);
+	}
+
+	/// <summary>
+	/// 0x006C06E0: waits for the notice at +0x47C (when there is one) to go idle, then on
+	/// <see cref="IsAdvancePressed"/> moves to the state at +0x430.
+	/// </summary>
+	[Original(0x006C06E0)]
+	public static void AwaitNotice(byte[] instance, INativeMemory memory, IBufferedSaveStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint notice = Read(instance, NoticeOffset);
+		if (notice != 0 && !host.IsNoticeIdle(notice))
+		{
+			return;
+		}
+		if (IsAdvancePressed(memory, host))
+		{
+			Write(instance, StateOffset, Read(instance, NextStateOffset));
+		}
+	}
+
+	/// <summary>
+	/// 0x006C0714: whether the active pad holds the confirm mask (<see cref="AttachedHandleSteps.ConfirmMaskGlobal"/>)
+	/// or, reading the active pad again, the <see cref="DismissMaskGlobal"/> mask.
+	/// </summary>
+	[Original(0x006C0714)]
+	public static bool IsAdvancePressed(INativeMemory memory, IBufferedSaveStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		if (host.IsPressed(Pad(host), memory.ReadUInt32(AttachedHandleSteps.ConfirmMaskGlobal)))
+		{
+			return true;
+		}
+		return host.IsPressed(Pad(host), memory.ReadUInt32(DismissMaskGlobal));
+	}
+
+	private static uint Pad(IBufferedSaveStepHost host) => AttachedHandleSteps.PadStates + (uint)host.ActivePad() * 0x50;
+
 	private static uint Read(byte[] instance, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(instance.AsSpan(offset));
 
 	private static void Write(byte[] instance, int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(offset), value);
@@ -194,4 +344,35 @@ public interface IBufferedSaveHost
 
 	/// <summary>0x006DB5D4: sets the notice text with flags.</summary>
 	void SetNoticeText(uint subobject, uint text, int flags);
+}
+
+/// <summary>The further calls the buffered save object's write, finish and notice steps make.</summary>
+public interface IBufferedSaveStepHost : IBufferedSaveHost
+{
+	/// <summary>0x007827EC: the device handle pair at <c>0xA9C110</c> for <paramref name="index"/> (zero unless it is 0).</summary>
+	ulong DeviceHandle(int index);
+
+	/// <summary>0x0078280C: writes a file to the device; zero when it fails.</summary>
+	int WriteFile(ulong device, uint record, uint name, uint buffer, uint size);
+
+	/// <summary>0x00792FE8: looks up a message by group and id.</summary>
+	uint GetMessage(int group, int id);
+
+	/// <summary>0x0082E960: frees a buffer.</summary>
+	void FreeBuffer(uint buffer);
+
+	/// <summary>0x006BE758: resets the shared resources (<see cref="QuestRenderState.ResetResources"/>).</summary>
+	void ResetResources();
+
+	/// <summary>0x0079AC9C: the dismiss call.</summary>
+	void Dismiss();
+
+	/// <summary>0x0073B170: whether the notice is idle.</summary>
+	bool IsNoticeIdle(uint notice);
+
+	/// <summary>0x00694C6C: returns the active controller index.</summary>
+	int ActivePad();
+
+	/// <summary>0x007C1160: returns whether the controller state at <paramref name="pad"/> holds <paramref name="mask"/>.</summary>
+	bool IsPressed(uint pad, uint mask);
 }

@@ -6552,6 +6552,64 @@ def buffered_save_vectors(read):
     write("006C0978_family.json", vectors)
 
 
+def buffered_save_step_vectors(read):
+    """Batch 168: the buffered save object's 0x006C02E8/0x006C058C writes, 0x006C0668 finish and notice steps."""
+    scratch, code_page, obj, linked = 0x40140000, 0x40180000, 0x4012B000, 0x4012C400
+    point, config = scratch + 0xD0, scratch + 0x3C0
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    pressed = b"\x8b\x44\x24\x04\x3b\x05" + struct.pack("<I", config + 12) + b"\x0f\x94\xc0\x0f\xb6\xc0\xc2\x04\x00"
+    stubs = [(0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+             (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+             (0x00694C6C, quest_window_logger(scratch, 6, value(2))), (0x007C1160, quest_window_logger(scratch, 7, pressed)),
+             (0x0082E960, quest_window_logger(scratch, 9, b"\xc3")),
+             (0x00792FE8, quest_window_logger(scratch, 12, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3")),
+             (0x007827EC, quest_window_logger(scratch, 40, b"\xb8\x44\x33\x22\x11\xba\x88\x77\x66\x55\xc3")),
+             (0x0078280C, quest_window_logger(scratch, 41, value(0))), (0x006BE758, quest_window_logger(scratch, 42, b"\xc3")),
+             (0x0079AC9C, quest_window_logger(scratch, 43, b"\xc3")), (0x0073B170, quest_window_logger(scratch, 44, value(1)))]
+    args = {3: (True, 2), 5: (True, 2), 6: (False, 0), 7: (True, 1), 9: (False, 1), 12: (False, 2), 40: (False, 1), 41: (False, 6),
+            42: (False, 0), 43: (False, 0), 44: (True, 0)}
+    lengths = {0x006C02E8: 124, 0x006C058C: 100, 0x006C0668: 100, 0x006C06CC: 20, 0x006C06E0: 49, 0x006C0714: 87}
+    cases = [  # (entry, fields, (write result, notice idle, active pad, matching mask), linked word or None)
+        (0x006C02E8, {0x47C: 0}, (0, 0, 0, 0), None), (0x006C02E8, {0x47C: 0x4015F800}, (0, 0, 0, 0), None),
+        (0x006C02E8, {0x47C: 0}, (1, 0, 0, 0), None), (0x006C02E8, {0x47C: 0}, (-1, 0, 0, 0), None),
+        (0x006C058C, {}, (0, 0, 0, 0), None), (0x006C058C, {}, (2, 0, 0, 0), None),
+        (0x006C0668, {0x468: 0x40170000, 0x46C: 0x40171000}, (0, 0, 0, 0), 0xFFFF), (0x006C0668, {0x468: 0, 0x46C: 0x40171000}, (0, 0, 0, 0), 0x0010),
+        (0x006C0668, {0x468: 0x40170000, 0x46C: 0}, (0, 0, 0, 0), None), (0x006C0668, {0x468: 0, 0x46C: 0}, (0, 0, 0, 0), 0x1234),
+        (0x006C06CC, {}, (0, 0, 0, 0), None),
+        (0x006C06E0, {0x47C: 0, 0x430: 9}, (0, 0, 1, 0x10), None), (0x006C06E0, {0x47C: 0, 0x430: 9}, (0, 0, 1, 0x20), None),
+        (0x006C06E0, {0x47C: 0, 0x430: 9}, (0, 0, 1, 0x40), None), (0x006C06E0, {0x47C: 0x4015F800, 0x430: 2}, (0, 0, 3, 0x10), None),
+        (0x006C06E0, {0x47C: 0x4015F800, 0x430: 2}, (0, 1, 3, 0x10), None), (0x006C06E0, {0x47C: 0x4015F800, 0x430: 2}, (0, 5, 0, 0), None),
+        (0x006C0714, {}, (0, 0, 0, 0x10), None), (0x006C0714, {}, (0, 0, 2, 0x20), None), (0x006C0714, {}, (0, 0, 2, 0x30), None)]
+    vectors = []
+    for entry, fields, settings, linked_word in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x480))
+        for offset, word in fields.items():
+            struct.pack_into("<I", image, offset, word)
+        linked_image = bytearray((i * 3 + 1) & 0xFF for i in range(0x10))
+        if linked_word is not None:
+            struct.pack_into("<H", linked_image, 8, linked_word)
+        work = bytearray(0x2000)
+        for k, word in enumerate(settings):
+            struct.pack_into("<i", work, 0x3C0 + 4 * k, word)
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (linked, bytes(linked_image)),
+                  (0x00AAB26C, struct.pack("<I", linked if linked_word is not None else 0)), (0x00AAB3AC, struct.pack("<I", 0x77777777)),
+                  (0x00A95D6C, struct.pack("<I", 0x66666666)), (0x00A0F674, struct.pack("<I", 0x10)), (0x00A0F698, struct.pack("<I", 0x20))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        eax, _, cap = run(read, entry, lengths[entry], [], registers={"ecx": obj}, memory=memory,
+                          capture=[(scratch, 0x2000), (obj, 0x480), (linked, 0x10), (0x00AAB3AC, 4), (0x00A95D6C, 4)])
+        captured = bytes(cap[scratch])
+        vectors.append({"entry": entry, "objectAddress": obj, "linked": linked if linked_word is not None else 0, "settings": list(settings),
+                        "objectHex": bytes(image).hex(), "linkedHex": bytes(linked_image).hex(), "notice": 0x4015F000,
+                        "returned": eax & 0xFF if entry == 0x006C0714 else 0, "point": list(struct.unpack_from("<2f", captured, 0xD0)),
+                        "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex(),
+                        "linkedAfterHex": bytes(cap[linked]).hex(), "active": struct.unpack("<I", bytes(cap[0x00AAB3AC]))[0],
+                        "refresh": struct.unpack("<I", bytes(cap[0x00A95D6C]))[0]})
+    write("006C02E8_family.json", vectors)
+
+
+
 
 
 
@@ -6876,6 +6934,7 @@ def main():
     quest_board_finish_vectors(read)
     quest_board_update_vectors(read)
     buffered_save_vectors(read)
+    buffered_save_step_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
