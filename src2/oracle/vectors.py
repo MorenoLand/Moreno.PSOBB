@@ -2128,6 +2128,71 @@ def table_resolve_entry_vectors(read):
     write("006B4120_family.json", resolve_vectors)
 
 
+def table_small_actions_vectors(read):
+    """Batch 100: the small global/record/slot-action wrappers 0x006B42FC..0x006B44E0."""
+    stack_base = STACK
+    mark_addr = 0x40119000
+    fs_base = 0x40106000
+    stub_submit = b"\x89\x0D" + struct.pack("<I", mark_addr) + b"\x31\xC0\xC3"
+    stub_action_a = b"\x89\x0D" + struct.pack("<I", mark_addr + 4) + b"\xC3"
+    stub_action_b = b"\x89\x0D" + struct.pack("<I", mark_addr + 8) + b"\xC3"
+    stub_lookup = b"\xB8" + struct.pack("<I", 0x40124000) + b"\xC3"
+    stub_lookup_none = b"\x31\xC0\xC3"
+    small_vectors = []
+    for entry, found in (
+        (0x006B42FC, False),
+        (0x006B430C, False),
+        (0x006B43E8, False),
+        (0x006B44E0, False),
+        (0x006B4468, True),
+        (0x006B4468, False),
+        (0x006B4490, True),
+        (0x006B4490, False),
+    ):
+        lookup = stub_lookup if found else stub_lookup_none
+        _, _, cap = run(
+            read, entry, 0, [],
+            registers={"fpcw": 0x027F},
+            memory=[
+                (0x00A954CC, struct.pack("<I", 0x3333)),
+                (0x00A954D0, struct.pack("<I", 0x5A5A5A5A)),
+                (0x00A9C4F4, struct.pack("<I", 0x2222)),
+                (0x00AAFCA0, struct.pack("<I", 0x777)),
+                (0x00A8EBA4, struct.pack("<I", 7)),
+                (0x00A8F744, struct.pack("<I", 7)),
+                (0x0068D5A8, lookup),
+                (0x008003E0, stub_submit),
+                (0x006904F4, stub_action_a),
+                (0x00690514, stub_action_b),
+                (0x00690520, stub_action_a),
+                (0x00690504, stub_action_b),
+                (mark_addr, bytes(12)),
+                (fs_base, bytes(8)),
+            ],
+            capture=[(stack_base - 0x100, 0x140), (mark_addr, 12),
+                     (0x00A8EBA4, 4), (0x00A8F744, 4)],
+            fs_base=fs_base,
+        )
+        mark = bytes(cap[mark_addr])
+        record_base = struct.unpack_from("<I", mark, 0)[0]
+        window = cap[stack_base - 0x100]
+        record_hex = ""
+        if record_base:
+            length = 16 if entry == 0x006B43E8 else 12
+            offset = record_base - (stack_base - 0x100)
+            record_hex = bytes(window[offset : offset + length]).hex()
+        small_vectors.append({
+            "entry": entry,
+            "found": found,
+            "cellAHex": bytes(cap[0x00A8EBA4]).hex(),
+            "cellBHex": bytes(cap[0x00A8F744]).hex(),
+            "recordHex": record_hex,
+            "firstFired": struct.unpack_from("<I", mark, 4)[0] != 0,
+            "secondFired": struct.unpack_from("<I", mark, 8)[0] != 0,
+        })
+    write("006B42FC_family.json", small_vectors)
+
+
 def main():
     """Write every fixture used by the tests."""
     read = image_reader()
@@ -2362,6 +2427,7 @@ def main():
     table_query_bytes_vectors(read)
     table_query_frame_vectors(read)
     table_resolve_entry_vectors(read)
+    table_small_actions_vectors(read)
 
 
 def player_slot_vectors(read):

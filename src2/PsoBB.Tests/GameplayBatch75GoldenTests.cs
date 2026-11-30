@@ -1192,9 +1192,7 @@ public sealed class GameplayBatch75GoldenTests
 		foreach (JsonElement vector in RunResolveEntryVectors(0x006B4120, SlotRequests.SubmitTableIdFromEntry))
 		{
 		}
-	}
-
-	[Fact]
+	}	[Fact]
 	public void SubmitTableIdFromEntryWide_MatchesUnicornGolden()
 	{
 		foreach (JsonElement vector in RunResolveEntryVectors(0x006B41EC, SlotRequests.SubmitTableIdFromEntryWide))
@@ -1234,6 +1232,56 @@ public sealed class GameplayBatch75GoldenTests
 			if (queryFrameSeen is not null)
 				Assert.Equal(expectedFrame, queryFrameSeen);
 			yield return vector;
+		}
+	}
+
+	[Fact]
+	public void SubmitSmallActions_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006B42FC_family.json");
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			bool found = vector.GetProperty("found").GetBoolean();
+			byte[] firstCell = [0x07, 0x00, 0x00, 0x00];
+			byte[] secondCell = [0x07, 0x00, 0x00, 0x00];
+			byte[] selectionCell = [0x33, 0x33, 0x00, 0x00];
+			byte[] valueCell = [0x5A, 0x5A, 0x5A, 0x5A];
+			byte[] counterCell = [0x77, 0x07, 0x00, 0x00];
+			byte[]? recordSeen = null;
+			bool firstFired = false;
+			bool secondFired = false;
+			switch (entry)
+			{
+				case 0x006B42FC:
+					SlotRequests.SetDuplicateGuard(firstCell, secondCell);
+					break;
+				case 0x006B430C:
+					SlotRequests.ClearDuplicateGuard(firstCell, secondCell);
+					break;
+				case 0x006B43E8:
+					SlotRequests.SubmitInventoryCounter(selectionCell, counterCell, recordSeenSeen => recordSeen = recordSeenSeen);
+					break;
+				case 0x006B44E0:
+					SlotRequests.SubmitSelectionValue(selectionCell, valueCell, recordSeenSeen => recordSeen = recordSeenSeen);
+					break;
+				case 0x006B4468:
+					SlotRequests.RunSlotExitActions(targetIdCell(), _ => found ? new byte[8] : null, _ => firstFired = true, _ => secondFired = true);
+					break;
+				case 0x006B4490:
+					SlotRequests.RunSlotEnterActions(targetIdCell(), _ => found ? new byte[8] : null, _ => firstFired = true, _ => secondFired = true);
+					break;
+			}
+
+			byte[] targetIdCell() => [0x22, 0x22, 0x00, 0x00];
+			Assert.Equal(vector.GetProperty("cellAHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(firstCell));
+			Assert.Equal(vector.GetProperty("cellBHex").GetString()!.ToUpperInvariant(), Convert.ToHexString(secondCell));
+			byte[] expectedRecord = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+			Assert.Equal(expectedRecord.Length > 0, recordSeen is not null);
+			if (recordSeen is not null)
+				Assert.Equal(expectedRecord, recordSeen);
+			Assert.Equal(vector.GetProperty("firstFired").GetBoolean(), firstFired);
+			Assert.Equal(vector.GetProperty("secondFired").GetBoolean(), secondFired);
 		}
 	}
 

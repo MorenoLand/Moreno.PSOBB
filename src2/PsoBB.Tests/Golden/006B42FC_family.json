@@ -1,0 +1,74 @@
+[
+	{
+		"entry": 7029500,
+		"found": false,
+		"cellAHex": "01000000",
+		"cellBHex": "01000000",
+		"recordHex": "",
+		"firstFired": false,
+		"secondFired": false
+	},
+	{
+		"entry": 7029516,
+		"found": false,
+		"cellAHex": "00000000",
+		"cellBHex": "00000000",
+		"recordHex": "",
+		"firstFired": false,
+		"secondFired": false
+	},
+	{
+		"entry": 7029736,
+		"found": false,
+		"cellAHex": "07000000",
+		"cellBHex": "07000000",
+		"recordHex": "67040000770700003333000000000000",
+		"firstFired": false,
+		"secondFired": false
+	},
+	{
+		"entry": 7029984,
+		"found": false,
+		"cellAHex": "07000000",
+		"cellBHex": "07000000",
+		"recordHex": "77030000333300005a5a5a5a",
+		"firstFired": false,
+		"secondFired": false
+	},
+	{
+		"entry": 7029864,
+		"found": true,
+		"cellAHex": "07000000",
+		"cellBHex": "07000000",
+		"recordHex": "",
+		"firstFired": true,
+		"secondFired": true
+	},
+	{
+		"entry": 7029864,
+		"found": false,
+		"cellAHex": "07000000",
+		"cellBHex": "07000000",
+		"recordHex": "",
+		"firstFired": false,
+		"secondFired": false
+	},
+	{
+		"entry": 7029904,
+		"found": true,
+		"cellAHex": "07000000",
+		"cellBHex": "07000000",
+		"recordHex": "",
+		"firstFired": true,
+		"secondFired": true
+	},
+	{
+		"entry": 7029904,
+		"found": false,
+		"cellAHex": "07000000",
+		"cellBHex": "07000000",
+		"recordHex": "",
+		"firstFired": false,
+		"secondFired": false
+	}
+]

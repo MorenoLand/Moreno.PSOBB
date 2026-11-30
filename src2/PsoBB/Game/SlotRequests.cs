@@ -1113,6 +1113,100 @@ public static class SlotRequests
 		SubmitResolveEntryCore(srcIndex, targetIndex, 4, table, targetIdCell, findTargetSlot, initFrame, queryEntry, resolveEntry);
 	}
 
+	/// <summary>Sets both duplicate-guard globals (<c>0xA8EBA4</c>, <c>0xA8F744</c>) to 1 (<c>0x006B42FC</c>).</summary>
+	[Original(0x006B42FC)]
+	public static void SetDuplicateGuard(byte[] firstCell, byte[] secondCell)
+	{
+		ArgumentNullException.ThrowIfNull(firstCell);
+		ArgumentNullException.ThrowIfNull(secondCell);
+		BinaryPrimitives.WriteInt32LittleEndian(firstCell.AsSpan(0), 1);
+		BinaryPrimitives.WriteInt32LittleEndian(secondCell.AsSpan(0), 1);
+	}
+
+	/// <summary>Clears both duplicate-guard globals (<c>0xA8EBA4</c>, <c>0xA8F744</c>) to 0 (<c>0x006B430C</c>).</summary>
+	[Original(0x006B430C)]
+	public static void ClearDuplicateGuard(byte[] firstCell, byte[] secondCell)
+	{
+		ArgumentNullException.ThrowIfNull(firstCell);
+		ArgumentNullException.ThrowIfNull(secondCell);
+		BinaryPrimitives.WriteInt32LittleEndian(firstCell.AsSpan(0), 0);
+		BinaryPrimitives.WriteInt32LittleEndian(secondCell.AsSpan(0), 0);
+	}
+
+	/// <summary>
+	/// The 0x006B43E8 record: kind 0x67/4 with the counter global (<c>0xAAFCA0</c>) at +4, the
+	/// selection global (<c>0xA954CC</c>) at +8 and zero at +0xC, through the thiscall sink
+	/// <c>0x8003E0</c>.
+	/// </summary>
+	[Original(0x006B43E8)]
+	public static void SubmitInventoryCounter(byte[] selectionCell, byte[] counterCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(counterCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[16];
+		record[0] = 0x67;
+		record[1] = 4;
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(4), BinaryPrimitives.ReadUInt32LittleEndian(counterCell.AsSpan(0)));
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(8), BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0)));
+		submit(record);
+	}
+
+	/// <summary>
+	/// The 0x006B4468 slot teardown: resolves the target-id global (0xA9C4F4) and, when found,
+	/// runs the slot methods 0x6904F4 then 0x690514 on it.
+	/// </summary>
+	[Original(0x006B4468)]
+	public static void RunSlotExitActions(byte[] targetIdCell, Func<ushort, byte[]?> findSlot, Action<byte[]> firstAction, Action<byte[]> secondAction)
+	{
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(firstAction);
+		ArgumentNullException.ThrowIfNull(secondAction);
+		byte[]? slot = findSlot((ushort)BinaryPrimitives.ReadUInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+			return;
+		firstAction(slot);
+		secondAction(slot);
+	}
+
+	/// <summary>
+	/// The 0x006B4490 slot setup: resolves the target-id global (0xA9C4F4) and, when found, runs
+	/// the slot methods 0x690520 then 0x690504 on it.
+	/// </summary>
+	[Original(0x006B4490)]
+	public static void RunSlotEnterActions(byte[] targetIdCell, Func<ushort, byte[]?> findSlot, Action<byte[]> firstAction, Action<byte[]> secondAction)
+	{
+		ArgumentNullException.ThrowIfNull(targetIdCell);
+		ArgumentNullException.ThrowIfNull(findSlot);
+		ArgumentNullException.ThrowIfNull(firstAction);
+		ArgumentNullException.ThrowIfNull(secondAction);
+		byte[]? slot = findSlot((ushort)BinaryPrimitives.ReadUInt32LittleEndian(targetIdCell.AsSpan(0)));
+		if (slot is null)
+			return;
+		firstAction(slot);
+		secondAction(slot);
+	}
+
+	/// <summary>
+	/// The 0x006B44E0 record: kind 0x77/3 with the low word of the selection global
+	/// (<c>0xA954CC</c>) at +4 and the value global (<c>0xA954D0</c>) at +8, through the thiscall
+	/// sink <c>0x8003E0</c>.
+	/// </summary>
+	[Original(0x006B44E0)]
+	public static void SubmitSelectionValue(byte[] selectionCell, byte[] valueCell, Action<byte[]> submit)
+	{
+		ArgumentNullException.ThrowIfNull(selectionCell);
+		ArgumentNullException.ThrowIfNull(valueCell);
+		ArgumentNullException.ThrowIfNull(submit);
+		byte[] record = new byte[12];
+		record[0] = 0x77;
+		record[1] = 3;
+		BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(4), (ushort)BinaryPrimitives.ReadUInt32LittleEndian(selectionCell.AsSpan(0)));
+		BinaryPrimitives.WriteUInt32LittleEndian(record.AsSpan(8), BinaryPrimitives.ReadUInt32LittleEndian(valueCell.AsSpan(0)));
+		submit(record);
+	}
+
 	/// <summary>
 	/// Resolves the <paramref name="id"/> and <paramref name="targetId"/> slots and reports the
 	/// truncated bearing from <paramref name="position"/> to the target slot's +0x38/+0x40 floats
