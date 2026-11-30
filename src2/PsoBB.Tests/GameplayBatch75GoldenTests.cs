@@ -4921,6 +4921,46 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingBoardDispatchHost(uint notice, uint supported, IEnumerable<int> results) : LoggingBoardStepHost(0, 0, notice), IQuestBoardDispatchHost
+	{
+		// Past the listed results the original reads zeroed scratch, so a missing entry is 0.
+		private readonly Queue<int> results = new(results);
+		public List<string> Names { get; } = [];
+		public bool IsHandleSupported(uint handle) { Calls.Add([20, 0, handle, 0, 0, 0, 0, 0]); return ((supported >> (int)handle) & 1) != 0; }
+		public int CheckFile(uint handle, string name) { Calls.Add([26, 0, handle, 0, 0, 0, 0, 0]); Names.Add(name); return results.TryDequeue(out int result) ? result : 0; }
+		public void RunStep(uint state) => Calls.Add([100 + state, 0, 0, 0, 0, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void QuestBoardUpdate_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006BE3B8_family.json");
+		Assert.Equal(40, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] dialog = Convert.FromHexString(vector.GetProperty("dialogHex").GetString()!);
+			byte[] refresh = BitConverter.GetBytes(vector.GetProperty("refresh").GetUInt32());
+			RegionMemory memory = new RegionMemory().Map(vector.GetProperty("dialog").GetUInt32(), dialog)
+				.Map(QuestBoard.HoldGlobal, BitConverter.GetBytes(vector.GetProperty("hold").GetUInt32()))
+				.Map(QuestBoard.RefreshGlobal, refresh);
+			LoggingBoardDispatchHost host = new(vector.GetProperty("notice").GetUInt32(), vector.GetProperty("supported").GetUInt32(),
+				vector.GetProperty("results").EnumerateArray().Select(r => r.GetInt32()));
+			QuestBoard.Update(instance, vector.GetProperty("objectAddress").GetUInt32(), memory, host);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("dialogAfterHex").GetString(), Convert.ToHexString(dialog).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("refreshAfter").GetUInt32(), BitConverter.ToUInt32(refresh));
+			// Text and names are passed by pointer in the original; compare names separately.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] is 5 or 26))
+				row[3] = 0;
+			Assert.Equal(expected, host.Calls);
+			Assert.Equal(vector.GetProperty("names").EnumerateArray().Select(n => n.GetString()!), host.Names);
+			if (expected.Any(r => r[0] == 5))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

@@ -584,6 +584,123 @@ public static class QuestBoard
 		Write(instance, StateOffset, (int)Read(instance, 0x430) > 0 ? 1u : 0x15u);
 	}
 
+	/// <summary>The global that holds the board's steps while it is set (<c>0xAAB1F4</c>).</summary>
+	public const uint HoldGlobal = 0x00AAB1F4;
+
+	/// <summary>The status <see cref="SaveFileCheck.Check"/> returns for a missing save (<c>-251</c>).</summary>
+	public const int MissingSave = SaveFileCheck.MissingStatus;
+
+	/// <summary>The first number 0x006BE3B8 tries for a free save pair (<c>[0x96BFB0]</c>).</summary>
+	public const int FirstSaveNumber = 4;
+
+	/// <summary>The bound on the save numbers 0x006BE3B8 tries (<c>[0x96BFB4]</c>).</summary>
+	public const int SaveNumberEnd = 95;
+
+	/// <summary>The save-name prefix (<c>0x96BF94</c>), formatted with "%s%02d" (<c>0x96B754</c>).</summary>
+	public const string SaveNamePrefix = "PSO______0";
+
+	/// <summary>
+	/// 0x006BE3B8: the board's per-frame step. Outside states 0, 0x15 and 0x16, and while <see cref="HoldGlobal"/> is
+	/// clear, it gathers the supported save handles 0..7 (0x82C204) into a mask at +0x434; a mask that differs from
+	/// +0x438 is stored there and, when <see cref="RefreshGlobal"/> is set, clears it, shows message text 0xB on the
+	/// notice and moves to state 0x12, otherwise moves to state 1. It then runs the step for the state (0..0x16) through
+	/// <see cref="IQuestBoardDispatchHost.RunStep"/>, except that state 4 first sets bit 2 of word +8 of the dialog at
+	/// +0x490 and stops while <see cref="HoldGlobal"/> is set, or clears it before the step otherwise, and state 7 finds
+	/// a free pair of save names: for each even number from <see cref="FirstSaveNumber"/> below
+	/// <see cref="SaveNumberEnd"/>, when the name and the next one are both missing (0x82C198 on handle +0x45C) it
+	/// writes them to +0x470 and +0x47D and moves to state 8; with none free it moves to state 0x11.
+	/// </summary>
+	[Original(0x006BE3B8)]
+	public static void Update(byte[] instance, uint address, INativeMemory memory, IQuestBoardDispatchHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint state = Read(instance, StateOffset);
+		if (state != 0 && state != 0x15 && state != 0x16 && memory.ReadUInt32(HoldGlobal) == 0)
+		{
+			Write(instance, 0x434, 0);
+			for (int handle = 0; handle < 8; handle++)
+			{
+				if (host.IsHandleSupported((uint)handle))
+				{
+					Write(instance, 0x434, Read(instance, 0x434) | (1u << handle));
+				}
+			}
+			uint mask = Read(instance, 0x434);
+			if (mask != Read(instance, 0x438))
+			{
+				Write(instance, 0x438, mask);
+				if (memory.ReadUInt32(RefreshGlobal) != 0)
+				{
+					memory.WriteUInt32(RefreshGlobal, 0);
+					ShowNotice(instance, address, host.GetMessageText(0xB), host);
+					state = 0x12;
+				}
+				else
+				{
+					state = 1;
+				}
+				Write(instance, StateOffset, state);
+			}
+		}
+		if (state > 0x16)
+		{
+			return;
+		}
+		if (state == 4)
+		{
+			uint dialog = Read(instance, 0x490);
+			if (memory.ReadUInt32(HoldGlobal) != 0)
+			{
+				if (dialog != 0)
+				{
+					memory.WriteUInt16(dialog + 8, (ushort)(memory.ReadUInt16(dialog + 8) | 4));
+				}
+				return;
+			}
+			if (dialog != 0)
+			{
+				memory.WriteUInt16(dialog + 8, (ushort)(memory.ReadUInt16(dialog + 8) & 0xFFFB));
+			}
+		}
+		else if (state == 7)
+		{
+			FindFreeNames(instance, host);
+			return;
+		}
+		host.RunStep(state);
+	}
+
+	private static void FindFreeNames(byte[] instance, IQuestBoardDispatchHost host)
+	{
+		instance.AsSpan(0x470, 13).Clear();
+		instance.AsSpan(0x47D, 13).Clear();
+		uint handle = Read(instance, 0x45C);
+		for (int number = FirstSaveNumber; number < SaveNumberEnd; number += 2)
+		{
+			if (host.CheckFile(handle, SaveName(number)) == MissingSave && host.CheckFile(handle, SaveName(number + 1)) == MissingSave)
+			{
+				WriteName(instance.AsSpan(0x470), SaveName(number));
+				WriteName(instance.AsSpan(0x47D), SaveName(number + 1));
+				Write(instance, StateOffset, 8);
+				return;
+			}
+		}
+		Write(instance, StateOffset, 0x11);
+	}
+
+	private static string SaveName(int number) => SaveNamePrefix + number.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
+
+	private static void WriteName(Span<byte> target, string name)
+	{
+		for (int i = 0; i < name.Length; i++)
+		{
+			target[i] = (byte)name[i];
+		}
+		target[name.Length] = 0;
+	}
+
 	private static void Accept(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
 	{
 		ReleaseDialog(instance, host);
@@ -747,4 +864,27 @@ public interface IQuestBoardCheckHost : IQuestBoardStepHost, IRenderObjectHost
 
 	/// <summary>0x00735874: creates a panel from a text.</summary>
 	uint CreatePanel(uint text);
+}
+
+/// <summary>The calls the quest board's per-frame step makes.</summary>
+public interface IQuestBoardDispatchHost : IQuestBoardStepHost
+{
+	/// <summary>0x0082C204: whether the save handle is supported (<see cref="SaveFileCheck.IsHandleSupported"/>).</summary>
+	bool IsHandleSupported(uint handle);
+
+	/// <summary>0x0082C198: checks that the named save exists (<see cref="SaveFileCheck.Check"/>).</summary>
+	int CheckFile(uint handle, string name);
+
+	/// <summary>
+	/// Runs the step for <paramref name="state"/>: 0 <see cref="QuestBoard.MeasureSaves"/>, 1 <see cref="QuestBoard.Restart"/>,
+	/// 2 <see cref="QuestBoard.Resume"/>, 3 <see cref="QuestBoard.ShowOpeningNotice"/>, 4 <see cref="QuestBoard.ConfirmOrBack"/>,
+	/// 5 <see cref="QuestBoard.CheckSpace"/>, 6 <see cref="QuestBoard.AnswerPrompt"/>, 8 <see cref="QuestBoard.LoadSlot"/>,
+	/// 9 <see cref="QuestBoard.SaveSlot"/>, 0xA <see cref="QuestBoard.CloseToList"/>, 0xB <see cref="QuestBoard.LoadNamed"/>,
+	/// 0xC <see cref="QuestBoard.SaveNamed"/>, 0xD <see cref="QuestBoard.CloseLabel"/>, 0xE <see cref="QuestBoard.LoadSystem"/>,
+	/// 0xF <see cref="QuestBoard.SaveSystem"/>, 0x10 <see cref="QuestBoard.FinishDelete"/>, 0x11 <see cref="QuestBoard.ReturnToMenu"/>,
+	/// 0x12 <see cref="QuestBoard.AcknowledgeNotice"/>, 0x13 <see cref="QuestBoard.PromptConfirmOrCancel"/>,
+	/// 0x14 <see cref="QuestBoard.AwaitDismiss"/>, 0x15 <see cref="QuestRenderState.Finish"/> and
+	/// 0x16 <see cref="ResourceHolders.ReleasePendingSubobject"/> (the jump table at <c>0x96B600</c>).
+	/// </summary>
+	void RunStep(uint state);
 }

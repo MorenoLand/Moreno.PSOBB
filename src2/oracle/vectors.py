@@ -6424,6 +6424,71 @@ def quest_board_finish_vectors(read):
     write("006C0C08_family.json", vectors)
 
 
+def quest_board_update_vectors(read):
+    """Batch 166: the board's 0x006BE3B8 per-frame step."""
+    scratch, code_page, obj, dialog = 0x40140000, 0x40180000, 0x4012B000, 0x4012C000
+    cursor, count, mask, point, names, results = scratch + 0xE0, scratch + 0xF0, scratch + 0xC8, scratch + 0xD0, scratch + 0x1000, scratch + 0x1800
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    check = (b"\x56\x57\x8b\x74\x24\x10\x8b\x3d" + struct.pack("<I", count) + b"\xc1\xe7\x04\x81\xc7" + struct.pack("<I", names - 16)
+             + b"\xb9\x0d\x00\x00\x00\xf3\xa4\x5f\x5e\xa1" + struct.pack("<I", cursor) + b"\x8b\x00\x83\x05" + struct.pack("<I", cursor) + b"\x04\xc3")
+    stubs = [(0x007930DC, quest_window_logger(scratch, 2, b"\x8b\x44\x24\x04\x05\x00\x00\x02\x00\xc3")),
+             (0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+             (0x0073EC50, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+             (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+             (0x0082C204, quest_window_logger(scratch, 20, b"\x8b\x4c\x24\x04\xa1" + struct.pack("<I", mask) + b"\xd3\xe8\x83\xe0\x01\xc3")),
+             (0x0082C198, quest_window_logger(scratch, 26, check))]
+    table = struct.unpack("<23I", bytes(read(0x0096B600, 92)))
+    handlers = {0x006C0D58: 0, 0x006BFDD4: 1, 0x006C0CC8: 2, 0x006BFB4C: 3, 0x006BFA90: 4, 0x006BF6B8: 5, 0x006BF4EC: 6, 0x006BF328: 8,
+                0x006BF270: 9, 0x006BF22C: 0xA, 0x006BF068: 0xB, 0x006BEFB8: 0xC, 0x006BEF48: 0xD, 0x006BECE4: 0xE, 0x006BEC38: 0xF,
+                0x006BEB64: 0x10, 0x006C0C08: 0x11, 0x006BEA90: 0x12, 0x006BE968: 0x13, 0x006BE90C: 0x14, 0x006BE720: 0x15, 0x006BD7F0: 0x16}
+    stubs += [(address, quest_window_logger(scratch, 100 + state, b"\xc3")) for address, state in handlers.items()]
+    args = {2: (False, 1), 3: (True, 2), 4: (False, 1), 5: (True, 2), 20: (False, 1), 26: (False, 2)}
+    args.update({100 + state: (False, 0) for state in handlers.values()})
+    MISSING = -251
+    cases = [  # (state, hold, supported mask, stored mask, refresh, notice, dialog word or None, check results)
+        (0, 0, 3, 0, 1, 0, None, []), (0x15, 0, 3, 0, 1, 0, None, []), (0x16, 0, 3, 0, 1, 0, None, []),
+        (3, 1, 3, 0, 1, 0, None, []), (3, 0, 3, 3, 1, 0, None, []), (3, 0, 3, 1, 0, 0, None, []),
+        (3, 0, 0x81, 3, 5, 0, None, []), (3, 0, 0, 3, 1, 0x4015F800, None, []),
+        (4, 1, 3, 3, 0, 0, 0x1230, []), (4, 1, 3, 3, 0, 0, None, []), (4, 0, 3, 3, 0, 0, 0xFFFF, []), (4, 0, 3, 3, 0, 0, None, []),
+        (7, 0, 3, 3, 0, 0, None, [0, MISSING, MISSING]), (7, 0, 3, 3, 0, 0, None, [MISSING, MISSING]),
+        (7, 0, 3, 3, 0, 0, None, [MISSING, 0, -255, MISSING, MISSING]), (7, 1, 3, 3, 0, 0, None, [0] * 46),
+        (7, 0, 3, 3, 0, 0, None, [MISSING, -1] * 23), (0x17, 0, 3, 3, 0, 0, None, []), (0xFFFFFFFF, 1, 3, 3, 0, 0, None, [])]
+    cases += [(state, 1, 3, 3, 0, 0, None, []) for state in range(0x17) if state not in (4, 7)]
+    vectors = []
+    for state, hold, supported, stored, refresh, notice, dialog_word, results_list in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x4A0))
+        struct.pack_into("<I", image, 0x49C, state)
+        struct.pack_into("<2I", image, 0x434, 0x5555, stored)
+        struct.pack_into("<I", image, 0x45C, 0x2A)
+        struct.pack_into("<I", image, 0x494, notice)
+        struct.pack_into("<I", image, 0x490, dialog if dialog_word is not None else 0)
+        dialog_image = bytearray((i * 3 + 1) & 0xFF for i in range(0x10))
+        if dialog_word is not None:
+            struct.pack_into("<H", dialog_image, 8, dialog_word)
+        work = bytearray(0x2000)
+        struct.pack_into("<I", work, 0xE0, results)
+        struct.pack_into("<I", work, 0xC8, supported)
+        for i, value in enumerate(results_list):
+            struct.pack_into("<i", work, 0x1800 + 4 * i, value)
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (dialog, bytes(dialog_image)), (0x00AAB1F4, struct.pack("<I", hold)),
+                  (0x00A95D6C, struct.pack("<I", refresh))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        _, _, cap = run(read, 0x006BE3B8, 871, [], registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x2000), (obj, 0x4A0), (dialog, 0x10), (0x00A95D6C, 4)])
+        captured = bytes(cap[scratch])
+        calls = quest_window_calls(cap, scratch, args)
+        checked = [captured[0x1000 + 16 * k: 0x1000 + 16 * k + 13].split(b"\x00")[0].decode() if c[0] == 26 else "" for k, c in enumerate(calls)]
+        vectors.append({"objectAddress": obj, "dialog": dialog, "hold": hold, "supported": supported, "refresh": refresh, "results": results_list,
+                        "objectHex": bytes(image).hex(), "dialogHex": bytes(dialog_image).hex(), "notice": 0x4015F000,
+                        "point": list(struct.unpack_from("<2f", captured, 0xD0)), "calls": calls,
+                        "names": [name for name, call in zip(checked, calls) if call[0] == 26],
+                        "objectAfterHex": bytes(cap[obj]).hex(), "dialogAfterHex": bytes(cap[dialog]).hex(),
+                        "refreshAfter": struct.unpack("<I", bytes(cap[0x00A95D6C]))[0]})
+    assert all(table[state] for state in range(23))
+    write("006BE3B8_family.json", vectors)
+
+
 
 
 
@@ -6745,6 +6810,7 @@ def main():
     quest_board_check_space_vectors(read)
     quest_board_confirm_back_vectors(read)
     quest_board_finish_vectors(read)
+    quest_board_update_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
