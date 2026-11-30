@@ -4868,6 +4868,60 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void QuestBoardFinish_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C0C08_family.json");
+		Assert.Equal(14, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] label = Convert.FromHexString(vector.GetProperty("labelHex").GetString()!);
+			byte[] linked = Convert.FromHexString(vector.GetProperty("linkedHex").GetString()!);
+			byte[] finished = [0x5A, 0x5A, 0x5A, 0x5A];
+			int[] counts = vector.GetProperty("counts").EnumerateArray().Select(c => c.GetInt32()).ToArray();
+			RegionMemory memory = new RegionMemory().Map(vector.GetProperty("label").GetUInt32(), label).Map(0x4012C400, linked)
+				.Map(QuestRenderState.FinishedFlag, finished).Map(QuestRenderState.LinkedObjectGlobal, BitConverter.GetBytes(vector.GetProperty("linked").GetUInt32()))
+				.Map(QuestBoard.NamedLoadRecord + 0x24, BitConverter.GetBytes(counts[0]))
+				.Map(QuestBoard.SlotLoadRecord + 0x24, BitConverter.GetBytes(counts[1]))
+				.Map(QuestBoard.SystemLoadRecord + 0x24, BitConverter.GetBytes(counts[2]));
+			LoggingBoardStepHost host = new(0, 0, vector.GetProperty("notice").GetUInt32());
+			JsonElement measuredElement = vector.GetProperty("measured");
+			Queue<int>? measured = measuredElement.ValueKind == JsonValueKind.Null ? null : new(measuredElement.EnumerateArray().Select(m => m.GetInt32()));
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			switch (vector.GetProperty("entry").GetInt32())
+			{
+				case 0x006C0C08:
+					QuestBoard.ReturnToMenu(instance, address, memory, host);
+					break;
+				case 0x006C0CC8:
+					QuestBoard.Resume(instance, address, memory, host);
+					break;
+				default:
+					QuestBoard.MeasureSaves(instance, memory, (card, flags, size) =>
+					{
+						if (measured is null)
+							return PsoBB.Save.SaveFileCheck.FileBlocks(card, flags, size);
+						host.Calls.Add([25, 0, (uint)card, (uint)flags, (uint)size, 0, 0, 0]);
+						return measured.Dequeue();
+					});
+					break;
+			}
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("labelAfterHex").GetString(), Convert.ToHexString(label).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("linkedAfterHex").GetString(), Convert.ToHexString(linked).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("finished").GetString(), Convert.ToHexString(finished).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("refresh").GetUInt32(), host.Refresh);
+			// The point is passed by stack pointer in the original; compare its contents instead.
+			uint[][] expected = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+			foreach (uint[] row in expected.Where(r => r[0] == 5))
+				row[3] = 0;
+			Assert.Equal(expected, host.Calls);
+			if (expected.Any(r => r[0] == 5))
+				Assert.Equal(vector.GetProperty("point").EnumerateArray().Select(p => p.GetSingle()), host.Point);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

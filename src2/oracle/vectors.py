@@ -6275,8 +6275,10 @@ def save_space_vectors(read):
     """Batch 163: 0x0082C22C free blocks, 0x00844D38 device free bytes and 0x008002F0 free slots, run for real."""
     vectors = []
     for entry, length, stack in ((0x0082C22C, 50, [0, 0]), (0x0082C22C, 50, [1, 0]), (0x0082C22C, 50, [0, 1]), (0x0082C22C, 50, [2, 0]),
-                                 (0x0082C22C, 50, [7, 1]), (0x00844D38, 6, []), (0x008002F0, 26, [0]), (0x008002F0, 26, [3])):
-        eax, _, cap = run(read, entry, length, list(stack), memory=[(0x00ACBA30, struct.pack("<i", 0x7B))], capture=[(0x00ACBA30, 4)])
+                                 (0x0082C22C, 50, [7, 1]), (0x00844D38, 6, []), (0x008002F0, 26, [0]), (0x008002F0, 26, [3]),
+                                 (0x0082C378, 5, [1, 0, 7]), (0x0082C378, 5, [0, 2, -3]), (0x0082C380, 9, [1, 0, 7, 0x40]),
+                                 (0x0082C380, 9, [1, 0, 0x7FFFFFFF, 1])):
+        eax, _, cap = run(read, entry, length, [s & 0xFFFFFFFF for s in stack], memory=[(0x00ACBA30, struct.pack("<i", 0x7B))], capture=[(0x00ACBA30, 4)])
         vectors.append({"entry": entry, "args": stack, "returned": struct.unpack("<i", struct.pack("<I", eax))[0],
                         "status": struct.unpack("<i", bytes(cap[0x00ACBA30]))[0]})
     write("0082C22C_family.json", vectors)
@@ -6363,6 +6365,63 @@ def quest_board_confirm_back_vectors(read):
                         "point": list(struct.unpack_from("<2f", captured, 0xD0)), "calls": quest_window_calls(cap, scratch, args),
                         "objectAfterHex": bytes(cap[obj]).hex()})
     write("006BFA90_family.json", vectors)
+
+
+def quest_board_finish_vectors(read):
+    """Batch 165: the board's 0x006C0C08 return, 0x006C0CC8 resume and 0x006C0D58 save measure."""
+    scratch, code_page, obj, label, linked = 0x4012A000, 0x40180000, 0x4012B000, 0x4012C000, 0x4012C400
+    cursor, point = scratch + 0xE0, scratch + 0xD0
+    copy2 = (b"\x8b\x44\x24\x08\x8b\x10\x89\x15" + struct.pack("<I", point) + b"\x8b\x50\x04\x89\x15" + struct.pack("<I", point + 4))
+    shared = [(0x006DB5D4, quest_window_logger(scratch, 3, b"\xc2\x08\x00")),
+              (0x0073EC50, quest_window_logger(scratch, 4, b"\x8b\x44\x24\x04\x05\x00\x00\x01\x00\xc3")),
+              (0x006DBCF0, quest_window_logger(scratch, 5, copy2 + b"\xb8\x00\xf0\x15\x40\xc2\x08\x00")),
+              (0x0082E960, quest_window_logger(scratch, 9, b"\xc3")), (0x00760ACC, quest_window_logger(scratch, 10, b"\xc2\x04\x00")),
+              (0x00792FE8, quest_window_logger(scratch, 12, b"\x8b\x44\x24\x08\x05\x00\x00\x05\x00\xc3"))]
+    measure = (0x0082C378, quest_window_logger(scratch, 25, b"\xa1" + struct.pack("<I", cursor) + b"\x8b\x00\x83\x05" + struct.pack("<I", cursor) + b"\x04\xc3"))
+    args = {3: (True, 2), 4: (False, 1), 5: (True, 2), 9: (False, 1), 10: (True, 1), 12: (False, 2), 25: (False, 3)}
+    cases = [  # (entry, length, fields, label fields, linked word or None, counts, measured or None for the real 0x82C378)
+        (0x006C0C08, 191, {0x460: 0x40170000, 0x48C: label, 0x494: 0x4015F800}, (0x0FFF, 0x44), None, (0, 0, 0), []),
+        (0x006C0C08, 191, {0x460: 0, 0x48C: label, 0x494: 0}, (0x0002, 0), None, (0, 0, 0), []),
+        (0x006C0C08, 191, {0x460: 0, 0x48C: 0, 0x494: 0}, None, None, (0, 0, 0), []),
+        (0x006C0CC8, 141, {0x494: 0x4015F800}, None, 0x1234, (0, 0, 0), []), (0x006C0CC8, 141, {0x494: 0}, None, 0xFFEF, (0, 0, 0), []),
+        (0x006C0CC8, 141, {0x494: 0}, None, None, (0, 0, 0), []),
+        (0x006C0D58, 275, {}, None, None, (3, 2, 1), [5, 7, 9]), (0x006C0D58, 275, {}, None, None, (0, -1, 4), [11]),
+        (0x006C0D58, 275, {}, None, None, (0, 0, 0), []), (0x006C0D58, 275, {}, None, None, (3, 2, 1), [5, -256]),
+        (0x006C0D58, 275, {}, None, None, (-256 & 0xFFFFFFFF, 0, 0), [-256]), (0x006C0D58, 275, {}, None, None, (1, 1, 1), [0, -5, 2]),
+        (0x006C0D58, 275, {}, None, None, (3, 2, 1), None), (0x006C0D58, 275, {}, None, None, (0, 0x40, 0), None)]
+    vectors = []
+    for entry, length, fields, label_fields, linked_word, counts, measured in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x4A0))
+        for offset, value in fields.items():
+            struct.pack_into("<I", image, offset, value)
+        label_image = bytearray(0x100)
+        if label_fields:
+            struct.pack_into("<H", label_image, 0x84, label_fields[0])
+            struct.pack_into("<I", label_image, 0x60, label_fields[1])
+        linked_image = bytearray((i * 3 + 1) & 0xFF for i in range(0x10))
+        if linked_word is not None:
+            struct.pack_into("<H", linked_image, 8, linked_word)
+        state = bytearray(0x400)
+        struct.pack_into("<I", state, 0xE0, scratch + 0xC0)
+        for i, value in enumerate(measured or []):
+            struct.pack_into("<i", state, 0xC0 + 4 * i, value)
+        memory = [(scratch, bytes(state)), (obj, bytes(image)), (label, bytes(label_image)), (linked, bytes(linked_image)),
+                  (0x00AAB26C, struct.pack("<I", linked if linked_word is not None else 0)), (0x00AAFC88, b"\x5a\x5a\x5a\x5a"),
+                  (0x00A95D6C, struct.pack("<I", 0x66666666))]
+        for base, count in zip((0x00A95D00, 0x00A95CA0, 0x00A95C40), counts):
+            memory.append((base + 0x24, struct.pack("<I", count & 0xFFFFFFFF)))
+        for index, (address, stub) in enumerate(shared + ([] if measured is None else [measure])):
+            memory += [(code_page + 0x80 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x80 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, length, [], registers={"ecx": obj}, memory=memory,
+                        capture=[(scratch, 0x400), (obj, 0x4A0), (label, 0x100), (linked, 0x10), (0x00AAFC88, 4), (0x00A95D6C, 4)])
+        captured = bytes(cap[scratch])
+        vectors.append({"entry": entry, "objectAddress": obj, "label": label, "linked": linked if linked_word is not None else 0,
+                        "counts": [struct.unpack("<i", struct.pack("<I", c & 0xFFFFFFFF))[0] for c in counts],
+                        "measured": measured, "objectHex": bytes(image).hex(), "labelHex": bytes(label_image).hex(), "linkedHex": bytes(linked_image).hex(),
+                        "notice": 0x4015F000, "point": list(struct.unpack_from("<2f", captured, 0xD0)), "calls": quest_window_calls(cap, scratch, args),
+                        "objectAfterHex": bytes(cap[obj]).hex(), "labelAfterHex": bytes(cap[label]).hex(), "linkedAfterHex": bytes(cap[linked]).hex(),
+                        "finished": bytes(cap[0x00AAFC88]).hex(), "refresh": struct.unpack("<I", bytes(cap[0x00A95D6C]))[0]})
+    write("006C0C08_family.json", vectors)
 
 
 
@@ -6685,6 +6744,7 @@ def main():
     save_space_vectors(read)
     quest_board_check_space_vectors(read)
     quest_board_confirm_back_vectors(read)
+    quest_board_finish_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

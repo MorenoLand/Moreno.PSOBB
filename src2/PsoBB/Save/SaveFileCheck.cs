@@ -151,6 +151,14 @@ public static class SaveFileCheck
 		return files.Exists(name) ? (uint)files.GetLength(name) : 0;
 	}
 
+	/// <summary>The block count a save of <paramref name="size"/> takes; <c>0x0082C378</c> returns the size itself.</summary>
+	[Original(0x0082C378)]
+	public static int FileBlocks(int card, int flags, int size) => size;
+
+	/// <summary>The block count of a save with a header; <c>0x0082C380</c> returns <paramref name="size"/> + <paramref name="header"/>.</summary>
+	[Original(0x0082C380)]
+	public static int FileBlocksWithHeader(int card, int flags, int size, int header) => size + header;
+
 	/// <summary>The free bytes on the save device; <c>0x00844D38</c> is a constant in this image.</summary>
 	[Original(0x00844D38)]
 	public static int DeviceFreeBytes() => 0x30D40000;

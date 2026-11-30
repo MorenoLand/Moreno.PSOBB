@@ -65,5 +65,47 @@
 		],
 		"returned": 4096,
 		"status": 123
+	},
+	{
+		"entry": 8569720,
+		"args": [
+			1,
+			0,
+			7
+		],
+		"returned": 7,
+		"status": 123
+	},
+	{
+		"entry": 8569720,
+		"args": [
+			0,
+			2,
+			-3
+		],
+		"returned": -3,
+		"status": 123
+	},
+	{
+		"entry": 8569728,
+		"args": [
+			1,
+			0,
+			7,
+			64
+		],
+		"returned": 71,
+		"status": 123
+	},
+	{
+		"entry": 8569728,
+		"args": [
+			1,
+			0,
+			2147483647,
+			1
+		],
+		"returned": -2147483648,
+		"status": 123
 	}
 ]

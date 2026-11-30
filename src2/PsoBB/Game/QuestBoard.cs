@@ -501,6 +501,89 @@ public static class QuestBoard
 		Write(instance, StateOffset, 0x14);
 	}
 
+	/// <summary>
+	/// 0x006C0C08: frees the buffer at +0x460, releases the label (+0x48C) as <see cref="CloseLabel"/> does, shows
+	/// message (0x2A, 1) on the notice, moves to state 4 and clears <see cref="RefreshGlobal"/>.
+	/// </summary>
+	[Original(0x006C0C08)]
+	public static void ReturnToMenu(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint buffer = Read(instance, 0x460);
+		if (buffer != 0)
+		{
+			host.FreeBuffer(buffer);
+			Write(instance, 0x460, 0);
+		}
+		ReleaseLabel(instance, memory, host.RefreshChild);
+		ShowNotice(instance, address, host.GetMessage(0x2A, 1), host);
+		Write(instance, StateOffset, 4);
+		host.StoreGlobal(RefreshGlobal, 0);
+	}
+
+	/// <summary>
+	/// 0x006C0CC8: clears <see cref="QuestRenderState.FinishedFlag"/>, sets bit 4 of word +8 of the linked object
+	/// (<see cref="QuestRenderState.LinkedObjectGlobal"/>) when there is one, moves to state 4 and shows message
+	/// (0x2A, 1) on the notice.
+	/// </summary>
+	[Original(0x006C0CC8)]
+	public static void Resume(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(host);
+		uint linked = memory.ReadUInt32(QuestRenderState.LinkedObjectGlobal);
+		memory.WriteByte(QuestRenderState.FinishedFlag, 0);
+		if (linked != 0)
+		{
+			memory.WriteUInt16(linked + 8, (ushort)(memory.ReadUInt16(linked + 8) | 0x10));
+		}
+		Write(instance, StateOffset, 4);
+		ShowNotice(instance, address, host.GetMessage(0x2A, 1), host);
+	}
+
+	/// <summary>The result 0x0082C378 returns for a save it cannot measure.</summary>
+	public const int MeasureFailed = unchecked((int)0xFFFFFF00);
+
+	/// <summary>
+	/// 0x006C0D58: clears the total (+0x430), the three sizes (+0x464, +0x468, +0x46C) and the count (+0x498), then
+	/// measures each record with a positive word at +0x24 through <paramref name="measure"/> (0x82C378(1, 0, word)):
+	/// <see cref="NamedLoadRecord"/> into +0x468, <see cref="SlotLoadRecord"/> into +0x464 and
+	/// <see cref="SystemLoadRecord"/> into +0x46C, adding each to the total and counting it. A failed measure moves to
+	/// state 0x15 and stops; otherwise a positive total moves to state 1 and anything else to state 0x15.
+	/// </summary>
+	[Original(0x006C0D58)]
+	public static void MeasureSaves(byte[] instance, INativeMemory memory, Func<int, int, int, int> measure)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(memory);
+		ArgumentNullException.ThrowIfNull(measure);
+		foreach (int offset in (ReadOnlySpan<int>)[0x430, 0x464, 0x468, 0x46C, 0x498])
+		{
+			Write(instance, offset, 0);
+		}
+		foreach ((uint record, int sizeOffset) in (ReadOnlySpan<(uint, int)>)[(NamedLoadRecord, 0x468), (SlotLoadRecord, 0x464), (SystemLoadRecord, 0x46C)])
+		{
+			int count = (int)memory.ReadUInt32(record + 0x24);
+			if (count <= 0)
+			{
+				continue;
+			}
+			int size = measure(1, 0, count);
+			if (size == MeasureFailed)
+			{
+				Write(instance, StateOffset, 0x15);
+				return;
+			}
+			Write(instance, 0x498, Read(instance, 0x498) + 1);
+			Write(instance, 0x430, Read(instance, 0x430) + (uint)size);
+			Write(instance, sizeOffset, (uint)size);
+		}
+		Write(instance, StateOffset, (int)Read(instance, 0x430) > 0 ? 1u : 0x15u);
+	}
+
 	private static void Accept(byte[] instance, uint address, INativeMemory memory, IQuestBoardStepHost host)
 	{
 		ReleaseDialog(instance, host);

@@ -103,7 +103,7 @@ public sealed class SaveFileCheckTests
 	public void FreeSpaceHelpers_MatchUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("0082C22C_family.json");
-		Assert.Equal(8, vectors.Length);
+		Assert.Equal(12, vectors.Length);
 		foreach (JsonElement vector in vectors)
 		{
 			int[] args = vector.GetProperty("args").EnumerateArray().Select(a => a.GetInt32()).ToArray();
@@ -112,6 +112,8 @@ public sealed class SaveFileCheckTests
 			{
 				0x0082C22C => SaveFileCheck.FreeBlocks((uint)args[0], args[1]),
 				0x00844D38 => SaveFileCheck.DeviceFreeBytes(),
+				0x0082C378 => SaveFileCheck.FileBlocks(args[0], args[1], args[2]),
+				0x0082C380 => SaveFileCheck.FileBlocksWithHeader(args[0], args[1], args[2], args[3]),
 				_ => SystemSave.FreeSlots(),
 			};
 			Assert.Equal(vector.GetProperty("returned").GetInt32(), returned);
