@@ -5362,6 +5362,97 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingLoadedFileHost(uint[] settings) : ILoadedFileHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public uint FileSize(uint name) { Calls.Add([70, 0, name, 0, 0, 0, 0, 0]); return settings[0]; }
+		public uint Allocate(uint size) { Calls.Add([71, 0, size, 0, 0, 0, 0, 0]); return settings[1]; }
+		public uint LoadFile(uint name, uint buffer) { Calls.Add([72, 0, name, buffer, 0, 0, 0, 0]); return settings[2]; }
+		public void Free(uint address) => Calls.Add([73, 0, address, 0, 0, 0, 0, 0]);
+	}
+
+	[Fact]
+	public void LoadedFile_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C144C_family.json");
+		Assert.Equal(32, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			RegionMemory memory = new RegionMemory().Map(vector.GetProperty("buffer").GetUInt32(), Convert.FromHexString(vector.GetProperty("headerHex").GetString()!))
+				.Map(vector.GetProperty("name").GetUInt32(), Convert.FromHexString(vector.GetProperty("nameHex").GetString()!));
+			LoggingLoadedFileHost host = new(vector.GetProperty("settings").EnumerateArray().Select(s => s.GetUInt32()).ToArray());
+			uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+			uint ecx = vector.GetProperty("ecx").GetUInt32();
+			uint? returned = null;
+			switch (vector.GetProperty("entry").GetInt32())
+			{
+				case 0x006C1408:
+					LoadedFile.DeletingDestroy(instance, (int)stack[0], o => { Assert.Same(instance, o); host.Calls.Add([73, 0, address, 0, 0, 0, 0, 0]); });
+					break;
+				case 0x006C142C:
+					LoadedFile.Destroy(instance);
+					break;
+				case 0x006C1434:
+					LoadedFile.Construct(instance);
+					break;
+				case 0x006C144C:
+					returned = (uint)LoadedFile.Load(instance, stack[0], memory, host);
+					break;
+				case 0x006C14C8:
+					returned = (uint)LoadedFile.Measure(instance, stack[0], host);
+					break;
+				case 0x006C14F4:
+					returned = (uint)LoadedFile.AllocateBuffer(instance, host);
+					break;
+				case 0x006C151C:
+					returned = (uint)LoadedFile.ReadBuffer(instance, stack[0], host);
+					break;
+				case 0x006C1554:
+					LoadedFile.FreeBuffer(instance, host);
+					break;
+				case 0x006C1570:
+					LoadedFile.SetHeader(instance);
+					break;
+				case 0x006C1578:
+					LoadedFile.SetData(instance, memory);
+					break;
+				case 0x006C158C:
+					LoadedFile.SetName(instance, stack[0], memory);
+					break;
+				case 0x006C15E0:
+					LoadedFile.Unload(instance, host);
+					break;
+				case 0x006C15F4:
+					returned = unchecked((uint)LoadedFile.Count(instance, memory));
+					break;
+				case 0x006C1610:
+					LoadedFile.Clear(instance);
+					break;
+				case 0x006C1644:
+					returned = LoadedFile.RecordCount(memory, ecx);
+					break;
+				case 0x006C1650:
+					returned = LoadedFile.DataStart(memory, ecx);
+					break;
+				case 0x006C165C:
+					returned = LoadedFile.Signature(memory, ecx);
+					break;
+				case 0x006C1698:
+					returned = LoadedFile.Version(memory, ecx);
+					break;
+				default:
+					returned = LoadedFile.ReadBigEndian(memory, stack[0]);
+					break;
+			}
+			if (returned is uint value)
+				Assert.Equal(vector.GetProperty("returned").GetUInt32(), value);
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

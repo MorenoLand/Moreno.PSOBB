@@ -6835,6 +6835,60 @@ def quest_flag_editor_step_vectors(read):
     write("006C1070_family.json", vectors)
 
 
+def loaded_file_vectors(read):
+    """Batch 173: the 0xB3B08C loaded-file object (0x006C1408..0x006C1698)."""
+    scratch, code_page, obj, buffer, name = 0x40140000, 0x40180000, 0x4012B000, 0x40150000, 0x40160000
+    config = scratch + 0x3C0
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    stubs = [(0x005BBE24, quest_window_logger(scratch, 70, value(0))), (0x008581C5, quest_window_logger(scratch, 71, value(1))),
+             (0x005BB880, quest_window_logger(scratch, 72, value(2))), (0x00857E98, quest_window_logger(scratch, 73, b"\xc3"))]
+    args = {70: (False, 1), 71: (False, 1), 72: (False, 2), 73: (False, 1)}
+    lengths = {0x006C1408: 33, 0x006C142C: 7, 0x006C1434: 21, 0x006C144C: 121, 0x006C14C8: 42, 0x006C14F4: 37, 0x006C151C: 54,
+               0x006C1554: 26, 0x006C1570: 7, 0x006C1578: 19, 0x006C158C: 84, 0x006C15E0: 19, 0x006C15F4: 28, 0x006C1610: 51,
+               0x006C1644: 10, 0x006C1650: 10, 0x006C165C: 7, 0x006C1664: 49, 0x006C1698: 10}
+    short, long31, long32 = b"data/quest.bin", b"A" * 31, b"0123456789abcdefghijklmnopqrstuvwxyzXYZ"
+    cases = [  # (entry, fields, (size, allocation, read), stack, register ecx override, name text)
+        (0x006C1408, {}, (0, 0, 0), [0], None, short), (0x006C1408, {}, (0, 0, 0), [3], None, short),
+        (0x006C142C, {}, (0, 0, 0), [], None, short), (0x006C1434, {}, (0, 0, 0), [], None, short),
+        (0x006C144C, {}, (0, 0, 0), [0], None, short), (0x006C144C, {}, (0, 0, 0), [name], None, short),
+        (0x006C144C, {}, (0x80, 0, 0), [name], None, short), (0x006C144C, {}, (0x80, buffer, 0), [name], None, short),
+        (0x006C144C, {}, (0x80, buffer, 0x7C), [name], None, short), (0x006C144C, {}, (0x80, buffer, 0x80), [name], None, long31),
+        (0x006C144C, {}, (0x80, buffer, 0x80), [name], None, long31 + b"B"), (0x006C144C, {}, (0x80, buffer, 0x80), [name], None, long32),
+        (0x006C144C, {}, (0x80, buffer, 0x80), [name], None, b""),
+        (0x006C14C8, {}, (0xFFFFFFFF, 0, 0), [name], None, short), (0x006C14F4, {0x10: 0x40}, (0, buffer, 0), [], None, short),
+        (0x006C151C, {0xC: buffer}, (0, 0, 5), [name], None, short), (0x006C1554, {0xC: 0}, (0, 0, 0), [], None, short),
+        (0x006C1554, {0xC: buffer}, (0, 0, 0), [], None, short), (0x006C1570, {0xC: buffer}, (0, 0, 0), [], None, short),
+        (0x006C1578, {0x4: buffer, 0xC: buffer}, (0, 0, 0), [], None, short), (0x006C158C, {}, (0, 0, 0), [name], None, long32),
+        (0x006C158C, {}, (0, 0, 0), [name], None, short), (0x006C15E0, {0xC: buffer}, (0, 0, 0), [], None, short),
+        (0x006C15E0, {0xC: 0}, (0, 0, 0), [], None, short), (0x006C15F4, {0x4: 0}, (0, 0, 0), [], None, short),
+        (0x006C15F4, {0x4: buffer}, (0, 0, 0), [], None, short), (0x006C1610, {}, (0, 0, 0), [], None, short),
+        (0x006C1644, {}, (0, 0, 0), [], buffer, short), (0x006C1650, {}, (0, 0, 0), [], buffer, short),
+        (0x006C165C, {}, (0, 0, 0), [], buffer, short), (0x006C1698, {}, (0, 0, 0), [], buffer, short),
+        (0x006C1664, {}, (0, 0, 0), [buffer + 0x21], obj, short)]
+    vectors = []
+    header = bytearray((i * 29 + 5) & 0xFF for i in range(0x80))
+    header[0x14:0x18] = bytes([0x00, 0x00, 0x00, 0x30])
+    header[0x10:0x14] = bytes([0x80, 0x01, 0x02, 0x03])
+    for entry, fields, settings, stack, ecx, text in cases:
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x40))
+        for offset, field in fields.items():
+            struct.pack_into("<I", image, offset, field)
+        work = bytearray(0x2000)
+        for k, setting in enumerate(settings):
+            struct.pack_into("<I", work, 0x3C0 + 4 * k, setting)
+        name_image = (text + b"\x00" + bytes((i * 3 + 0x41) & 0x7F | 1 for i in range(0x40)))[:0x60]
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (buffer, bytes(header)), (name, name_image), (0x00AE7F00, bytes(4))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        eax, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": ecx if ecx is not None else obj}, memory=memory,
+                          capture=[(scratch, 0x2000), (obj, 0x40)])
+        vectors.append({"entry": entry, "objectAddress": obj, "buffer": buffer, "name": name, "settings": list(settings), "stack": list(stack),
+                        "ecx": ecx if ecx is not None else obj, "objectHex": bytes(image).hex(), "headerHex": bytes(header).hex(),
+                        "nameHex": name_image.hex(), "calls": quest_window_calls(cap, scratch, args), "returned": eax,
+                        "objectAfterHex": bytes(cap[obj]).hex()})
+    write("006C144C_family.json", vectors)
+
+
 
 
 
@@ -7167,6 +7221,7 @@ def main():
     buffered_save_submit_vectors(read)
     quest_flag_editor_vectors(read)
     quest_flag_editor_step_vectors(read)
+    loaded_file_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
