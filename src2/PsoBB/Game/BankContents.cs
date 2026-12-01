@@ -71,6 +71,55 @@ public static class BankContents
 		return SaveChecksum.Crc32Length(contents, unchecked(count * EntrySize + EntriesOffset));
 	}
 
+	/// <summary>The offset in the system record (<see cref="CharacterSaveLoad.SystemRecord"/>) the contents are saved at.</summary>
+	public const int RecordOffset = 0x21C;
+
+	/// <summary>0x006C8CA8: copies the 20-byte <paramref name="item"/> into <paramref name="entry"/> and sets its amount and in-use words to 1.</summary>
+	[Original(0x006C8CA8)]
+	public static void StoreItem(Span<byte> entry, ReadOnlySpan<byte> item)
+	{
+		item[..InventoryLookup.DescriptorSize].CopyTo(entry);
+		BinaryPrimitives.WriteUInt16LittleEndian(entry[0x14..], 1);
+		BinaryPrimitives.WriteUInt16LittleEndian(entry[InUseOffset..], 1);
+	}
+
+	/// <summary>0x006C8DFC: copies the 20-byte item of <paramref name="entry"/> into <paramref name="destination"/>.</summary>
+	[Original(0x006C8DFC)]
+	public static void CopyItem(ReadOnlySpan<byte> entry, Span<byte> destination) =>
+		entry[..InventoryLookup.DescriptorSize].CopyTo(destination);
+
+	/// <summary>
+	/// 0x006C8DB4: when the contents are allocated, copies them into the system record at <see cref="RecordOffset"/> and
+	/// stores their <see cref="ComputeChecksum"/> in <see cref="Checksum"/>.
+	/// </summary>
+	/// <exception cref="InvalidOperationException">The contents are allocated and the system record is not.</exception>
+	[Original(0x006C8DB4)]
+	public static void SaveToRecord()
+	{
+		if (Contents is not { } contents)
+		{
+			return;
+		}
+		byte[] record = CharacterSaveLoad.GetSystemRecord() ?? throw new InvalidOperationException("The system record buffer is not attached.");
+		contents.AsSpan(0, Length).CopyTo(record.AsSpan(RecordOffset));
+		Checksum = ComputeChecksum(contents);
+	}
+
+	/// <summary>0x006DC1E4: whether the item stacks (<see cref="InventoryLookup.CanApplyDescriptorFlags"/>); an empty span stands for the null pointer and gives <see langword="false"/>.</summary>
+	[Original(0x006DC1E4)]
+	public static bool CanStack(ReadOnlySpan<byte> item) => !item.IsEmpty && InventoryLookup.CanApplyDescriptorFlags(item);
+
+	/// <summary>0x005D6430: the most of one item a bank entry holds: 1 for an item that does not stack, 99 for tool 3/0x10 and 10 otherwise.</summary>
+	[Original(0x005D6430)]
+	public static int StackLimit(ReadOnlySpan<byte> item)
+	{
+		if (!InventoryLookup.CanApplyDescriptorFlags(item))
+		{
+			return 1;
+		}
+		return item[0] == 3 && item[1] == 0x10 ? 0x63 : 10;
+	}
+
 	/// <summary>0x006C89B8: clears <see cref="Checksum"/> and <see cref="Awaiting"/> and frees the contents (0x857E98).</summary>
 	[Original(0x006C89B8)]
 	public static void Release()

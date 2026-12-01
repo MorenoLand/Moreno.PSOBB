@@ -7362,6 +7362,51 @@ def bank_contents_vectors(read):
     write("006C89E0_family.json", vectors)
 
 
+def bank_entry_vectors(read):
+    """Batch 182: bank entry stores 0x006C8CA8/0x006C8DFC, the system-record copy 0x006C8DB4 and the stack checks 0x006DC1E4/0x005D6430."""
+    globals_base, scratch = 0x00A95D90, 0x40140000
+    bank, record, item, out = 0x40150000, 0x40160000, 0x40170000, 0x40171000
+    lengths = {0x006C8CA8: 96, 0x006C8DFC: 83, 0x006C8DB4: 71, 0x006DC1E4: 17, 0x005D6430: 52}
+    items = [bytes([0, 3, 2, 0, 9]), bytes([3, 0, 0]), bytes([3, 2, 0]), bytes([3, 9, 0]), bytes([3, 16, 0]), bytes([3, 17, 0]),
+             bytes([4, 0, 0]), bytes([1, 2, 3]), bytes([2, 5, 1])]
+    cases = [(0x006C8CA8, {"index": k}) for k in (0, 7, 199)]
+    cases += [(0x006C8DFC, {"index": k}) for k in (0, 7, 199)]
+    cases += [(0x006C8DB4, {"attached": a, "count": c}) for a, c in ((True, 0), (True, 3), (True, 200), (False, 3))]
+    cases += [(0x006DC1E4, {"probe": "null"})]
+    cases += [(entry, {"probe": i.hex()}) for entry in (0x006DC1E4, 0x005D6430) for i in items]
+    vectors = []
+    for entry, p in cases:
+        state = bytearray((i * 13 + 7) & 0xFF for i in range(0x160))
+        struct.pack_into("<I", state, 0xA95EE0 - globals_base, bank if p.get("attached", True) else 0)
+        struct.pack_into("<I", state, 0xA95DF8 - globals_base, record)
+        bank_image = bytearray((i * 7 + 1) & 0xFF for i in range(0x12C8))
+        struct.pack_into("<i", bank_image, 0, p.get("count", 5))
+        record_image = bytes((i * 3 + 4) & 0xFF for i in range(0x1500))
+        probe = bytes.fromhex(p["probe"]) if p.get("probe", "null") != "null" else b""
+        item_image = (probe + bytes((i * 5 + 9) & 0xFF for i in range(20)))[:20]
+        out_image = bytes((i * 9 + 2) & 0xFF for i in range(0x20))
+        stack, ecx = [], 0
+        if entry == 0x006C8CA8:
+            ecx, stack = bank + 8 + 0x18 * p["index"], [item]
+        elif entry == 0x006C8DFC:
+            ecx, stack = bank + 8 + 0x18 * p["index"], [out]
+        elif entry == 0x006DC1E4:
+            stack = [item if probe else 0]
+        elif entry == 0x005D6430:
+            ecx = item
+        memory = [(globals_base, bytes(state)), (scratch, bytes(0x100)), (bank, bytes(bank_image)), (record, record_image),
+                  (item, item_image), (out, out_image)]
+        result, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": ecx}, memory=memory,
+                             capture=[(globals_base, 0x160), (bank, 0x12C8), (record, 0x1500), (out, 0x20)])
+        vector = dict(p)
+        vector.update({"entry": entry, "bankAddress": bank, "returned": result, "itemHex": item_image.hex(),
+                       "globalsHex": bytes(state[0x14C:0x15C]).hex(), "globalsAfterHex": bytes(cap[globals_base][0x14C:0x15C]).hex(),
+                       "bankHex": bytes(bank_image).hex(), "bankAfterHex": bytes(cap[bank]).hex(), "recordHex": record_image.hex(),
+                       "recordAfterHex": bytes(cap[record]).hex(), "outHex": out_image.hex(), "outAfterHex": bytes(cap[out]).hex()})
+        vectors.append(vector)
+    write("006C8CA8_family.json", vectors)
+
+
 
 
 
@@ -7703,6 +7748,7 @@ def main():
     save_task_wait_vectors(read)
     save_entry_table_vectors(read)
     bank_contents_vectors(read)
+    bank_entry_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
