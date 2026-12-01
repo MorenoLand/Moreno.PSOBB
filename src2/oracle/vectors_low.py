@@ -34,10 +34,12 @@ class Stub:
     deref: (source, length) pairs copied into the log. A source is an argument index or "ecx"/"edx" (the bytes it points
     at), or (source, inner, skip): the pointer is the dword at source+inner (inner None: source itself), plus skip.
     stores: (address, value) dwords the stub writes before it returns.
+    relative: stack addresses print as offsets from the first stack address any relative stub logged in the vector
+    ("stack", "stack+1a"), so pointers into one local buffer can be told apart.
     """
 
-    def __init__(self, ident, args=0, regs=(), ret=0, pop=0, deref=(), stores=()):
-        self.ident, self.args, self.regs, self.pop = ident, args, tuple(regs), pop
+    def __init__(self, ident, args=0, regs=(), ret=0, pop=0, deref=(), stores=(), relative=False):
+        self.ident, self.args, self.regs, self.pop, self.relative = ident, args, tuple(regs), pop, relative
         self.ret = list(ret) if isinstance(ret, (list, tuple)) else [ret]
         self.deref, self.stores = list(deref), list(stores)
 
@@ -81,16 +83,17 @@ class Stub:
         values = (self.ret + [self.ret[-1]] * 16)[:16]
         return body.ljust(0x380, b"\xcc") + b"".join(struct.pack("<I", v & 0xFFFFFFFF) for v in values) + bytes(0x40)
 
-    def line(self, entry):
-        """Format one logged call the way the C# CallLog does."""
+    def line(self, entry, frame=None):
+        """Format one logged call the way the C# CallLog does (frame: the vector's shared relative-stack base)."""
         ident, ecx, edx = struct.unpack_from("<3I", entry, 0)
         args = struct.unpack_from("<8I", entry, 0x0C)
+        show = (lambda value: relative_word(value, frame)) if self.relative and frame is not None else word
         text = f"{ident:08x}"
         if "ecx" in self.regs:
-            text += f" ecx={word(ecx)}"
+            text += f" ecx={show(ecx)}"
         if "edx" in self.regs:
-            text += f" edx={word(edx)}"
-        text += "".join(f" {word(a)}" for a in args[: self.args])
+            text += f" edx={show(edx)}"
+        text += "".join(f" {show(a)}" for a in args[: self.args])
         offset = 0x2C
         for source, length in self.deref:
             base = source[0] if isinstance(source, tuple) else source
@@ -103,6 +106,14 @@ class Stub:
 def word(value):
     """Format a logged dword; addresses on the machine stack print as "stack", since the port's records live elsewhere."""
     return "stack" if STACK - 0x10000 <= value < STACK else f"{value:08x}"
+
+
+def relative_word(value, frame):
+    """Format a logged dword; stack addresses print relative to the first one logged in the vector."""
+    if not STACK - 0x10000 <= value < STACK:
+        return f"{value:08x}"
+    offset = value - frame.setdefault("base", value)
+    return "stack" if offset == 0 else f"stack+{offset:x}" if offset > 0 else f"stack-{-offset:x}"
 
 
 def scenario(read, entry, size, regions, stubs=(), ecx=0, edx=0, stack=(), registers=None, count=1000000, **extra):
@@ -123,10 +134,10 @@ def scenario(read, entry, size, regions, stubs=(), ecx=0, edx=0, stack=(), regis
     machine, captured = execute(read, None, entry, size, stack, values, memory,
                                 [(a, len(d)) for a, d in regions] + [(LOG, LOG_SIZE)], fs_base=FS_BASE, count=count)
     log = bytes(captured[LOG])
-    calls = []
+    calls, frame = [], {}
     for k in range(struct.unpack_from("<I", log, 0)[0]):
         raw = log[0x100 + LOG_ENTRY * k: 0x100 + LOG_ENTRY * (k + 1)]
-        calls.append(by_ident[struct.unpack_from("<I", raw, 0)[0]].line(raw))
+        calls.append(by_ident[struct.unpack_from("<I", raw, 0)[0]].line(raw, frame))
     vector = {"entry": entry, "ecx": values["ecx"], "edx": values["edx"], "stack": [v & 0xFFFFFFFF for v in stack]}
     vector.update(extra)
     vector["eax"] = machine.reg_read(UC_X86_REG_EAX) & 0xFFFFFFFF
@@ -430,12 +441,165 @@ def character_figure_vectors(read):
     for held in (0, 0x009A2F70):
         vectors.append(scenario(read, 0x0040743C, 26, [(0x00A3ACE8, dword(held))], [Stub(0x00829DE0, regs=("ecx",))]))
     write("00406714_family.json", vectors)
+# Batch L2: captions, the parked task and the scene-2 start-game screen at 0x0040287C..0x00403194.
+
+def start_game_screen_vectors(read):
+    """Batch L2: 0x0040287C..0x00403194, the message captions, the parked task and the start-game screen."""
+    vectors = []
+    screen, child, record = OBJECT, OBJECT2, 0x40400000
+    caption, widget, window = 0x40230000, 0x40700000, 0x40710000
+    texts = [0x41500000 + 0x10 * k for k in range(8)]
+    globals_a3a9 = 0x00A3A900
+
+    def message():
+        return Stub(0x00792FE8, args=2, ret=texts)
+
+    def globals_image(**cells):
+        image = bytearray(fill(0x50, 0x5A))
+        for address, value in cells.items():
+            struct.pack_into("<I", image, int(address, 16) - globals_a3a9, value & 0xFFFFFFFF)
+        return bytes(image)
+
+    def screen_image(**cells):
+        image = bytearray(fill(0x1290, 0x33))
+        for offset, value in cells.items():
+            struct.pack_into("<I", image, int(offset[1:], 16), value & 0xFFFFFFFF)
+        return bytes(image)
+
+    def record_image(**cells):
+        image = bytearray(fill(0x60, 0x44))
+        image[0x14:0x24] = b"Server-Name\x00tail"
+        for offset, value in cells.items():
+            struct.pack_into("<I", image, int(offset[1:], 16) - 0x1A940, value & 0xFFFFFFFF)
+        return (record + 0x1A940, bytes(image))
+
+    # 0x0040287C / 0x004028BC / 0x00402918 / 0x00402954: captions of messages 0x3A:0..3 under the instance.
+    rest = [Stub(0x0073CE70, args=3, regs=("ecx",), pop=12), Stub(0x0073D148, args=1, regs=("ecx",), pop=4),
+            Stub(0x0073D230, regs=("ecx",)), message(), Stub(0x0086B688, args=3), Stub(0x00857E29, args=2),
+            Stub(0x00814298, args=4)]
+    for created, value, owner in ((caption, 0x1234, 0x40220000), (0, -1, 0)):
+        for entry, size in ((0x0040287C, 64), (0x004028BC, 89), (0x00402918, 57), (0x00402954, 81)):
+            vectors.append(scenario(read, entry, size, [(screen, fill(0x40))], [Stub(0x0073CD8C, args=2, ret=created)] + rest,
+                                    ecx=screen, stack=[value, owner], created=created))
+
+    # 0x004029A8: creates the parked task (vtable 0xAF2120) once into 0xA3A900; 0x00402A38 is its constructor.
+    construct = Stub(0x008193CC, args=1, regs=("ecx",), pop=4)
+    for existing, allocated in ((child, child), (0, child), (0, 0)):
+        regions = [(child, fill(0x28)), (globals_a3a9, globals_image(A3A900=existing)), (0x009A2D9C, read(0x009A2D9C, 4))]
+        vectors.append(scenario(read, 0x004029A8, 144, regions, [Stub(0x005CABA4, args=1, ret=allocated), construct],
+                                stack=[0x40220000], allocated=allocated))
+    for parent in (0x40220000, 0):
+        vectors.append(scenario(read, 0x00402A38, 50, [(child, fill(0x28)), (0x009A2D9C, read(0x009A2D9C, 4))], [construct],
+                                ecx=child, stack=[parent]))
+
+    # 0x00402A6C: the parked task's step through the handler table at 0x9A2D90.
+    handlers = [0x00427BB4, 0x0061CDB0]
+    for state_before, previous, held, next_state in ((0, 0, 4, 1), (1, 1, 4, 1), (2, 2, 9, 2), (2, 1, 9, 2), (1, 1, -1, 0)):
+        image = bytearray(fill(0x28))
+        struct.pack_into("<3i", image, 0x1C, state_before, previous, held)
+        handler = struct.unpack("<I", read(0x009A2D90 + 4 * state_before, 4))[0]
+        stubs = [Stub(h, regs=("ecx",), stores=[(child + 0x1C, next_state)] if h == handler else []) for h in handlers]
+        vectors.append(scenario(read, 0x00402A6C, 41, [(child, bytes(image)), (0x009A2D90, read(0x009A2D90, 12))], stubs,
+                                ecx=child, nextState=next_state))
+
+    # 0x00402A98: the network object's deleting destructor.
+    network_stubs = [Stub(0x0070C22C, regs=("ecx",)), Stub(0x00857E98, args=1)]
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x00402A98, 33, [(child, fill(0x40))], network_stubs, ecx=child, stack=[flags]))
+
+    # 0x00402AE0: the start-game screen's destructor (vtable 0xAF2230); 0x00402ABC its deleting form.
+    virtual, table = 0x40500000, 0x40510000
+    teardown = network_stubs + [Stub(virtual, args=1, regs=("ecx",), pop=4), Stub(0x007127B0, regs=("ecx",)),
+                                Stub(0x0070CC5C), Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)]
+    holders = ((0, 0, 0, 0, 0), (0x40600000, child + 0x80, child, 0x40610000, child + 0x40),
+               (0x40600000, 0, child + 0x40, 0, 0), (0, child + 0x80, 0, 0x40610000, child))
+    children = bytearray(fill(0x100, 0x11))
+    struct.pack_into("<H", children, 0x08, 0x8000)
+    struct.pack_into("<H", children, 0x48, 0x0001)
+    struct.pack_into("<I", children, 0x80, table)
+
+    def screen_regions(holder):
+        cells = dict(zip(("o1284", "o74", "o6C", "o70", "o78"), holder))
+        return [(screen, screen_image(**cells)), (child, bytes(children)), (table, dword(virtual))]
+
+    for holder in holders:
+        vectors.append(scenario(read, 0x00402AE0, 221, screen_regions(holder), teardown, ecx=screen))
+    for flags, holder in ((0, holders[1]), (1, holders[1]), (3, holders[0]), (2, holders[2])):
+        vectors.append(scenario(read, 0x00402ABC, 33, screen_regions(holder), teardown, ecx=screen, stack=[flags]))
+
+    # 0x00402BD4 / 0x00402C3C / 0x00402CDC / 0x00402D04: copy the network object's fields into the status widget.
+    setters = [Stub(a, args=1, regs=("ecx",), pop=4) for a in
+               (0x0070D248, 0x0070D258, 0x0070D268, 0x0070D278, 0x0070D288, 0x0070D298, 0x0070D2A8, 0x0070D2B8)]
+    for port in (0x1234, 0xFFFFFFFF):
+        regions = [(screen, screen_image(o1288=widget)), record_image(o1A994=port)]
+        vectors.append(scenario(read, 0x00402BD4, 84, regions,
+                                [Stub(0x00857F98, args=3, deref=[(1, 16)]), Stub(0x0070D230, args=1, regs=("ecx",), pop=4)] + setters,
+                                ecx=screen, stack=[record]))
+    for first, second in ((0, 0), (1, 7), (0x7FFFFFFF, 0x80000000), (0xFFFFFFFF, 0x89ABCDEF), (16777217, 0xFFFFFF7F),
+                          (0x80000001, 123456789)):
+        regions = [(screen, screen_image(o1288=widget)), (0x008F8780, read(0x008F8780, 8)),
+                   record_image(o1A99C=first, o1A948=second, o1A998=0x11, o1A944=0x22, o1A950=0x33)]
+        vectors.append(scenario(read, 0x00402C3C, 138, regions, setters, ecx=screen, stack=[record]))
+    regions = [(screen, screen_image(o1288=widget)), (0x008F8818, read(0x008F8818, 4))]
+    vectors.append(scenario(read, 0x00402CDC, 19, regions, [Stub(0x0070D230, args=1, regs=("ecx",), pop=4, deref=[(0, 4)])],
+                            ecx=screen, stack=[record]))
+    for value in (0, 5):
+        regions = [(screen, screen_image(o1288=widget)), record_image(o1A94C=value, o1A940=0x77)]
+        vectors.append(scenario(read, 0x00402D04, 47, regions, setters, ecx=screen, stack=[record]))
+
+    # 0x00402D48: the result window: opens it once, picks the result texts and joins the five lines.
+    for owned, created, result, choice, lengths in ((0, 0, 0, 0, [1]), (0, window, 0, 0, [3, 4, 4, 4, 4]),
+                                                    (window, 0, 0, 1, [6, 9, 12, 15, 18]), (window, 0, 2, 0, [0, 0, 0, 0, 0]),
+                                                    (window, 0, 1, 1, [-1, 2, 0x10, 0x200, 7])):
+        regions = [(screen, screen_image(o74=owned, o128C=0)), (globals_a3a9, globals_image(A3A940=choice, A3A938=0)),
+                   record_image(o1A94C=result), (0x008F87DC, read(0x008F87DC, 16))]
+        stubs = [Stub(0x0073A888, args=2, ret=created, deref=[(0, 8), (1, 8)]), message(), Stub(0x00857FED, args=2),
+                 Stub(0x00857E29, args=3, relative=True), Stub(0x00858009, args=1, ret=lengths, relative=True),
+                 Stub(0x0073AE38, args=2, regs=("ecx",), pop=8, relative=True), Stub(0x0073B0F0, regs=("ecx",))]
+        vectors.append(scenario(read, 0x00402D48, 377, regions, stubs, ecx=screen, stack=[record], created=created,
+                                lengths=lengths))
+
+    # 0x00402ED8: copies a text to +0x84, releases the window children and opens the message box on it.
+    box = [Stub(0x00857FED, args=2), Stub(0x00404A34, regs=("ecx",)), Stub(0x00402F0C, args=4, regs=("ecx",), pop=16)]
+    for text in (0x41600000, 0):
+        vectors.append(scenario(read, 0x00402ED8, 49, [(screen, fill(0x100))], box, ecx=screen, stack=[text]))
+
+    # 0x00403018: the start-game screen's constructor.
+    for parent in (0x40220000, 0):
+        vectors.append(scenario(read, 0x00403018, 106, [(screen, fill(0x40)), (0x009A2E88, read(0x009A2E88, 4))],
+                                [construct, Stub(0x0070D510), Stub(0x004057F4, regs=("ecx",))], ecx=screen, stack=[parent]))
+
+    # 0x004030F0: the start-game screen's draw; mode 0x18 shows message 0x0D:0x18.
+    draw = [Stub(0x007A93D8), message(), Stub(0x007AB554, args=7), Stub(0x007A9318)]
+    for mode in (0x18, 0x17, 0, 0x118):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<I", image, 0x1C, mode)
+        vectors.append(scenario(read, 0x004030F0, 59, [(screen, bytes(image))], draw, ecx=screen))
+
+    # 0x0040312C / 0x00403178: the system save file checks.
+    name = 0x009A3000
+    for check, length, mismatch in ((0, 0, 0), (0, -5, 1), (0, 1, 0), (0, 0x7FFFFFFF, 1), (-251, 0, 0), (-251, 0, 7),
+                                    (-255, 0, 0), (5, 0, 0)):
+        stubs = [Stub(0x006C44BC, ret=name), Stub(0x0082C198, args=2, ret=check), Stub(0x0082C16C, args=2, ret=length),
+                 Stub(0x006C3F0C, ret=mismatch)]
+        vectors.append(scenario(read, 0x0040312C, 74, [], stubs, check=check, length=length, mismatch=mismatch))
+    for check in (0, -251, 1):
+        vectors.append(scenario(read, 0x00403178, 27, [], [Stub(0x006C44BC, ret=name), Stub(0x0082C198, args=2, ret=check)],
+                                check=check))
+
+    # 0x00403194: opens the message box with message 0x1D texts; the last non-negative option id wins.
+    for ids in ((5, -1, -1, -1), (5, 0, 3, -1), (5, 1, -1, 4), (5, 0, 3, 4), (7, 2, 0, 0), (-3, 1, -0x80000000, 0x7FFFFFFF)):
+        vectors.append(scenario(read, 0x00403194, 84, [(screen, fill(0x100))], [message(), box[2]], ecx=screen,
+                                stack=list(ids)))
+    write("0040287C_family.json", vectors)
+
 
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
     ad_screen_vectors(read)
     character_figure_vectors(read)
+    start_game_screen_vectors(read)
 
 
 if __name__ == "__main__":

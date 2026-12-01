@@ -102,6 +102,9 @@ internal sealed class LowRangeCall(LowRangeVector owner, uint ident)
 	/// <summary>Stands for a pointer to a record the original built on its own stack.</summary>
 	public const string Stack = "stack";
 
+	/// <summary>Stands for a pointer <paramref name="offset"/> bytes into the first local record a relative stub logged.</summary>
+	public static string StackAt(int offset) => offset == 0 ? Stack : offset > 0 ? $"stack+{offset:x}" : $"stack-{-offset:x}";
+
 	private string _text = $"{ident:x8}";
 
 	public LowRangeCall Ecx(uint value) { _text += $" ecx={value:x8}"; return this; }
