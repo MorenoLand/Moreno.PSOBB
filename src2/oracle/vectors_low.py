@@ -1749,6 +1749,198 @@ def ad_draw_line_vectors(read):
     write("004080AC_family.json", vectors)
 
 
+# Batch L10: the screen decorations at 0x0040C03C..0x0040CF30: the decoration set (vtable 0xAF2998), its overlay
+# layers (0xAF2930), frame panels (0xAF29F8) and effect grids (0xAF2A80).
+
+DECOR = 0x40200000
+LAYER = 0x40300000
+EFFECT_GRID = 0x40400000
+DECOR_CHILD = 0x40500000
+DECOR_PARENT = 0x40270000
+EFFECTS = 0x40600000
+
+
+def effect_table(results, base=EFFECT_GRID):
+    """The 0x50A0EC stub's answers: results[i] for the i-th 12-byte record at base+0xA0 (keyed by its low byte)."""
+    table = bytearray(0x100)
+    for index, value in enumerate(results):
+        table[(base + 0xA0 + 12 * index) & 0xFF] = value
+    return bytes(table)
+
+
+def screen_decoration_vectors(read):
+    """Batch L10: 0x0040C03C..0x0040CF30, the decoration set, its overlay layers, frame panels and effect grids."""
+    vectors = []
+    slots_base = 0x00A3ADC0
+    tags = (0x009A3140, read(0x009A3140, 0x10))
+    secondary = (0x009A3104, read(0x009A3104, 0x3C))
+    overlay_tables = (0x008F9EE0, read(0x008F9EE0, 0x6C))
+    panel_groups = (0x008F9F80, read(0x008F9F80, 0x60))
+    panel_rects = (0x008FA020, read(0x008FA020, 0x150))
+    grid_constants = (0x008FA1AC, read(0x008FA1AC, 0x30))
+    base_dtor, free = Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)
+    construct_base = Stub(0x008193CC, args=1, regs=("ecx",), pop=4)
+    record = [((0, None, 8), 8), ((0, 0), 32), ((0, 4), 16)]
+    polygon, lines = Stub(0x0082B5D8, args=4, deref=record), Stub(0x0082B558, args=4, deref=record)
+    effects = effect_table([0 if index % 3 == 1 else 0x40 + index for index in range(32)])
+    flag_stubs = [Stub(0x00508EFC, args=1, regs=("ecx",), pop=4), Stub(0x00508F48, regs=("ecx",))]
+
+    def spawn(answers):
+        return Stub(0x0050A0EC, args=3, deref=[(0, 12)], table=answers)
+
+    def cell(address):
+        return f"{address:08X}"[2:]
+
+    def slots(**cells):
+        image = bytearray(fill(0x60, 0x5A))
+        for address, value in cells.items():
+            struct.pack_into("<I", image, int(address, 16) - slots_base, value & 0xFFFFFFFF)
+        return slots_base, bytes(image)
+
+    def held(value):
+        cells = ("A3ADDC", "A3ADE0", "A3ADE4", "A3ADF0", "A3ADF4", "A3ADFC", "A3AE00", "A3AE04")
+        return {name: value(name) if callable(value) else value for name in cells}
+
+    def layer(kind=0, frame=0):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<II", image, 0x1C, kind & 0xFFFFFFFF, frame & 0xFFFFFFFF)
+        return LAYER, bytes(image)
+
+    def grid(kind=0, count=0, items=()):
+        image = bytearray(fill(0x228))
+        struct.pack_into("<I", image, 0x1C, count & 0xFFFFFFFF)
+        for index, value in enumerate(items):
+            struct.pack_into("<I", image, 0x20 + 4 * index, value)
+        struct.pack_into("<I", image, 0x220, kind & 0xFFFFFFFF)
+        return EFFECT_GRID, bytes(image)
+
+    def patched(region, offset, fmt, *values):
+        address, data = region
+        image = bytearray(data)
+        struct.pack_into(fmt, image, offset, *values)
+        return address, bytes(image)
+
+    # 0x0040C03C: give the five effect records at +0x20..+0x30 the vector at +0x34 and their 0x9A3104 vector.
+    for pointers in ((EFFECTS, EFFECTS + 0x100, EFFECTS + 0x200, EFFECTS + 0x300, EFFECTS + 0x400), (0, EFFECTS, 0, 0x7FFFFFFF, 1)):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<5I3f", image, 0x20, *pointers, 1.5, -2.25, 1000.0)
+        vectors.append(scenario(read, 0x0040C03C, 60, [(DECOR, bytes(image)), secondary],
+                                [Stub(0x00508DB8, args=1, regs=("ecx",), pop=4, deref=[(0, 12)]),
+                                 Stub(0x00508DD0, args=1, regs=("ecx",), pop=4, deref=[(0, 12)])], ecx=DECOR))
+
+    # Destructors 0x0040C09C / 0x0040C738 free the kind's slot; deleting forms 0x0040C078 / 0x0040C714.
+    for dtor, deleting, first, kinds in ((0x0040C09C, 0x0040C078, 0x00A3ADDC, (0, 1, 2, 4)),
+                                         (0x0040C738, 0x0040C714, 0x00A3ADF0, (0, 1, 3))):
+        for kind in kinds:
+            for filled in (0, LAYER):
+                vectors.append(scenario(read, dtor, 102, [layer(kind), slots(**{cell(first + 4 * kind): filled})], [base_dtor],
+                                        ecx=LAYER))
+        for flags in (0, 1, 2, 3):
+            vectors.append(scenario(read, deleting, 33, [layer(1), slots(**held(LAYER))], [base_dtor, free], ecx=LAYER,
+                                    stack=[flags]))
+
+    # Factories 0x0040C104 / 0x0040C7A0 (cdecl parent, kind) and constructors 0x0040C194 / 0x0040C830.
+    for create, first, kinds in ((0x0040C104, 0x00A3ADDC, (0, 1, 2)), (0x0040C7A0, 0x00A3ADF0, (0, 1))):
+        for kind in kinds:
+            for existing, allocated in ((0x40610000, LAYER), (0, LAYER), (0, 0)):
+                vectors.append(scenario(read, create, 144, [layer(0x77, 0x88), slots(**{cell(first + 4 * kind): existing}), tags],
+                                        [Stub(0x005CABA4, args=1, ret=allocated), construct_base],
+                                        stack=[DECOR_PARENT, kind], allocated=allocated))
+    for construct in (0x0040C194, 0x0040C830):
+        for parent, kind in ((DECOR_PARENT, 0), (0, 2), (DECOR, -1)):
+            vectors.append(scenario(read, construct, 50, [layer(0x77, 0x88), tags], [construct_base], ecx=LAYER,
+                                    stack=[parent, kind & 0xFFFFFFFF]))
+
+    # Steps 0x0040C1C8 / 0x0040C864: count frames at +0x20 and draw from the second frame on, unless 0xA16380 is 1.
+    for step in (0x0040C1C8, 0x0040C864):
+        for mode, frame in ((1, 5), (0, -1), (0, 0), (0, 1), (0, 7), (2, 1), (0, 0x7FFFFFFF), (0, -5)):
+            vectors.append(scenario(read, step, 31, [layer(1, frame), (0x00A16380, dword(mode)), overlay_tables, panel_rects],
+                                    [polygon, lines], registers={"ecx": LAYER, "fpcw": X87_DOUBLE}))
+
+    # 0x0040C1E8: the overlay draw: 120 scan lines (kind 0), two black boxes (1), two shaded boxes (2), nothing else.
+    odd = patched(overlay_tables, 0x14, "<f", 1.0 / 3.0)
+    odd = patched(odd, 0x1C, "<f", 0.1)
+    odd = patched(odd, 0x28, "<8f", 1.0e8, 0.3, 7.7, 1.0e-3, 0.1, -3.3, 16777217.0, float("inf"))
+    odd = patched(odd, 0x4C, "<8f", 3.3, 1.1, 0.7, -0.2, 1.0e-7, 2.5e7, float("nan"), 5.0)
+    for kind, tables in ((0, overlay_tables), (1, overlay_tables), (2, overlay_tables), (3, overlay_tables),
+                         (-1, overlay_tables), (0, odd), (1, odd), (2, odd)):
+        vectors.append(scenario(read, 0x0040C1E8, 765, [layer(kind), tables], [polygon, lines],
+                                registers={"ecx": LAYER, "fpcw": X87_DOUBLE}))
+
+    # 0x0040C884: the frame panels' draw by kind; 0x0040C89C the grey frame quads; 0x0040CBA8 the six panel groups.
+    for kind in (0, 1, 2, -1):
+        vectors.append(scenario(read, 0x0040C884, 24, [layer(kind), panel_groups, panel_rects], [polygon],
+                                registers={"ecx": LAYER, "fpcw": X87_DOUBLE}))
+    odd_rects = patched(panel_rects, 0x0, "<4f", 0.3, 0.7, 1.0e-7, 3.3)
+    odd_rects = patched(odd_rects, 0xE8, "<6f", 1.0e8, 0.3, 7.7, 1.0e-3, -1.5, 2.2)
+    odd_rects = patched(odd_rects, 0x104, "<4f", 1.0e8, 0.3, 7.7, 1.0e-3)
+    odd_rects = patched(odd_rects, 0x124, "<4f", 0.1, -3.3, 16777217.0, 1.0)
+    odd_rects = patched(odd_rects, 0x134, "<4f", 1.1, float("nan"), -0.0, 2.5e7)
+    for rects in (panel_rects, odd_rects):
+        vectors.append(scenario(read, 0x0040C89C, 777, [rects], [polygon], registers={"ecx": LAYER, "fpcw": X87_DOUBLE}))
+    for counts, rects in (((3, 3, 3, 3, 2, 2), panel_rects), ((0, 1, 3, 0, 2, 1), odd_rects), ((1, 0, 0, 0, 0, 3), odd_rects)):
+        groups = bytearray(panel_groups[1])
+        for index, count in enumerate(counts):
+            struct.pack_into("<II", groups, 16 * index, count, 0xFF000000 | (0x112233 * (index + 1)) & 0xFFFFFF)
+        vectors.append(scenario(read, 0x0040CBA8, 555, [(0x008F9F80, bytes(groups)), rects], [polygon],
+                                registers={"ecx": LAYER, "fpcw": X87_DOUBLE}))
+
+    # 0x0040C4E8: the decoration set's deleting destructor: release the child at +0x1C and mark every slot's task.
+    for flags, child, cells in ((0, DECOR_CHILD, held(lambda name: DECOR_CHILD + 0x10 * (int(name, 16) - 0xA3ADDC))),
+                                (1, 0, held(0)), (2, DECOR_CHILD, {**held(0), "A3ADE0": DECOR_CHILD + 0x100, "A3AE04": DECOR_CHILD + 0x200}),
+                                (3, 0, {**held(0), "A3ADDC": DECOR_CHILD + 0x300, "A3ADF4": DECOR_CHILD + 0x340})):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<I", image, 0x1C, child)
+        vectors.append(scenario(read, 0x0040C4E8, 313, [(DECOR, bytes(image)), (DECOR_CHILD, fill(0x400, 0x11)), slots(**cells)],
+                                [base_dtor, free], ecx=DECOR, stack=[flags]))
+
+    # 0x0040C624: construct the decoration set: create every layer, panel and grid, then the 0x158-byte child.
+    layers = [LAYER + 0x100 * index for index in range(5)]
+    grids = [EFFECT_GRID + 0x1000 * index for index in range(3)]
+    objects = [(address, fill(0x40)) for address in layers] + [(address, fill(0x228)) for address in grids]
+    for cells, allocations in (
+            (held(0x40610000), [DECOR_CHILD]),
+            (held(0x40610000), [0]),
+            (held(0), [layers[0], grids[0], layers[1], layers[2], layers[3], layers[4], grids[1], grids[2], DECOR_CHILD]),
+            ({"A3ADDC": 0, "A3ADE0": 0x40610000, "A3ADE4": 0, "A3ADF0": 0, "A3ADF4": 0x40610000, "A3ADFC": 0x40610000,
+              "A3AE00": 0, "A3AE04": 0x40610000}, [0, layers[2], layers[3], grids[1], 0])):
+        vectors.append(scenario(read, 0x0040C624, 240,
+                                [(DECOR, fill(0x40)), (DECOR_CHILD, fill(0x160)), slots(**cells), tags, grid_constants] + objects,
+                                [Stub(0x005CABA4, args=1, ret=allocations), construct_base, Stub(0x0040B990, args=1, regs=("ecx",), pop=4),
+                                 spawn(effects)] + flag_stubs,
+                                registers={"ecx": DECOR, "fpcw": X87_DOUBLE}, stack=[DECOR_PARENT],
+                                allocations=allocations, effects=effects.hex()))
+
+    # 0x0040CDD4: the effect grid's deleting destructor: free the kind's slot, release the effects, destroy.
+    for flags, kind, filled, count, items in (
+            (0, 0, EFFECT_GRID, 0, ()), (1, 1, 0, 3, (EFFECTS, 0, EFFECTS + 0x100)), (2, 2, EFFECT_GRID, -1, (EFFECTS,)),
+            (3, 2, 0, 5, (0, EFFECTS + 0x40, EFFECTS + 0x80, 0, EFFECTS + 0xC0)),
+            (1, 0, EFFECT_GRID, 32, [EFFECTS + 0x10 * k for k in range(32)])):
+        vectors.append(scenario(read, 0x0040CDD4, 200,
+                                [grid(kind, count, items), (EFFECTS, fill(0x400, 0x22)), slots(**{cell(0x00A3ADFC + 4 * kind): filled})],
+                                [base_dtor, free], ecx=EFFECT_GRID, stack=[flags]))
+
+    # 0x0040CE9C: the effect grid factory (cdecl parent, kind); 0x0040CF30 its constructor (kinds 0, 1, 2 lay out effects).
+    for kind, existing, allocated in ((0, 0x40610000, EFFECT_GRID), (0, 0, EFFECT_GRID), (1, 0, 0), (2, 0, EFFECT_GRID)):
+        vectors.append(scenario(read, 0x0040CE9C, 147,
+                                [grid(0x77, 0x88), slots(**{cell(0x00A3ADFC + 4 * kind): existing}), tags, grid_constants],
+                                [Stub(0x005CABA4, args=1, ret=allocated), construct_base, spawn(effects)] + flag_stubs,
+                                registers={"fpcw": X87_DOUBLE}, stack=[DECOR_PARENT, kind], allocated=allocated,
+                                effects=effects.hex()))
+    odd_grid = patched(grid_constants, 0, "<f", 0.3)
+    odd_grid = patched(odd_grid, 0x14, "<5f", 1.0e8, 1.0 / 3.0, 0.7, 77.7, 0.1)
+    odd_grid = patched(odd_grid, 0x28, "<f", 16777217.0)
+    sparse = effect_table([0x40 + index if index % 5 == 0 else 0 for index in range(32)])
+    for kind, constants, answers in ((0, grid_constants, effects), (1, grid_constants, effects), (2, grid_constants, effects),
+                                     (3, grid_constants, effects), (-1, grid_constants, effects), (0, odd_grid, sparse),
+                                     (1, odd_grid, sparse), (2, odd_grid, sparse), (2, grid_constants, bytes(0x100))):
+        vectors.append(scenario(read, 0x0040CF30, 770, [grid(0x77, 0x88), tags, constants],
+                                [construct_base, spawn(answers)] + flag_stubs,
+                                registers={"ecx": EFFECT_GRID, "fpcw": X87_DOUBLE}, stack=[DECOR_PARENT, kind & 0xFFFFFFFF],
+                                effects=answers.hex()))
+    write("0040C03C_family.json", vectors)
+
+
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
@@ -1761,6 +1953,7 @@ def main(read=None):
     ending_credits_vectors(read)
     ending_vectors(read)
     ad_draw_line_vectors(read)
+    screen_decoration_vectors(read)
 
 
 if __name__ == "__main__":
