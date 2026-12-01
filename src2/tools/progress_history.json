@@ -741,11 +741,11 @@
 },
 {
 "t": "2026-12-01 01:06",
-"done": 15.618,
-"ported_bytes": 556227,
+"done": 15.702,
+"ported_bytes": 561763,
 "absorbed_bytes": 949,
-"missing_bytes": 3759175,
-"ported_functions": 2185,
+"missing_bytes": 3755402,
+"ported_functions": 2270,
 "absorbed_functions": 52,
 "scope_open": 0
 }

@@ -4,39 +4,39 @@ _Updated 2026-12-01 01:06 · 22,061 functions · 4,454,924 bytes of original cod
 
 ## Where the code stands
 
-### `██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` **15.618%** done
+### `██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` **15.702%** done
 
-695,749 of 4,454,924 bytes are ported, absorbed, or cited in the C#. Strictly ported + absorbed: **12.507%**.
+699,522 of 4,454,924 bytes are ported, absorbed, or cited in the C#. Strictly ported + absorbed: **12.631%**.
 
 | State | Share | % | Functions | Bytes |
 |---|---|--:|--:|--:|
-| Ported | `████░░░░░░░░░░░░░░░░░░░░░░░░░░` | 12.49% | 2,185 | 556,227 |
+| Ported | `████░░░░░░░░░░░░░░░░░░░░░░░░░░` | 12.61% | 2,270 | 561,763 |
 | Absorbed | `░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` | 0.02% | 52 | 949 |
-| In source, not attributed | `█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` | 3.11% | 398 | 138,573 |
-| Missing | `█████████████████████████░░░░░` | 84.38% | 19,426 | 3,759,175 |
+| In source, not attributed | `█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` | 3.07% | 390 | 136,810 |
+| Missing | `█████████████████████████░░░░░` | 84.30% | 19,349 | 3,755,402 |
 
 | | |
 |---|---|
-| **Suite** | 5752/5752 green |
+| **Suite** | 5760/5760 green |
 | **Build** | 0 warnings, 0 errors |
-| **Golden fixtures** | 515 vector files under PsoBB.Tests |
+| **Golden fixtures** | 523 vector files under PsoBB.Tests |
 | **src/misc goal** | 0 of 161 functions still open |
 
 ## Latest batch
 
-**Batch L5** (this commit, 2026-12-01): back-text controller steps, slot windows, save-probe steps and idle step task (0x4015F8-0x402824)
+**Batch 190** (this commit, 2026-12-01): NPC classes in 0x60C034-0x610580 (Kenkyu W, NPC base, Ebm/Ecm/Efsm, Em/Etm bodies, B0x/nurse, H0x, Momoka, I0x, town NPCs)
 
-**Next up:** `0x00404040` (397 B), `0x004074D4` (33 B), `0x004074F8` (89 B), `0x00407554` (203 B), `0x00407620` (141 B), `0x004076B0` (4 B), `0x004076B4` (17 B), `0x004076C8` (105 B), `0x00407734` (19 B), `0x00407748` (34 B)
+**Next up:** `0x00610604` (33 B), `0x00610628` (77 B), `0x00610678` (30 B), `0x00610764` (255 B), `0x00610864` (131 B), `0x006108E8` (33 B), `0x0061090C` (77 B), `0x0061095C` (30 B), `0x00610A48` (255 B), `0x00610B48` (131 B)
 
 ## Trend
 
-`▁▁▁▁▁▁▁▁▁▁▁▁▁▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▃▃▃▃▃▃▃▃▃▄▄▄▄▄▄▄▄▄▄▄▄▄▅▅▆▆▆▇█` 13.947% → **15.618%** (+1.671 pts since 2026-11-30 22:23, 60 snapshots)
+`▁▁▁▁▁▁▁▁▁▁▁▁▁▁▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▃▃▃▃▃▃▃▃▃▃▃▄▄▄▄▄▄▄▄▄▄▅▅▆▆▆▆█` 13.947% → **15.702%** (+1.755 pts since 2026-11-30 22:23, 60 snapshots)
 
 ## Recent batches
 
 | Batch | Commit | Date | What shipped |
 |---|---|---|---|
-| L5 | this commit | 2026-12-01 | back-text controller steps, slot windows, save-probe steps and idle step task (0x4015F8-0x402824) |
+| 190 | this commit | 2026-12-01 | NPC classes in 0x60C034-0x610580 (Kenkyu W, NPC base, Ebm/Ecm/Efsm, Em/Etm bodies, B0x/nurse, H0x, Momoka, I0x, town NPCs) |
 | L4 | 781b182 | 2026-12-01 | start-game mode entries, account save, character-select rows and three deleting destructors (0x4045DC-0x4066F0) |
 | L3 | 6f27216 | 2026-12-01 | start-game screen, message captions, parked task and system-save checks (0x40287C-0x403194) |
 | L2 | 2259291 | 2026-12-01 | character figure and online-scene globals (0x406714-0x40743C) |
@@ -56,8 +56,8 @@ _Updated 2026-12-01 01:06 · 22,061 functions · 4,454,924 bytes of original cod
 
 | Part | Done | % | Ported / absorbed / missing functions | Bytes |
 |---|---|--:|---|--:|
-| Game code | `███░░░░░░░░░░░░░░░░░` | 12.59% | 2,181 / 52 / 19,005 | 4,410,911 |
-| Third-party code (side task) | `███████████░░░░░░░░░` | 55.86% | 32 / 394 / 354 | 140,868 |
+| Game code | `███░░░░░░░░░░░░░░░░░` | 12.72% | 2,266 / 52 / 18,928 | 4,410,911 |
+| Third-party code (side task) | `███████████░░░░░░░░░` | 55.86% | 32 / 394 / 355 | 140,868 |
 | Excluded by goal | `█░░░░░░░░░░░░░░░░░░░` | 3.95% | 4 / 0 / 421 | 44,013 |
 
 ## Game code by address region
@@ -66,16 +66,16 @@ Ported + absorbed bytes per 1 MiB of the image; the porting front is marked ◀.
 
 | Region | Done | % | Functions done | Bytes |
 |---|---|--:|--:|--:|
-| `0x00400000` ◀ | `██░░░░░░░░░░░░░░░░░░` | 9.36% | 352 / 3,752 | 900,766 |
+| `0x00400000` | `██░░░░░░░░░░░░░░░░░░` | 8.84% | 339 / 3,752 | 900,766 |
 | `0x00500000` | `█░░░░░░░░░░░░░░░░░░░` | 2.63% | 59 / 5,083 | 986,267 |
-| `0x00600000` | `███░░░░░░░░░░░░░░░░░` | 13.51% | 875 / 5,992 | 967,237 |
+| `0x00600000` ◀ | `███░░░░░░░░░░░░░░░░░` | 14.57% | 973 / 5,992 | 967,237 |
 | `0x00700000` | `████░░░░░░░░░░░░░░░░` | 20.72% | 610 / 4,424 | 893,058 |
 | `0x00800000` | `████░░░░░░░░░░░░░░░░` | 19.51% | 337 / 2,379 | 663,538 |
 | `0x00B00000` | `░░░░░░░░░░░░░░░░░░░░` | 0.00% | 0 / 2 | 45 |
 
 ## Side task: third-party code
 
-`███████████░░░░░░░░░` 55.86% · ported 32 · absorbed 394 · missing 354 functions (140,868 bytes)
+`███████████░░░░░░░░░` 55.86% · ported 32 · absorbed 394 · missing 355 functions (140,868 bytes)
 
 <details><summary><b>Largest game functions still missing</b></summary>
 

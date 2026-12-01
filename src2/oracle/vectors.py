@@ -8686,6 +8686,855 @@ def npc_d01_kenkyu_vectors(read):
     write("0060B83C_family.json", vectors)
 
 
+def m_npc_ebm_ecm_efsm_vectors(read):
+    """Batch 190 (m): the n_ebm / n_ecm / n_efsm NPC classes (vtables 0xB219E0, 0xB21C20, 0xB21E60, model archives at
+    0x00A8E8A4 / 0x00A8E8B0 / 0x00A8E8BC): deleting destructors 0x0060C918/0x0060CBFC/0x0060CEE0, destructors
+    0x0060C93C/0x0060CC20/0x0060CF04, archive releases 0x0060C98C/0x0060CC70/0x0060CF54, constructors
+    0x0060CA78/0x0060CD5C/0x0060D040 and archive loaders 0x0060CB78/0x0060CE5C."""
+    import struct
+    scratch, code_page, obj, fs = 0x40140000, 0x40180000, 0x40150000, 0x40106000
+    model, header = 0x40160000, 0x40161000
+    globals_base, records_base = 0x00A8E8A0, 0x009C4380
+    config = scratch + 0x3C0
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    value = lambda k, n=0: b"\xa1" + struct.pack("<I", config + 4 * k) + ret_n(n)
+    junk = lambda n: b"\xb8\xad\xde\xad\xde" + ret_n(n)
+    # Idents follow LoggingStandardNpcHost (IStandardNpcHost) for the object callees and LoggingNpcBodyHost
+    # (INpcBodyHost) for the archive callees (0x8581C5 -> 9, 0x5B7A84 -> 10, 0x4066A8 -> 4).
+    standard = [
+        (0x0060C858, 1, junk(4)),        # base constructor (this, argument)
+        (0x00786848, 2, junk(4)),        # spawn record, through the vtable slot +0x14C (this, spawn)
+        (0x00606BC8, 3, junk(0)),        # finishing step (this)
+        (0x0060C7E4, 6, junk(0)),        # base destructor (this)
+        (0x005C2F74, 7, junk(0)),        # free (cdecl ptr)
+    ]
+    standard_args = {1: (True, 1), 2: (True, 1), 3: (True, 0), 6: (True, 0), 7: (False, 1)}
+    archive = [
+        (0x008581C5, 9, value(0)),       # operator new (cdecl size)
+        (0x005B7A84, 10, junk(0x14)),    # model archive constructor (this, 5 args)
+        (0x004066A8, 4, junk(4)),        # model archive deleting destructor (this, flags)
+    ]
+    archive_args = {9: (False, 1), 10: (True, 5), 4: (True, 1)}
+    lengths = {0x0060C918: 33, 0x0060C93C: 77, 0x0060C98C: 30, 0x0060CA78: 255, 0x0060CB78: 131,
+               0x0060CBFC: 33, 0x0060CC20: 77, 0x0060CC70: 30, 0x0060CD5C: 255, 0x0060CE5C: 131,
+               0x0060CEE0: 33, 0x0060CF04: 77, 0x0060CF54: 30, 0x0060D040: 255}
+    slot = {0: 0x00A8E8A4, 1: 0x00A8E8B0, 2: 0x00A8E8BC}
+    cases = []
+    for k, entry in enumerate((0x0060CA78, 0x0060CD5C, 0x0060D040)):
+        cases += [(entry, {"seed": 1, "parent": 0x00ABC100, "spawn": 0x00ABD200, "set": {slot[k]: model}}),
+                  (entry, {"seed": 2, "parent": 0, "spawn": 0, "records": (0x11111111, 0x22222222, 0x33333333), "set": {slot[k]: model}}),
+                  (entry, {"seed": 3, "parent": 0xFFFFFFFF, "spawn": 0x80000000, "words": (0, 0xFFFFFFFF), "set": {slot[k]: model}}),
+                  (entry, {"seed": 4, "parent": 0x7FFFFFFF, "spawn": 0x40172000, "words": (0x80000000, 1), "set": {slot[k]: model + 0x800}})]
+    for k, entry in enumerate((0x0060C98C, 0x0060CC70, 0x0060CF54)):
+        for present in (0, model, 0xFFFFFFFF):
+            cases.append((entry, {"seed": 5, "set": {slot[k]: present}}))
+    for k, entry in enumerate((0x0060CB78, 0x0060CE5C)):
+        for allocated, existing in ((model, 0), (0, 0x12345678), (0x80000000, 0x40175000)):
+            cases.append((entry, {"seed": 6, "alloc": allocated, "set": {slot[k]: existing}}))
+    for entry in (0x0060C93C, 0x0060CC20, 0x0060CF04):
+        cases += [(entry, {"seed": 7}), (entry, {"seed": 8})]
+    for entry in (0x0060C918, 0x0060CBFC, 0x0060CEE0):
+        cases += [(entry, {"seed": 9, "flags": f}) for f in (0, 1, 2, 3, 0xFFFFFFFE, 0xFFFFFFFF, 0x80000001)]
+    vectors = []
+    for entry, p in cases:
+        seed = p["seed"]
+        instance = bytearray((i * 7 + seed * 29 + 3) & 0xFF for i in range(0x2C0))
+        glob = [0x0BAD08A0 + 0x100 * i for i in range(10)]
+        for address, val in p.get("set", {}).items():
+            glob[(address - globals_base) // 4] = val
+        records = bytearray(read(records_base, 0x60))
+        rec = p.get("records", (0x00A8E8A8, 0x00A8E8B4, 0x00A8E8C0))
+        for off, r in zip((0x1C, 0x38, 0x54), rec):
+            struct.pack_into("<I", records, off, r)
+        words = p.get("words", (0xA1B2C3D4 + seed, (0x0BADF00D * seed) & 0xFFFFFFFF))
+        model_bytes = bytearray((i * 3 + 1 + seed) & 0xFF for i in range(0x1000))
+        struct.pack_into("<I", model_bytes, 0x42C, header)
+        struct.pack_into("<I", model_bytes, 0x42C + 0x800, header + 0x40)
+        header_bytes = bytearray((i * 5 + 9) & 0xFF for i in range(0x80))
+        struct.pack_into("<II", header_bytes, 8, *words)
+        struct.pack_into("<II", header_bytes, 0x48, words[1] ^ 0x5A5A5A5A, words[0] ^ 0xA5A5A5A5)
+        work = bytearray(0x1000)
+        struct.pack_into("<I", work, 0x3C0, p.get("alloc", 0))
+        memory = [(scratch, bytes(work)), (obj, bytes(instance)), (globals_base, struct.pack("<10I", *glob)),
+                  (records_base, bytes(records)), (model, bytes(model_bytes)), (header, bytes(header_bytes)), (fs, bytes(8))]
+        uses_archive = entry in (0x0060C98C, 0x0060CC70, 0x0060CF54, 0x0060CB78, 0x0060CE5C)
+        stubs, args = (archive, archive_args) if uses_archive else (standard, standard_args)
+        for index, (address, ident, tail) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, quest_window_logger(scratch, ident, tail)),
+                       (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        stack = []
+        if "parent" in p:
+            stack = [p["parent"], p["spawn"]]
+        elif "flags" in p:
+            stack = [p["flags"]]
+        registers = None if uses_archive else {"ecx": obj}
+        eax, _, cap = run(read, entry, lengths[entry], stack, registers=registers, memory=memory, fs_base=fs,
+                          capture=[(scratch, 0x1000), (obj, 0x2C0), (globals_base, 0x28), (fs, 4)])
+        if "parent" in p:
+            loader = glob[(slot[(0x0060CA78, 0x0060CD5C, 0x0060D040).index(entry)] - globals_base) // 4]
+            hdr = struct.unpack_from("<I", model_bytes, loader - model + 0x42C)[0]
+            used = list(struct.unpack_from("<II", header_bytes, hdr - header + 8))
+        else:
+            loader, hdr, used = 0, 0, [0, 0]
+        vector = {"entry": entry, "objectAddress": obj, "parent": p.get("parent", 0), "spawn": p.get("spawn", 0), "flags": p.get("flags", 0),
+                  "typeRecords": list(rec), "allocated": p.get("alloc", 0), "globals": glob,
+                  "loader": loader, "headerAddress": hdr, "headerWords": used,
+                  "returned": eax, "calls": quest_window_calls(cap, scratch, args),
+                  "objectHex": bytes(instance).hex(), "objectAfterHex": bytes(cap[obj]).hex(),
+                  "globalsAfter": list(struct.unpack("<10I", bytes(cap[globals_base]))),
+                  "exceptionListRestored": bytes(cap[fs]) == bytes(4)}
+        vectors.append(vector)
+    write("0060C918_family.json", vectors)
+
+
+def n_npc_efm_emm_vectors(read):
+    """Batch 190 (n): the bm_n_e?m_i_body NPC bodies on the 0xB217A0 NPC base (0x60C858/0x60C7E4): the efsm model load
+    0x0060D140; the efm body (vtable 0xB220A0): deleting destructor 0x0060D1C4, destructor 0x0060D1E8, model release
+    0x0060D238, constructor 0x0060D324, model load 0x0060D424; the emm body (vtable 0xB222E0): 0x0060D4A8, 0x0060D4CC,
+    0x0060D51C, 0x0060D608, 0x0060D708; the eom body (vtable 0xB22520): 0x0060D78C, 0x0060D7B0 and release 0x0060D800."""
+    import struct
+    scratch, code_page, obj, model, header = 0x40140000, 0x40180000, 0x40150000, 0x40160000, 0x40161000
+    fs_base, globals_base, tags_base = 0x40106000, 0x00A8E8B0, 0x009C43E0
+    config = scratch + 0x3C0
+    slots = {"efsm": 0x0C, "efm": 0x18, "emm": 0x24, "eom": 0x30}
+    value = lambda k, n=0: b"\xa1" + struct.pack("<I", config + 4 * k) + (b"\xc2" + struct.pack("<H", n) if n else b"\xc3")
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    junk = lambda n: b"\xb8\xad\xde\xad\xde" + ret_n(n)
+    stubs = [(0x0060C7E4, 1, junk(0)), (0x005C2F74, 3, junk(0)), (0x004066A8, 4, junk(4)), (0x0060C858, 5, junk(4)),
+             (0x00786848, 7, junk(4)), (0x00606BC8, 8, junk(0)), (0x008581C5, 9, value(0)), (0x005B7A84, 10, junk(0x14))]
+    args = {1: (True, 0), 3: (False, 1), 4: (True, 1), 5: (True, 1), 7: (True, 1), 8: (True, 0), 9: (False, 1), 10: (True, 5)}
+    lengths = {0x0060D140: 131, 0x0060D1C4: 33, 0x0060D1E8: 77, 0x0060D238: 30, 0x0060D324: 255, 0x0060D424: 131,
+               0x0060D4A8: 33, 0x0060D4CC: 77, 0x0060D51C: 30, 0x0060D608: 255, 0x0060D708: 131,
+               0x0060D78C: 33, 0x0060D7B0: 77, 0x0060D800: 30}
+    cases = [(e, "", {}) for e in (0x0060D1E8, 0x0060D4CC, 0x0060D7B0)]
+    cases += [(e, "", {"flags": f}) for e in (0x0060D1C4, 0x0060D4A8, 0x0060D78C) for f in (0, 1, 2, 3, 0xFFFFFFFF, 0x80000000)]
+    cases += [(e, c, {"model": m}) for e, c in ((0x0060D238, "efm"), (0x0060D51C, "emm"), (0x0060D800, "eom"))
+              for m in (0, model, 0xFFFFFFFF)]
+    cases += [(e, c, {"allocated": a, "model": 0x11111111}) for e, c in ((0x0060D140, "efsm"), (0x0060D424, "efm"), (0x0060D708, "emm"))
+              for a in (0, model, 0x80000000)]
+    for e, c in ((0x0060D324, "efm"), (0x0060D608, "emm")):
+        for seed, parent, spawn, tag in ((1, 0x00ABC999, 0x40172000, None), (2, 0, 0, 0x01020304), (3, 0xFFFFFFFF, 0x7FFFFFFF, 0xFFFFFFFF),
+                                         (4, 0x80000000, 0x00000001, 0x00A8E8CC)):
+            cases.append((e, c, {"seed": seed, "parent": parent, "spawn": spawn, "tag": tag, "model": model}))
+    vectors = []
+    for entry, cls, p in cases:
+        seed = p.get("seed", 0)
+        image = bytearray((i * 13 + 7 + seed * 29 + (entry & 0xFF)) & 0xFF for i in range(0x2B0))
+        state = bytearray((i * 11 + 5) & 0xFF for i in range(0x40))
+        # every model slot gets an unmapped junk value; only the slot of the class under test gets the case's value
+        for name, offset in slots.items():
+            struct.pack_into("<I", state, offset, 0x0BAD0000 + offset)
+        if cls:
+            struct.pack_into("<I", state, slots[cls], p.get("model", model))
+        tags = bytearray(read(tags_base, 0x40))
+        if p.get("tag") is not None:
+            struct.pack_into("<I", tags, 0x10, p["tag"])
+            struct.pack_into("<I", tags, 0x2C, p["tag"] ^ 0x5A5A5A5A)
+        model_bytes = bytearray((i * 3 + 1) & 0xFF for i in range(0x440))
+        struct.pack_into("<I", model_bytes, 0x42C, header)
+        header_bytes = bytearray((i * 7 + seed) & 0xFF for i in range(0x20))
+        struct.pack_into("<II", header_bytes, 8, (0xA1B2C3D4 + seed) & 0xFFFFFFFF, (0x0BADF00D * seed) & 0xFFFFFFFF)
+        work = bytearray(0x1000)
+        struct.pack_into("<I", work, 0x3C0, p.get("allocated", 0))
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (globals_base, bytes(state)), (tags_base, bytes(tags)),
+                  (model, bytes(model_bytes)), (header, bytes(header_bytes)), (fs_base, bytes(0x200))]
+        for index, (address, ident, tail) in enumerate(stubs):
+            stub = code_page + 0x100 * index
+            memory += [(stub, quest_window_logger(scratch, ident, tail)), (address, b"\x68" + struct.pack("<I", stub) + b"\xc3")]
+        stack = []
+        if "flags" in p:
+            stack = [p["flags"]]
+        elif "parent" in p:
+            stack = [p["parent"], p["spawn"]]
+        returned, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": obj, "eax": 0x31313131}, memory=memory,
+                               fs_base=fs_base, capture=[(scratch, 0x1000), (obj, 0x2B0), (globals_base, 0x40), (fs_base, 4)])
+        after = bytes(cap[globals_base])
+        vector = {k: v for k, v in p.items() if not (k == "tag" and v is None) and k != "model"}
+        vector.update({"entry": entry, "objectAddress": obj, "returned": returned, "calls": quest_window_calls(cap, scratch, args),
+                       "tags": [struct.unpack_from("<I", tags, 0x10)[0], struct.unpack_from("<I", tags, 0x2C)[0]],
+                       "modelsBefore": [struct.unpack_from("<I", state, o)[0] for o in slots.values()],
+                       "modelsAfter": [struct.unpack_from("<I", after, o)[0] for o in slots.values()],
+                       "modelAddress": model, "modelHeaderAddress": header,
+                       "headerWord8": struct.unpack_from("<I", header_bytes, 8)[0],
+                       "headerWordC": struct.unpack_from("<I", header_bytes, 0xC)[0],
+                       "objectHex": bytes(image).hex(), "objectAfterHex": bytes(cap[obj]).hex(),
+                       "exceptionListRestored": bytes(cap[fs_base]) == bytes(4)})
+        vectors.append(vector)
+    write("0060D140_family.json", vectors)
+
+
+def r_npc_b00_b01_nurse_vectors(read):
+    """Batch 190 (r): the npc_b00 (vtable 0xB23A40) and npc_b01 (0xB23C40) NPC bodies and the n_nurse body (0xB23E80),
+    all derived from the 0xB1EAA0 body base (0x00609010 / 0x00608FC0): constructors 0x0060FF70/0x00610208/0x00610480,
+    destructors 0x0060FE14/0x006100AC/0x00610344, deleting destructors 0x00610088/0x00610320, resource loaders
+    0x00610064/0x006102FC, resource releases 0x0060FE64/0x006100FC, nurse model factory 0x00610580 and release 0x00610394."""
+    import struct
+    scratch, code_page, obj, fs = 0x40140000, 0x40180000, 0x40150000, 0x40106000
+    data_block, model, parts = 0x40170000, 0x40160000, 0x40168000
+    globals_base, names_base = 0x00A8E9A0, 0x009C4700
+    config = scratch + 0x3C0
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    value = lambda k, n=0: b"\xa1" + struct.pack("<I", config + 4 * k) + ret_n(n)
+    # Idents: 1..3 body constructor callees (delegates), 4..6 INpcBodyModelHost, 7..12 IStandardNpcHost numbering, 13 base destructor.
+    stubs = [
+        (0x00609010, 1, ret_n(4)),       # body base constructor (this, argument)
+        (0x00786848, 2, ret_n(4)),       # spawn record through vtable slot 0x14C (this, spawn)
+        (0x00606BC8, 3, ret_n(0)),       # finishing step (this)
+        (0x008581C5, 4, value(2)),       # operator new (cdecl size)
+        (0x005B7A84, 5, ret_n(0x14)),    # model archive constructor (this, 5 args)
+        (0x004066A8, 6, ret_n(4)),       # model archive deleting destructor (this, flags)
+        (0x005C2F74, 7, value(4)),       # free (cdecl ptr)
+        (0x00829DE0, 8, ret_n(0)),       # release texture list (this)
+        (0x0082E960, 9, ret_n(0)),       # free texture list (cdecl ptr)
+        (0x005B9BAC, 10, ret_n(0)),      # release data file (cdecl ptr)
+        (0x005B938C, 11, value(0)),      # load data file (cdecl name)
+        (0x008009DC, 12, value(1)),      # load texture list (cdecl name)
+        (0x00608FC0, 13, value(3)),      # body base destructor (this)
+    ]
+    args = {1: (True, 1), 2: (True, 1), 3: (True, 0), 4: (False, 1), 5: (True, 5), 6: (True, 1), 7: (False, 1), 8: (True, 0),
+            9: (False, 1), 10: (False, 1), 11: (False, 1), 12: (False, 1), 13: (True, 0)}
+    lengths = {0x0060FE14: 77, 0x0060FE64: 64, 0x0060FF70: 243, 0x00610064: 34, 0x00610088: 33, 0x006100AC: 77, 0x006100FC: 64,
+               0x00610208: 243, 0x006102FC: 34, 0x00610320: 33, 0x00610344: 77, 0x00610394: 30, 0x00610480: 255, 0x00610580: 131}
+    cases = []
+    for entry in (0x0060FF70, 0x00610208, 0x00610480):
+        cases += [(entry, {"seed": 1, "parent": 0x00ABC100, "spawn": 0x00ABD200}),
+                  (entry, {"seed": 2, "parent": 0, "spawn": 0, "names": (0x11111111, 0x22222222, 0x33333333),
+                           "set": {0x00A8E9B0: data_block + 0x10, 0x00A8E9BC: data_block + 0x10, 0x00A8E9AC: 0, 0x00A8E9B8: 0}}),
+                  (entry, {"seed": 3, "parent": 0xFFFFFFFF, "spawn": 0x80000000, "names": (0, 0xFFFFFFFF, 0x80000001),
+                           "set": {0x00A8E9AC: 0xFFFFFFFF, 0x00A8E9B8: 0x80000000}})]
+    for entry in (0x00610064, 0x006102FC):
+        cases += [(entry, {"seed": 4, "rel": 0x40171000, "gvm": 0x40172000}), (entry, {"seed": 5, "rel": 0, "gvm": 0}),
+                  (entry, {"seed": 6, "rel": 0xFFFFFFFF, "gvm": 0x80000000})]
+    for texture, rel in ((0, 0), (0x40173000, 0), (0, 0x40174000), (0x40173000, 0x40174000), (1, 0xFFFFFFFF)):
+        cases.append((0x0060FE64, {"seed": 7, "set": {0x00A8E9AC: texture, 0x00A8E9B0: rel}}))
+        cases.append((0x006100FC, {"seed": 7, "set": {0x00A8E9B8: texture, 0x00A8E9BC: rel}}))
+    for present in (0, model, 0x80000001):
+        cases.append((0x00610394, {"seed": 8, "set": {0x00A8E9C4: present}}))
+    for allocated, existing in ((model, 0), (0, 0x12345678), (0x40175000, 0x40176000)):
+        cases.append((0x00610580, {"seed": 9, "alloc": allocated, "set": {0x00A8E9C4: existing}}))
+    for entry in (0x0060FE14, 0x006100AC, 0x00610344):
+        cases += [(entry, {"seed": 10, "baseResult": 0x0BADBEEF}), (entry, {"seed": 11, "baseResult": 0})]
+    for entry in (0x00610088, 0x00610320):
+        cases += [(entry, {"seed": 12, "flags": f}) for f in (0, 1, 2, 3, 0xFFFFFFFE, 0xFFFFFFFF)]
+    vectors = []
+    for entry, p in cases:
+        seed = p["seed"]
+        instance = bytearray((i * 7 + seed * 29 + 3) & 0xFF for i in range(0x300))
+        glob = bytearray((i * 11 + seed * 5 + 1) & 0xFF for i in range(0x40))
+        defaults = {0x00A8E9AC: 0x7E000000 + seed, 0x00A8E9B0: data_block, 0x00A8E9B8: 0x7E100000 + seed,
+                    0x00A8E9BC: data_block, 0x00A8E9C4: model}
+        defaults.update(p.get("set", {}))
+        for address, val in defaults.items():
+            struct.pack_into("<I", glob, address - globals_base, val)
+        names = bytearray(read(names_base, 0x40))
+        name_values = p.get("names", tuple(struct.unpack_from("<I", names, o)[0] for o in (0x0, 0x4, 0x20)))
+        for offset, val in zip((0x0, 0x4, 0x20), name_values):
+            struct.pack_into("<I", names, offset, val)
+        data = bytearray(0x20)
+        struct.pack_into("<I", data, 0, 0x5EED0000 + seed)
+        struct.pack_into("<I", data, 0x10, 0x5EED1000 + seed)
+        model_image = bytearray((i * 3 + 1 + seed) & 0xFF for i in range(0x440))
+        struct.pack_into("<I", model_image, 0x42C, parts)
+        parts_image = bytearray((i * 13 + 5 + seed) & 0xFF for i in range(0x20))
+        settings = [p.get("rel", 0), p.get("gvm", 0), p.get("alloc", 0), p.get("baseResult", 0), 0x0F2EE000 + seed]
+        work = bytearray(0x1000)
+        struct.pack_into("<5I", work, 0x3C0, *settings)
+        memory = [(scratch, bytes(work)), (obj, bytes(instance)), (globals_base, bytes(glob)), (names_base, bytes(names)),
+                  (data_block, bytes(data)), (model, bytes(model_image)), (parts, bytes(parts_image)), (fs, bytes(8))]
+        for index, (address, ident, tail) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, quest_window_logger(scratch, ident, tail)),
+                       (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        stack = []
+        if "parent" in p:
+            stack = [p["parent"], p["spawn"]]
+        elif "flags" in p:
+            stack = [p["flags"]]
+        static = entry in (0x00610064, 0x006102FC, 0x0060FE64, 0x006100FC, 0x00610394, 0x00610580)
+        registers = {"eax": 0x5A5A5A5A} if static else {"ecx": obj, "eax": 0x5A5A5A5A}
+        eax, _, cap = run(read, entry, lengths[entry], stack, registers=registers, memory=memory, fs_base=fs,
+                          capture=[(scratch, 0x1000), (obj, 0x300), (globals_base, 0x40), (model, 0x440), (fs, 4)])
+        after = bytes(cap[globals_base])
+        vectors.append({
+            "entry": entry, "objectAddress": obj, "stack": list(stack), "settings": settings,
+            "typeWords": list(name_values), "dataAddress": data_block, "dataHex": bytes(data).hex(),
+            "model": model, "modelHex": bytes(model_image).hex(), "parts": parts, "partsHex": bytes(parts_image).hex(),
+            "globals": {f"{a:08X}": struct.unpack_from("<I", glob, a - globals_base)[0] for a in sorted(defaults)},
+            "returned": eax, "calls": quest_window_calls(cap, scratch, args),
+            "objectHex": bytes(instance).hex(), "objectAfterHex": bytes(cap[obj]).hex(),
+            "globalsAfter": {f"{a:08X}": struct.unpack_from("<I", after, a - globals_base)[0] for a in sorted(defaults)},
+            "otherGlobalsUnchanged": all(after[o:o + 4] == bytes(glob[o:o + 4]) for o in range(0, 0x40, 4)
+                                         if globals_base + o not in defaults),
+            "modelUnchanged": bytes(cap[model]) == bytes(model_image),
+            "exceptionListRestored": bytes(cap[fs]) == bytes(4)})
+    write("0060FE14_family.json", vectors)
+
+
+def p_npc_h0x_vectors(read):
+    """Batch 190 (p): the "momoka" body NPC (vtable 0xB22BA0, constructor 0x0060E1F4, loader 0x0060E2F8), the NPC H00
+    (0xB22DA0: 0x0060E37C/0x0060E3A0/0x0060E3F0/0x0060E4FC/0x0060E5F0), the NPC H01 (0xB22FA0: 0x0060E614/0x0060E638/
+    0x0060E688/0x0060E794/0x0060E888) and the NPC I00 destructors (0xB231A0: 0x0060E8AC/0x0060E8D0)."""
+    import struct
+    scratch, code_page, obj, record, rel, fs = 0x40140000, 0x40180000, 0x4012B000, 0x4012F000, 0x40131000, 0x40106000
+    config = scratch + 0x3C0
+    value = lambda k, tail: b"\xa1" + struct.pack("<I", config + 4 * k) + tail
+    # Idents 1..12 match the batch-189 standard NPC stubs (LoggingStandardNpcHost); 13..16 are the body-base callees.
+    stubs = [(0x0060C858, quest_window_logger(scratch, 1, b"\xc2\x04\x00")),
+             (0x00786848, quest_window_logger(scratch, 2, b"\xc2\x04\x00")),
+             (0x00606BC8, quest_window_logger(scratch, 3, b"\xc3")),
+             (0x005B8610, quest_window_logger(scratch, 4, value(0, b"\xc2\x04\x00"))),
+             (0x005B8624, quest_window_logger(scratch, 5, value(1, b"\xc2\x04\x00"))),
+             (0x0060C7E4, quest_window_logger(scratch, 6, b"\xc3")),
+             (0x005C2F74, quest_window_logger(scratch, 7, b"\xc3")),
+             (0x00829DE0, quest_window_logger(scratch, 8, b"\xc3")),
+             (0x0082E960, quest_window_logger(scratch, 9, b"\xc3")),
+             (0x005B9BAC, quest_window_logger(scratch, 10, b"\xc3")),
+             (0x005B938C, quest_window_logger(scratch, 11, value(2, b"\xc3"))),
+             (0x008009DC, quest_window_logger(scratch, 12, value(3, b"\xc3"))),
+             (0x00609010, quest_window_logger(scratch, 13, b"\xc2\x04\x00")),
+             (0x00608FC0, quest_window_logger(scratch, 14, b"\xc3")),
+             (0x008581C5, quest_window_logger(scratch, 15, value(4, b"\xc3"))),
+             (0x005B7A84, quest_window_logger(scratch, 16, b"\xc2\x14\x00"))]
+    args = {1: (True, 1), 2: (True, 1), 3: (True, 0), 4: (True, 1), 5: (True, 1), 6: (True, 0), 7: (False, 1), 8: (True, 0),
+            9: (False, 1), 10: (False, 1), 11: (False, 1), 12: (False, 1), 13: (True, 1), 14: (True, 0), 15: (False, 1), 16: (True, 5)}
+    # Deleting destructor ranges cover the destructor that follows them.
+    lengths = {0x0060E1F4: 260, 0x0060E2F8: 131,
+               0x0060E37C: 0x71, 0x0060E3A0: 77, 0x0060E3F0: 64, 0x0060E4FC: 243, 0x0060E5F0: 34,
+               0x0060E614: 0x71, 0x0060E638: 77, 0x0060E688: 64, 0x0060E794: 243, 0x0060E888: 34,
+               0x0060E8AC: 0x71, 0x0060E8D0: 77}
+    G = 0x00A8E8E0
+    keys = (0x00A8E8FC, 0x00A8E908, 0x00A8E90C, 0x00A8E914, 0x00A8E918)
+    # (entry, stack, globals {addr: value}, settings (model, textures, data, texture list, allocation), name word, rel first word)
+    cases = [
+        (0x0060E1F4, [0x11112222, record], {0x00A8E8FC: 0x40133000}, (0x7000A000, 0x7000B000, 0, 0, 0), 0x00A8E900, 0),
+        (0x0060E1F4, [0, 0], {0x00A8E8FC: 0}, (0, 0xFFFFFFFF, 0, 0, 0), 0x12345678, 0),
+        (0x0060E1F4, [0x80000001, record], {0x00A8E8FC: 0xFFFFFFFF}, (0x80000000, 1, 0, 0, 0), 0xFFFFFFFF, 0),
+        (0x0060E1F4, [0xFFFFFFFF, 0x7FFFFFFF], {0x00A8E8FC: 0x40133000}, (0, 0, 0, 0, 0), 0, 0),
+        (0x0060E2F8, [], {0x00A8E8FC: 0x55555555}, (0, 0, 0, 0, 0x40133000), 0, 0),
+        (0x0060E2F8, [], {0x00A8E8FC: 0x55555555}, (0, 0, 0, 0, 0), 0, 0),
+        (0x0060E2F8, [], {0x00A8E8FC: 0}, (0, 0, 0, 0, 0xFFFFFFFF), 0, 0),
+        (0x0060E2F8, [], {0x00A8E8FC: 0}, (0, 0, 0, 0, 0x00000001), 0, 0),
+    ]
+    for ctor, tex, dat in ((0x0060E4FC, 0x00A8E908, 0x00A8E90C), (0x0060E794, 0x00A8E914, 0x00A8E918)):
+        name = 0x00A8E910 if ctor == 0x0060E4FC else 0x00A8E91C
+        cases += [
+            (ctor, [0x11112222, record], {tex: 0x55550001, dat: rel}, (0, 0, 0, 0, 0), name, 0x13579BDF),
+            (ctor, [0, record], {tex: 0, dat: rel}, (0, 0, 0, 0, 0), 0xCAFEF00D, 0),
+            (ctor, [0xFFFFFFFF, 0x80000000], {tex: 0xFFFFFFFF, dat: rel + 0x10}, (0, 0, 0, 0, 0), 0, 0xFFFFFFFF),
+            (ctor, [0x7FFFFFFF, 0], {tex: 0x80000000, dat: rel}, (0, 0, 0, 0, 0), 0x80000000, 0x00000001),
+        ]
+    for entry in (0x0060E3A0, 0x0060E638, 0x0060E8D0):
+        cases.append((entry, [], {}, (0, 0, 0, 0, 0), 0, 0))
+    for entry in (0x0060E37C, 0x0060E614, 0x0060E8AC):
+        for flags in (0, 1, 2, 3, 0xFFFFFFFE, 0x80000001):
+            cases.append((entry, [flags], {}, (0, 0, 0, 0, 0), 0, 0))
+    for loader, tex, dat in ((0x0060E5F0, 0x00A8E908, 0x00A8E90C), (0x0060E888, 0x00A8E914, 0x00A8E918)):
+        cases += [
+            (loader, [], {tex: 0x11111111, dat: 0x22222222}, (0, 0, 0x40131000, 0x40132000, 0), 0, 0),
+            (loader, [], {tex: 0, dat: 0}, (0, 0, 0, 0, 0), 0, 0),
+            (loader, [], {tex: 7, dat: 9}, (0, 0, 0xFFFFFFFF, 0x80000000, 0), 0, 0),
+        ]
+    for release, tex, dat in ((0x0060E3F0, 0x00A8E908, 0x00A8E90C), (0x0060E688, 0x00A8E914, 0x00A8E918)):
+        cases += [
+            (release, [], {tex: 0x40132000, dat: 0x40131000}, (0, 0, 0, 0, 0), 0, 0),
+            (release, [], {tex: 0, dat: 0x40131000}, (0, 0, 0, 0, 0), 0, 0),
+            (release, [], {tex: 0x40132000, dat: 0}, (0, 0, 0, 0, 0), 0, 0),
+            (release, [], {tex: 0, dat: 0}, (0, 0, 0, 0, 0), 0, 0),
+            (release, [], {tex: 0xFFFFFFFF, dat: 0x80000000}, (0, 0, 0, 0, 0), 0, 0),
+        ]
+    name_globals = {0x0060E1F4: 0x009C44B0, 0x0060E4FC: 0x009C44B4, 0x0060E794: 0x009C44B8}
+    vectors = []
+    for entry, stack, global_values, settings, name, first_word in cases:
+        image = bytearray((i * 13 + 7) & 0xFF for i in range(0x3C0))
+        globals_image = bytearray(0x60)
+        for address, field in global_values.items():
+            struct.pack_into("<I", globals_image, address - G, field)
+        names = bytearray(read(0x009C44A0, 0x40))
+        if entry in name_globals:
+            struct.pack_into("<I", names, name_globals[entry] - 0x009C44A0, name)
+        work = bytearray(0x800)
+        for k, setting in enumerate(settings):
+            struct.pack_into("<I", work, 0x3C0 + 4 * k, setting)
+        rel_image = bytearray(0x40)
+        struct.pack_into("<I", rel_image, 0, first_word)
+        struct.pack_into("<I", rel_image, 0x10, first_word ^ 0x0F0F0F0F)
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (record, bytes(0x40)), (rel, bytes(rel_image)),
+                  (G, bytes(globals_image)), (0x009C44A0, bytes(names)), (fs, bytes(8))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        eax, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": obj}, memory=memory,
+                          capture=[(scratch, 0x800), (obj, 0x3C0), (G, 0x60), (fs, 4)], fs_base=fs)
+        after = bytes(cap[G])
+        vectors.append({"entry": entry, "objectAddress": obj, "stack": list(stack),
+                        "globals": {f"{a:08X}": v for a, v in global_values.items()}, "settings": list(settings),
+                        "name": name, "relAddress": rel, "relHex": bytes(rel_image).hex(), "objectHex": bytes(image).hex(),
+                        "returned": eax, "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex(),
+                        "globalsAfter": {f"{a:08X}": struct.unpack_from("<I", after, a - G)[0] for a in keys},
+                        "exceptionListRestored": bytes(cap[fs]) == bytes(4)})
+    write("0060E1F4_family.json", vectors)
+
+
+def q_npc_i0x_vectors(read):
+    """Batch 190 (q): the NPC I00 (0xB231A0) / I01 (0xB233A0) data objects, the town NPC (0xB23840) and the NPC B00
+    (0xB23A40) deleting destructor: releases 0x0060E920/0x0060EBB8, constructors 0x0060EA2C/0x0060ECC4/0x0060EF70,
+    loads 0x0060EB20/0x0060EDB8, destructors 0x0060EB68/0x0060EE00 and deleting destructors 0x0060EB44/0x0060EDDC/0x0060FDF0."""
+    import struct
+    scratch, code_page, obj, record, rel, fs = 0x40140000, 0x40180000, 0x4012B000, 0x4012F000, 0x40131000, 0x40106000
+    config = scratch + 0x3C0
+    value = lambda k, tail: b"\xa1" + struct.pack("<I", config + 4 * k) + tail
+    stubs = [(0x0060C858, quest_window_logger(scratch, 1, b"\xc2\x04\x00")),
+             (0x00786848, quest_window_logger(scratch, 2, b"\xc2\x04\x00")),
+             (0x00606BC8, quest_window_logger(scratch, 3, b"\xc3")),
+             (0x005B8610, quest_window_logger(scratch, 4, value(0, b"\xc2\x04\x00"))),
+             (0x005B8624, quest_window_logger(scratch, 5, value(1, b"\xc2\x04\x00"))),
+             (0x0060C7E4, quest_window_logger(scratch, 6, b"\xc3")),
+             (0x005C2F74, quest_window_logger(scratch, 7, b"\xc3")),
+             (0x00829DE0, quest_window_logger(scratch, 8, b"\xc3")),
+             (0x0082E960, quest_window_logger(scratch, 9, b"\xc3")),
+             (0x005B9BAC, quest_window_logger(scratch, 10, b"\xc3")),
+             (0x005B938C, quest_window_logger(scratch, 11, value(2, b"\xc3"))),
+             (0x008009DC, quest_window_logger(scratch, 12, value(3, b"\xc3"))),
+             (0x00609010, quest_window_logger(scratch, 13, b"\xc2\x04\x00")),
+             (0x00608FC0, quest_window_logger(scratch, 14, b"\xc3")),
+             (0x0060FE14, quest_window_logger(scratch, 15, b"\xc3"))]
+    args = {1: (True, 1), 2: (True, 1), 3: (True, 0), 4: (True, 1), 5: (True, 1), 6: (True, 0), 7: (False, 1), 8: (True, 0),
+            9: (False, 1), 10: (False, 1), 11: (False, 1), 12: (False, 1), 13: (True, 1), 14: (True, 0), 15: (True, 0)}
+    # Deleting destructor ranges cover the destructor that follows them (0x60FDF0 stubs its 0x60FE14 destructor).
+    lengths = {0x0060E920: 64, 0x0060EBB8: 64, 0x0060EA2C: 243, 0x0060ECC4: 243, 0x0060EF70: 260, 0x0060EB20: 34, 0x0060EDB8: 34,
+               0x0060EB68: 77, 0x0060EE00: 77, 0x0060EB44: 0x71, 0x0060EDDC: 0x71, 0x0060FDF0: 33}
+    loader = 0x40133000
+    # (entry, stack, globals {addr: value}, settings (model, motion, rel, textures), name word, rel first word)
+    cases = [
+        (0x0060EA2C, [0x11112222, record], {0x00A8E920: 0x55550001, 0x00A8E924: rel}, (0, 0, 0, 0), 0x00A8E928, 0x13579BDF),
+        (0x0060EA2C, [0, record], {0x00A8E920: 0, 0x00A8E924: rel}, (0, 0, 0, 0), 0xCAFEF00D, 0),
+        (0x0060EA2C, [0xFFFFFFFF, 0x80000000], {0x00A8E920: 0xFFFFFFFF, 0x00A8E924: rel + 0x10}, (0, 0, 0, 0), 0, 0xFFFFFFFF),
+        (0x0060ECC4, [0x33334444, record], {0x00A8E92C: 0x66660002, 0x00A8E930: rel}, (0, 0, 0, 0), 0x00A8E934, 0x2468ACE0),
+        (0x0060ECC4, [0, 0], {0x00A8E92C: 0, 0x00A8E930: rel + 0x10}, (0, 0, 0, 0), 0x12345678, 0x80000000),
+        (0x0060ECC4, [0x80000001, record], {0x00A8E92C: 0x7FFFFFFF, 0x00A8E930: rel}, (0, 0, 0, 0), 0xFFFFFFFF, 1),
+        (0x0060EF70, [0x5555AAAA, record, loader], {}, (0x7000A000, 0x7000B000, 0, 0), 0x00A8E970, 0),
+        (0x0060EF70, [0, 0, 0], {}, (0, 0xFFFFFFFF, 0, 0), 0, 0),
+        (0x0060EF70, [0x7FFFFFFF, record, 0xFFFFFFFF], {}, (0xFFFFFFFF, 0x7FFFFFFF, 0, 0), 0x87654321, 0),
+        (0x0060EF70, [0x80000000, 0x12345678, 0x00A8E944], {}, (0x80000000, 1, 0, 0), 0xA5A5A5A5, 0),
+    ]
+    for entry in (0x0060EB68, 0x0060EE00):
+        cases.append((entry, [], {}, (0, 0, 0, 0), 0, 0))
+    for entry in (0x0060EB44, 0x0060EDDC, 0x0060FDF0):
+        for flags in (0, 1, 2, 3, 0xFFFFFFFE, 0x80000001):
+            cases.append((entry, [flags], {}, (0, 0, 0, 0), 0, 0))
+    for entry, textures, data in ((0x0060EB20, 0x00A8E920, 0x00A8E924), (0x0060EDB8, 0x00A8E92C, 0x00A8E930)):
+        cases += [
+            (entry, [], {textures: 0x11111111, data: 0x22222222}, (0, 0, 0x40131000, 0x40132000), 0, 0),
+            (entry, [], {textures: 0, data: 0}, (0, 0, 0, 0), 0, 0),
+            (entry, [], {textures: 7, data: 9}, (0, 0, 0xFFFFFFFF, 0x80000000), 0, 0),
+        ]
+    for entry, textures, data in ((0x0060E920, 0x00A8E920, 0x00A8E924), (0x0060EBB8, 0x00A8E92C, 0x00A8E930)):
+        cases += [
+            (entry, [], {textures: 0x40132000, data: 0x40131000}, (0, 0, 0, 0), 0, 0),
+            (entry, [], {textures: 0, data: 0x40131000}, (0, 0, 0, 0), 0, 0),
+            (entry, [], {textures: 0x40132000, data: 0}, (0, 0, 0, 0), 0, 0),
+            (entry, [], {textures: 0, data: 0}, (0, 0, 0, 0), 0, 0),
+            (entry, [], {textures: 0xFFFFFFFF, data: 0x80000000}, (0, 0, 0, 0), 0, 0),
+        ]
+    name_globals = {0x0060EA2C: 0x009C44BC, 0x0060ECC4: 0x009C44C0, 0x0060EF70: 0x009C46A8}
+    tracked = (0x00A8E920, 0x00A8E924, 0x00A8E92C, 0x00A8E930)
+    vectors = []
+    for entry, stack, global_values, settings, name, first_word in cases:
+        image = bytearray((i * 13 + 7) & 0xFF for i in range(0x3C0))
+        globals_image = bytearray(0x40)
+        for address, field in global_values.items():
+            struct.pack_into("<I", globals_image, address - 0x00A8E900, field)
+        names = bytearray(read(0x009C4480, 0x240))
+        if entry in name_globals:
+            struct.pack_into("<I", names, name_globals[entry] - 0x009C4480, name)
+        work = bytearray(0x800)
+        for k, setting in enumerate(settings):
+            struct.pack_into("<I", work, 0x3C0 + 4 * k, setting)
+        rel_image = bytearray(0x40)
+        struct.pack_into("<I", rel_image, 0, first_word)
+        struct.pack_into("<I", rel_image, 0x10, first_word ^ 0x0F0F0F0F)
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (record, bytes(0x40)), (rel, bytes(rel_image)),
+                  (0x00A8E900, bytes(globals_image)), (0x009C4480, bytes(names)), (fs, bytes(8))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        eax, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": obj}, memory=memory,
+                          capture=[(scratch, 0x800), (obj, 0x3C0), (0x00A8E900, 0x40), (fs, 4)], fs_base=fs)
+        after = bytes(cap[0x00A8E900])
+        vectors.append({"entry": entry, "objectAddress": obj, "stack": list(stack),
+                        "globals": {f"{a:08X}": v for a, v in global_values.items()}, "settings": list(settings),
+                        "name": name, "relAddress": rel, "relHex": bytes(rel_image).hex(), "objectHex": bytes(image).hex(),
+                        "returned": eax, "calls": quest_window_calls(cap, scratch, args), "objectAfterHex": bytes(cap[obj]).hex(),
+                        "globalsAfter": {f"{a:08X}": struct.unpack_from("<I", after, a - 0x00A8E900)[0] for a in tracked},
+                        "exceptionListRestored": bytes(cap[fs]) == bytes(4)})
+    write("0060E920_family.json", vectors)
+
+
+def q_town_npc_models_vectors(read):
+    """Batch 190 (q): the town NPC body-model slots at 0x00A8E938 (14 dwords): the release 0x0060EE50 and the loader
+    0x0060FCA4 that picks a descriptor table by the current mode category (0x00807E68)."""
+    import struct
+    scratch, code_page, fs = 0x40140000, 0x40180000, 0x40106000
+    config, cursor, allocations = scratch + 0x40, scratch + 0xE0, scratch + 0x80
+    stubs = [(0x00807E68, quest_window_logger(scratch, 1, b"\xa1" + struct.pack("<I", config) + b"\xc3")),
+             (0x008581C5, quest_window_logger(scratch, 4, b"\xa1" + struct.pack("<I", cursor) + b"\x8b\x00\x83\x05" + struct.pack("<I", cursor) + b"\x04\xc3")),
+             (0x005B7A84, quest_window_logger(scratch, 5, b"\xc2\x14\x00")),
+             (0x004066A8, quest_window_logger(scratch, 6, b"\xc2\x04\x00"))]
+    args = {1: (False, 0), 4: (False, 1), 5: (True, 5), 6: (True, 1)}
+    tables_base, tables_size = 0x009C44E0, 0x220
+    tables = bytes(read(tables_base, tables_size))
+    full = [0x50000000 + 0x1000 * i for i in range(14)]
+    cases = []
+    # Release: (entry, category, allocations, slots before)
+    for slots in ([0] * 14, list(full), [full[i] if i % 2 == 0 else 0 for i in range(14)], [full[0]] + [0] * 13,
+                  [0] * 13 + [full[13]], [0xFFFFFFFF] * 14, [0, 0x80000000] * 7, [i + 1 for i in range(14)]):
+        cases.append((0x0060EE50, 0, [], slots))
+    junk = [0xDEAD0000 + i for i in range(14)]
+    for category, allocs in ((13, list(full)), (13, [full[i] if i % 3 else 0 for i in range(14)]), (13, [0] * 14),
+                             (6, [0x61000000, 0x61001000]), (6, [0, 0x61001000]), (7, [0x62000000]), (7, [0]),
+                             (8, [0x63000000, 0x63001000, 0x63002000]), (9, [0x64000000, 0, 0x64002000]),
+                             (10, [0x65000000, 0x65001000, 0]), (0, []), (5, []), (11, []), (12, []), (14, []),
+                             (0xFFFFFFFF, []), (0x7FFFFFFF, []), (0x80000000, []), (0x8000000D, [])):
+        cases.append((0x0060FCA4, category, allocs, list(junk)))
+    lengths = {0x0060EE50: 46, 0x0060FCA4: 331}
+    vectors = []
+    for entry, category, allocs, slots in cases:
+        work = bytearray(0x800)
+        struct.pack_into("<I", work, 0x40, category)
+        struct.pack_into("<I", work, 0xE0, allocations)
+        for i, value in enumerate(allocs):
+            struct.pack_into("<I", work, 0x80 + 4 * i, value)
+        slot_image = bytearray(0x40)
+        for i, value in enumerate(slots):
+            struct.pack_into("<I", slot_image, 4 * i, value)
+        struct.pack_into("<I", slot_image, 0x38, 0x00A8E970)
+        memory = [(scratch, bytes(work)), (0x00A8E938, bytes(slot_image)), (tables_base, tables), (fs, bytes(8))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        eax, _, cap = run(read, entry, lengths[entry], [], memory=memory,
+                          capture=[(scratch, 0x800), (0x00A8E938, 0x40), (fs, 4)], fs_base=fs)
+        after = bytes(cap[0x00A8E938])
+        vectors.append({"entry": entry, "category": category, "allocations": list(allocs), "slots": list(slots),
+                        "tablesAddress": tables_base, "tablesHex": tables.hex(), "returned": eax,
+                        "calls": quest_window_calls(cap, scratch, args),
+                        "slotsAfter": list(struct.unpack_from("<14I", after, 0)),
+                        "afterSlots": struct.unpack_from("<I", after, 0x38)[0],
+                        "exceptionListRestored": bytes(cap[fs]) == bytes(4)})
+    write("0060E920_town_models.json", vectors)
+
+
+def l_npc_kenkyu2_vectors(read):
+    """Batch 190 (l): the kenkyu2 constructor 0x0060C034, the kenkyu_w NPC (0xB213C0) constructor/destructors
+    0x0060C31C/0x0060C1E0/0x0060C1BC, the 0xB215C0 character-archive NPC constructor/destructors 0x0060C5E4/0x0060C4C8/
+    0x0060C4A4, the NPC base (0xB217A0) constructor/destructors 0x0060C858/0x0060C7E4/0x0060C7C0, its slot 0x168 motion
+    selector 0x0060C834 and the unit hooks 0x0060C8D8 (release), 0x0060C8EC (tuning) and 0x0060C90C (bind)."""
+    import struct
+    scratch, code_page, obj, fs = 0x40140000, 0x40180000, 0x4012B000, 0x40106000
+    archive, parts, motion, cell = 0x40150000, 0x40158000, 0x40160000, 0x40170000
+    globals_base, names_base = 0x00A8E860, 0x009C4260
+    config = scratch + 0x3C0
+    value = lambda k, tail: b"\xa1" + struct.pack("<I", config + 4 * k) + tail
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    all_stubs = [(0x0060C858, quest_window_logger(scratch, 1, ret_n(4))),
+                 (0x00786848, quest_window_logger(scratch, 2, ret_n(4))),
+                 (0x00606BC8, quest_window_logger(scratch, 3, ret_n(0))),
+                 (0x005B8610, quest_window_logger(scratch, 4, value(0, ret_n(4)))),
+                 (0x005B8624, quest_window_logger(scratch, 5, value(1, ret_n(4)))),
+                 (0x0060C7E4, quest_window_logger(scratch, 6, ret_n(0))),
+                 (0x005C2F74, quest_window_logger(scratch, 7, ret_n(0))),
+                 (0x00606C28, quest_window_logger(scratch, 13, ret_n(4))),
+                 (0x00606190, quest_window_logger(scratch, 14, ret_n(0))),
+                 (0x007AA624, quest_window_logger(scratch, 15, ret_n(0xC))),
+                 (0x00606A34, quest_window_logger(scratch, 16, ret_n(8))),
+                 (0x00771160, quest_window_logger(scratch, 17, ret_n(4))),
+                 (0x007B9A88, quest_window_logger(scratch, 18, ret_n(8))),
+                 (0x007B4F54, quest_window_logger(scratch, 19, ret_n(0))),
+                 (0x0078730C, quest_window_logger(scratch, 20, ret_n(0)))]
+    args = {1: (True, 1), 2: (True, 1), 3: (True, 0), 4: (True, 1), 5: (True, 1), 6: (True, 0), 7: (False, 1),
+            13: (True, 1), 14: (True, 0), 15: (True, 3), 16: (True, 2), 17: (True, 1), 18: (True, 2), 19: (True, 0), 20: (True, 0)}
+    # Ranges cover a deleting destructor and the destructor that follows it.
+    lengths = {0x0060C034: 260, 0x0060C1BC: 0x71, 0x0060C1E0: 77, 0x0060C31C: 260, 0x0060C4A4: 0x71, 0x0060C4C8: 77,
+               0x0060C5E4: 372, 0x0060C7C0: 0x71, 0x0060C7E4: 77, 0x0060C834: 36, 0x0060C858: 127, 0x0060C8D8: 20,
+               0x0060C8EC: 31, 0x0060C90C: 11}
+    name_globals = {0x0060C034: 0x009C426C, 0x0060C31C: 0x009C4288, 0x0060C5E4: 0x009C4340}
+    loader_globals = {0x0060C034: 0x00A8E874, 0x0060C31C: 0x00A8E880}
+    default = {"base": 0, "spawn": 0, "name": None, "loader": 0x40133000, "model": 0, "textures": 0, "selector": 0,
+               "archiveModel": 0, "archiveTextures": 0, "motionBank": 0, "cellValue": 0, "recordWord": 0, "stack": None,
+               "bound": 0x5A5A5A5A, "shared": 0, "seed": 0}
+    cases = []
+    for entry in (0x0060C034, 0x0060C31C):
+        cases += [
+            (entry, {"base": 0x13572468, "spawn": 0x4012F000, "loader": 0x40133000, "model": 0x7000A000, "textures": 0x7000B000, "seed": 1}),
+            (entry, {"base": 0, "spawn": 0, "loader": 0, "model": 0, "textures": 0xFFFFFFFF, "name": 0x12345678, "seed": 2}),
+            (entry, {"base": 0x80000001, "spawn": 0xFFFFFFFF, "loader": 0x40134000, "model": 0x80000000, "textures": 1, "name": 0xFFFFFFFF, "seed": 3}),
+        ]
+    cases += [
+        (0x0060C5E4, {"base": 0x24681357, "spawn": 0x4012F000, "archiveModel": 0x7100A000, "archiveTextures": 0x7100B000,
+                      "motionBank": 0x40190000, "selector": 0x0000, "seed": 4}),
+        (0x0060C5E4, {"base": 0, "spawn": 0, "archiveModel": 0, "archiveTextures": 0, "motionBank": 0, "selector": 0x7FFF,
+                      "name": 0xCAFEF00D, "seed": 5}),
+        (0x0060C5E4, {"base": 0xFFFFFFFF, "spawn": 0x80000000, "archiveModel": 0xFFFFFFFF, "archiveTextures": 0x80000000,
+                      "motionBank": 0x12345678, "selector": 0x8000, "seed": 6}),
+        (0x0060C5E4, {"base": 7, "spawn": 9, "archiveModel": 1, "archiveTextures": 2, "motionBank": 3, "selector": 0xFFFF,
+                      "name": 0, "seed": 7}),
+    ]
+    for entry in (0x0060C1E0, 0x0060C4C8, 0x0060C7E4):
+        cases += [(entry, {"stack": [], "seed": 8}), (entry, {"stack": [], "seed": 9})]
+    for entry in (0x0060C1BC, 0x0060C4A4, 0x0060C7C0):
+        cases += [(entry, {"stack": [flags], "seed": 10 + k}) for k, flags in enumerate((0, 1, 2, 3, 0xFFFFFFFE, 0x80000001))]
+    cases += [(0x0060C858, {"stack": [arg], "cellValue": cv, "recordWord": word, "seed": 16 + k})
+              for k, (arg, cv, word) in enumerate(((0x13572468, 0x0BAD0001, 0x0000), (0, 0, 0x0080), (0xFFFFFFFF, 0xFFFFFFFF, 0xFF7F),
+                                                    (5, 0x80000000, 0x1234), (0x80000000, 7, 0xFFFF)))]
+    cases += [(0x0060C834, {"stack": [mode], "selector": 0xBEEF, "seed": 21}) for mode in (0, 1, 2, 0xFFFFFFFF, 0x80000001, 0x101, 0x7FFFFFFF)]
+    cases += [(0x0060C8D8, {"stack": [], "bound": b}) for b in (0, 1, 0x80000000, 0xFFFFFFFF, 0x5A5A5A5A)]
+    cases += [(0x0060C8EC, {"stack": [], "seed": s}) for s in (0, 3)]
+    cases += [(0x0060C90C, {"stack": [], "shared": s, "bound": b}) for s, b in ((0, 0x11111111), (0x12345678, 0), (0xFFFFFFFF, 0x80000000))]
+    vectors = []
+    for entry, overrides in cases:
+        p = dict(default)
+        p.update(overrides)
+        seed = p["seed"]
+        stack = p["stack"] if p["stack"] is not None else [p["base"], p["spawn"]]
+        image = bytearray((i * 7 + 3 + seed * 11) & 0xFF for i in range(0x400))
+        struct.pack_into("<I", image, 0xF8, motion)
+        struct.pack_into("<H", image, 0xB8, p["selector"])
+        archive_image = bytearray((i * 3 + 1 + seed) & 0xFF for i in range(0x440))
+        struct.pack_into("<II", archive_image, 0x42C, parts, p["motionBank"])
+        parts_image = bytearray((i * 13 + 5 + seed) & 0xFF for i in range(0x20))
+        struct.pack_into("<II", parts_image, 8, p["archiveModel"], p["archiveTextures"])
+        motion_image = bytearray((i * 5 + 9 + seed) & 0xFF for i in range(0x20))
+        struct.pack_into("<H", motion_image, 0xA, p["recordWord"])
+        globals_image = bytearray((i * 9 + 2 + seed) & 0xFF for i in range(0x40))
+        if entry in loader_globals:
+            struct.pack_into("<I", globals_image, loader_globals[entry] - globals_base, p["loader"])
+        struct.pack_into("<I", globals_image, 0x00A8E89C - globals_base, p["bound"])
+        names = bytearray(read(names_base, 0xF0))
+        if entry in name_globals and p["name"] is not None:
+            struct.pack_into("<I", names, name_globals[entry] - names_base, p["name"])
+        name = struct.unpack_from("<I", names, name_globals[entry] - names_base)[0] if entry in name_globals else 0
+        work = bytearray(0x800)
+        struct.pack_into("<II", work, 0x3C0, p["model"], p["textures"])
+        memory = [(scratch, bytes(work)), (obj, bytes(image)), (archive, bytes(archive_image)), (parts, bytes(parts_image)),
+                  (motion, bytes(motion_image)), (cell, struct.pack("<I", p["cellValue"])), (0x00A8E4C0, struct.pack("<II", 0, cell)),
+                  (0x00A72F40, struct.pack("<IIII", 0, 0, archive, 0)), (0x00A94280, struct.pack("<IIII", 0, 0, 0, p["shared"])),
+                  (globals_base, bytes(globals_image)), (names_base, bytes(names)), (fs, bytes(8))]
+        skip = {entry} | ({0x0060C7E4} if entry == 0x0060C7C0 else set())
+        for index, (address, stub) in enumerate(all_stubs):
+            if address in skip:
+                continue
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        result, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": obj, "eax": 0x5A5A5A5A}, memory=memory,
+                             capture=[(scratch, 0x800), (obj, 0x400), (archive, 0x440), (parts, 0x20), (motion, 0x20),
+                                      (globals_base, 0x40), (fs, 4)], fs_base=fs)
+        vectors.append({"entry": entry, "objectAddress": obj, "stack": list(stack), "settings": [p["model"], p["textures"]],
+                        "name": name, "archive": archive, "parts": parts, "motion": motion, "cell": cell, "cellValue": p["cellValue"],
+                        "shared": p["shared"], "returned": result,
+                        "objectHex": bytes(image).hex(), "objectAfterHex": bytes(cap[obj]).hex(),
+                        "archiveHex": bytes(archive_image).hex(), "archiveUnchanged": bytes(cap[archive]) == bytes(archive_image),
+                        "partsHex": bytes(parts_image).hex(), "partsUnchanged": bytes(cap[parts]) == bytes(parts_image),
+                        "motionHex": bytes(motion_image).hex(), "motionAfterHex": bytes(cap[motion]).hex(),
+                        "globalsHex": bytes(globals_image).hex(), "globalsAfterHex": bytes(cap[globals_base]).hex(),
+                        "calls": quest_window_calls(cap, scratch, args),
+                        "exceptionListRestored": bytes(cap[fs]) == bytes(4)})
+    write("0060C034_family.json", vectors)
+
+
+def o_eom_etm_bodies_vectors(read):
+    """Batch 190 (o): the n_eom / n_etm NPC bodies (vtables 0xB22520 / 0xB22760, NPC base 0x60C858 / 0x60C7E4, model
+    archives 0xA8E8E0 / 0xA8E8EC, type tags 0x9C4428 / 0x9C4444) and the momoka NPC's destructors / loader release
+    (vtable 0xB22BA0, body base destructor 0x608FC0, loader 0xA8E8FC): constructors 0x0060D8EC / 0x0060DBD0, model loaders
+    0x0060D9EC / 0x0060DCD0, destructors 0x0060DA94 / 0x0060E0B8, deleting destructors 0x0060DA70 / 0x0060E094 and
+    releases 0x0060DAE4 / 0x0060E108. Idents follow LoggingArchiveNpcBodyHost (EOM/ETM), LoggingBodyNpcHost (momoka
+    destructors) and LoggingNpcBodyModelHost (momoka release)."""
+    import struct
+    scratch, code_page, obj, fs = 0x40140000, 0x40180000, 0x40150000, 0x40106000
+    archive, parts = 0x40160000, 0x40161000
+    globals_base = 0x00A8E8E0
+    config = scratch + 0x80
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    value = lambda k, n=0: b"\xa1" + struct.pack("<I", config + 4 * k) + ret_n(n)
+    junk = lambda n: b"\xb8\xad\xde\xad\xde" + ret_n(n)
+    archive_table = [
+        (0x0060C858, 5, junk(4)),        # NPC base constructor (this, parent)
+        (0x00786848, 7, junk(4)),        # spawn record via vtable slot 0x14C (this, spawn)
+        (0x00606BC8, 8, junk(0)),        # finishing step (this)
+        (0x008581C5, 9, value(0)),       # operator new (cdecl size)
+        (0x005B7A84, 10, junk(0x14)),    # model archive constructor (this, 5 args)
+        (0x004066A8, 4, junk(4)),        # model archive deleting destructor (this, flags)
+        (0x0060C7E4, 1, junk(0)),        # NPC base destructor (this)
+        (0x005C2F74, 3, junk(0)),        # free (cdecl ptr)
+    ]
+    archive_args = {5: (True, 1), 7: (True, 1), 8: (True, 0), 9: (False, 1), 10: (True, 5), 4: (True, 1), 1: (True, 0), 3: (False, 1)}
+    body_table = [(0x00608FC0, 14, junk(0)), (0x005C2F74, 7, junk(0))]
+    body_args = {14: (True, 0), 7: (False, 1)}
+    release_table = [(0x004066A8, 6, junk(4))]
+    release_args = {6: (True, 1)}
+    lengths = {0x0060D8EC: 255, 0x0060D9EC: 131, 0x0060DA70: 33, 0x0060DA94: 77, 0x0060DAE4: 30, 0x0060DBD0: 255,
+               0x0060DCD0: 131, 0x0060E094: 33, 0x0060E0B8: 77, 0x0060E108: 30}
+    model_slot = {0x0060D8EC: 0, 0x0060D9EC: 0, 0x0060DBD0: 3, 0x0060DCD0: 3, 0x0060DAE4: 3, 0x0060E108: 7}
+    cases = []
+    for entry in (0x0060D8EC, 0x0060DBD0):
+        cases += [(entry, {"seed": 1, "parent": 0x00ABC100, "spawn": 0x00ABD200}),
+                  (entry, {"seed": 2, "parent": 0, "spawn": 0, "tags": (0x01020304, 0x05060708), "words": (0, 0)}),
+                  (entry, {"seed": 3, "parent": 0xFFFFFFFF, "spawn": 0x80000000, "tags": (0xFFFFFFFF, 0xFFFFFFFE),
+                           "words": (0xFFFFFFFF, 0x80000000)})]
+    for entry in (0x0060D9EC, 0x0060DCD0):
+        cases += [(entry, {"seed": 4, "alloc": archive}), (entry, {"seed": 5, "alloc": 0, "model": 0x12345678}),
+                  (entry, {"seed": 6, "alloc": 0x80000000, "model": 0x40175000})]
+    for entry in (0x0060DAE4, 0x0060E108):
+        cases += [(entry, {"seed": 7, "model": m}) for m in (0, archive, 0xFFFFFFFF, 1)]
+    for entry in (0x0060DA94, 0x0060E0B8):
+        cases += [(entry, {"seed": 8}), (entry, {"seed": 9})]
+    for entry in (0x0060DA70, 0x0060E094):
+        cases += [(entry, {"seed": 10, "flags": f}) for f in (0, 1, 2, 3, 0xFFFFFFFE, 0xFFFFFFFF, 0x80000001)]
+    vectors = []
+    for entry, p in cases:
+        seed = p["seed"]
+        instance = bytearray((i * 13 + seed * 31 + 5) & 0xFF for i in range(0x2C0))
+        glob = [0x0BAD08E0, 0x0BAD08E4, 0x0BAD08E8, 0x0BAD08EC, 0x0BAD08F0, 0x0BAD08F4, 0x0BAD08F8, 0x0BAD08FC]
+        glob[0] = glob[3] = archive
+        if "model" in p:
+            glob[model_slot[entry]] = p["model"]
+        tags = p.get("tags", (0x00A8E8E4, 0x00A8E8F0))
+        words = p.get("words", (0x5EED0008 + seed, 0x5EED000C + seed))
+        archive_bytes = bytearray(0x440)
+        struct.pack_into("<I", archive_bytes, 0x42C, parts)
+        parts_bytes = bytearray(0x20)
+        struct.pack_into("<II", parts_bytes, 8, *words)
+        work = bytearray(0x1000)
+        struct.pack_into("<I", work, 0x80, p.get("alloc", 0))
+        memory = [(scratch, bytes(work)), (obj, bytes(instance)), (globals_base, struct.pack("<8I", *glob)),
+                  (0x009C4428, struct.pack("<I", tags[0])), (0x009C4444, struct.pack("<I", tags[1])),
+                  (archive, bytes(archive_bytes)), (parts, bytes(parts_bytes)), (fs, bytes(8))]
+        if entry in (0x0060E094, 0x0060E0B8):
+            stubs, args = body_table, body_args
+        elif entry == 0x0060E108:
+            stubs, args = release_table, release_args
+        else:
+            stubs, args = archive_table, archive_args
+        for index, (address, ident, tail) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, quest_window_logger(scratch, ident, tail)),
+                       (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        stack = [p["parent"], p["spawn"]] if "parent" in p else ([p["flags"]] if "flags" in p else [])
+        registers = None if entry in (0x0060D9EC, 0x0060DCD0, 0x0060DAE4, 0x0060E108) else {"ecx": obj}
+        eax, _, cap = run(read, entry, lengths[entry], stack, registers=registers, memory=memory, fs_base=fs,
+                          capture=[(scratch, 0x1000), (obj, 0x2C0), (globals_base, 0x20), (fs, 4)])
+        after = struct.unpack("<8I", bytes(cap[globals_base]))
+        vector = {"entry": entry, "objectAddress": obj, "tags": list(tags), "allocated": p.get("alloc", 0),
+                  "modelAddress": archive, "modelHeaderAddress": parts, "headerWord8": words[0], "headerWordC": words[1],
+                  "modelsBefore": [glob[0], glob[3], glob[7]], "modelsAfter": [after[0], after[3], after[7]],
+                  "returned": eax, "calls": quest_window_calls(cap, scratch, args),
+                  "objectHex": bytes(instance).hex(), "objectAfterHex": bytes(cap[obj]).hex(),
+                  "exceptionListRestored": bytes(cap[fs]) == bytes(4)}
+        for key in ("parent", "spawn", "flags"):
+            if key in p:
+                vector[key] = p[key]
+        vectors.append(vector)
+    write("0060D8EC_bodies.json", vectors)
+
+
+def o_npc_b22960_vectors(read):
+    """Batch 190 (o): the NPC body with vtable 0xB22960 (base 0x606C28 / 0x606190, model from the shared loader at
+    0xA72D38): deleting destructor 0x0060DD54, destructor 0x0060DD78, draw (vtable slot 2) 0x0060DDC8 and constructor
+    0x0060DF14. Stubs log [ident, ecx, edx, arg1..arg5] plus the lighting flags at 0xAF034C at call time."""
+    import struct
+    scratch, code_page, obj, fs = 0x40140000, 0x40180000, 0x40150000, 0x40106000
+    loader, vtable = 0x40178000, 0x40141800
+    config = scratch + 0x80
+    log, count = scratch + 0x100, scratch + 0xF0
+    flags_address = 0x00AF034C
+    p32 = lambda x: struct.pack("<I", x & 0xFFFFFFFF)
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    value = lambda k, n=0: b"\xa1" + p32(config + 4 * k) + ret_n(n)
+    junk = lambda n: b"\xb8\xad\xde\xad\xde" + ret_n(n)
+
+    def logger(ident, tail):
+        code = b"\xa1" + p32(count) + b"\xc1\xe0\x06"                    # mov eax,[count]; shl eax,6
+        code += b"\xc7\x80" + p32(log) + p32(ident)                       # mov [eax+log], ident
+        code += b"\x89\x88" + p32(log + 4) + b"\x89\x90" + p32(log + 8)   # ecx, edx
+        for k in range(1, 6):
+            code += b"\x8b\x54\x24" + bytes([4 * k]) + b"\x89\x90" + p32(log + 8 + 4 * k)
+        code += b"\x8b\x15" + p32(flags_address) + b"\x89\x90" + p32(log + 0x20)
+        return code + b"\xff\x05" + p32(count) + tail
+
+    stubs = [
+        (0x00606C28, 11, junk(4)),       # base constructor (this, argument)
+        (0x00786848, 2, junk(4)),        # spawn record via vtable slot 0x14C (this, spawn)
+        (0x00606A34, 12, junk(8)),       # vtable slot 0x164: level clamp update (this, low, high)
+        (0x005B8610, 13, value(1, 4)),   # loader entry model (loader, index)
+        (0x005B8624, 14, value(2, 4)),   # loader entry textures (loader, index)
+        (0x007AA624, 15, junk(0xC)),     # motion setup (this, table, value, flag)
+        (0x00771160, 16, junk(4)),       # (this, record)
+        (0x007B9A88, 17, junk(8)),       # collider set init (this, table, flag)
+        (0x007B4F54, 18, junk(0)),       # field entity registry insert (this)
+        (0x0078730C, 19, junk(0)),       # (this)
+        (0x00606190, 10, junk(0)),       # base destructor (this)
+        (0x005C2F74, 8, junk(0)),        # free (cdecl ptr)
+        (None, 20, value(0, 8)),         # vtable slot 0x24 through the fake vtable (this, a, b)
+        (0x00829CC8, 21, junk(0)),       # bind texture list (ecx)
+        (0x0082D990, 22, junk(0)),       # push matrix (ecx source)
+        (0x008316B4, 23, junk(0)),       # translate (ecx matrix, edx vector)
+        (0x0082D8BC, 24, junk(0)),       # rotate Y (ecx matrix, edx angle)
+        (0x007AA668, 25, junk(0)),       # draw model (this)
+        (0x0082DA80, 26, junk(0)),       # pop matrix
+        (0x00779D4C, 27, value(3, 8)),   # post draw (this, a, b)
+    ]
+    # ident -> (keep ecx, keep edx, stack args)
+    shape = {11: (1, 0, 1), 2: (1, 0, 1), 12: (1, 0, 2), 13: (1, 0, 1), 14: (1, 0, 1), 15: (1, 0, 3), 16: (1, 0, 1), 17: (1, 0, 2),
+             18: (1, 0, 0), 19: (1, 0, 0), 10: (1, 0, 0), 8: (0, 0, 1), 20: (1, 0, 2), 21: (1, 0, 0), 22: (1, 0, 0), 23: (1, 1, 0),
+             24: (1, 1, 0), 25: (1, 0, 0), 26: (0, 0, 0), 27: (1, 0, 2)}
+    cases = []
+    for flags in (0, 1, 2, 3, 0xFFFFFFFF, 0x80000001):
+        cases.append((0x0060DD54, {"seed": 1, "stack": [flags]}))
+    cases += [(0x0060DD78, {"seed": 2}), (0x0060DD78, {"seed": 3})]
+    for seed, check, mode, lighting in ((4, 1, 1, 0), (5, 0, 1, 0x12), (6, 0xFFFFFFFF, 1, 0xFFFFFFFF), (7, 1, 0, 0x8010),
+                                       (8, 1, 2, 1), (9, 0x80000000, 1, 0xFFFFFFFE), (10, 1, 0xFFFFFFFF, 0), (11, 0, 0, 5)):
+        cases.append((0x0060DDC8, {"seed": seed, "check": check, "mode": mode, "lighting": lighting}))
+    for seed, stack, motion, word in ((12, [0x00ABC100, 0x00ABD200], 0x11223344, 0x1234), (13, [0, 0], 0, 0x8000),
+                                      (14, [0xFFFFFFFF, 0x80000000], 0xFFFFFFFF, 0xFFFF), (15, [7, 9], 0x00000001, 0x7FFF)):
+        cases.append((0x0060DF14, {"seed": seed, "stack": stack, "motion": motion, "word": word}))
+    lengths = {0x0060DD54: 33, 0x0060DD78: 77, 0x0060DDC8: 126, 0x0060DF14: 384}
+    vectors = []
+    for entry, p in cases:
+        seed = p["seed"]
+        instance = bytearray((i * 11 + seed * 37 + 1) & 0xFF for i in range(0x3C0))
+        if entry == 0x0060DDC8:
+            struct.pack_into("<I", instance, 0, vtable)
+            struct.pack_into("<I", instance, 0x398, p["mode"])
+        if "word" in p:
+            struct.pack_into("<H", instance, 0xB8, p["word"])
+        type_word = 0x00A8E8F8 + seed
+        loader_bytes = bytearray(0x440)
+        struct.pack_into("<I", loader_bytes, 0x430, p.get("motion", 0))
+        work = bytearray(0x1000)
+        settings = [p.get("check", 0), 0x0DE00000 + seed, 0x7E000000 + seed, 0x5A5A0000 + seed]
+        struct.pack_into("<4I", work, 0x80, *settings)
+        vt = bytearray(0x200)
+        memory = [(scratch, bytes(work)), (obj, bytes(instance)), (0x00A72D38, p32(loader)), (loader, bytes(loader_bytes)),
+                  (0x009C4448, p32(type_word)), (flags_address, p32(p.get("lighting", 0))), (fs, bytes(8))]
+        for index, (address, ident, tail) in enumerate(stubs):
+            stub = code_page + 0x100 * index
+            memory.append((stub, logger(ident, tail)))
+            if address is None:
+                struct.pack_into("<I", vt, 0x24, stub)
+            else:
+                memory.append((address, b"\x68" + p32(stub) + b"\xc3"))
+        memory.append((vtable, bytes(vt)))
+        eax, _, cap = run(read, entry, lengths[entry], p.get("stack", []), registers={"ecx": obj}, memory=memory, fs_base=fs,
+                          capture=[(scratch, 0x1000), (obj, 0x3C0), (flags_address, 4), (fs, 4)])
+        s = bytes(cap[scratch])
+        calls, call_flags = [], []
+        for i in range(struct.unpack_from("<I", s, 0xF0)[0]):
+            e = list(struct.unpack_from("<9I", s, 0x100 + 0x40 * i))
+            keep_ecx, keep_edx, n = shape[e[0]]
+            calls.append([e[0], e[1] if keep_ecx else 0, e[2] if keep_edx else 0] + [e[3 + k] if k < n else 0 for k in range(5)])
+            call_flags.append(e[8])
+        vectors.append({"entry": entry, "objectAddress": obj, "stack": p.get("stack", []), "loader": loader,
+                        "loaderMotionWord": p.get("motion", 0), "typeWord": type_word, "lighting": p.get("lighting", 0),
+                        "settings": settings, "returned": eax, "calls": calls, "callLighting": call_flags,
+                        "objectHex": bytes(instance).hex(), "objectAfterHex": bytes(cap[obj]).hex(),
+                        "lightingAfter": struct.unpack("<I", bytes(cap[flags_address]))[0],
+                        "exceptionListRestored": bytes(cap[fs]) == bytes(4)})
+    write("0060D8EC_b22960.json", vectors)
+
+
 
 
 
@@ -9052,6 +9901,15 @@ def main():
     npc_body_vectors(read)
     npc_body_resource_vectors(read)
     npc_d01_kenkyu_vectors(read)
+    m_npc_ebm_ecm_efsm_vectors(read)
+    n_npc_efm_emm_vectors(read)
+    r_npc_b00_b01_nurse_vectors(read)
+    p_npc_h0x_vectors(read)
+    q_npc_i0x_vectors(read)
+    q_town_npc_models_vectors(read)
+    l_npc_kenkyu2_vectors(read)
+    o_eom_etm_bodies_vectors(read)
+    o_npc_b22960_vectors(read)
     # newest generators are registered above this line
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
