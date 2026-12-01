@@ -5692,6 +5692,114 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SaveBuffers_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C7950_family.json");
+		Assert.Equal(24, vectors.Length);
+		(byte[]? read, byte[]? guild, byte[]? system, byte[]? guildBlock, byte[]? load, byte[]? player, byte[]? record) =
+			(CharacterSaveLoad.ReadBuffer, GuildSave.LoadBuffer, SystemSave.LoadBuffer, GuildSave.SaveBlock, CharacterSaveLoad.LoadBuffer,
+			 CharacterSaveLoad.PlayerRecord, CharacterSaveLoad.SystemRecord);
+		(int readPages, int guildPages, int systemPages) = (CharacterSaveLoad.LoadPages, GuildSave.LoadPages, SystemSave.LoadPages);
+		static byte[] Pattern(int length, int seed) => Enumerable.Range(0, length).Select(i => (byte)((i * seed + 1) & 0xFF)).ToArray();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				int[][] calls = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => (int)x.GetUInt32()).ToArray()).ToArray();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				switch (entry)
+				{
+					case 0x006C7950 or 0x006C7988 or 0x006C79C0:
+					{
+						bool attached = vector.GetProperty("attached").GetBoolean();
+						int pages = vector.GetProperty("pages").GetInt32();
+						byte[] existing = Pattern(8, 3);
+						(Func<int> allocate, Func<byte[]?> get) = entry switch
+						{
+							0x006C7950 => ((Func<int>)CharacterSlots.AllocateSystemBuffer, (Func<byte[]?>)(() => SystemSave.LoadBuffer)),
+							0x006C7988 => (CharacterSlots.AllocateGuildBuffer, () => GuildSave.LoadBuffer),
+							_ => (CharacterSlots.AllocateReadBuffer, () => CharacterSaveLoad.ReadBuffer),
+						};
+						(SystemSave.LoadBuffer, GuildSave.LoadBuffer, CharacterSaveLoad.ReadBuffer) = (null, null, null);
+						(SystemSave.LoadPages, GuildSave.LoadPages, CharacterSaveLoad.LoadPages) = (pages, pages, pages);
+						if (attached)
+						{
+							if (entry == 0x006C7950) SystemSave.LoadBuffer = existing;
+							else if (entry == 0x006C7988) GuildSave.LoadBuffer = existing;
+							else CharacterSaveLoad.ReadBuffer = existing;
+						}
+						Assert.Equal(returned, (uint)allocate());
+						byte[] buffer = get()!;
+						if (attached)
+						{
+							Assert.Same(existing, buffer);
+							Assert.Empty(calls);
+						}
+						else
+						{
+							Assert.Equal(calls[0][2], buffer.Length);
+							Assert.Equal(calls[1][4], buffer.Length);
+							Assert.All(buffer, b => Assert.Equal(0, b));
+						}
+						break;
+					}
+					case 0x006C78A0:
+					{
+						byte[] block = Pattern(0xE000, 7);
+						GuildSave.SaveBlock = block;
+						CharacterSlots.ClearGuildBlock();
+						int length = calls[0][4];
+						Assert.All(block.Take(length), b => Assert.Equal(0, b));
+						Assert.Equal(Pattern(0xE000, 7).Skip(length), block.Skip(length));
+						break;
+					}
+					case 0x006C79F8:
+					{
+						byte[] image = Pattern(0xC000, 7), playerRecord = Pattern(0x600, 9), systemRecord = Pattern(0x2A00, 11);
+						(CharacterSaveLoad.LoadBuffer, CharacterSaveLoad.PlayerRecord, CharacterSaveLoad.SystemRecord) =
+							(vector.GetProperty("attached").GetBoolean() ? image : null, playerRecord, systemRecord);
+						CharacterSlots.ClearCharacterBuffers();
+						int[] lengths = calls.Length == 0 ? [0, 0, 0] : calls.Select(c => c[4]).ToArray();
+						foreach ((byte[] buffer, int seed, int length) in new[] { (image, 7, lengths[0]), (playerRecord, 9, lengths[1]), (systemRecord, 11, lengths[2]) })
+						{
+							Assert.All(buffer.Take(length), b => Assert.Equal(0, b));
+							Assert.Equal(Pattern(buffer.Length, seed).Skip(length), buffer.Skip(length));
+						}
+						break;
+					}
+					case 0x006C7A38:
+						CharacterSlots.ResetIndexTable(instance);
+						break;
+					default:
+					{
+						List<int[]> log = [];
+						Action<byte[]> destroyBase = o => { Assert.Same(instance, o); log.Add([86, (int)address, 0, 0, 0, 0, 0, 0]); };
+						if (entry == 0x006C7ADC)
+							SaveBufferObject.ReleaseBuffer(instance);
+						else if (entry == 0x006C7A80)
+							SaveBufferObject.Destroy(instance, destroyBase);
+						else
+							SaveBufferObject.DeletingDestroy(instance, vector.GetProperty("flags").GetInt32(), destroyBase,
+								o => { Assert.Same(instance, o); log.Add([87, 0, (int)address, 0, 0, 0, 0, 0]); });
+						Assert.Equal(calls.Where(c => c[0] != 80), log);
+						break;
+					}
+				}
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			}
+		}
+		finally
+		{
+			(CharacterSaveLoad.ReadBuffer, GuildSave.LoadBuffer, SystemSave.LoadBuffer, GuildSave.SaveBlock, CharacterSaveLoad.LoadBuffer,
+			 CharacterSaveLoad.PlayerRecord, CharacterSaveLoad.SystemRecord) = (read, guild, system, guildBlock, load, player, record);
+			(CharacterSaveLoad.LoadPages, GuildSave.LoadPages, SystemSave.LoadPages) = (readPages, guildPages, systemPages);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

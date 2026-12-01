@@ -333,6 +333,97 @@ public static class CharacterSlots
 		write();
 	}
 
+	/// <summary>
+	/// 0x006C7950: when no system load buffer (<see cref="SystemSave.LoadBuffer"/>) is attached, allocates one of
+	/// <see cref="SystemSave.LoadPages"/> 0x4000-byte pages, zeroed.
+	/// </summary>
+	/// <returns>1 when allocated, zero when one was already attached.</returns>
+	[Original(0x006C7950)]
+	public static int AllocateSystemBuffer()
+	{
+		if (SystemSave.LoadBuffer is not null)
+		{
+			return 0;
+		}
+		SystemSave.LoadBuffer = new byte[unchecked(SystemSave.LoadPages << SystemSave.PageShift)];
+		return 1;
+	}
+
+	/// <summary>
+	/// 0x006C7988: when no guild load buffer (<see cref="GuildSave.LoadBuffer"/>) is attached, allocates one of
+	/// <see cref="GuildSave.LoadPages"/> 0x4000-byte pages, zeroed.
+	/// </summary>
+	/// <returns>1 when allocated, zero when one was already attached.</returns>
+	[Original(0x006C7988)]
+	public static int AllocateGuildBuffer()
+	{
+		if (GuildSave.LoadBuffer is not null)
+		{
+			return 0;
+		}
+		GuildSave.LoadBuffer = new byte[unchecked(GuildSave.LoadPages << SystemSave.PageShift)];
+		return 1;
+	}
+
+	/// <summary>
+	/// 0x006C79C0: when no asynchronous read buffer (<see cref="CharacterSaveLoad.ReadBuffer"/>) is attached, allocates one of
+	/// <see cref="CharacterSaveLoad.LoadPages"/> 0x4000-byte pages, zeroed.
+	/// </summary>
+	/// <returns>1 when allocated, zero when one was already attached.</returns>
+	[Original(0x006C79C0)]
+	public static int AllocateReadBuffer()
+	{
+		if (CharacterSaveLoad.ReadBuffer is not null)
+		{
+			return 0;
+		}
+		CharacterSaveLoad.ReadBuffer = new byte[unchecked(CharacterSaveLoad.LoadPages << SystemSave.PageShift)];
+		return 1;
+	}
+
+	/// <summary>The bytes of the guild save block <see cref="ClearGuildBlock"/> clears.</summary>
+	public const int GuildBlockLength = 0xD590;
+
+	/// <summary>0x006C78A0: zeroes the first <see cref="GuildBlockLength"/> bytes of the guild save block (<see cref="GuildSave.SaveBlock"/>).</summary>
+	/// <exception cref="InvalidOperationException">The guild save block is not attached.</exception>
+	[Original(0x006C78A0)]
+	public static void ClearGuildBlock()
+	{
+		byte[] block = GuildSave.SaveBlock ?? throw new InvalidOperationException("The guild save block is not attached.");
+		block.AsSpan(0, GuildBlockLength).Clear();
+	}
+
+	/// <summary>
+	/// 0x006C79F8: when the character load buffer is attached, zeroes its first 0xBAA4 bytes, the player record's first
+	/// 0x4DC and the system record's first 0x29C8.
+	/// </summary>
+	/// <exception cref="InvalidOperationException">The load buffer is attached but a record is not.</exception>
+	[Original(0x006C79F8)]
+	public static void ClearCharacterBuffers()
+	{
+		byte[]? buffer = CharacterSaveLoad.LoadBuffer;
+		if (buffer is null)
+		{
+			return;
+		}
+		buffer.AsSpan(0, CharacterSaveLoad.SaveLength).Clear();
+		(CharacterSaveLoad.PlayerRecord ?? throw new InvalidOperationException("The player record is not attached."))
+			.AsSpan(0, CharacterSaveSlot.PlayerRecordLength).Clear();
+		(CharacterSaveLoad.SystemRecord ?? throw new InvalidOperationException("The system record is not attached."))
+			.AsSpan(0, CharacterSaveSlot.SystemRecordLength).Clear();
+	}
+
+	/// <summary>0x006C7A38: resets a nine-word index table: the word at +0x20 cleared and the eight words from +0 set to -1.</summary>
+	[Original(0x006C7A38)]
+	public static void ResetIndexTable(Span<byte> table)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(table[0x20..], 0);
+		for (int offset = 0; offset < 0x20; offset += 4)
+		{
+			BinaryPrimitives.WriteInt32LittleEndian(table[offset..], -1);
+		}
+	}
+
 	private static int SystemHalf(int offset)
 	{
 		byte[]? record = CharacterSaveLoad.SystemRecord;

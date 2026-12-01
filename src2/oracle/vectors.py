@@ -7047,6 +7047,60 @@ def character_slot_info_vectors(read):
     write("006C44D0_family.json", vectors)
 
 
+def save_buffer_vectors(read):
+    """Batch 177: 0x006C7950/0x006C7988/0x006C79C0 buffer allocations, 0x006C78A0/0x006C79F8 clears, 0x006C7A38 index table and the 0xB3B708 buffer object (0x006C7A5C/0x006C7A80/0x006C7ADC)."""
+    globals_base, scratch, code_page, obj, allocation = 0x00A95D90, 0x40140000, 0x40180000, 0x4012B000, 0x40190000
+    config = scratch + 0x3C0
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    stubs = [(0x0082E940, quest_window_logger(scratch, 83, value(0))), (0x0086B688, quest_window_logger(scratch, 84, b"\xc3")),
+             (0x0086B5CC, quest_window_logger(scratch, 85, b"\xc3")), (0x0082E960, quest_window_logger(scratch, 80, b"\xc3")),
+             (0x008171E8, quest_window_logger(scratch, 86, b"\xc3")), (0x005C2F74, quest_window_logger(scratch, 87, b"\xc3"))]
+    args = {83: (False, 1), 84: (False, 3), 85: (False, 3), 80: (False, 1), 86: (True, 0), 87: (False, 1)}
+    lengths = {0x006C7950: 53, 0x006C7988: 53, 0x006C79C0: 53, 0x006C78A0: 22, 0x006C79F8: 62, 0x006C7A38: 36, 0x006C7ADC: 27,
+               0x006C7A80: 92, 0x006C7A5C: 33}
+    buffers = {0x006C7950: (0x00A95E24, 0x00A95DC8), 0x006C7988: (0x00A95E28, 0x00A95DD0), 0x006C79C0: (0x00A95E2C, 0x00A95DD4)}
+    words = [0x00A95DC8, 0x00A95DD0, 0x00A95DD4, 0x00A95DF4, 0x00A95DF8, 0x00A95DFC, 0x00A95E24, 0x00A95E28, 0x00A95E2C, 0x00A95E44]
+    cases = [(entry, {"attached": attached, "pages": pages}) for entry in sorted(buffers) for attached, pages in
+             ((True, 3), (False, 0), (False, 1), (False, 3))]
+    cases += [(0x006C78A0, {}), (0x006C79F8, {"attached": False}), (0x006C79F8, {"attached": True}), (0x006C7A38, {})]
+    cases += [(0x006C7ADC, {"buffer": b}) for b in (0, 0x40160000)]
+    cases += [(0x006C7A80, {"buffer": b}) for b in (0, 0x40160000)]
+    cases += [(0x006C7A5C, {"buffer": 0x40160000, "flags": f}) for f in (0, 1, 2, 3)]
+    vectors = []
+    for entry, p in cases:
+        state = bytearray((i * 13 + 7) & 0xFF for i in range(0xD0))
+        put = lambda address, word: struct.pack_into("<I", state, address - globals_base, word)
+        for address, word in ((0x00A95E24, 0x40164000), (0x00A95E28, 0x40166000), (0x00A95E2C, 0x40165000), (0x00A95DF4, 0x40170000),
+                              (0x00A95DF8, 0x40171000), (0x00A95DFC, 0x40172000), (0x00A95E44, 0x40173000)):
+            put(address, word)
+        stack = []
+        if entry in buffers:
+            put(buffers[entry][0], 0x40164000 if p["attached"] else 0)
+            put(buffers[entry][1], p["pages"])
+        if entry == 0x006C79F8 and not p["attached"]:
+            put(0x00A95E44, 0)
+        if "flags" in p:
+            stack = [p["flags"]]
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x40))
+        if "buffer" in p:
+            struct.pack_into("<I", image, 0x20, p["buffer"])
+        work = bytearray(0x2000)
+        struct.pack_into("<I", work, 0x3C0, allocation)
+        memory = [(globals_base, bytes(state)), (scratch, bytes(work)), (obj, bytes(image)), (0x40106000, bytes(8)), (0x00AE7F00, bytes(4))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        result, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": obj}, memory=memory,
+                             capture=[(globals_base, 0xD0), (scratch, 0x2000), (obj, 0x40)], fs_base=0x40106000)
+        after = bytes(cap[globals_base])
+        vector = dict(p)
+        vector.update({"entry": entry, "objectAddress": obj, "allocation": allocation, "returned": result,
+                       "calls": quest_window_calls(cap, scratch, args), "objectHex": bytes(image).hex(),
+                       "objectAfterHex": bytes(cap[obj]).hex(),
+                       "globals": {"%08X" % w: struct.unpack_from("<I", after, w - globals_base)[0] for w in words}})
+        vectors.append(vector)
+    write("006C7950_family.json", vectors)
+
+
 
 
 
@@ -7383,6 +7437,7 @@ def main():
     character_slot_vectors(read)
     character_slot_more_vectors(read)
     character_slot_info_vectors(read)
+    save_buffer_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
