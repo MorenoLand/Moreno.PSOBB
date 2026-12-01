@@ -120,6 +120,74 @@ public static class BankContents
 		return item[0] == 3 && item[1] == 0x10 ? 0x63 : 10;
 	}
 
+	/// <summary>
+	/// 0x006C8ACC: deposits <paramref name="amount"/> of <paramref name="item"/>, stored as its base item
+	/// (<see cref="InventoryLookup.BaseItem"/>) when <see cref="ItemKindTable"/> lists its kind. A stacking tool adds to
+	/// the first in-use entry with the same first three bytes, or fills the first unused entry with that amount and counts
+	/// it, without saving. Anything else, and a stacking tool with no unused entry, takes the first unused entry with an
+	/// amount of 1 when the count is below 200, counts it and saves the contents (<see cref="SaveToRecord"/>).
+	/// </summary>
+	/// <returns><see langword="true"/> when the item was stored.</returns>
+	/// <exception cref="InvalidOperationException">The contents are not allocated.</exception>
+	[Original(0x006C8ACC)]
+	public static bool Deposit(ReadOnlySpan<byte> item, int amount)
+	{
+		byte[] contents = Contents ?? throw new InvalidOperationException("The bank contents at 0x00A95EE0 are not allocated.");
+		Span<byte> stored = stackalloc byte[InventoryLookup.DescriptorSize];
+		if (ItemKindTable.Classify(ItemKindTable.GetInstance(), item) != 0)
+		{
+			InventoryLookup.BaseItem(stored, item);
+		}
+		else
+		{
+			item[..InventoryLookup.DescriptorSize].CopyTo(stored);
+		}
+		if (stored[0] == 3 && CanStack(stored))
+		{
+			for (int index = 0; index < Capacity; index++)
+			{
+				Span<byte> entry = Entry(contents, index);
+				if (InUse(entry) && entry[..3].SequenceEqual(stored[..3]))
+				{
+					BinaryPrimitives.WriteUInt16LittleEndian(entry[0x14..], (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(entry[0x14..]) + amount));
+					_ = StackLimit(entry);
+					return true;
+				}
+			}
+			for (int index = 0; index < Capacity; index++)
+			{
+				Span<byte> entry = Entry(contents, index);
+				if (!InUse(entry))
+				{
+					StoreItem(entry, stored);
+					BinaryPrimitives.WriteUInt16LittleEndian(entry[0x14..], (ushort)amount);
+					BinaryPrimitives.WriteInt32LittleEndian(contents, BinaryPrimitives.ReadInt32LittleEndian(contents) + 1);
+					return true;
+				}
+			}
+		}
+		if (BinaryPrimitives.ReadInt32LittleEndian(contents) > Capacity - 1)
+		{
+			return false;
+		}
+		for (int index = 0; index < Capacity; index++)
+		{
+			Span<byte> entry = Entry(contents, index);
+			if (!InUse(entry))
+			{
+				StoreItem(entry, stored);
+				BinaryPrimitives.WriteInt32LittleEndian(contents, BinaryPrimitives.ReadInt32LittleEndian(contents) + 1);
+				SaveToRecord();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static Span<byte> Entry(byte[] contents, int index) => contents.AsSpan(EntriesOffset + index * EntrySize, EntrySize);
+
+	private static bool InUse(ReadOnlySpan<byte> entry) => BinaryPrimitives.ReadInt16LittleEndian(entry[InUseOffset..]) != 0;
+
 	/// <summary>0x006C89B8: clears <see cref="Checksum"/> and <see cref="Awaiting"/> and frees the contents (0x857E98).</summary>
 	[Original(0x006C89B8)]
 	public static void Release()

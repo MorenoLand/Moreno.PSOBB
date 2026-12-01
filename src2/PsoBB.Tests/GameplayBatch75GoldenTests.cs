@@ -6161,6 +6161,66 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void BankDeposit_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C8ACC_family.json");
+		Assert.Equal(38, vectors.Length);
+		(byte[]? contents, uint checksum, byte[]? system, byte guard, byte[]? instance) =
+			(BankContents.Contents, BankContents.Checksum, CharacterSaveLoad.SystemRecord, ItemKindTable.Guard, ItemKindTable.Instance);
+		static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				byte[] bank = Convert.FromHexString(vector.GetProperty("bankHex").GetString()!);
+				byte[] record = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+				byte[] item = Convert.FromHexString(vector.GetProperty("itemHex").GetString()!);
+				byte[] output = Convert.FromHexString(vector.GetProperty("outHex").GetString()!);
+				byte[] instanceBytes = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] singleton = Convert.FromHexString(vector.GetProperty("singletonHex").GetString()!);
+				byte[] singletonAfter = Convert.FromHexString(vector.GetProperty("singletonAfterHex").GetString()!);
+				(BankContents.Contents, BankContents.Checksum, CharacterSaveLoad.SystemRecord) = (bank, vector.GetProperty("checksum").GetUInt32(), record);
+				ItemKindTable.Guard = singleton[0];
+				ItemKindTable.Instance = (singleton[0] & 1) != 0 ? singleton[4..0x10] : null;
+				switch (entry)
+				{
+					case 0x0077E524:
+						Assert.Same(instanceBytes, ItemKindTable.Construct(instanceBytes, vector.GetProperty("mode").GetInt32()));
+						Assert.Equal(vector.GetProperty("objectAddress").GetUInt32(), returned);
+						break;
+					case 0x0077E4EC:
+						Assert.Equal(singletonAfter[4..0x10], ItemKindTable.GetInstance());
+						Assert.Equal(singletonAfter[0], ItemKindTable.Guard);
+						Assert.Equal(singleton[0] == 0 ? 1 : 0, vector.GetProperty("calls").GetArrayLength());
+						break;
+					case 0x0077E57C:
+						Assert.Equal((int)returned, ItemKindTable.Classify(instanceBytes, item));
+						break;
+					case 0x005C9B04:
+						PsoBB.Player.InventoryLookup.BaseItem(output, item);
+						Assert.Equal(vector.GetProperty("outAddress").GetUInt32(), returned);
+						break;
+					default:
+						Assert.Equal(returned != 0, BankContents.Deposit(item, vector.GetProperty("amount").GetInt32()));
+						break;
+				}
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Hex(instanceBytes));
+				Assert.Equal(vector.GetProperty("bankAfterHex").GetString(), Hex(bank));
+				Assert.Equal(vector.GetProperty("recordAfterHex").GetString(), Hex(record));
+				Assert.Equal(vector.GetProperty("outAfterHex").GetString(), Hex(output));
+				Assert.Equal(vector.GetProperty("checksumAfter").GetUInt32(), BankContents.Checksum);
+			}
+		}
+		finally
+		{
+			(BankContents.Contents, BankContents.Checksum, CharacterSaveLoad.SystemRecord, ItemKindTable.Guard, ItemKindTable.Instance) =
+				(contents, checksum, system, guard, instance);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

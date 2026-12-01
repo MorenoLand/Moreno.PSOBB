@@ -191,6 +191,35 @@ public static class InventoryLookup
 	}
 
 	/// <summary>
+	/// The 0x005C9B04 entry: loads <paramref name="item"/> and runs <see cref="WriteBaseItem"/> into
+	/// <paramref name="destination"/>.
+	/// </summary>
+	[Original(0x005C9B04)]
+	public static void BaseItem(Span<byte> destination, ReadOnlySpan<byte> item) => WriteBaseItem(destination, item);
+
+	/// <summary>
+	/// 0x005C9B08: writes the base form of <paramref name="item"/> into <paramref name="destination"/>: a cleared item
+	/// (<c>0x005D6A3C</c>) with the category and the word at +0xC copied, and the sub-type 1 for category 0, the item's own
+	/// for category 1, 2 for category 3 and zero otherwise.
+	/// </summary>
+	[Original(0x005C9B08)]
+	public static void WriteBaseItem(Span<byte> destination, ReadOnlySpan<byte> item)
+	{
+		Span<byte> result = stackalloc byte[DescriptorSize];
+		PsoBB.Save.CharacterSaveFixup.ClearItem(result);
+		item.Slice(0xC, 4).CopyTo(result[0xC..]);
+		result[0] = item[0];
+		result[1] = item[0] switch
+		{
+			0 => 1,
+			1 => item[1],
+			3 => 2,
+			_ => result[1],
+		};
+		result.CopyTo(destination);
+	}
+
+	/// <summary>
 	/// Checks whether the 20-byte descriptor's leading category/sub-type pair permits special flags (<c>0x005D24B0</c>).
 	/// </summary>
 	/// <param name="descriptor">The 20-byte descriptor buffer.</param>
