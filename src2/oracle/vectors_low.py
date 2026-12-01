@@ -39,12 +39,17 @@ class Stub:
     ("stack", "stack+1a"), so pointers into one local buffer can be told apart.
     writes: (argument index, value) dwords the stub writes through a pointer argument before it returns.
     fills: (argument index, bytes) copied to the address the argument holds before it returns (length a multiple of 4).
+    table: 256 bytes; when given, eax is table[low byte of the first stack argument] instead of ret (kept at +0x280).
     """
 
-    def __init__(self, ident, args=0, regs=(), ret=0, pop=0, deref=(), stores=(), relative=False, writes=(), fills=()):
+    def __init__(self, ident, args=0, regs=(), ret=0, pop=0, deref=(), stores=(), relative=False, writes=(), fills=(),
+                 table=None):
         self.ident, self.args, self.regs, self.pop, self.relative = ident, args, tuple(regs), pop, relative
         self.ret = list(ret) if isinstance(ret, (list, tuple)) else [ret]
         self.deref, self.stores, self.writes, self.fills = list(deref), list(stores), list(writes), list(fills)
+        self.table = None if table is None else bytes(table)
+        if self.table is not None and len(self.table) != 0x100:
+            raise ValueError("a lookup table holds 256 bytes")
 
     def code(self, page):
         """Return the stub body placed at page (its return table at +0x380, call counter at +0x3C0)."""
@@ -86,11 +91,16 @@ class Stub:
             body += b"\xc7\x05" + struct.pack("<II", address, value & 0xFFFFFFFF)
         for index, value in self.writes:
             body += b"\x8b\x44\x24" + bytes([4 + 4 * index]) + b"\xc7\x00" + struct.pack("<I", value & 0xFFFFFFFF)
-        body += b"\x8b\x15" + struct.pack("<I", counter) + b"\x8b\x04\x95" + struct.pack("<I", table)
+        if self.table is not None:
+            body += b"\x8b\x44\x24\x04\x0f\xb6\xc0\x0f\xb6\x80" + struct.pack("<I", page + 0x280)
+        else:
+            body += b"\x8b\x15" + struct.pack("<I", counter) + b"\x8b\x04\x95" + struct.pack("<I", table)
         body += b"\xff\x05" + struct.pack("<I", counter)
         body += b"\xc2" + struct.pack("<H", self.pop) if self.pop else b"\xc3"
-        if len(body) > 0x380:
+        if len(body) > (0x280 if self.table is not None else 0x380):
             raise ValueError("stub body too long")
+        if self.table is not None:
+            body = body.ljust(0x280, b"\xcc") + self.table
         values = (self.ret + [self.ret[-1]] * 16)[:16]
         return body.ljust(0x380, b"\xcc") + b"".join(struct.pack("<I", v & 0xFFFFFFFF) for v in values) + bytes(0x40)
 
@@ -453,10 +463,10 @@ def character_figure_vectors(read):
     for held in (0, 0x009A2F70):
         vectors.append(scenario(read, 0x0040743C, 26, [(0x00A3ACE8, dword(held))], [Stub(0x00829DE0, regs=("ecx",))]))
     write("00406714_family.json", vectors)
-# Batch L2: captions, the parked task and the scene-2 start-game screen at 0x0040287C..0x00403194.
+# Batch L3: captions, the parked task and the scene-2 start-game screen at 0x0040287C..0x00403194.
 
 def start_game_screen_vectors(read):
-    """Batch L2: 0x0040287C..0x00403194, the message captions, the parked task and the start-game screen."""
+    """Batch L3: 0x0040287C..0x00403194, the message captions, the parked task and the start-game screen."""
     vectors = []
     screen, child, record = OBJECT, OBJECT2, 0x40400000
     caption, widget, window = 0x40230000, 0x40700000, 0x40710000
@@ -610,7 +620,7 @@ def start_game_screen_vectors(read):
 # 0x004045DC..0x004066F0.
 
 def start_game_vectors(read):
-    """Batch L2: 0x004045DC..0x004066F0, the start-game mode entries, account save, character rows and deleters."""
+    """Batch L4: 0x004045DC..0x004066F0, the start-game mode entries, account save, character rows and deleters."""
     vectors = []
     modes = 0x009A2DA0
     mode_table = read(modes, 29 * 8)
@@ -923,7 +933,7 @@ def slot_window_vectors(read):
 
 
 
-# Batch L3: the save-data check task (vtable 0xAF23B0) and the save-check prompt (vtable 0xAF2438) at
+# Batch L6: the save-data check task (vtable 0xAF23B0) and the save-check prompt (vtable 0xAF2438) at
 # 0x004074D4..0x00407F3C.
 
 TASK = 0x40200000
@@ -932,7 +942,7 @@ PARENT = 0x40270000
 
 
 def save_check_vectors(read):
-    """Batch L3: 0x004074D4..0x00407F3C, the save-data check task and the save-check prompt."""
+    """Batch L6: 0x004074D4..0x00407F3C, the save-data check task and the save-check prompt."""
     vectors = []
     table = (0x009A2FA0, read(0x009A2FA0, 0x68))
     base_dtor, free = Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)
@@ -1089,6 +1099,199 @@ def save_check_vectors(read):
     write("004074D4_family.json", vectors)
 
 
+
+# Batch L7: the ending credits (vtable 0xAF25E8) and the ending fade (vtable 0xAF2620) at 0x0040906C..0x00409E88.
+
+CREDITS = 0x40200000
+LINES = 0x40270000
+TEXT = 0x40280000
+FADE = 0x40290000
+X87_DOUBLE = 0x027F
+
+
+def ctype_table(test, value):
+    """A 256-byte classification table: value where test holds for an ASCII byte, zero elsewhere (as the C locale)."""
+    return bytes(value if c < 0x80 and test(chr(c)) else 0 for c in range(0x100))
+
+
+def ending_credits_vectors(read):
+    """Batch L7: 0x0040906C..0x00409E88, the ending credits scroll, its text drawing and the ending fade."""
+    vectors = []
+    globals_base = 0x00A3AD20
+    tags = (0x009A3070, read(0x009A3070, 0x14))
+    widths = (0x008F97C0, read(0x008F97C0, 108 * 4))
+    constants = [(0x008F9970, read(0x008F9970, 0x88)), (0x008F9A68, read(0x008F9A68, 0x4C))]
+    upper = ctype_table(lambda c: "A" <= c <= "Z", 1)
+    lower = ctype_table(lambda c: "a" <= c <= "z", 2)
+    digit = ctype_table(lambda c: "0" <= c <= "9", 4)
+    alnum = bytes(a | b | c for a, b, c in zip(upper, lower, digit))
+    ctype = [Stub(0x00858212, args=1, table=upper), Stub(0x0085824C, args=1, table=lower),
+             Stub(0x00858286, args=1, table=digit), Stub(0x00858339, args=1, table=alnum)]
+    sprite_stubs = [Stub(0x007A9044), Stub(0x0082BB30, regs=("ecx",)), Stub(0x0081A9B8, args=1),
+                    Stub(0x0082BB60, regs=("ecx", "edx")), Stub(0x0082B440, args=1, regs=("ecx",), pop=4, deref=[("ecx", 32)]),
+                    Stub(0x004AC444), Stub(0x00829CC8, regs=("ecx",))] + ctype
+    base_dtor, free = Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)
+    construct_base = Stub(0x008193CC, args=1, regs=("ecx",), pop=4)
+
+    def f32(value):
+        return struct.unpack("<I", struct.pack("<f", value))[0]
+
+    def globals_image(**cells):
+        image = bytearray(fill(0x30, 0x5A))
+        for address, value in cells.items():
+            struct.pack_into("<I", image, int(address, 16) - globals_base, value & 0xFFFFFFFF)
+        return globals_base, bytes(image)
+
+    def lines_regions(lines):
+        """The line pointer table and the text it points at."""
+        table, text = bytearray(), bytearray()
+        for line in lines:
+            table += dword(TEXT + len(text))
+            text += line + b"\0"
+        return [(LINES, bytes(table) + bytes(8)), (TEXT, bytes(text) + bytes(0x20))]
+
+    def credits(count, records=()):
+        image = bytearray(fill(0x1980))
+        struct.pack_into("<I", image, 0x1928, count)
+        for index, (x, y) in enumerate(records):
+            struct.pack_into("<ff", image, 0x28 + 8 * index, x, y)
+        return CREDITS, bytes(image)
+
+    # 0x0040906C: three float defaults.
+    vectors.append(scenario(read, 0x0040906C, 31, [globals_image()]))
+
+    # 0x004090B0 / 0x00409CD8: destructors (vtables 0xAF25E8 / 0xAF2620); 0x0040908C / 0x00409CB4 deleting forms.
+    for dtor, deleting in ((0x004090B0, 0x0040908C), (0x00409CD8, 0x00409CB4)):
+        vectors.append(scenario(read, dtor, 77, [(OBJECT, fill(0x40))], [base_dtor], ecx=OBJECT))
+        for flags in (0, 1, 2, 3):
+            vectors.append(scenario(read, deleting, 33, [(OBJECT, fill(0x40))], [base_dtor, free], ecx=OBJECT, stack=[flags]))
+
+    # 0x00409100: construct the credits: count the lines up to '*', sum their heights, pick the speed by build mode.
+    pages = [
+        ([b"*"], 0, 0),
+        ([b"#STAFF", b"", b"Director", b"!", b"@", b"x", b"*end"], 0, 1),
+        ([b"!", b"#a", b"", b"\xe9t", b"@", b"*"], 3, 0),
+        ([b"#One", b"Two", b"", b"Three", b"!", b"#", b"@", b"Four", b"Five", b"#Six", b"Seven", b"*"], -1, 0x12345678),
+    ]
+    for lines, build, wide in pages:
+        vectors.append(scenario(read, 0x00409100, 407,
+                                [credits(0x77), globals_image(A3AD40=LINES, A3AD44=7), (0x00A72CE4, dword(wide)), tags] + constants
+                                + lines_regions(lines),
+                                [construct_base, Stub(0x006DC358, ret=build)], registers={"ecx": CREDITS, "fpcw": X87_DOUBLE},
+                                stack=[0x40260000], build=build & 0xFFFFFFFF))
+
+    # 0x00409298: scroll the lines: base y from the scroll (+0x24), then each line below the previous one by its kind.
+    scroll_lines = [b"#STAFF", b"Director", b"", b"!", b"Name", b"@", b"#x", b"Other", b"More", b"Last", b"Tail", b"*"]
+    scrolls = [
+        # count, scroll, total, wide, step, finished, stale end y
+        (11, 0.0, 2000.0, 0, 2.0, 0, 300.0),
+        (11, 5000.0, 2000.0, 1, 2.4, 0, 300.0),
+        (11, 123.456, 9917.0, 0, 2.0, 0, 0.0),
+        (11, 777.25, 3141.5, 1, 2.4, 1, 100.0),
+        (11, 777.25, 3141.5, 1, 2.4, 1, 250.0),
+        (10, 1.0e6, 12345.0, 0, 2.0, 0, 300.0),
+        (0, 30.0, 0.0, 0, 2.0, 0, 249.0),
+        (0, 30.0, 0.0, 0, 2.0, 0, 250.0),
+        (9, 30.0, 0.0, 0, 2.0, 1, 250.0),
+    ]
+    for count, scroll, total, wide, step, finished, stale in scrolls:
+        image = bytearray(credits(count)[1])
+        struct.pack_into("<f", image, 0x24, scroll)
+        struct.pack_into("<f", image, 0x1970, total)
+        struct.pack_into("<I", image, 0x1974, wide)
+        struct.pack_into("<f", image, 0x196C, step)
+        struct.pack_into("<f", image, 0x2C + 8 * count, stale)
+        vectors.append(scenario(read, 0x00409298, 362,
+                                [(CREDITS, bytes(image)), globals_image(A3AD40=LINES, A3AD44=finished)] + constants
+                                + lines_regions(scroll_lines),
+                                registers={"ecx": CREDITS, "fpcw": X87_DOUBLE}))
+
+    # 0x00409404: draw the lines: pictures always, text and glyph lines faded in and out by their y.
+    draw_stubs = [Stub(0x0082DBAC), Stub(0x0082DAB0), Stub(0x007087DC, args=1, ret=0x00A97920, deref=[(0, 16)]),
+                  Stub(0x00789248, args=5)] + sprite_stubs
+    pictures = struct.pack("<8f", 45.0, 100.0, 301.0, 356.0, 0.0, 0.0, 1.0, 1.0)
+    pictures += struct.pack("<8f", 45.0, 500.0, 301.0, 756.0, 0.0, 0.0, 1.0, 1.0)
+    pages = [
+        [(b"#STAFF", 10.0, 30.0), (b"Director", 50.0, 60.0), (b"!", 45.0, 100.0), (b"#Ab9 x-y.z", 12.5, 200.0),
+         (b"@", 45.0, 500.0), (b"Producer", 50.0, 400.0), (b"Thanks", 50.0, 422.0), (b"#bye", 20.0, 390.0), (b"#", 1.0, 41.0)],
+        [(b"#edge", 0.0, 40.0), (b"Edge", 0.0, 40.0), (b"#in", 3.0, 79.75), (b"Full", 3.0, 80.0), (b"#Full", 3.0, 382.0),
+         (b"Out", 3.0, 382.5), (b"#out", 3.0, 421.99), (b"Gone", 3.0, 422.0), (b"#gone", 3.0, 1000.0), (b"Below", 3.0, -50.0),
+         (b"Nan", 3.0, float("nan")), (b"#nan", 3.0, float("nan"))],
+        [(b"#&'()*+,-./:;<=>?^_~", 2.0, 150.0), (b"#\xe9\x80 !\"", 2.0, 150.0), (b"#Zz09qQ##m", -1.5, 41.0)],
+        [],
+    ]
+    for page in pages:
+        lines = [line for line, _, _ in page] + [b"*"]
+        records = [(x, y) for _, x, y in page]
+        image = bytearray(credits(len(page), records)[1])
+        image[0x192C:0x196C] = pictures
+        vectors.append(scenario(read, 0x00409404, 1330,
+                                [(CREDITS, bytes(image)), globals_image(A3AD40=LINES, A3AD48=0x009A3070), widths] + constants
+                                + lines_regions(lines),
+                                draw_stubs, registers={"ecx": CREDITS, "fpcw": X87_DOUBLE}, count=5000000))
+
+    # 0x0040996C: draw a glyph string at x, y with a depth and a colour.
+    texts = [(b"", 0.0, 0.0, 0x3F7FFF58, 0xFFFFFFFF), (b"#", 1.0, 2.0, 0x3F000000, 0x80FFFFFF),
+             (b"Hello, World 2004!", 100.25, 240.5, 0x3F7FFF58, 0xFFFFFFFF),
+             (b"abc~^<>&:()/.-", -7.0, 13.0, 0x00000000, 0x00FFFFFF), (b"#A#b#0#\xff#", 0.5, 0.5, 0xBF800000, 0x12345678),
+             (b"PHANTASY STAR ONLINE", 33.0, 400.0, 0x3F7FFF58, 0x7FFFFFFF)]
+    for text, x, y, depth, color in texts:
+        vectors.append(scenario(read, 0x0040996C, 777,
+                                [globals_image(A3AD48=0x009A3070), widths] + constants + lines_regions([text]),
+                                sprite_stubs, registers={"fpcw": X87_DOUBLE}, stack=[f32(x), f32(y), depth, color, TEXT],
+                                count=5000000))
+
+    # 0x00409938: release the font list (0xA3AD48) and the line file (0xA3AD40).
+    release = [Stub(0x00829DE0, regs=("ecx",)), Stub(0x005B9BAC, args=1)]
+    for font, held in ((0, 0), (0x009A3070, 0), (0, LINES), (0x009A3070, LINES)):
+        vectors.append(scenario(read, 0x00409938, 52, [globals_image(A3AD48=font, A3AD40=held)], release))
+
+    # 0x00409C78: the finished flag.
+    for finished in (0, 1, 0x80000000):
+        vectors.append(scenario(read, 0x00409C78, 6, [globals_image(A3AD44=finished)]))
+
+    # 0x00409C80: load the font list "ed128_font.gvm" and the line file "AdEnding.rel".
+    names = (0x008F9A48, read(0x008F9A48, 0x20))
+    for loaded in (LINES, 0):
+        vectors.append(scenario(read, 0x00409C80, 50, [globals_image(A3AD44=1), names],
+                                [Stub(0x0081A7D8, args=2, deref=[(0, 16)]), Stub(0x005B938C, args=1, ret=loaded, deref=[(0, 16)])],
+                                loaded=loaded))
+
+    # 0x00409D28: construct the fade for a mode.
+    for mode in (0, 1, 2, 7):
+        vectors.append(scenario(read, 0x00409D28, 63, [(FADE, fill(0x40)), tags],
+                                [construct_base, Stub(0x0040A080, args=1, regs=("ecx",), pop=4)], ecx=FADE, stack=[0x40260000, mode]))
+
+    def fade(mode, width=0.0, level=0.0, step=0.0, color=0x11223344, frame=5, word8=0x1234):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<H", image, 8, word8)
+        struct.pack_into("<IfIIfIf", image, 0x1C, frame, width, 0xAAAAAAAA, mode & 0xFFFFFFFF, level, color, step)
+        return FADE, bytes(image)
+
+    # 0x00409D68: the fade's step: widen the bars, or move the level up or down and clamp it, ending the task.
+    steps = [(1, 0, {}), (0, 0, {"width": 0.0}), (0, 0, {"width": 579.5}), (0, 0, {"width": 580.0}), (0, 0, {"width": 600.0}),
+             (0, 0, {"width": -1000.0}), (0, 0, {"width": float("nan")}),
+             (1, 1, {"level": 0.0, "step": 0.025}), (1, 1, {"level": 0.975, "step": 0.025}), (1, 1, {"level": 0.99, "step": 0.025}),
+             (1, 1, {"level": 0.5, "step": -0.75}), (1, 1, {"level": 0.3, "step": 0.1, "word8": 0xFFFE}),
+             (1, 1, {"level": float("nan"), "step": 0.1}),
+             (1, 2, {"level": 1.0, "step": -0.06666667}), (1, 2, {"level": 0.06666667, "step": -0.06666667}),
+             (1, 2, {"level": 0.05, "step": -0.06666667}), (1, 2, {"level": 0.7, "step": 0.5}), (1, 2, {"level": float("nan")}),
+             (1, 3, {}), (1, -1, {}), (0x10, 1, {"level": 0.2, "step": 0.2})]
+    for unqueued, mode, fields in steps:
+        vectors.append(scenario(read, 0x00409D68, 288, [fade(mode, **fields)] + constants,
+                                [Stub(0x008173B4, regs=("ecx",), ret=unqueued)], registers={"ecx": FADE, "fpcw": X87_DOUBLE},
+                                unqueued=unqueued))
+
+    # 0x00409E88: the fade's draw: 160 bar pairs in mode 0, a full-screen quad of the colour in modes 1 and 2.
+    draw = [Stub(0x0082ACFC, args=2), Stub(0x0082B558, args=4, deref=[((0, None, 8), 8), ((0, 0), 32), ((0, 4), 16)]),
+            Stub(0x0082B5D8, args=4, deref=[((0, None, 8), 8), ((0, 0), 32), ((0, 4), 16)])]
+    for unqueued, mode, width in ((0, 0, 0.0), (1, 0, 0.0), (1, 0, 123.5), (1, 1, 0.0), (1, 2, 0.0), (1, 3, 0.0), (1, -1, 0.0)):
+        stubs = [Stub(0x008173B4, regs=("ecx",), ret=unqueued)] + draw
+        vectors.append(scenario(read, 0x00409E88, 502, [fade(mode, width=width, color=0x80FFFFFF), tags] + constants, stubs,
+                                registers={"ecx": FADE, "fpcw": X87_DOUBLE}, unqueued=unqueued))
+    write("0040906C_family.json", vectors)
+
+
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
@@ -1098,6 +1301,7 @@ def main(read=None):
     start_game_vectors(read)
     character_figure_vectors(read)
     save_check_vectors(read)
+    ending_credits_vectors(read)
 
 
 if __name__ == "__main__":
