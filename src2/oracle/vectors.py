@@ -6889,6 +6889,57 @@ def loaded_file_vectors(read):
     write("006C144C_family.json", vectors)
 
 
+def character_slot_vectors(read):
+    """Batch 174: 0x006C1A08 unit flags, 0x006C1A5C/0x006C1A70/0x006C1BA4/0x006C1EDC/0x006C1EEC slot accessors and the 0x006C1E34 CRC-32."""
+    globals_base, record, block, slots, data = 0x00A95DB0, 0x40150000, 0x40160000, 0x40170000, 0x40180000
+    vectors = []
+    lengths = {0x006C1A08: 83, 0x006C1A5C: 18, 0x006C1A70: 13, 0x006C1BA4: 37, 0x006C1EDC: 16, 0x006C1EEC: 24, 0x006C1E34: 167}
+
+    def inventory(count, entries):
+        image = bytearray((i * 7 + 1) & 0xFF for i in range(4 + 0x1C * 256))
+        image[0] = count
+        for index, (kind, sub, flags) in enumerate(entries):
+            entry = 4 + 0x1C * index
+            struct.pack_into("<I", image, entry + 4, flags)
+            image[entry + 8], image[entry + 9] = kind, sub
+        return bytes(image)
+    mixed = [(1, 3, 0xFFFFFFFF), (1, 2, 0xFFFFFFFF), (0, 3, 0x8), (1, 3, 0x8), (2, 3, 0xF7), (1, 3, 0x0)]
+    cases = [  # (entry, ecx, stack, slot, loadBuffer?, systemRecord?, inventory or data)
+        (0x006C1A08, record, [], 0, False, False, inventory(0, mixed)), (0x006C1A08, record, [], 0, False, False, inventory(6, mixed)),
+        (0x006C1A08, record, [], 0, False, False, inventory(3, mixed)), (0x006C1A08, record, [], 0, False, False, inventory(255, mixed * 42)),
+        (0x006C1A5C, 0x40170000, [], 0, False, False, b""), (0x006C1A5C, 0x40170000, [], 3, False, False, b""),
+        (0x006C1A5C, 0xFFFFF000, [], 2, False, False, b""), (0x006C1A5C, 0, [], -1, False, False, b""),
+        (0x006C1A70, 0, [], 0, False, False, b""),
+        (0x006C1BA4, 0, [0], 0, False, False, b""), (0x006C1BA4, 0, [0], 0, True, False, b""), (0x006C1BA4, 0, [1], 0, True, False, b""),
+        (0x006C1BA4, 0, [2], 0, True, False, b""), (0x006C1BA4, 0, [3], 0, True, False, b""),
+        (0x006C1EDC, 0, [], 0, False, False, b""), (0x006C1EDC, 0, [], 0, False, True, b""),
+        (0x006C1EEC, 0, [], 0, False, False, b""), (0x006C1EEC, 0, [], 0, False, True, b""),
+        (0x006C1E34, 0, [data, 0], 0, False, False, b"123456789"), (0x006C1E34, 0, [data, 9], 0, False, False, b"123456789"),
+        (0x006C1E34, 0, [data, 0x100], 0, False, False, bytes(range(256))), (0x006C1E34, 0, [data, 1], 0, False, False, b"\xff")]
+    for entry, ecx, stack, slot, attach_slots, attach_system, payload in cases:
+        state = bytearray(0xA0)
+        struct.pack_into("<i", state, 0x00A95E48 - globals_base, slot)
+        struct.pack_into("<I", state, 0x00A95E44 - globals_base, slots if attach_slots else 0)
+        struct.pack_into("<I", state, 0x00A95DF8 - globals_base, record if attach_system else 0)
+        struct.pack_into("<I", state, 0x00A95DF0 - globals_base, block)
+        slot_image = bytearray(0xC000)
+        for index, used in enumerate((0, 1, 0x80000000, 0)):
+            struct.pack_into("<I", slot_image, index * 0x2EA4 + 0x4E4, used)
+        record_image = payload if entry == 0x006C1A08 else bytes((i * 11 + 4) & 0xFF for i in range(0x40))
+        if entry == 0x006C1EEC:
+            record_image = bytearray(record_image)
+            struct.pack_into("<I", record_image, 0x14, 0xFFFFFFFF if attach_system else 0)
+            record_image = bytes(record_image)
+        block_image = bytes((i * 13 + 6) & 0xFF for i in range(0x200))
+        memory = [(globals_base, bytes(state)), (record, record_image), (block, block_image), (slots, bytes(slot_image)),
+                  (data, payload + bytes(0x10))]
+        eax, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": ecx}, memory=memory, capture=[(record, len(record_image))])
+        vectors.append({"entry": entry, "ecx": ecx, "stack": stack, "slot": slot, "attachSlots": attach_slots, "attachSystem": attach_system,
+                        "recordHex": record_image.hex(), "blockHex": block_image.hex(), "slotsHex": bytes(slot_image).hex(),
+                        "dataHex": payload.hex(), "returned": eax, "recordAfterHex": bytes(cap[record]).hex()})
+    write("006C1A08_family.json", vectors)
+
+
 
 
 
@@ -7222,6 +7273,7 @@ def main():
     quest_flag_editor_vectors(read)
     quest_flag_editor_step_vectors(read)
     loaded_file_vectors(read)
+    character_slot_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

@@ -25,4 +25,18 @@ public static class SaveChecksum
 		}
 		return ~crc;
 	}
+
+	/// <summary>0x006C1E34: the plain reflected CRC-32 of <paramref name="data"/>.</summary>
+	[Original(0x006C1E34)]
+	public static uint Crc32(ReadOnlySpan<byte> data)
+	{
+		uint crc = 0xFFFFFFFFu;
+		foreach (byte value in data)
+		{
+			crc ^= value;
+			for (int bit = 0; bit < 8; bit++)
+				crc = (crc & 1u) != 0 ? (crc >> 1) ^ Polynomial : crc >> 1;
+		}
+		return ~crc;
+	}
 }

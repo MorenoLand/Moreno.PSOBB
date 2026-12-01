@@ -8,6 +8,7 @@ using System.Text.Json;
 using PsoBB.Core;
 using PsoBB.Game;
 using PsoBB.Quests;
+using PsoBB.Save;
 using Xunit;
 
 namespace PsoBB.Tests;
@@ -5450,6 +5451,56 @@ public sealed class GameplayBatch75GoldenTests
 				Assert.Equal(vector.GetProperty("returned").GetUInt32(), value);
 			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
 			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+		}
+	}
+
+	[Fact]
+	public void CharacterSlots_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C1A08_family.json");
+		Assert.Equal(22, vectors.Length);
+		(byte[]? load, byte[]? system, int slot, byte[]? block) = (CharacterSaveLoad.LoadBuffer, CharacterSaveLoad.SystemRecord, CharacterSaveLoad.Slot, SystemSave.SaveBlock);
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				byte[] record = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+				CharacterSaveLoad.Slot = vector.GetProperty("slot").GetInt32();
+				CharacterSaveLoad.LoadBuffer = vector.GetProperty("attachSlots").GetBoolean() ? Convert.FromHexString(vector.GetProperty("slotsHex").GetString()!) : null;
+				CharacterSaveLoad.SystemRecord = vector.GetProperty("attachSystem").GetBoolean() ? record : null;
+				SystemSave.SaveBlock = Convert.FromHexString(vector.GetProperty("blockHex").GetString()!);
+				uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				uint expected = vector.GetProperty("returned").GetUInt32();
+				switch (vector.GetProperty("entry").GetInt32())
+				{
+					case 0x006C1A08:
+						CharacterSlots.ClearUnitEquipFlags(record);
+						break;
+					case 0x006C1A5C:
+						Assert.Equal(expected, CharacterSlots.SystemChunkAddress(vector.GetProperty("ecx").GetUInt32()));
+						break;
+					case 0x006C1A70:
+						Assert.Equal(expected, (uint)CharacterSlots.SaveTime());
+						break;
+					case 0x006C1BA4:
+						Assert.Equal(expected, CharacterSlots.IsSlotUsed((int)stack[0]) ? 1u : 0u);
+						break;
+					case 0x006C1EDC:
+						Assert.Equal(expected, (uint)CharacterSlots.SystemWord4());
+						break;
+					case 0x006C1EEC:
+						Assert.Equal(expected, (uint)CharacterSlots.NextSystemSerial());
+						break;
+					default:
+						Assert.Equal(expected, SaveChecksum.Crc32(Convert.FromHexString(vector.GetProperty("dataHex").GetString()!).AsSpan(0, (int)stack[1])));
+						break;
+				}
+				Assert.Equal(vector.GetProperty("recordAfterHex").GetString(), Convert.ToHexString(record).ToLowerInvariant());
+			}
+		}
+		finally
+		{
+			(CharacterSaveLoad.LoadBuffer, CharacterSaveLoad.SystemRecord, CharacterSaveLoad.Slot, SystemSave.SaveBlock) = (load, system, slot, block);
 		}
 	}
 
