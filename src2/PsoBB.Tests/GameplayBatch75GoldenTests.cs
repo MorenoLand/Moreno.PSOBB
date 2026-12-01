@@ -5817,6 +5817,15 @@ public sealed class GameplayBatch75GoldenTests
 		public int LoadGuild(int handle) { Log(101, 0, (uint)handle); return (int)settings[6]; }
 		public int LoadSystem() { Log(102); return (int)settings[6]; }
 		public int LoadCharacter() { Log(103); return (int)settings[6]; }
+		public byte[]? Task { get; init; }
+		public uint TaskAddress { get; init; }
+		public int SelectedValue(uint panel) { Log(104, panel); return (int)settings[7]; }
+		public uint CreateWatched(byte[] task, int first, int second)
+		{
+			Assert.Same(Task, task);
+			Log(105, 0, TaskAddress, (uint)first, (uint)second);
+			return settings[8];
+		}
 	}
 
 	[Fact]
@@ -5869,6 +5878,56 @@ public sealed class GameplayBatch75GoldenTests
 		finally
 		{
 			(SaveTask.Flags, SystemSave.Pending) = (flags, pending);
+		}
+	}
+
+	[Fact]
+	public void SaveTaskWaits_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C8614_family.json");
+		Assert.Equal(31, vectors.Length);
+		(uint flags, int pending, int status, byte language, int guildPages) =
+			(SaveTask.Flags, SystemSave.Pending, SaveFileCheck.LastStatus, SystemSave.UserLanguage, GuildSave.LoadPages);
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				uint[] settings = vector.GetProperty("settings").EnumerateArray().Select(x => x.GetUInt32()).ToArray();
+				Assert.Equal(SaveFileCheck.CharacterName, vector.GetProperty("characterName").GetString());
+				Assert.Equal(SaveFileCheck.GuildCardName, vector.GetProperty("guildCardName").GetString());
+				var names = new Dictionary<string, uint> { [SaveFileCheck.CharacterName] = 0x009CEAC8, [SaveFileCheck.GuildCardName] = 0x009CEB64 };
+				byte[] task = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				var host = new LoggingSaveTaskHost(settings, names) { Task = task, TaskAddress = vector.GetProperty("objectAddress").GetUInt32() };
+				byte[] panel = Enumerable.Range(0, 0x100).Select(i => (byte)((i * 3 + 0x10) & 0xFF)).ToArray();
+				BinaryPrimitives.WriteUInt16LittleEndian(panel.AsSpan(0x84), vector.TryGetProperty("word", out JsonElement w) ? (ushort)w.GetInt32() : (ushort)0);
+				var memory = new RegionMemory().Map(vector.GetProperty("panelAddress").GetUInt32(), panel);
+				SaveTask.Flags = vector.GetProperty("flags").GetUInt32();
+				SystemSave.Pending = vector.TryGetProperty("pending", out JsonElement p) ? p.GetInt32() : 0x1234;
+				SaveFileCheck.LastStatus = vector.TryGetProperty("status", out JsonElement s) ? (int)s.GetUInt32() : 0;
+				SystemSave.UserLanguage = vector.TryGetProperty("language", out JsonElement l) ? (byte)l.GetInt32() : (byte)0;
+				GuildSave.LoadPages = vector.TryGetProperty("guildPages", out JsonElement g) ? g.GetInt32() : 0x55;
+				Action<byte[], ISaveTaskHost> handler = entry switch
+				{
+					0x006C8658 => SaveTask.Start,
+					0x006C7EE4 => SaveTask.WaitCharacterLoad,
+					0x006C7F7C => SaveTask.CheckGuildSpace,
+					0x006C8024 => SaveTask.WaitGuildLoad,
+					0x006C80FC => SaveTask.WaitSystemLoad,
+					_ => (t, h) => SaveTask.AwaitChoice(t, h, memory),
+				};
+				handler(task, host);
+				Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => (int)x.GetUInt32()).ToArray()), host.Calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(task).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("flagsAfter").GetUInt32(), SaveTask.Flags);
+				Assert.Equal(vector.GetProperty("pendingAfter").GetUInt32(), (uint)SystemSave.Pending);
+				Assert.Equal(vector.GetProperty("statusAfter").GetUInt32(), (uint)SaveFileCheck.LastStatus);
+			}
+		}
+		finally
+		{
+			(SaveTask.Flags, SystemSave.Pending, SaveFileCheck.LastStatus, SystemSave.UserLanguage, GuildSave.LoadPages) =
+				(flags, pending, status, language, guildPages);
 		}
 	}
 

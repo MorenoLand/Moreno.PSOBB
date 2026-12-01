@@ -7165,6 +7165,76 @@ def save_task_vectors(read):
     write("006C7AF8_family.json", vectors)
 
 
+def save_task_wait_vectors(read):
+    """Batch 179: the save task's states 0 (0x006C8658), 5 (0x006C7EE4), 6 (0x006C7F7C), 8 (0x006C8024), 11 (0x006C80FC) and 12-16 (0x006C8614)."""
+    globals_base, scratch, code_page, obj, panel_object = 0x00A95D90, 0x40140000, 0x40180000, 0x4012B000, 0x4012C000
+    config = scratch + 0x3C0
+    value = lambda k, n=0: b"\xa1" + struct.pack("<I", config + 4 * k) + (b"\xc2" + struct.pack("<H", n) if n else b"\xc3")
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    stubs = [(0x008173B4, quest_window_logger(scratch, 90, value(0))), (0x007127B0, quest_window_logger(scratch, 91, b"\xc3")),
+             (0x00735708, quest_window_logger(scratch, 92, value(1))),
+             (0x007930DC, quest_window_logger(scratch, 93, b"\x8b\x44\x24\x04\x05" + struct.pack("<I", 0x10000) + b"\xc3")),
+             (0x00735C90, quest_window_logger(scratch, 94, ret_n(0xC))), (0x00736138, quest_window_logger(scratch, 95, ret_n(4))),
+             (0x0073AE38, quest_window_logger(scratch, 96, ret_n(8))), (0x0082C2D8, quest_window_logger(scratch, 99, value(4))),
+             (0x007365F4, quest_window_logger(scratch, 104, value(7))), (0x0077EAEC, quest_window_logger(scratch, 105, value(8)))]
+    args = {90: (True, 0), 91: (True, 0), 92: (False, 2), 93: (False, 1), 94: (True, 3), 95: (True, 1), 96: (True, 2), 99: (False, 3),
+            104: (True, 0), 105: (False, 3)}
+    lengths = {0x006C8658: 28, 0x006C7EE4: 149, 0x006C7F7C: 115, 0x006C8024: 124, 0x006C80FC: 131, 0x006C8614: 65}
+    box = 0x50000030
+    # settings: alive, new panel, -, -, query, -, -, selection, watched
+    base = [1, 0x51000000, 0, 0, 0, 0, 0, 0, 0x53000000]
+    with_setting = lambda k, v: [v if i == k else s for i, s in enumerate(base)]
+    full = {0x24: 1, 0x28: 3, 0x30: box, 0x34: panel_object}
+    cases = [(0x006C8658, full, base, {})]
+    for entry in (0x006C7EE4, 0x006C8024, 0x006C80FC):
+        cases += [(entry, full, base, {"status": 0, "pending": 0, "language": 0x85, "guildPages": 7}),
+                  (entry, {**full, 0x24: 2}, base, {"status": 0, "pending": 0, "language": 1, "guildPages": 7}),
+                  (entry, {**full, 0x24: 0xFFFFFFFF}, base, {"status": 0, "pending": 0, "language": 1, "guildPages": 7}),
+                  (entry, full, base, {"status": 0, "pending": 3, "language": 1, "guildPages": 7}),
+                  (entry, full, base, {"status": 0xFFFFFF05, "pending": 0, "language": 1, "guildPages": 7}),
+                  (entry, {**full, 0x24: 0}, with_setting(0, 0), {"status": 0xFFFFFF01, "pending": 0, "language": 1, "guildPages": 7})]
+    for query, fields in ((0, full), (0xFFFFFFFF, full), (0xFFFFFF05, full), (0xFFFFFF05, {**full, 0x28: 12500}),
+                          (0xFFFFFF05, {**full, 0x28: 12501}), (0xFFFFFF05, {**full, 0x24: 2}), (0xFFFFFF05, {**full, 0x24: 2, 0x28: 0xFFFFFF01})):
+        cases.append((0x006C7F7C, fields, with_setting(4, query), {"status": 0x77, "pending": 0, "language": 1, "guildPages": 7}))
+    for word, selection in ((0, 0), (2, 0), (2, 1), (0xFFFD, 1), (0xFFFF, 0xFFFFFFFF)):
+        cases.append((0x006C8614, full, with_setting(7, selection), {"word": word}))
+    vectors = []
+    for entry, fields, settings, extra in cases:
+        state = bytearray((i * 13 + 7) & 0xFF for i in range(0x100))
+        struct.pack_into("<I", state, 0x00A95DE0 - globals_base, extra.get("pending", 0x1234))
+        struct.pack_into("<I", state, 0x00A95DD0 - globals_base, extra.get("guildPages", 0x55))
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x40))
+        for offset, field in fields.items():
+            struct.pack_into("<I", image, offset, field)
+        panel_image = bytearray((i * 3 + 0x10) & 0xFF for i in range(0x100))
+        struct.pack_into("<H", panel_image, 0x84, extra.get("word", 0))
+        language = bytearray(0x10)
+        language[0] = extra.get("language", 0)
+        status = bytearray(0x10)
+        struct.pack_into("<I", status, 0, extra.get("status", 0))
+        work = bytearray(0x2000)
+        for k, setting in enumerate(settings):
+            struct.pack_into("<I", work, 0x3C0 + 4 * k, setting)
+        memory = [(globals_base, bytes(state)), (scratch, bytes(work)), (obj, bytes(image)), (panel_object, bytes(panel_image)),
+                  (0x00A3B1F0, bytes(language)), (0x00ACBA30, bytes(status))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, lengths[entry], [], registers={"ecx": obj}, memory=memory,
+                        capture=[(globals_base, 0x100), (scratch, 0x2000), (obj, 0x40), (0x00ACBA30, 4)])
+        after = bytes(cap[globals_base])
+        vector = dict(extra)
+        vector.update({"entry": entry, "objectAddress": obj, "panelAddress": panel_object, "settings": list(settings),
+                       "objectHex": bytes(image).hex(), "objectAfterHex": bytes(cap[obj]).hex(), "calls": quest_window_calls(cap, scratch, args),
+                       "flags": struct.unpack_from("<I", state, 0xA95E88 - globals_base)[0],
+                       "flagsAfter": struct.unpack_from("<I", after, 0xA95E88 - globals_base)[0],
+                       "pendingAfter": struct.unpack_from("<I", after, 0xA95DE0 - globals_base)[0],
+                       "statusAfter": struct.unpack_from("<I", bytes(cap[0x00ACBA30]), 0)[0],
+                       "characterName": read(0x009CEAC8, 0x20).split(b"\x00")[0].decode(),
+                       "guildCardName": read(0x009CEB64, 0x20).split(b"\x00")[0].decode()})
+        vectors.append(vector)
+    write("006C8614_family.json", vectors)
+
+
 
 
 
@@ -7503,6 +7573,7 @@ def main():
     character_slot_info_vectors(read)
     save_buffer_vectors(read)
     save_task_vectors(read)
+    save_task_wait_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
