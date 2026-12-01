@@ -40,11 +40,12 @@ class Stub:
     writes: (argument index, value) dwords the stub writes through a pointer argument before it returns.
     fills: (argument index, bytes) copied to the address the argument holds before it returns (length a multiple of 4).
     table: 256 bytes; when given, eax is table[low byte of the first stack argument] instead of ret (kept at +0x280).
+    st0: the returned dword is also pushed on the x87 stack as a float (for callees that return a float in st(0)).
     """
 
     def __init__(self, ident, args=0, regs=(), ret=0, pop=0, deref=(), stores=(), relative=False, writes=(), fills=(),
-                 table=None):
-        self.ident, self.args, self.regs, self.pop, self.relative = ident, args, tuple(regs), pop, relative
+                 table=None, st0=False):
+        self.ident, self.args, self.regs, self.pop, self.relative, self.st0 = ident, args, tuple(regs), pop, relative, st0
         self.ret = list(ret) if isinstance(ret, (list, tuple)) else [ret]
         self.deref, self.stores, self.writes, self.fills = list(deref), list(stores), list(writes), list(fills)
         self.table = None if table is None else bytes(table)
@@ -95,6 +96,8 @@ class Stub:
             body += b"\x8b\x44\x24\x04\x0f\xb6\xc0\x0f\xb6\x80" + struct.pack("<I", page + 0x280)
         else:
             body += b"\x8b\x15" + struct.pack("<I", counter) + b"\x8b\x04\x95" + struct.pack("<I", table)
+            if self.st0:
+                body += b"\xd9\x04\x95" + struct.pack("<I", table)
         body += b"\xff\x05" + struct.pack("<I", counter)
         body += b"\xc2" + struct.pack("<H", self.pop) if self.pop else b"\xc3"
         if len(body) > (0x280 if self.table is not None else 0x380):
@@ -932,7 +935,6 @@ def slot_window_vectors(read):
     write("004015F8_family.json", vectors)
 
 
-
 # Batch L6: the save-data check task (vtable 0xAF23B0) and the save-check prompt (vtable 0xAF2438) at
 # 0x004074D4..0x00407F3C.
 
@@ -1292,6 +1294,184 @@ def ending_credits_vectors(read):
     write("0040906C_family.json", vectors)
 
 
+# Batch L8: the ending stage, its orbiting camera, effect ring and save prompt at 0x0040A080..0x0040AE0C.
+
+def fbits(value):
+    """The dword bits of a float."""
+    return struct.unpack("<I", struct.pack("<f", value))[0]
+
+
+def ending_vectors(read):
+    """0x0040A080..0x0040AE0C: the ending fade start, stage, camera, effect ring and save-prompt steps."""
+    vectors = []
+    camera, stage, ring = 0x40200000, 0x40210000, 0x40220000
+    parent, children, menu, caption, label, task = 0x40260000, 0x40300000, 0x40500000, 0x40510000, 0x40520000, 0x40530000
+    tags = (0x009A3084, read(0x009A3084, 12))
+    base_dtor, free = Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)
+    construct = Stub(0x008193CC, args=1, regs=("ecx",), pop=4)
+
+    def image(size, seed=0xEE, **cells):
+        data = bytearray(fill(size, seed))
+        for offset, value in cells.items():
+            struct.pack_into("<I", data, int(offset[1:], 16), value & 0xFFFFFFFF)
+        return bytes(data)
+
+    # 0x0040A080: start the fade object's level and step for a mode (1 in, 2 out, others unchanged).
+    for mode in (0, 1, 2, 3, -1):
+        vectors.append(scenario(read, 0x0040A080, 66, [(camera, fill(0x40))], ecx=camera, stack=[mode]))
+
+    # 0x0040A0E8 / 0x0040A0C4: the camera's destructor (vtable 0xAF2680, resets the up axis) and deleting form.
+    reset_up = Stub(0x004D45C0)
+    vectors.append(scenario(read, 0x0040A0E8, 92, [(camera, fill(0x4C))], [reset_up, base_dtor], ecx=camera))
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x0040A0C4, 33, [(camera, fill(0x4C))], [reset_up, base_dtor, free], ecx=camera,
+                                stack=[flags]))
+
+    # 0x0040A144: the camera's constructor (owner, flag at +0x1C).
+    camera_stubs = [construct, Stub(0x0081E1F4)]
+    for owner, flag in ((parent, 1), (0, 0), (parent, -1)):
+        vectors.append(scenario(read, 0x0040A144, 142, [(camera, fill(0x4C)), tags], camera_stubs, ecx=camera,
+                                stack=[owner, flag]))
+
+    # 0x0040A1D4: the camera step (turn by the analog input, orbit, ease toward the orbit point, place the camera).
+    constants = (0x008F9AD0, read(0x008F9AD0, 0x28))
+    cases = [
+        # flag, counter, angle, lateral, turn, sines, cosines, squared length, position
+        (0, 0, 0, 0, 0, (0.0, 0.0, 1.0), (1.0, 0.0), 1.0, (0.0, 0.0, 0.0)),
+        (1, 7, 0x1234, 100, -200, (0.5, 0.25, -0.75), (0.866, -0.125), 2.5, (10.0, -20.0, 30.0)),
+        (0, 0x7FFFFFFF, 0xFFFF, -32768, 32767, (-0.3, 0.9, 0.1), (-0.6, 0.7), 0.0, (1.5, 2.5, -3.5)),
+        (3, -1, -5000, 32767, -32768, (0.7071, -0.7071, -0.0), (-0.0, 0.7071), float("nan"), (-100.0, 50.0, 0.25)),
+        (0, 12, 0x30000, 45, 45, (-0.0, 0.0, 0.33), (0.0, -0.0), 1e-6, (99.0, 100.0, 101.0)),
+        (-1, 99, 0xFE4C, -1, 1, (1.0, -1.0, 0.5), (0.5, 1.0), 12345.0, (0.0, 0.0, 0.0)),
+        (0, 5, 0x10000 - 0x1B4, 1234, -9, (0.123, 0.456, 0.789), (-0.987, -0.654), -1.0, (7.0, 8.0, 9.0)),
+        (2, 5, 0xFC00, -77, 10, (0.123, 0.456, 0.789), (-0.987, -0.654), 3.0, (-7.0, -8.0, -9.0)),
+        (5, 0, 0x8000, 3, -7, (0.1, 0.3, -0.2), (0.7, -0.9), 0.5, (0.3, -0.7, 1.1)),
+        (0, 0, 0x4000, -3, 7, (0.333, -0.777, 0.111), (0.999, 0.001), 0.25, (1e-3, 2e-3, -3e-3)),
+    ]
+    for flag, counter, angle, lateral, turn, sines, cosines, squared, position in cases:
+        data = bytearray(image(0x4C, x1C=flag, x20=counter, x24=angle))
+        struct.pack_into("<3f", data, 0x40, *position)
+        analog = bytearray(fill(8, 0x5A))
+        struct.pack_into("<h", analog, 0, lateral)
+        struct.pack_into("<h", analog, 6, turn)
+        stubs = [Stub(0x004D31F4, args=1), Stub(0x0082DCBC, regs=("ecx",), ret=[fbits(v) for v in sines], st0=True),
+                 Stub(0x0082DDD8, regs=("ecx",), ret=[fbits(v) for v in cosines], st0=True),
+                 Stub(0x0082DEF4, regs=("ecx",), ret=fbits(squared), st0=True),
+                 Stub(0x0082DF08, regs=("ecx",), ret=fbits(4.0), deref=[("ecx", 12)], st0=True),
+                 Stub(0x004D45A0, args=1), Stub(0x004D33C0, args=2)]
+        vectors.append(scenario(read, 0x0040A1D4, 485, [(camera, bytes(data)), (0x00AAE8B0, bytes(analog)), constants], stubs,
+                                registers={"ecx": camera, "fpcw": 0x027F}, sines=[fbits(v) for v in sines],
+                                cosines=[fbits(v) for v in cosines], squared=fbits(squared)))
+
+    # 0x0040A3E0 / 0x0040A3BC: the stage's destructor (vtable 0xAF26F0) and deleting form.
+    vectors.append(scenario(read, 0x0040A3E0, 77, [(stage, fill(0x40))], [base_dtor], ecx=stage))
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x0040A3BC, 33, [(stage, fill(0x40))], [base_dtor, free], ecx=stage, stack=[flags]))
+
+    # 0x0040AA28: the effect ring's constructor (twelve effect rows from the rodata tables, then the centre effect).
+    tables = [(0x008F9B00, read(0x008F9B00, 0x90)), (0x008F9BA0, read(0x008F9BA0, 0x90)), (0x008F9C30, read(0x008F9C30, 0x18))]
+    records = [0x40400000 + 0x100 * k for k in range(13)]
+
+    def ring_stubs(created):
+        return [construct, Stub(0x0086B688, args=3),
+                Stub(0x0050A664, args=5, ret=created, deref=[(0, 12), (1, 12)])]
+
+    for owner, created in ((parent, records), (0, [0] * 12 + [0x40400D00])):
+        vectors.append(scenario(read, 0x0040AA28, 305, [(ring, fill(0x3A0)), tags] + tables, ring_stubs(created), ecx=ring,
+                                stack=[owner], records=created))
+
+    # 0x0040A430: the stage's constructor (allocates the camera and the effect ring under itself).
+    for owner, flag, allocated in ((parent, 1, (camera, ring)), (0, 0, (0, ring)), (parent, 5, (camera, 0)), (parent, 0, (0, 0))):
+        regions = [(stage, fill(0x40)), (camera, fill(0x4C, 0x11)), (ring, fill(0x3A0, 0x22)), tags] + tables
+        stubs = [Stub(0x005CABA4, args=1, ret=list(allocated)), Stub(0x0081E1F4)] + ring_stubs(records)
+        vectors.append(scenario(read, 0x0040A430, 221, regions, stubs, ecx=stage, stack=[owner, flag],
+                                allocated=list(allocated), records=records))
+
+    # 0x0040A510: the effect ring's deleting destructor (releases the centre effect and the 32 row effects).
+    for flags, pattern in ((1, "all"), (0, "all"), (3, "none"), (2, "odd"), (1, "third")):
+        held = [0x39C] + [0x34 + 0x1C * k for k in range(32)]
+        data = bytearray(fill(0x3A0))
+        effects = bytearray(fill(0x20 * 33, 0x33))
+        for index, offset in enumerate(held):
+            used = pattern == "all" or (pattern == "odd" and index % 2) or (pattern == "third" and index % 3 == 0)
+            struct.pack_into("<I", data, offset, children + 0x20 * index if used else 0)
+            struct.pack_into("<H", effects, 0x20 * index + 8, (0x0000, 0x8000, 0xFFFE, 0x1234)[index % 4])
+        vectors.append(scenario(read, 0x0040A510, 1301, [(ring, bytes(data)), (children, bytes(effects))], [base_dtor, free],
+                                ecx=ring, stack=[flags]))
+
+    # 0x0040AB5C: the save prompt's choice step (cancel, pick 0/1 to finish, pick 2 to ask for confirmation).
+    text = 0x41500000
+    for word, first, second, created in ((0x0004, 0, 0, caption), (0x0006, 0, 0, caption), (0x0000, 0, 0, caption),
+                                         (0x0002, 5, -1, caption), (0x0002, 0, 0, caption), (0x0002, 1, 1, caption),
+                                         (0xFFFB, 7, 2, caption), (0x0002, 2, 2, 0), (0x0002, 3, 3, caption)):
+        menu_data = bytearray(fill(0x90, 0x44))
+        struct.pack_into("<H", menu_data, 0x84, word)
+        stubs = [Stub(0x007365F4, regs=("ecx",), ret=[first, second]), Stub(0x0073600C, regs=("ecx",)),
+                 Stub(0x0073CD8C, args=2, ret=created), Stub(0x00792FE8, args=2, ret=text),
+                 Stub(0x0073CE70, args=3, regs=("ecx",), pop=12), Stub(0x0073D148, args=1, regs=("ecx",), pop=4)]
+        vectors.append(scenario(read, 0x0040AB5C, 149, [(stage, image(0x40, x34=menu)), (menu, bytes(menu_data))], stubs,
+                                ecx=stage, selections=[first, second], created=created, text=text))
+
+    # 0x0040ABF4: the save prompt's confirmation step.
+    confirm_cases = [
+        # cancelled, decided, selection, child, label, caption, build mode, created task, menu word
+        (1, 0, 0, task, label, caption, 0, 0, 0xFFFF),
+        (1, 1, 1, 0, 0, 0, 0, 0, 0x0002),
+        (0, 0, 0, task, label, caption, 0, 0, 0x1234),
+        (0, 1, 0, task, label, caption, 0, 0x40540000, 0x0007),
+        (0, 1, 0, 0, label, 0, 3, 0x40540000, 0x0002),
+        (0, 1, 0, task, label, caption, 0, 0, 0xFFFF),
+        (0, 1, 0, 0, 0, 0, 2, 0, 0x0002),
+        (0, 1, 1, task, label, caption, 0, 0, 0x00FD),
+        (0, 1, 1, 0, 0, 0, 0, 0, 0x0002),
+        (0, 1, 2, task, label, caption, 0, 0, 0x0002),
+        (0, 1, -1, task, label, caption, 0, 0, 0x0002),
+    ]
+    for cancelled, decided, selection, child, held_label, held_caption, mode, created, word in confirm_cases:
+        menu_data = bytearray(fill(0x90, 0x44))
+        struct.pack_into("<I", menu_data, 0x60, held_label)
+        struct.pack_into("<H", menu_data, 0x84, word)
+        child_data = bytearray(fill(0x20, 0x55))
+        struct.pack_into("<H", child_data, 8, 0x8000)
+        regions = [(stage, image(0x40, x1C=child, x34=menu, x38=held_caption)), (menu, bytes(menu_data)), (task, bytes(child_data))]
+        stubs = [Stub(0x0073D114, regs=("ecx",), ret=cancelled), Stub(0x0073CE50, regs=("ecx",), ret=decided),
+                 Stub(0x0073D134, regs=("ecx",), ret=selection), Stub(0x0073605C, regs=("ecx",)),
+                 Stub(0x00760ACC, args=1, regs=("ecx",), pop=4), Stub(0x0073D160, regs=("ecx",)),
+                 Stub(0x006DC358, ret=mode), Stub(0x00407554, args=3, ret=created)]
+        vectors.append(scenario(read, 0x0040ABF4, 343, regions, stubs, ecx=stage, cancelled=cancelled, decided=decided,
+                                selection=selection, mode=mode, created=created))
+
+    # 0x0040AD4C: wait for the save task to finish.
+    for child, result, mode in ((0, 0, 0), (task, 1, 0), (task, 0, 0), (task, 0, 4), (task, 2, 0), (task, -1, 0)):
+        child_data = bytearray(fill(0x40, 0x55))
+        struct.pack_into("<H", child_data, 8, 0x4000)
+        stubs = [Stub(0x004076B0, regs=("ecx",), ret=result), Stub(0x006DC358, ret=mode), Stub(0x0061CDB0, args=1)]
+        vectors.append(scenario(read, 0x0040AD4C, 91, [(stage, image(0x40, x1C=child)), (task, bytes(child_data))], stubs,
+                                ecx=stage, result=result, mode=mode))
+
+    # 0x0040ADA8 / 0x0040ADCC: start the system load when nothing is pending, then wait for the pending word to clear.
+    for pending in (0, 5):
+        vectors.append(scenario(read, 0x0040ADA8, 36, [(stage, fill(0x40)), (0x00A95DE0, dword(pending))],
+                                [Stub(0x006C2944)], ecx=stage))
+    for pending in (0, 3, -1):
+        vectors.append(scenario(read, 0x0040ADCC, 17, [(stage, fill(0x40)), (0x00A95DE0, dword(pending))], ecx=stage))
+
+    # 0x0040ADE0: go to the last state.
+    vectors.append(scenario(read, 0x0040ADE0, 8, [(stage, fill(0x40))], ecx=stage))
+
+    # 0x0040ADE8: release the menu and mark the prompt finished.
+    for held, flags in ((menu, 0x10), (0, 0xFFFFFFFE), (menu, 1)):
+        vectors.append(scenario(read, 0x0040ADE8, 33, [(stage, image(0x40, x34=held, x2C=flags))],
+                                [Stub(0x007127B0, regs=("ecx",))], ecx=stage))
+
+    # 0x0040AE0C: whether saving is offered (build mode 0..4 and the probe answers nonzero).
+    for mode, probe in ((0, 1), (0, 0), (4, 7), (5, 1), (-1, 1), (2, 0), (0x7FFFFFFF, 0)):
+        vectors.append(scenario(read, 0x0040AE0C, 39, [(stage, fill(0x40))],
+                                [Stub(0x006DC358, ret=mode), Stub(0x006C4480, args=1, ret=probe)], ecx=stage, mode=mode,
+                                probe=probe))
+    write("0040A080_family.json", vectors)
+
+
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
@@ -1302,6 +1482,7 @@ def main(read=None):
     character_figure_vectors(read)
     save_check_vectors(read)
     ending_credits_vectors(read)
+    ending_vectors(read)
 
 
 if __name__ == "__main__":
