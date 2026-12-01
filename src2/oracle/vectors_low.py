@@ -1360,7 +1360,7 @@ def ending_vectors(read):
                  Stub(0x0082DF08, regs=("ecx",), ret=fbits(4.0), deref=[("ecx", 12)], st0=True),
                  Stub(0x004D45A0, args=1), Stub(0x004D33C0, args=2)]
         vectors.append(scenario(read, 0x0040A1D4, 485, [(camera, bytes(data)), (0x00AAE8B0, bytes(analog)), constants], stubs,
-                                registers={"ecx": camera, "fpcw": 0x027F}, sines=[fbits(v) for v in sines],
+                                registers={"ecx": camera, "fpcw": X87_DOUBLE}, sines=[fbits(v) for v in sines],
                                 cosines=[fbits(v) for v in cosines], squared=fbits(squared)))
 
     # 0x0040A3E0 / 0x0040A3BC: the stage's destructor (vtable 0xAF26F0) and deleting form.
@@ -1941,6 +1941,280 @@ def screen_decoration_vectors(read):
     write("0040C03C_family.json", vectors)
 
 
+# Batch L11: the ending save prompt's menu, the slot screen's build step and textures, and the screen widgets (vtables
+# 0xAF27B0, 0xAF2810, 0xAF2870, 0xAF28D0) at 0x0040AE34..0x0040BF40.
+
+MENU = 0x40200000
+WIDGET = 0x40210000
+DESCRIPTOR = 0x40220000
+
+
+def screen_widget_vectors(read):
+    """Batch L11: 0x0040AE34..0x0040BF40, the save prompt's menu, the slot screen's build step and the screen widgets."""
+    vectors = []
+    menu, widget, desc = MENU, WIDGET, DESCRIPTOR
+    rodata = (0x008F9E40, read(0x008F9E40, 0xA0))
+    base_dtor, free = Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)
+    construct = Stub(0x008193CC, args=1, regs=("ecx",), pop=4)
+    x87 = {"fpcw": X87_DOUBLE}
+
+    def floats(*values):
+        return struct.pack(f"<{len(values)}f", *values)
+
+    # 0x0040AE34: the menu's state-0 entry opens the choice list (three entries when a character is selected).
+    choices, texts = 0x40230000, [0x41500000 + 0x10 * k for k in range(4)]
+    for selected, created in ((1, choices), (0, choices), (2, choices), (1, 0)):
+        stubs = [Stub(0x0040AE0C, regs=("ecx",), ret=selected), Stub(0x007354FC, args=3, ret=created),
+                 Stub(0x00792FE8, args=2, ret=texts), Stub(0x00735C90, args=3, regs=("ecx",), pop=12),
+                 Stub(0x00736138, args=1, regs=("ecx",), pop=4), Stub(0x00736458, regs=("ecx",))]
+        vectors.append(scenario(read, 0x0040AE34, 201, [(menu, fill(0x40))], stubs, ecx=menu, selected=selected,
+                                choices=created, texts=texts))
+
+    # 0x0040AF00: the menu's state-0 step creates what is missing, fills the frame and summary windows, then state 1.
+    windows, panels = 0x00A3AE00, 0x00A3B1A0
+    slot_text, message, slots = 0x40240000, 0x40241000, 0x40250000
+    memset_code = 0x41280000
+    memset = [(memset_code, b"\x57\x8b\x7c\x24\x08\x8a\x44\x24\x0c\x8b\x4c\x24\x10\x89\xfa\xf3\xaa\x89\xd0\x5f\xc3"),
+              (0x0086B688, b"\xe9" + struct.pack("<i", memset_code - (0x0086B688 + 5)))]
+    name_short = "Ash".encode("utf-16-le") + bytes(2)
+    name_long = "".join(chr(0x41 + k % 26) for k in range(70)).encode("utf-16-le")
+    text_image = bytearray(fill(0x200, 0x66))
+    text_image[0:len(name_short)] = name_short
+    text_image[0x100:0x100 + len(name_long)] = name_long
+    text_image[0x1F0:0x1F2] = bytes(2)
+    no_data = ("No data".encode("utf-16-le") + bytes(2)).ljust(0x20, b"\x00")
+    created_panel, created_summary, created_frame = 0x40260000, 0x40260100, 0x40260200
+    children = [0x40270000, 0x40270100]
+
+    def window_image(frame, summary):
+        image = bytearray(fill(0x80, 0x33))
+        struct.pack_into("<I", image, 0x0C, frame)
+        struct.pack_into("<4I", image, 0x40, summary, 0x40250300, 0x40250310, 0x40250320)
+        return bytes(image)
+
+    def panel_image(panel):
+        image = bytearray(fill(0x40, 0x44))
+        struct.pack_into("<I", image, 0x04, panel)
+        return bytes(image)
+
+    found_cases = (
+        [slots, slots + 0x10, 0, slots + 0x20, slots + 0x20, slots + 0x30, slots],
+        [0, 0, 0, 0],
+        [slots, slots, slots + 0x10, slots + 0x10, slots + 0x20, slots + 0x20, slots + 0x30, slots + 0x30],
+        [0, slots + 0x10, slots + 0x30, 0, slots, slots],
+    )
+    for panel, summary, frame, found in ((0x40250400, 0x40250500, 0x40250600, found_cases[0]),
+                                         (0, 0x40250500, 0x40250600, found_cases[1]),
+                                         (0x40250400, 0, 0x40250600, found_cases[2]),
+                                         (0x40250400, 0x40250500, 0, found_cases[3]),
+                                         (0, 0, 0, found_cases[0])):
+        widened = [slot_text, slot_text + 0x100, slot_text + 0x1F0]
+        stubs = [Stub(0x00414D60, args=1, stores=[(panels + 4, created_panel)]),
+                 Stub(0x0040E2F0, args=1, stores=[(windows + 0x40, created_summary)]),
+                 Stub(0x0040D520, args=1, stores=[(windows + 0x0C, created_frame)]),
+                 Stub(0x00414C94, args=1, regs=("ecx",), pop=4, deref=[(0, 8)]),
+                 Stub(0x0040D3AC, args=1, regs=("ecx",), pop=4, deref=[(0, 0x2C)]),
+                 Stub(0x006C4480, args=1, ret=found), Stub(0x007087DC, args=1, ret=widened),
+                 Stub(0x00792FE8, args=2, ret=message), Stub(0x00857E29, args=2, fills=[(0, no_data)]),
+                 Stub(0x0040E3F8, args=1, regs=("ecx",), pop=4, deref=[(0, 0x224)]),
+                 Stub(0x004088B8, args=3, ret=children)]
+        regions = [(menu, fill(0x40)), (windows, window_image(frame, summary)), (panels, panel_image(panel)),
+                   (0x008F9C88, read(0x008F9C88, 0x28)), (slot_text, bytes(text_image)), (message, no_data),
+                   (slots, fill(0x40, 0x77))]
+        vectors.append(scenario(read, 0x0040AF00, 503, regions, stubs, ecx=menu, patches=memset, found=found,
+                                widened=widened, message=message, children=children,
+                                created=[created_panel, created_summary, created_frame]))
+
+    # 0x0040B0F8 / 0x0040B114: release / register the "f512_multiplay" texture list held at 0xA3AD78.
+    for held in (0, 0x009A30D4):
+        vectors.append(scenario(read, 0x0040B0F8, 26, [(0x00A3AD78, dword(held))], [Stub(0x00829DE0, regs=("ecx",))]))
+    vectors.append(scenario(read, 0x0040B114, 25, [(0x00A3AD78, dword(0x5A5A5A5A)), (0x008F9D00, read(0x008F9D00, 0x10))],
+                            [Stub(0x0081A934, args=2, deref=[(0, 16)])]))
+
+    # The icon panel (vtable 0xAF27B0, 0x1A8 bytes, single instance at 0xA3ADC4) and its cell table at 0xA3ADA0.
+    cells = 0x00A3ADA0
+
+    def cell_globals(held=0, textures=0x009A2D5C, caption=0x5A5A5A5A,
+                     table=(122.0, 210.0, 162.0, 210.0, 202.0, 210.0, 190.0, 100.0)):
+        return cells, floats(*table) + struct.pack("<4I", textures, held, 0x6B6B6B6B, caption)
+
+    def descriptor(index=1, rect=(100.0, 200.0, 300.0, 260.0), alpha=0x10, step=0x20, frames=30, text=0x41700000):
+        return desc, struct.pack("<I4fIIiI", index & 0xFFFFFFFF, *rect, alpha & 0xFFFFFFFF, step & 0xFFFFFFFF, frames, text)
+
+    def panel(active=1, counter=-1, frames=30, revealed=0, step=0x20, alphas=(0,) * 8, rect=(100.0, 200.0, 300.0, 260.0),
+              index=1):
+        image = bytearray(fill(0x1C0))
+        struct.pack_into("<8I", image, 0x11C, *[a & 0xFFFFFFFF for a in alphas])
+        struct.pack_into("<iiI4f", image, 0x13C, counter, revealed, index & 0xFFFFFFFF, *rect)
+        struct.pack_into("<IiII", image, 0x198, step & 0xFFFFFFFF, frames, 0x41700000, active)
+        return widget, bytes(image)
+
+    # 0x0040B65C: the cell table defaults; 0x0040B1B4: the descriptor defaults (returns it).
+    vectors.append(scenario(read, 0x0040B65C, 81, [(cells, fill(0x30))]))
+    vectors.append(scenario(read, 0x0040B1B4, 56, [(desc, fill(0x30))], ecx=desc))
+
+    # 0x0040B154 / 0x0040B130: the destructor (clears 0xA3ADC4 when set) and its deleting form.
+    for held in (widget, 0):
+        vectors.append(scenario(read, 0x0040B154, 96, [panel(), cell_globals(held=held)], [base_dtor], ecx=widget))
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x0040B130, 33, [panel(), cell_globals(held=widget)], [base_dtor, free], ecx=widget,
+                                stack=[flags]))
+
+    # 0x0040B378: the constructor; 0x0040B1EC creates the single instance from a descriptor.
+    tag = (0x009A30F0, read(0x009A30F0, 4))
+    for parent in (0x40270000, 0):
+        vectors.append(scenario(read, 0x0040B378, 69, [panel(), cell_globals(), (0x00A3B1D4, dword(0x40280000)), tag],
+                                [construct], ecx=widget, stack=[parent]))
+    for held, allocated, entries in ((widget, widget, descriptor()), (0, widget, descriptor()), (0, 0, descriptor()),
+                                     (0, widget, descriptor(index=3, rect=(-12.5, 0.25, 1e6, -3.0), alpha=0xFF, step=-1,
+                                                            frames=-7)),
+                                     (0, widget, descriptor(index=0, rect=(0.1, 0.2, 0.3, 0.7), alpha=0x1234, frames=0))):
+        regions = [panel(), cell_globals(held=held), (0x00A3B1D4, dword(0x40280000)), tag, entries, rodata]
+        vectors.append(scenario(read, 0x0040B1EC, 395, regions, [Stub(0x005CABA4, args=1, ret=allocated), construct],
+                                stack=[0x40270000, desc], allocated=allocated, registers=x87))
+
+    # 0x0040B3C0: reconfigure from a descriptor.
+    for entries in (descriptor(), descriptor(index=2, rect=(5.5, -6.75, 640.0, 480.0), alpha=0xFFFFFFFF, step=3, frames=1),
+                    descriptor(index=3), descriptor(index=4)):
+        vectors.append(scenario(read, 0x0040B3C0, 219, [panel(counter=5, revealed=3), cell_globals(), entries, rodata],
+                                ecx=widget, stack=[desc], registers=x87))
+
+    # 0x0040B49C: the panel's step: fades the cells in and slides the boxes towards the rectangle.
+    alphas_mix = (0, 0x10, 0xDF, 0xE0, 0xFE, 0xFF, 0x100, 0xFFFFFFFF)
+    for active, counter, frames, revealed, step, alphas, rect in (
+            (0, 3, 30, 0, 0x20, alphas_mix, (100.0, 200.0, 300.0, 260.0)),
+            (1, -1, 30, 0, 0x20, alphas_mix, (100.0, 200.0, 300.0, 260.0)),
+            (1, 2, 30, 0, 0x21, (0,) * 8, (100.0, 200.0, 300.0, 260.0)),
+            (1, 5, 8, 2, 0xFFFFFFF0, alphas_mix, (-50.5, 12.25, 77.0, -3.5)),
+            (1, 29, 30, 0, 1, alphas_mix, (100.0, 200.0, 300.0, 260.0)),
+            (1, 29, 30, 7, 1, alphas_mix, (10.0, 20.0, 31.0, 47.0)),
+            (1, 29, 30, 8, 1, alphas_mix, (10.0, 20.0, 31.0, 47.0)),
+            (1, 30, 30, 3, 0x40, alphas_mix, (0.1, 0.2, 0.3, 0.4)),
+            (1, 30, 30, 9, 0x40, alphas_mix, (640.0, 480.0, 0.0, 0.0)),
+            (1, 30, 30, -2, 0x40, alphas_mix, (640.0, 480.0, 0.0, 0.0)),
+            (1, 31, 30, 1, 0x40, alphas_mix, (1.0, 2.0, 3.0, 4.0)),
+            (1, 3, 0, 0, 0x40, alphas_mix, (100.0, 200.0, 300.0, 260.0)),
+            (7, 4, 12, 0, 5, alphas_mix, (123.456, 78.9, 456.123, 98.7))):
+        vectors.append(scenario(read, 0x0040B49C, 321,
+                                [panel(active, counter, frames, revealed, step, alphas, rect), rodata], ecx=widget,
+                                registers=x87))
+
+    # 0x0040B5E0: the panel's draw (the first cell sprite when the texture list is held, then the caption).
+    sprite_stubs = [Stub(0x00829CC8, regs=("ecx",)), Stub(0x0082BB30, regs=("ecx",)), Stub(0x0082BB60, regs=("ecx", "edx")),
+                    Stub(0x0082B440, args=1, regs=("ecx",), pop=4, deref=[("ecx", 32)]), Stub(0x004AC444),
+                    Stub(0x007AB534, args=3)]
+    for mode, textures, origin in ((0, 0x009A2D5C, (1.0, 2.0)), (1, 0x009A2D5C, (100.5, 200.25)), (1, 0, (-32.0, 0.1)),
+                                   (2, 0x009A2D5C, (1e7, -7.75))):
+        image = bytearray(panel()[1])
+        struct.pack_into("<8f", image, 0x1C, *origin, 3.0, 4.0, 0.5, 0.25, 0.75, 1.0)
+        vectors.append(scenario(read, 0x0040B5E0, 122,
+                                [(widget, bytes(image)), cell_globals(textures=textures), (0x00A16380, dword(mode)), rodata],
+                                sprite_stubs, ecx=widget, registers=x87))
+
+    # The caption pair (vtable 0xAF2810, 0x44 bytes, instance cleared at 0xA3ADCC).
+    def caption(texts=(0x41700000, 0x41710000), last=(0x41700000, 0x41710000), alphas=(0, 0), points=(0.0, 0.0, 0.0, 0.0)):
+        image = bytearray(fill(0x60))
+        struct.pack_into("<2I2I4f2I", image, 0x1C, *texts, *last, *points, *[a & 0xFFFFFFFF for a in alphas])
+        return widget, bytes(image)
+
+    # 0x0040B6D4 / 0x0040B6B0: the destructor and its deleting form; 0x0040B72C the constructor.
+    vectors.append(scenario(read, 0x0040B6D4, 87, [caption(), cell_globals(caption=widget)], [base_dtor], ecx=widget))
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x0040B6B0, 33, [caption(), cell_globals(caption=widget)], [base_dtor, free], ecx=widget,
+                                stack=[flags]))
+    for parent in (0x40270000, 0):
+        vectors.append(scenario(read, 0x0040B72C, 134, [caption(), (0x009A30F4, read(0x009A30F4, 4))],
+                                [construct, Stub(0x004088B8, args=3, ret=0x40290000)], ecx=widget, stack=[parent]))
+
+    # 0x0040B7B4: set the text of a line; a new text restarts its fade.
+    for index, text in ((0, 0x41700000), (0, 0x41720000), (1, 0x41710000), (1, 0), (2, 0x41730000), (-1, 0x41740000)):
+        vectors.append(scenario(read, 0x0040B7B4, 33, [caption(alphas=(0x80, 0x90))], ecx=widget,
+                                stack=[index & 0xFFFFFFFF, text]))
+
+    # 0x0040B7D8: the caption step (fade in by 25, centre by the text width); 0x0040B85C its draw.
+    for alphas, widths in (((0, 0xE6), (0, 100)), ((0xE7, 0xFF), (640, 641)), ((0xFFFFFFF0, 0x100), (1000, 0x80000000)),
+                           ((0x7F, 0xFFFFFFFF), (0xFFFFFFFF, 0x7FFFFFFF)), ((0xD9, 0xDA), (333, 1))):
+        vectors.append(scenario(read, 0x0040B7D8, 132, [caption(alphas=alphas), rodata],
+                                [Stub(0x007AC344, args=1, ret=list(widths))], ecx=widget, widths=list(widths),
+                                registers=x87))
+    for mode, alphas in ((0, (0x80, 0xFF)), (1, (0x80, 0xFF)), (1, (0, 0x1FF)), (3, (0xFFFFFFFF, 0x12345678))):
+        vectors.append(scenario(read, 0x0040B85C, 84,
+                                [caption(alphas=alphas, points=(1.5, 370.0, -2.25, 390.0)), (0x00A16380, dword(mode))],
+                                [Stub(0x007AC12C, args=4)], ecx=widget))
+
+    # The cursor effects (vtable 0xAF2870, four effect records at +0x1C..+0x28).
+    camera = 0x00A48780
+    effects = [0x40300000, 0x40300100, 0x40300200, 0x40300300]
+    effect_region = (effects[0], fill(0x400, 0x21))
+
+    def camera_region(values):
+        return camera, floats(*values)
+
+    def cursor(held=(0, 0, 0, 0), color=0, counter=0, frames=0, fields=None):
+        image = bytearray(bytes((k * 5 + 1) & 0xFF for k in range(0x160)))
+        struct.pack_into("<4I", image, 0x1C, *held)
+        struct.pack_into("<3I", image, 0xBC, color & 0xFFFFFFFF, counter & 0xFFFFFFFF, frames & 0xFFFFFFFF)
+        for offset, value in (fields or {}).items():
+            struct.pack_into("<i", image, offset, value)
+        return widget, bytes(image)
+
+    # 0x0040B8B0: the deleting destructor (marks the held effects for release).
+    for flags, held in ((0, effects), (1, (effects[0], 0, effects[2], 0)), (2, (0, 0, 0, 0)),
+                        (3, (0, effects[1], 0, effects[3]))):
+        vectors.append(scenario(read, 0x0040B8B0, 222, [cursor(held), effect_region], [base_dtor, free], ecx=widget,
+                                stack=[flags]))
+
+    # 0x0040B990: the constructor spawns the four effects around the camera.
+    views = ((10.0, 20.0, 30.0, 0.5, -0.25, 1.0), (-123.5, 0.001, 4567.0, -0.7071, 0.7071, 0.0),
+             (1e-3, -1e5, 2.5, 3.0, 0.125, -99.9))
+    tag = (0x009A30FC, read(0x009A30FC, 4))
+    for parent, values in zip((0x40270000, 0, 0x40270000), views):
+        vectors.append(scenario(read, 0x0040B990, 480, [cursor(), camera_region(values), tag, rodata],
+                                [construct, Stub(0x0050A664, args=5, ret=effects, deref=[(0, 12), (1, 12)])], ecx=widget,
+                                stack=[parent], effects=effects, registers=x87))
+
+    # 0x0040BB70: the step: the pad cycles the colour, the stick turns the effects, the counter runs to 12.
+    sticks = 0x00AAE8B0
+    masks = (0x00A0F674, read(0x00A0F674, 0x28))
+    speed = (0x009A30F8, read(0x009A30F8, 4))
+    fields = {0x5C: 1000, 0x64: -2000, 0x68: 3, 0x70: 77, 0x74: -5, 0x7C: 0x7FFFFFF0, 0x80: 9, 0x88: -9,
+              0x8C: 11, 0x94: 12, 0x98: 13, 0xA0: 14, 0xA4: 15, 0xAC: 16, 0xB0: 0x40, 0xB8: -0x41}
+    for pressed, color, counter, stick, held in (
+            (0, 0, 0, (0, 0), effects), (1, 4, 3, (0, 0), effects), (1, 5, 11, (100, 0), effects),
+            (2, 0xFFFFFFFF, 12, (0, -100), (effects[0], 0, 0, effects[3])), (0, 3, 13, (32767, -32768), effects),
+            (0, 1, 0xFFFFFFFF, (-1, 1), (0, 0, 0, 0)), (0, 2, 5, (-50, 77), effects), (0, 5, 6, (-32768, 32767), effects),
+            (0, 0, 7, (450, -900), effects), (0, 7, 8, (1234, 0), effects), (1, 6, 0, (0, 9), (0, effects[1], 0, 0)),
+            (0, 0, 0, (25, 50), effects)):
+        stubs = [Stub(0x0040E210, args=1, ret=pressed), Stub(0x00508DD0, args=1, regs=("ecx",), pop=4, deref=[(0, 12)]),
+                 Stub(0x00508EE4, args=1, regs=("ecx",), pop=4)]
+        vectors.append(scenario(read, 0x0040BB70, 758,
+                                [cursor(held, color, counter, 0x55, fields), (sticks, struct.pack("<2h", *stick)), masks,
+                                 speed, rodata, effect_region],
+                                stubs, ecx=widget, pressed=pressed, registers=x87))
+
+    # The burst effects (vtable 0xAF28D0, five effect records at +0x20..+0x30).
+    def burst():
+        image = bytearray(fill(0x60))
+        struct.pack_into("<5I", image, 0x20, *effects, 0x40300380)
+        return widget, bytes(image)
+
+    # 0x0040BE68: the deleting destructor (marks all five effects for release).
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x0040BE68, 213, [burst(), effect_region], [base_dtor, free], ecx=widget,
+                                stack=[flags]))
+
+    # 0x0040BF40: the constructor spawns the five effects in front of the camera.
+    vector = (0x40400000, floats(7.0, 8.0, 9.0))
+    tables = [(0x009A3100, read(0x009A3100, 0x40))]
+    for parent, values, spawned in ((0x40270000, views[0], effects + [0x40300380]),
+                                    (0, views[1], [0, effects[1], 0, effects[3], 0]),
+                                    (0x40270000, views[2], effects + [0x40300380])):
+        vectors.append(scenario(read, 0x0040BF40, 249, [burst(), vector, camera_region(values)] + tables + [rodata],
+                                [construct, Stub(0x0050A3A0, args=4, ret=spawned, deref=[(0, 12), (1, 12)])], ecx=widget,
+                                stack=[parent, vector[0]], effects=spawned, registers=x87))
+    write("0040AE34_family.json", vectors)
+
+
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
@@ -1954,6 +2228,7 @@ def main(read=None):
     ending_vectors(read)
     ad_draw_line_vectors(read)
     screen_decoration_vectors(read)
+    screen_widget_vectors(read)
 
 
 if __name__ == "__main__":
