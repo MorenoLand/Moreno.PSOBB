@@ -5573,6 +5573,125 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void CharacterSlotInfo_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C44D0_family.json");
+		Assert.Equal(38, vectors.Length);
+		const uint ImageAddress = 0x40150000;
+		(byte[]? load, byte[]? read, byte[]? guild, byte[]? systemBuffer, byte[]? block) =
+			(CharacterSaveLoad.LoadBuffer, CharacterSaveLoad.ReadBuffer, GuildSave.LoadBuffer, SystemSave.LoadBuffer, SystemSave.SaveBlock);
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				JsonElement globals = vector.GetProperty("globals");
+				uint Global(string name) => globals.GetProperty(name).GetUInt32();
+				int[][] calls = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => (int)x.GetUInt32()).ToArray()).ToArray();
+				switch (entry)
+				{
+					case 0x006C2614:
+					{
+						bool memNull = vector.GetProperty("memNull").GetBoolean(), storedNull = vector.GetProperty("storedNull").GetBoolean();
+						byte[] memory = Enumerable.Range(0, 0x20).Select(i => (byte)((i * 3 + 2) & 0xFF)).ToArray();
+						byte[] stored = Enumerable.Range(0, 0x20).Select(i => (byte)((i * 9 + 4) & 0xFF)).ToArray();
+						BinaryPrimitives.WriteUInt32LittleEndian(memory.AsSpan(4), vector.GetProperty("memStamp").GetUInt32());
+						BinaryPrimitives.WriteUInt32LittleEndian(memory.AsSpan(8), vector.GetProperty("memSig").GetUInt32());
+						BinaryPrimitives.WriteUInt32LittleEndian(memory.AsSpan(0xC), 0);
+						BinaryPrimitives.WriteUInt32LittleEndian(memory.AsSpan(0x14), vector.GetProperty("memCount").GetUInt32());
+						BinaryPrimitives.WriteUInt32LittleEndian(stored.AsSpan(4), vector.GetProperty("storedStamp").GetUInt32());
+						BinaryPrimitives.WriteUInt32LittleEndian(stored.AsSpan(8), vector.GetProperty("storedSig").GetUInt32());
+						BinaryPrimitives.WriteUInt32LittleEndian(stored.AsSpan(0xC), 0);
+						BinaryPrimitives.WriteUInt32LittleEndian(stored.AsSpan(0x14), vector.GetProperty("storedCount").GetUInt32());
+						byte[] candidate = new byte[0xBAA4], existing = new byte[0xBAA4];
+						BinaryPrimitives.WriteUInt32LittleEndian(candidate.AsSpan(0xBA9C), vector.GetProperty("candCount").GetUInt32());
+						BinaryPrimitives.WriteUInt32LittleEndian(existing.AsSpan(0xBA9C), vector.GetProperty("existCount").GetUInt32());
+						Assert.Equal(returned, (uint)CharacterSaveCodec.CompareChunks(memNull ? [] : memory, storedNull ? [] : stored, candidate, existing));
+						break;
+					}
+					case 0x006C44D0:
+					{
+						int slot = vector.GetProperty("slot").GetInt32();
+						byte[] image = Enumerable.Range(0, 0xBAA4).Select(i => (byte)((i * 7 + 3) & 0xFF)).ToArray();
+						for (int index = 0; index < 4; index++)
+						{
+							BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(index * CharacterSave.SlotLength + CharacterSlots.SlotUsedOffset),
+								index == slot ? vector.GetProperty("used").GetUInt32() : 0);
+						}
+						CharacterSaveLoad.LoadBuffer = image;
+						(CharacterSlots.InfoStats, CharacterSlots.InfoName, CharacterSlots.InfoLevel, CharacterSlots.InfoWord) = (-1, -1, 0xB6A99C8F, 0xEADDD0C3);
+						bool loaded = CharacterSlots.LoadSlotInfo(slot);
+						Assert.Equal(returned != 0, loaded);
+						if (loaded)
+						{
+							Assert.Equal(Global("00A95E30") - ImageAddress, (uint)CharacterSlots.InfoStats);
+							Assert.Equal(Global("00A95E34") - ImageAddress, (uint)CharacterSlots.InfoName);
+							Assert.Equal(Global("00A95E38"), CharacterSlots.InfoLevel);
+						}
+						Assert.Equal(Global("00A95E3C"), CharacterSlots.InfoWord);
+						break;
+					}
+					case 0x006C452C:
+						CharacterSlots.ResetFloats();
+						Assert.Equal(Global("00A95D9C"), BitConverter.SingleToUInt32Bits(CharacterSlots.FloatA95D9C));
+						Assert.Equal(Global("00A95DA0"), BitConverter.SingleToUInt32Bits(CharacterSlots.FloatA95DA0));
+						Assert.Equal(Global("00A95DA4"), BitConverter.SingleToUInt32Bits(CharacterSlots.FloatA95DA4));
+						break;
+					case 0x006C42D8 or 0x006C42FC or 0x006C4320:
+					{
+						bool attached = vector.GetProperty("attached").GetBoolean();
+						byte[]? buffer = attached ? new byte[4] : null;
+						(Func<int> release, Func<byte[]?> get, string global) = entry switch
+						{
+							0x006C42D8 => ((Func<int>)CharacterSlots.ReleaseReadBuffer, (Func<byte[]?>)(() => CharacterSaveLoad.ReadBuffer), "00A95E2C"),
+							0x006C42FC => (CharacterSlots.ReleaseGuildBuffer, () => GuildSave.LoadBuffer, "00A95E28"),
+							_ => (CharacterSlots.ReleaseSystemBuffer, () => SystemSave.LoadBuffer, "00A95E24"),
+						};
+						(CharacterSaveLoad.ReadBuffer, GuildSave.LoadBuffer, SystemSave.LoadBuffer) = (new byte[4], new byte[4], new byte[4]);
+						if (entry == 0x006C42D8) CharacterSaveLoad.ReadBuffer = buffer;
+						else if (entry == 0x006C42FC) GuildSave.LoadBuffer = buffer;
+						else SystemSave.LoadBuffer = buffer;
+						Assert.Equal(returned, (uint)release());
+						Assert.Equal(0u, Global(global));
+						Assert.Null(get());
+						Assert.Equal(attached ? 1 : 0, calls.Length);
+						break;
+					}
+					default:
+					{
+						int pattern = vector.TryGetProperty("pattern", out JsonElement p) ? p.GetInt32() : 0;
+						bool attachBlock = !vector.TryGetProperty("block", out JsonElement b) || b.GetBoolean();
+						bool attachBuffer = !vector.TryGetProperty("buffer", out JsonElement f) || f.GetBoolean();
+						byte[] saveBlock = Enumerable.Range(0, SystemSave.SaveLength).Select(i => (byte)((i * (pattern * 4 + 7) + 3) & 0xFF)).ToArray();
+						byte[] before = saveBlock.ToArray();
+						SystemSave.SaveBlock = attachBlock ? saveBlock : null;
+						SystemSave.LoadBuffer = attachBuffer ? new byte[4] : null;
+						List<int> log = [];
+						if (entry == 0x006C29A0)
+						{
+							Assert.Equal(returned, (uint)CharacterSlots.SaveSystemBlock(() => log.Add(81), () => log.Add(82)));
+						}
+						else
+						{
+							CharacterSlots.SealSystemBlock(() => log.Add(82));
+						}
+						Assert.Equal(calls.Select(c => c[0]), log);
+						int[][] changed = Enumerable.Range(0, before.Length).Where(i => before[i] != saveBlock[i]).Select(i => new[] { i, (int)saveBlock[i] }).ToArray();
+						Assert.Equal(vector.GetProperty("blockChanged").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetInt32()).ToArray()), changed);
+						break;
+					}
+				}
+			}
+		}
+		finally
+		{
+			(CharacterSaveLoad.LoadBuffer, CharacterSaveLoad.ReadBuffer, GuildSave.LoadBuffer, SystemSave.LoadBuffer, SystemSave.SaveBlock) =
+				(load, read, guild, systemBuffer, block);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

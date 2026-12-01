@@ -149,6 +149,29 @@ public static class CharacterSaveCodec
 			return CharacterSaveComparison.SignatureMismatch;
 		return saveCount != existing.SaveCount ? CharacterSaveComparison.SaveCountMismatch : CharacterSaveComparison.Match;
 	}
+
+	/// <summary>
+	/// 0x006C2614: the register-convention body of <see cref="CompareSystemRecord"/> over raw chunks (eax
+	/// <paramref name="memory"/>, edx <paramref name="stored"/>, empty for null) and the two images whose save counters at
+	/// 0xBA9C decide the last step (ecx <paramref name="candidateImage"/>, the fourth stack word <paramref name="existingImage"/>).
+	/// </summary>
+	/// <returns>0, 2, 4, 5, 6 or 7, as <see cref="CharacterSaveComparison"/>.</returns>
+	[Original(0x006C2614)]
+	public static int CompareChunks(ReadOnlySpan<byte> memory, ReadOnlySpan<byte> stored, ReadOnlySpan<byte> candidateImage, ReadOnlySpan<byte> existingImage)
+	{
+		if (memory.IsEmpty || stored.IsEmpty)
+			return (int)CharacterSaveComparison.Absent;
+		if (BinaryPrimitives.ReadUInt32LittleEndian(memory[0x14..]) > BinaryPrimitives.ReadUInt32LittleEndian(stored[0x14..]))
+			return (int)CharacterSaveComparison.Newer;
+		if (BinaryPrimitives.ReadUInt32LittleEndian(memory[0x04..]) != BinaryPrimitives.ReadUInt32LittleEndian(stored[0x04..]))
+			return (int)CharacterSaveComparison.TimestampMismatch;
+		if (BinaryPrimitives.ReadUInt32LittleEndian(memory[0x08..]) != CharacterSignature
+			|| BinaryPrimitives.ReadUInt32LittleEndian(stored[0x08..]) != CharacterSignature)
+			return (int)CharacterSaveComparison.SignatureMismatch;
+		return BinaryPrimitives.ReadUInt32LittleEndian(candidateImage[0xBA9C..]) != BinaryPrimitives.ReadUInt32LittleEndian(existingImage[0xBA9C..])
+			? (int)CharacterSaveComparison.SaveCountMismatch
+			: (int)CharacterSaveComparison.Match;
+	}
 }
 
 /// <summary>

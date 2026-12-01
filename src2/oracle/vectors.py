@@ -6976,6 +6976,77 @@ def character_slot_more_vectors(read):
     write("006C26E4_family.json", vectors)
 
 
+def character_slot_info_vectors(read):
+    """Batch 176: 0x006C2614 chunk compare, 0x006C44D0 slot info, 0x006C452C floats, 0x006C42D8/0x006C42FC/0x006C4320 buffer releases, 0x006C29A0/0x006C29C8 system seal."""
+    globals_base, scratch, code_page = 0x00A95D90, 0x40140000, 0x40180000
+    image, block, memory_chunk, stored_chunk, existing = 0x40150000, 0x40160000, 0x40170000, 0x40171000, 0x401A0000
+    system_buffer, read_buffer, guild_buffer = 0x40164000, 0x40165000, 0x40166000
+    stubs = [(0x0082E960, quest_window_logger(scratch, 80, b"\xc3")), (0x006FFA24, quest_window_logger(scratch, 81, b"\xc3")),
+             (0x006C2A7C, quest_window_logger(scratch, 82, b"\xc3"))]
+    args = {80: (False, 1), 81: (False, 0), 82: (False, 0)}
+    lengths = {0x006C2614: 102, 0x006C44D0: 90, 0x006C452C: 31, 0x006C42D8: 35, 0x006C42FC: 35, 0x006C4320: 35, 0x006C29A0: 37, 0x006C29C8: 177}
+    words = [0x00A95D9C, 0x00A95DA0, 0x00A95DA4, 0x00A95E24, 0x00A95E28, 0x00A95E2C, 0x00A95E30, 0x00A95E34, 0x00A95E38, 0x00A95E3C]
+    sig = 0xC87ED5B1
+    base_chunks = {"memCount": 5, "storedCount": 5, "memStamp": 0x1234, "storedStamp": 0x1234, "memSig": sig, "storedSig": sig,
+                   "candCount": 9, "existCount": 9, "memNull": False, "storedNull": False}
+    compares = [{}, {"memNull": True}, {"storedNull": True}, {"memCount": 6}, {"memCount": 0xFFFFFFFF, "storedCount": 1},
+                {"memCount": 1, "storedCount": 0xFFFFFFFF}, {"storedStamp": 0x1235}, {"memSig": 0}, {"storedSig": sig ^ 1},
+                {"memSig": 0, "storedStamp": 7}, {"existCount": 10}, {"memCount": 2, "candCount": 0xFFFFFFFF, "existCount": 0}]
+    cases = [("compare", dict(base_chunks, **c)) for c in compares]
+    cases += [("info", {"slot": slot, "used": used}) for slot in range(4) for used in (0, 1, 0xFFFFFFFF)]
+    cases += [("floats", {})]
+    cases += [("release", {"entry": entry, "attached": attached}) for entry in (0x006C42D8, 0x006C42FC, 0x006C4320) for attached in (False, True)]
+    cases += [("save", {"block": b, "buffer": f}) for b in (False, True) for f in (False, True)]
+    cases += [("seal", {"pattern": p}) for p in (0, 1, 2)]
+    vectors = []
+    for kind, p in cases:
+        state = bytearray((i * 13 + 7) & 0xFF for i in range(0xD0))
+        put = lambda address, value: struct.pack_into("<I", state, address - globals_base, value)
+        put(0x00A95E44, image)
+        put(0x00A95DF0, block if p.get("block", True) else 0)
+        put(0x00A95E24, system_buffer if p.get("buffer", True) else 0)
+        put(0x00A95E2C, read_buffer)
+        put(0x00A95E28, guild_buffer)
+        stack, registers = [], {}
+        if kind == "release":
+            entry = p["entry"]
+            put({0x006C42D8: 0x00A95E2C, 0x006C42FC: 0x00A95E28, 0x006C4320: 0x00A95E24}[entry],
+                {0x006C42D8: read_buffer, 0x006C42FC: guild_buffer, 0x006C4320: system_buffer}[entry] if p["attached"] else 0)
+        else:
+            entry = {"compare": 0x006C2614, "info": 0x006C44D0, "floats": 0x006C452C, "save": 0x006C29A0, "seal": 0x006C29C8}[kind]
+        image_bytes = bytearray((i * 7 + 3) & 0xFF for i in range(0xBAA4))
+        existing_bytes = bytearray((i * 5 + 1) & 0xFF for i in range(0xBAA4))
+        mem, sto = bytearray((i * 3 + 2) & 0xFF for i in range(0x20)), bytearray((i * 9 + 4) & 0xFF for i in range(0x20))
+        if kind == "info":
+            for slot in range(4):
+                struct.pack_into("<I", image_bytes, slot * 0x2EA4 + 0x4E4, p["used"] if slot == p["slot"] else 0)
+            stack = [p["slot"]]
+        if kind == "compare":
+            struct.pack_into("<III", mem, 4, p["memStamp"], p["memSig"], 0)
+            struct.pack_into("<I", mem, 0x14, p["memCount"])
+            struct.pack_into("<III", sto, 4, p["storedStamp"], p["storedSig"], 0)
+            struct.pack_into("<I", sto, 0x14, p["storedCount"])
+            struct.pack_into("<I", image_bytes, 0xBA9C, p["candCount"])
+            struct.pack_into("<I", existing_bytes, 0xBA9C, p["existCount"])
+            registers = {"eax": 0 if p["memNull"] else memory_chunk, "edx": 0 if p["storedNull"] else stored_chunk, "ecx": image}
+            stack = [0, 0, 0, existing]
+        block_bytes = bytes((i * (p.get("pattern", 0) * 4 + 7) + 3) & 0xFF for i in range(0xAF0))
+        memory = [(globals_base, bytes(state)), (scratch, bytes(0x2000)), (image, bytes(image_bytes)), (existing, bytes(existing_bytes)),
+                  (block, block_bytes), (memory_chunk, bytes(mem)), (stored_chunk, bytes(sto))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        result, _, cap = run(read, entry, lengths[entry], stack, registers=registers, memory=memory,
+                             capture=[(globals_base, 0xD0), (scratch, 0x2000), (block, 0xAF0)])
+        after = bytes(cap[globals_base])
+        block_after = bytes(cap[block])
+        vector = dict(p)
+        vector.update({"entry": entry, "returned": result, "calls": quest_window_calls(cap, scratch, args),
+                       "globals": {"%08X" % w: struct.unpack_from("<I", after, w - globals_base)[0] for w in words},
+                       "blockChanged": [[i, block_after[i]] for i in range(0xAF0) if block_after[i] != block_bytes[i]]})
+        vectors.append(vector)
+    write("006C44D0_family.json", vectors)
+
+
 
 
 
@@ -7311,6 +7382,7 @@ def main():
     loaded_file_vectors(read)
     character_slot_vectors(read)
     character_slot_more_vectors(read)
+    character_slot_info_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
