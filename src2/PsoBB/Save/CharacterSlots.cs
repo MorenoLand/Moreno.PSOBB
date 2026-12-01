@@ -14,6 +14,18 @@ public static class CharacterSlots
 	/// <summary>Bytes per inventory entry.</summary>
 	public const int InventoryEntryLength = 0x1C;
 
+	/// <summary>Entries an inventory holds.</summary>
+	public const int InventoryCapacity = 30;
+
+	/// <summary>Bytes of an item's fields.</summary>
+	public const int ItemLength = 20;
+
+	/// <summary>The offset of the save counter in the load buffer.</summary>
+	public const int SaveCountOffset = 0xBA9C;
+
+	/// <summary>The offset of the word a seal clears.</summary>
+	public const int SealClearOffset = 0xBAA0;
+
 	/// <summary>The equipped bit of an inventory entry's flags.</summary>
 	public const uint EquippedFlag = 8;
 
@@ -81,5 +93,113 @@ public static class CharacterSlots
 		int serial = unchecked(BinaryPrimitives.ReadInt32LittleEndian(record.AsSpan(0x14)) + 1);
 		BinaryPrimitives.WriteInt32LittleEndian(record.AsSpan(0x14), serial);
 		return serial;
+	}
+
+	/// <summary>0x006C26E4: increments the load buffer's save counter at <see cref="SaveCountOffset"/>, when it is attached.</summary>
+	[Original(0x006C26E4)]
+	public static void IncrementSaveCount()
+	{
+		byte[]? buffer = CharacterSaveLoad.LoadBuffer;
+		if (buffer is null)
+		{
+			return;
+		}
+		Span<byte> count = buffer.AsSpan(SaveCountOffset, 4);
+		BinaryPrimitives.WriteInt32LittleEndian(count, unchecked(BinaryPrimitives.ReadInt32LittleEndian(count) + 1));
+	}
+
+	/// <summary>
+	/// 0x006C26FC: seals a character image: clears the checksum at +0 and the word at <see cref="SealClearOffset"/>,
+	/// then stores the <see cref="SaveChecksum.Crc32"/> of all <see cref="CharacterSaveLoad.SaveLength"/> bytes at +0.
+	/// </summary>
+	[Original(0x006C26FC)]
+	public static void Seal(Span<byte> image)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(image, 0);
+		BinaryPrimitives.WriteInt32LittleEndian(image[SealClearOffset..], 0);
+		BinaryPrimitives.WriteUInt32LittleEndian(image, SaveChecksum.Crc32(image[..CharacterSaveLoad.SaveLength]));
+	}
+
+	/// <summary>0x006C4344: the system record's halfword at +0x27C0, or zero when none is attached.</summary>
+	[Original(0x006C4344)]
+	public static int SystemHalf27C0() => SystemHalf(0x27C0);
+
+	/// <summary>0x006C4358: the system record's halfword at +0x27C2, or zero when none is attached.</summary>
+	[Original(0x006C4358)]
+	public static int SystemHalf27C2() => SystemHalf(0x27C2);
+
+	/// <summary>0x006C436C: the system record's halfword at +0x27C4, or zero when none is attached.</summary>
+	[Original(0x006C436C)]
+	public static int SystemHalf27C4() => SystemHalf(0x27C4);
+
+	/// <summary>0x006C4380: the system record's halfword at +0x27C6, or zero when none is attached.</summary>
+	[Original(0x006C4380)]
+	public static int SystemHalf27C6() => SystemHalf(0x27C6);
+
+	/// <summary>0x006C4394: the system record's halfword at +0x27C8, or zero when none is attached.</summary>
+	[Original(0x006C4394)]
+	public static int SystemHalf27C8() => SystemHalf(0x27C8);
+
+	/// <summary>0x006C43A8: the system record's halfword at +0x29AC, or zero when none is attached.</summary>
+	[Original(0x006C43A8)]
+	public static int SystemHalf29AC() => SystemHalf(0x29AC);
+
+	/// <summary>0x006C43BC: the system record's halfword at +0x29AE, or zero when none is attached.</summary>
+	[Original(0x006C43BC)]
+	public static int SystemHalf29AE() => SystemHalf(0x29AE);
+
+	/// <summary>0x006C43D0: the system record's halfword at +0x29B0, or zero when none is attached.</summary>
+	[Original(0x006C43D0)]
+	public static int SystemHalf29B0() => SystemHalf(0x29B0);
+
+	/// <summary>0x006C43E4: the system record's halfword at +0x29B2, or zero when none is attached.</summary>
+	[Original(0x006C43E4)]
+	public static int SystemHalf29B2() => SystemHalf(0x29B2);
+
+	/// <summary>
+	/// 0x006C43F8: adds <paramref name="item"/> to the player record's inventory (<see cref="AddInventoryItem"/>) when the
+	/// record is attached.
+	/// </summary>
+	/// <returns>1 when the record is attached, otherwise zero.</returns>
+	[Original(0x006C43F8)]
+	public static int AddItem(ReadOnlySpan<byte> item)
+	{
+		byte[]? record = CharacterSaveLoad.PlayerRecord;
+		if (record is null)
+		{
+			return 0;
+		}
+		AddInventoryItem(record, item);
+		return 1;
+	}
+
+	/// <summary>
+	/// 0x006C4414: appends an entry to an inventory of fewer than <see cref="InventoryCapacity"/> entries: its +0 byte
+	/// cleared, +1 set to 0xFF, flags at +4 cleared, the 20-byte item at +8 reset (<see cref="CharacterSaveFixup.ClearItem"/>)
+	/// and then copied from <paramref name="item"/>, and the count incremented.
+	/// </summary>
+	/// <returns>1 when added, zero when the inventory is full.</returns>
+	[Original(0x006C4414)]
+	public static int AddInventoryItem(Span<byte> inventory, ReadOnlySpan<byte> item)
+	{
+		int count = inventory[0];
+		if (count >= InventoryCapacity)
+		{
+			return 0;
+		}
+		Span<byte> entry = inventory.Slice(4 + count * InventoryEntryLength, InventoryEntryLength);
+		entry[1] = 0xFF;
+		entry[0] = 0;
+		BinaryPrimitives.WriteInt32LittleEndian(entry[4..], 0);
+		CharacterSaveFixup.ClearItem(entry[8..]);
+		item[..ItemLength].CopyTo(entry[8..]);
+		inventory[0] = unchecked((byte)(count + 1));
+		return 1;
+	}
+
+	private static int SystemHalf(int offset)
+	{
+		byte[]? record = CharacterSaveLoad.SystemRecord;
+		return record is null ? 0 : BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(offset));
 	}
 }

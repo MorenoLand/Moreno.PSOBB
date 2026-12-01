@@ -108,7 +108,7 @@ def extended_from_double(value):
     return mantissa.to_bytes(8, "little") + ((sign << 15) | encoded).to_bytes(2, "little")
 
 
-def execute(read, pieces, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None, code_hook=None):
+def execute(read, pieces, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None, code_hook=None, count=1000000):
     """Run one function with stack and memory inputs and return the machine."""
     machine = Uc(UC_ARCH_X86, UC_MODE_32)
     mapped = set()
@@ -182,7 +182,7 @@ def execute(read, pieces, address, size, stack=(), registers=None, memory=(), ca
     if fpcw is not None:
         machine.reg_write(UC_X86_REG_FPCW, fpcw)
     try:
-        machine.emu_start(address, 0xFFFFFFFF, count=1000000)
+        machine.emu_start(address, 0xFFFFFFFF, count=count)
     except UcError:
         if machine.reg_read(UC_X86_REG_EIP) != 0xFFFFFFFF:
             raise
@@ -192,9 +192,9 @@ def execute(read, pieces, address, size, stack=(), registers=None, memory=(), ca
     return machine, captured
 
 
-def run(read, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None, code_hook=None):
+def run(read, address, size, stack=(), registers=None, memory=(), capture=(), fs_base=None, code_hook=None, count=1000000):
     """Run one function with stack and memory inputs and return eax, edx and captured memory."""
-    machine, captured = execute(read, PIECES, address, size, stack, registers, memory, capture, fs_base, code_hook)
+    machine, captured = execute(read, PIECES, address, size, stack, registers, memory, capture, fs_base, code_hook, count)
     eax = machine.reg_read(UC_X86_REG_EAX) & 0xFFFFFFFF
     edx = machine.reg_read(UC_X86_REG_EDX) & 0xFFFFFFFF
     return eax, edx, captured
@@ -6940,6 +6940,42 @@ def character_slot_vectors(read):
     write("006C1A08_family.json", vectors)
 
 
+def character_slot_more_vectors(read):
+    """Batch 175 (image bytes (i * 7 + 3), record bytes (i * 11 + 5), each with the count written): 0x006C26E4 save counter, 0x006C26FC seal, 0x006C4344..0x006C43E4 system halfwords, 0x006C43F8/0x006C4414 item adds."""
+    globals_base, image, record, item = 0x00A95DB0, 0x40150000, 0x40170000, 0x4016F000
+    lengths = {0x006C26E4: 17, 0x006C26FC: 167, 0x006C43F8: 28, 0x006C4414: 108}
+    for address in (0x6C4344, 0x6C4358, 0x6C436C, 0x6C4380, 0x6C4394, 0x6C43A8, 0x6C43BC, 0x6C43D0, 0x6C43E4):
+        lengths[address] = 20
+    cases = [  # (entry, attach load buffer, attach system record, attach player record, count or counter, stack, ecx, eax)
+        (0x006C26E4, False, False, False, 0, [], 0, 0), (0x006C26E4, True, False, False, 7, [], 0, 0),
+        (0x006C26E4, True, False, False, -1, [], 0, 0), (0x006C26FC, False, False, False, 0, [], 0, image)]
+    cases += [(address, False, attach, False, 0, [], 0, 0) for address in sorted(lengths) if lengths[address] == 20 for attach in (False, True)]
+    cases += [(0x006C43F8, False, False, False, 0, [item], 0, 0), (0x006C43F8, False, False, True, 2, [item], 0, 0),
+              (0x006C43F8, False, False, True, 30, [item], 0, 0), (0x006C4414, False, False, False, 0, [item], record, 0),
+              (0x006C4414, False, False, False, 29, [item], record, 0), (0x006C4414, False, False, False, 30, [item], record, 0),
+              (0x006C4414, False, False, False, 200, [item], record, 0)]
+    vectors = []
+    for entry, attach_load, attach_system, attach_player, count, stack, ecx, eax in cases:
+        state = bytearray(0xA0)
+        struct.pack_into("<I", state, 0x00A95E44 - globals_base, image if attach_load else 0)
+        struct.pack_into("<I", state, 0x00A95DF8 - globals_base, record if attach_system else 0)
+        struct.pack_into("<I", state, 0x00A95DFC - globals_base, record if attach_player else 0)
+        image_bytes = bytearray((i * 7 + 3) & 0xFF for i in range(0xBAA4))
+        struct.pack_into("<i", image_bytes, 0xBA9C, count)
+        record_bytes = bytearray((i * 11 + 5) & 0xFF for i in range(0x2A00))
+        record_bytes[0] = count & 0xFF
+        item_bytes = bytes((i * 17 + 9) & 0xFF for i in range(0x20))
+        memory = [(globals_base, bytes(state)), (image, bytes(image_bytes)), (record, bytes(record_bytes)), (item, item_bytes)]
+        registers = {"ecx": ecx, "eax": eax}
+        result, _, cap = run(read, entry, lengths[entry], stack, registers=registers, memory=memory, capture=[(image, 0xBAA4), (record, 0x2A00)],
+                             count=5000000)
+        changed = lambda before, after: [[i, after[i]] for i in range(len(before)) if before[i] != after[i]]
+        vectors.append({"entry": entry, "attachLoad": attach_load, "attachSystem": attach_system, "attachPlayer": attach_player, "count": count,
+                        "itemHex": item_bytes.hex(), "returned": result, "imageChanged": changed(image_bytes, bytes(cap[image])),
+                        "recordChanged": changed(record_bytes, bytes(cap[record]))})
+    write("006C26E4_family.json", vectors)
+
+
 
 
 
@@ -7274,6 +7310,7 @@ def main():
     quest_flag_editor_step_vectors(read)
     loaded_file_vectors(read)
     character_slot_vectors(read)
+    character_slot_more_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

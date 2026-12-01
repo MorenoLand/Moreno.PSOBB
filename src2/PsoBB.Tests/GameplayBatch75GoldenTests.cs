@@ -5505,6 +5505,74 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void CharacterSlotWrites_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C26E4_family.json");
+		Assert.Equal(29, vectors.Length);
+		(byte[]? load, byte[]? system, byte[]? player) = (CharacterSaveLoad.LoadBuffer, CharacterSaveLoad.SystemRecord, CharacterSaveLoad.PlayerRecord);
+		static void AssertChanged(byte[] before, byte[] after, JsonElement expected)
+		{
+			int[][] changed = Enumerable.Range(0, before.Length).Where(i => before[i] != after[i]).Select(i => new[] { i, (int)after[i] }).ToArray();
+			Assert.Equal(expected.EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetInt32()).ToArray()), changed);
+		}
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int count = vector.GetProperty("count").GetInt32();
+				byte[] image = Enumerable.Range(0, CharacterSaveLoad.SaveLength).Select(i => (byte)((i * 7 + 3) & 0xFF)).ToArray();
+				BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(CharacterSlots.SaveCountOffset), count);
+				byte[] record = Enumerable.Range(0, 0x2A00).Select(i => (byte)((i * 11 + 5) & 0xFF)).ToArray();
+				record[0] = (byte)count;
+				byte[] imageBefore = image.ToArray(), recordBefore = record.ToArray();
+				byte[] item = Convert.FromHexString(vector.GetProperty("itemHex").GetString()!);
+				CharacterSaveLoad.LoadBuffer = vector.GetProperty("attachLoad").GetBoolean() ? image : null;
+				CharacterSaveLoad.SystemRecord = vector.GetProperty("attachSystem").GetBoolean() ? record : null;
+				CharacterSaveLoad.PlayerRecord = vector.GetProperty("attachPlayer").GetBoolean() ? record : null;
+				uint expected = vector.GetProperty("returned").GetUInt32();
+				int entry = vector.GetProperty("entry").GetInt32();
+				switch (entry)
+				{
+					case 0x006C26E4:
+						CharacterSlots.IncrementSaveCount();
+						break;
+					case 0x006C26FC:
+						CharacterSlots.Seal(image);
+						Assert.Equal(expected, BinaryPrimitives.ReadUInt32LittleEndian(image));
+						break;
+					case 0x006C43F8:
+						Assert.Equal(expected, (uint)CharacterSlots.AddItem(item));
+						break;
+					case 0x006C4414:
+						Assert.Equal(expected, (uint)CharacterSlots.AddInventoryItem(record, item));
+						break;
+					default:
+						Func<int> getter = entry switch
+						{
+							0x006C4344 => CharacterSlots.SystemHalf27C0,
+							0x006C4358 => CharacterSlots.SystemHalf27C2,
+							0x006C436C => CharacterSlots.SystemHalf27C4,
+							0x006C4380 => CharacterSlots.SystemHalf27C6,
+							0x006C4394 => CharacterSlots.SystemHalf27C8,
+							0x006C43A8 => CharacterSlots.SystemHalf29AC,
+							0x006C43BC => CharacterSlots.SystemHalf29AE,
+							0x006C43D0 => CharacterSlots.SystemHalf29B0,
+							_ => CharacterSlots.SystemHalf29B2,
+						};
+						Assert.Equal(expected, (uint)getter());
+						break;
+				}
+				AssertChanged(imageBefore, image, vector.GetProperty("imageChanged"));
+				AssertChanged(recordBefore, record, vector.GetProperty("recordChanged"));
+			}
+		}
+		finally
+		{
+			(CharacterSaveLoad.LoadBuffer, CharacterSaveLoad.SystemRecord, CharacterSaveLoad.PlayerRecord) = (load, system, player);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
