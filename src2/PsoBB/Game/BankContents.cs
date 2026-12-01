@@ -352,6 +352,107 @@ public static class BankContents
 	private static byte[] RequireContents() =>
 		Contents ?? throw new InvalidOperationException("The bank contents at 0x00A95EE0 are not allocated.");
 
+	/// <summary>The first float <see cref="ResetFloats"/> sets, at <c>0x00A95EC0</c>.</summary>
+	[OriginalGlobal(0x00A95EC0)]
+	public static float FloatA95EC0 { get; set; }
+
+	/// <summary>The second float <see cref="ResetFloats"/> sets, at <c>0x00A95EC4</c>.</summary>
+	[OriginalGlobal(0x00A95EC4)]
+	public static float FloatA95EC4 { get; set; }
+
+	/// <summary>The third float <see cref="ResetFloats"/> sets, at <c>0x00A95EC8</c>.</summary>
+	[OriginalGlobal(0x00A95EC8)]
+	public static float FloatA95EC8 { get; set; }
+
+	/// <summary>0x006CA068: sets the three floats at <c>0x00A95EC0</c> to 1.0, 8.0 and 1.5.</summary>
+	[Original(0x006CA068)]
+	public static void ResetFloats()
+	{
+		FloatA95EC0 = 1.0f;
+		FloatA95EC4 = 8.0f;
+		FloatA95EC8 = 1.5f;
+	}
+
+	/// <summary>
+	/// 0x006CA088: stores the contents' <see cref="ComputeChecksum"/> in <see cref="Checksum"/>, sends the eight-byte
+	/// request <c>BB 02 FF FF</c> with that checksum (0x800518) and sets <see cref="Awaiting"/>. The original also formats a
+	/// "Req(%08X) %d items %d meseta" line (0x858BF5) that nothing reads.
+	/// </summary>
+	[Original(0x006CA088)]
+	public static void RequestContents(Action<byte[]> send)
+	{
+		ArgumentNullException.ThrowIfNull(send);
+		Checksum = ComputeChecksum(RequireContents());
+		byte[] packet = [0xBB, 0x02, 0xFF, 0xFF, 0, 0, 0, 0];
+		BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(4), Checksum);
+		send(packet);
+		Awaiting = 1;
+	}
+
+	/// <summary>
+	/// 0x006C9C2C: sends the meseta deposit <c>BD 04 FF FF</c>, -1, <paramref name="amount"/>, 0, 0, <c>FF FF</c>
+	/// (0x800518) and adds <paramref name="amount"/> to the meseta word. The amount arrives in <c>eax</c>.
+	/// </summary>
+	/// <returns><see langword="true"/>.</returns>
+	[Original(0x006C9C2C)]
+	public static bool DepositMeseta(int amount, Action<byte[]> send)
+	{
+		ArgumentNullException.ThrowIfNull(send);
+		send(MesetaPacket(amount, 0));
+		byte[] contents = RequireContents();
+		BinaryPrimitives.WriteInt32LittleEndian(contents.AsSpan(4), unchecked(BinaryPrimitives.ReadInt32LittleEndian(contents.AsSpan(4)) + amount));
+		return true;
+	}
+
+	/// <summary>
+	/// 0x006C9EAC: when the meseta word is at least <paramref name="amount"/>, takes it off and sends the meseta withdrawal
+	/// <c>BD 04 FF FF</c>, -1, <paramref name="amount"/>, 1, 0, <c>FF FF</c> (0x800518). The amount arrives in <c>eax</c>.
+	/// </summary>
+	/// <returns><see langword="true"/> when the bank held enough meseta.</returns>
+	[Original(0x006C9EAC)]
+	public static bool WithdrawMeseta(int amount, Action<byte[]> send)
+	{
+		ArgumentNullException.ThrowIfNull(send);
+		byte[] contents = RequireContents();
+		int meseta = BinaryPrimitives.ReadInt32LittleEndian(contents.AsSpan(4));
+		if (meseta < amount)
+		{
+			return false;
+		}
+		BinaryPrimitives.WriteInt32LittleEndian(contents.AsSpan(4), meseta - amount);
+		send(MesetaPacket(amount, 1));
+		return true;
+	}
+
+	/// <summary>
+	/// 0x006CA2A0: allocates the contents (0x8581C5) with every entry reset when there are none, then clears them
+	/// (<see cref="CharacterSaveFixup.ClearItemBlock"/>), stores their <see cref="ComputeChecksum"/> in
+	/// <see cref="Checksum"/> and clears <see cref="Awaiting"/>.
+	/// </summary>
+	[Original(0x006CA2A0)]
+	public static void Allocate()
+	{
+		if (Contents is null)
+		{
+			byte[] contents = new byte[Length];
+			for (int index = 0; index < Capacity; index++)
+			{
+				CharacterSaveFixup.ClearItemBlockEntry(Entry(contents, index));
+			}
+			Contents = contents;
+		}
+		CharacterSaveFixup.ClearItemBlock(Contents);
+		Checksum = ComputeChecksum(Contents);
+		Awaiting = 0;
+	}
+
+	private static byte[] MesetaPacket(int amount, byte direction)
+	{
+		byte[] packet = [0xBD, 0x04, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, direction, 0, 0xFF, 0xFF];
+		BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(8), amount);
+		return packet;
+	}
+
 	private static Span<byte> Entry(byte[] contents, int index) => contents.AsSpan(EntriesOffset + index * EntrySize, EntrySize);
 
 	private static bool InUse(ReadOnlySpan<byte> entry) => BinaryPrimitives.ReadInt16LittleEndian(entry[InUseOffset..]) != 0;

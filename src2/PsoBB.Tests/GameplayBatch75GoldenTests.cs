@@ -6294,6 +6294,136 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingBankWindowHost(int ready, int confirm) : IBankWindowHost
+	{
+		public List<int[]> Calls { get; } = [];
+
+		public List<byte[]> Packets { get; } = [];
+
+		public bool Ready(byte[] window)
+		{
+			Calls.Add([114]);
+			return ready != 0;
+		}
+
+		public bool Confirmed(byte[] window)
+		{
+			Calls.Add([113]);
+			return confirm != 0;
+		}
+
+		public void Apply(byte[] window, int value, int flag) => Calls.Add([115, value, flag]);
+
+		public void Refresh(byte[] window) => Calls.Add([112]);
+
+		public void Send(byte[] packet)
+		{
+			Calls.Add([111]);
+			Packets.Add(packet);
+		}
+	}
+
+	[Fact]
+	public void BankWindow_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006CA088_family.json");
+		Assert.Equal(25, vectors.Length);
+		(byte[]? contents, uint checksum, int awaiting, int ecc, int ed0) =
+			(BankContents.Contents, BankContents.Checksum, BankContents.Awaiting, BankContents.WordA95ECC, BankContents.WordA95ED0);
+		float[] floats = [BankContents.FloatA95EC0, BankContents.FloatA95EC4, BankContents.FloatA95EC8];
+		static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
+		static int Word(byte[] globals, uint address) => BinaryPrimitives.ReadInt32LittleEndian(globals.AsSpan((int)(address - 0x00A95EC0)));
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				byte[] globalsAfter = Convert.FromHexString(vector.GetProperty("globalsAfterHex").GetString()!);
+				byte[] bank = Convert.FromHexString(vector.GetProperty("bankHex").GetString()!);
+				byte[] window = Convert.FromHexString(vector.GetProperty("windowHex").GetString()!);
+				int[] calls = vector.GetProperty("calls").EnumerateArray().Select(c => (int)c[0].GetUInt32()).Where(i => i != 108 && i != 106).ToArray();
+				BankContents.Contents = Word(globals, 0x00A95EE0) == 0 ? null : bank;
+				(BankContents.Checksum, BankContents.Awaiting) = ((uint)Word(globals, 0x00A95EE4), Word(globals, 0x00A95EE8));
+				(BankContents.WordA95ECC, BankContents.WordA95ED0) = (Word(globals, 0x00A95ECC), Word(globals, 0x00A95ED0));
+				(BankContents.FloatA95EC0, BankContents.FloatA95EC4, BankContents.FloatA95EC8) =
+					(BitConverter.Int32BitsToSingle(Word(globals, 0x00A95EC0)), BitConverter.Int32BitsToSingle(Word(globals, 0x00A95EC4)),
+					 BitConverter.Int32BitsToSingle(Word(globals, 0x00A95EC8)));
+				var host = new LoggingBankWindowHost(vector.TryGetProperty("ready", out JsonElement r) ? r.GetInt32() : 0,
+					vector.TryGetProperty("confirm", out JsonElement c) ? c.GetInt32() : 0);
+				switch (entry)
+				{
+					case 0x006CA068:
+						BankContents.ResetFloats();
+						break;
+					case 0x006CA088:
+						BankContents.RequestContents(host.Send);
+						break;
+					case 0x006C9C2C:
+						Assert.True(BankContents.DepositMeseta(vector.GetProperty("amount").GetInt32(), host.Send));
+						Assert.Equal(1u, returned);
+						break;
+					case 0x006C9EAC:
+						Assert.Equal(returned != 0, BankContents.WithdrawMeseta(vector.GetProperty("amount").GetInt32(), host.Send));
+						break;
+					case 0x006CA2A0:
+						BankContents.Allocate();
+						if (!vector.GetProperty("attached").GetBoolean())
+						{
+							bank = BankContents.Contents!;
+							Assert.Equal(vector.GetProperty("allocationAfterHex").GetString(), Hex(bank));
+						}
+						break;
+					case 0x006CA22C:
+						BankWindow.WaitForContents(window);
+						break;
+					case 0x006CA258:
+						BankWindow.Open(vector.GetProperty("window").GetBoolean() ? window : null);
+						break;
+					case 0x006C9FB4:
+						BankWindow.EnterState14(window);
+						break;
+					case 0x006CA240:
+						BankWindow.Request(window, host);
+						break;
+					default:
+						BankWindow.Update(window, host);
+						break;
+				}
+				Assert.Equal(calls, host.Calls.Select(call => call[0]).ToArray());
+				foreach (int[] call in host.Calls.Where(call => call[0] == 115))
+				{
+					int[] expected = vector.GetProperty("calls").EnumerateArray().First(x => x[0].GetUInt32() == 115).EnumerateArray().Select(x => (int)x.GetUInt32()).ToArray();
+					Assert.Equal(expected[2..4], call[1..]);
+				}
+				if (host.Packets.Count > 0)
+				{
+					string packet = vector.GetProperty("packetHex").GetString()!;
+					Assert.Equal(packet[..(host.Packets[0].Length * 2)], Hex(host.Packets[0]));
+					Assert.Equal(host.Packets[0][1] * 4, host.Packets[0].Length);
+				}
+				if (!vector.TryGetProperty("attached", out JsonElement attached) || attached.GetBoolean())
+				{
+					Assert.Equal(vector.GetProperty("bankAfterHex").GetString(), Hex(bank));
+				}
+				Assert.Equal(vector.GetProperty("windowAfterHex").GetString(), Hex(window));
+				Assert.Equal((uint)Word(globalsAfter, 0x00A95EE4), BankContents.Checksum);
+				Assert.Equal(Word(globalsAfter, 0x00A95EE8), BankContents.Awaiting);
+				Assert.Equal(Word(globalsAfter, 0x00A95ECC), BankContents.WordA95ECC);
+				Assert.Equal(Word(globalsAfter, 0x00A95ED0), BankContents.WordA95ED0);
+				Assert.Equal(Word(globalsAfter, 0x00A95EC0), BitConverter.SingleToInt32Bits(BankContents.FloatA95EC0));
+				Assert.Equal(Word(globalsAfter, 0x00A95EC8), BitConverter.SingleToInt32Bits(BankContents.FloatA95EC8));
+			}
+		}
+		finally
+		{
+			(BankContents.Contents, BankContents.Checksum, BankContents.Awaiting, BankContents.WordA95ECC, BankContents.WordA95ED0) =
+				(contents, checksum, awaiting, ecc, ed0);
+			(BankContents.FloatA95EC0, BankContents.FloatA95EC4, BankContents.FloatA95EC8) = (floats[0], floats[1], floats[2]);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{

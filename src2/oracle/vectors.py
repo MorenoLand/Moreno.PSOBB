@@ -7565,6 +7565,70 @@ def bank_query_vectors(read):
     write("006C9100_family.json", vectors)
 
 
+def bank_window_vectors(read):
+    """Batch 185: bank requests 0x006CA088/0x006C9C2C/0x006C9EAC, the allocation 0x006CA2A0, 0x006CA068 and the bank window states 0x006CA22C, 0x006CA258, 0x006C9FB4, 0x006CA240, 0x006CA0F0."""
+    globals_base, scratch, code_page, window = 0x00A95D90, 0x40140000, 0x40180000, 0x4012B000
+    bank, allocation, vtable = 0x40150000, 0x40158000, 0x40142000
+    config = scratch + 0x3C0
+    value = lambda k, n=0: b"\xa1" + struct.pack("<I", config + 4 * k) + (b"\xc2" + struct.pack("<H", n) if n else b"\xc3")
+    copy_packet = b"\x56\x57\x8b\xf1\xbf" + struct.pack("<I", scratch + 0x800) + b"\xb9\x04\x00\x00\x00\xf3\xa5\x5f\x5e\xc3"
+    stubs = [(0x00800518, quest_window_logger(scratch, 111, copy_packet)), (0x00858BF5, quest_window_logger(scratch, 108, b"\xc3")),
+             (0x008581C5, quest_window_logger(scratch, 106, value(0))), (0x006DC7D4, quest_window_logger(scratch, 112, b"\xc3")),
+             (0x006DC988, quest_window_logger(scratch, 113, value(1))), (code_page + 0x1000, quest_window_logger(scratch, 114, value(2))),
+             (code_page + 0x1100, quest_window_logger(scratch, 115, b"\xc2\x08\x00"))]
+    args = {111: (True, 0), 108: (False, 5), 106: (False, 1), 112: (True, 0), 113: (True, 0), 114: (True, 0), 115: (True, 2)}
+    lengths = {0x006CA068: 31, 0x006CA088: 101, 0x006C9C2C: 80, 0x006C9EAC: 91, 0x006CA2A0: 207, 0x006CA22C: 18, 0x006CA258: 36,
+               0x006C9FB4: 8, 0x006CA240: 24, 0x006CA0F0: 52}
+    cases = [(0x006CA068, {}), (0x006CA088, {"count": 3})]
+    cases += [(0x006C9C2C, {"amount": a, "meseta": m}) for a, m in ((0, 5), (100, 5), (-7, 5), (1, 0x7FFFFFFF))]
+    cases += [(0x006C9EAC, {"amount": a, "meseta": m}) for a, m in ((0, 5), (5, 5), (6, 5), (3, 5), (-2, 5), (10, -1))]
+    cases += [(0x006CA2A0, {"attached": a, "count": 9}) for a in (True, False)]
+    cases += [(0x006CA22C, {"awaiting": w}) for w in (0, 1, 7)]
+    cases += [(0x006CA258, {"window": w}) for w in (True, False)]
+    cases += [(0x006C9FB4, {}), (0x006CA240, {"count": 2})]
+    cases += [(0x006CA0F0, {"ready": r, "confirm": c}) for r, c in ((0, 1), (1, 0), (1, 1), (5, 2))]
+    vectors = []
+    for entry, p in cases:
+        state = bytearray((i * 13 + 7) & 0xFF for i in range(0x160))
+        struct.pack_into("<I", state, 0xA95EE0 - globals_base, bank if p.get("attached", True) else 0)
+        struct.pack_into("<I", state, 0xA95EE4 - globals_base, 0x11223344)
+        struct.pack_into("<I", state, 0xA95EE8 - globals_base, p.get("awaiting", 3))
+        bank_bytes = bytearray((i * 7 + 1) & 0xFF for i in range(0x12C8))
+        struct.pack_into("<ii", bank_bytes, 0, p.get("count", 4), p.get("meseta", 1000))
+        window_image = bytearray((i * 5 + 3) & 0xFF for i in range(0x40))
+        struct.pack_into("<I", window_image, 0, vtable)
+        table = bytearray(0x40)
+        struct.pack_into("<I", table, 0x14, code_page + 0x1100)
+        struct.pack_into("<I", table, 0x20, code_page + 0x1000)
+        work = bytearray(0x2000)
+        struct.pack_into("<III", work, 0x3C0, allocation, p.get("confirm", 0), p.get("ready", 0))
+        registers = {"ecx": window}
+        stack = []
+        if "amount" in p:
+            registers["eax"] = p["amount"] & 0xFFFFFFFF
+        if entry == 0x006CA258:
+            stack = [window if p["window"] else 0]
+        memory = [(globals_base, bytes(state)), (scratch, bytes(work)), (bank, bytes(bank_bytes)), (allocation, bytes((i * 3 + 1) & 0xFF for i in range(0x12C8))),
+                  (window, bytes(window_image)), (vtable, bytes(table)), (0x40106000, bytes(8))]
+        for index, (address, stub) in enumerate(stubs):
+            if address >= code_page:
+                memory.append((address, stub))
+            else:
+                memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        result, _, cap = run(read, entry, lengths[entry], stack, registers=registers, memory=memory, fs_base=0x40106000,
+                             capture=[(globals_base, 0x160), (scratch, 0x2000), (bank, 0x12C8), (allocation, 0x12C8), (window, 0x40)])
+        calls = quest_window_calls(cap, scratch, args)
+        vector = dict(p)
+        vector.update({"entry": entry, "windowAddress": window, "allocation": allocation, "returned": result, "calls": calls,
+                       "packetHex": bytes(cap[scratch][0x800:0x810]).hex() if any(c[0] == 111 for c in calls) else "",
+                       "globalsHex": bytes(state[0x130:0x15C]).hex(), "globalsAfterHex": bytes(cap[globals_base][0x130:0x15C]).hex(),
+                       "bankHex": bytes(bank_bytes).hex(), "bankAfterHex": bytes(cap[bank]).hex(),
+                       "allocationAfterHex": bytes(cap[allocation]).hex(),
+                       "windowHex": bytes(window_image).hex(), "windowAfterHex": bytes(cap[window]).hex()})
+        vectors.append(vector)
+    write("006CA088_family.json", vectors)
+
+
 
 
 
@@ -7909,6 +7973,7 @@ def main():
     bank_entry_vectors(read)
     bank_deposit_vectors(read)
     bank_query_vectors(read)
+    bank_window_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
