@@ -7668,6 +7668,68 @@ def bank_sort_vectors(read):
     write("006DBEDC_family.json", vectors)
 
 
+def bank_meseta_dialog_vectors(read):
+    """Batch 187: the bank meseta dialog handlers 0x006C9B94 (deposit) and 0x006C9E14 (withdraw)."""
+    scratch, code_page, window, vtable = 0x40140000, 0x40180000, 0x4012B000, 0x40142000
+    bank, record, dialog, player, display = 0x40150000, 0x40160000, 0x40170000, 0x40171000, 0x40172000
+    config = scratch + 0x3C0
+    copy_packet = b"\x56\x57\x8b\xf1\xbf" + struct.pack("<I", scratch + 0x800) + b"\xb9\x04\x00\x00\x00\xf3\xa5\x5f\x5e\xc3"
+    stubs = [(0x00800518, quest_window_logger(scratch, 111, copy_packet)), (0x007772BC, quest_window_logger(scratch, 116, b"\xc2\x04\x00")),
+             (0x00770D30, quest_window_logger(scratch, 117, b"\xc2\x04\x00")), (0x0073F040, quest_window_logger(scratch, 118, b"\xc2\x04\x00")),
+             (0x007127B0, quest_window_logger(scratch, 119, b"\xc3")),
+             (0x006C1BD4, quest_window_logger(scratch, 120, b"\xa1" + struct.pack("<I", config) + b"\xc3")),
+             (code_page + 0x1100, quest_window_logger(scratch, 115, b"\xc2\x08\x00"))]
+    args = {111: (True, 0), 116: (True, 1), 117: (True, 1), 118: (True, 1), 119: (True, 0), 120: (False, 1), 115: (True, 2)}
+    cases = []
+    for entry in (0x006C9B94, 0x006C9E14):
+        cases += [(entry, {"dialog": False, "flags": 2, "amount": 5, "meseta": 50, "display": True}),
+                  (entry, {"dialog": True, "flags": 0, "amount": 5, "meseta": 50, "display": True}),
+                  (entry, {"dialog": True, "flags": 2, "amount": 100, "meseta": 1000, "display": True}),
+                  (entry, {"dialog": True, "flags": 2, "amount": 100, "meseta": 50, "display": False}),
+                  (entry, {"dialog": True, "flags": 4, "amount": 7, "meseta": 50, "display": True}),
+                  (entry, {"dialog": True, "flags": 6, "amount": 30, "meseta": 30, "display": True}),
+                  (entry, {"dialog": True, "flags": 0x8002, "amount": -5, "meseta": 20, "display": True}),
+                  (entry, {"dialog": True, "flags": 0xFFF9, "amount": 9, "meseta": 20, "display": False})]
+    vectors = []
+    for entry, p in cases:
+        bank_bytes = bytearray((i * 7 + 1) & 0xFF for i in range(0x12C8))
+        struct.pack_into("<ii", bank_bytes, 0, 6, p["meseta"])
+        record_bytes = bytes((i * 3 + 5) & 0xFF for i in range(0x1600))
+        window_image = bytearray((i * 5 + 3) & 0xFF for i in range(0x50))
+        struct.pack_into("<I", window_image, 0, vtable)
+        struct.pack_into("<I", window_image, 0x24, player)
+        struct.pack_into("<I", window_image, 0x34, dialog if p["dialog"] else 0)
+        struct.pack_into("<I", window_image, 0x40, display if p["display"] else 0)
+        dialog_image = bytearray((i * 9 + 2) & 0xFF for i in range(0x80))
+        struct.pack_into("<H", dialog_image, 0x60, p["flags"])
+        struct.pack_into("<i", dialog_image, 0x70, p["amount"])
+        table = bytearray(0x40)
+        struct.pack_into("<I", table, 0x14, code_page + 0x1100)
+        work = bytearray(0x2000)
+        struct.pack_into("<I", work, 0x3C0, record)
+        state = bytearray(0x10)
+        struct.pack_into("<II", state, 0, bank, 0x11223344)
+        memory = [(0x00A95EE0, bytes(state)), (scratch, bytes(work)), (bank, bytes(bank_bytes)), (record, record_bytes),
+                  (window, bytes(window_image)), (vtable, bytes(table)), (dialog, bytes(dialog_image))]
+        for index, (address, stub) in enumerate(stubs):
+            if address >= code_page:
+                memory.append((address, stub))
+            else:
+                memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        result, _, cap = run(read, entry, 148, [], registers={"ecx": window}, memory=memory,
+                             capture=[(0x00A95EE0, 0x10), (scratch, 0x2000), (bank, 0x12C8), (record, 0x1600), (window, 0x50), (dialog, 0x80)])
+        calls = quest_window_calls(cap, scratch, args)
+        vector = dict(p)
+        vector.update({"entry": entry, "window": window, "dialogAddress": dialog, "player": player, "displayAddress": display, "calls": calls,
+                       "packetHex": bytes(cap[scratch][0x800:0x810]).hex() if any(c[0] == 111 for c in calls) else "",
+                       "checksumAfter": struct.unpack_from("<I", cap[0x00A95EE0], 4)[0],
+                       "bankHex": bytes(bank_bytes).hex(), "bankAfterHex": bytes(cap[bank]).hex(),
+                       "recordHex": record_bytes.hex(), "recordAfterHex": bytes(cap[record]).hex(),
+                       "windowHex": bytes(window_image).hex(), "windowAfterHex": bytes(cap[window]).hex()})
+        vectors.append(vector)
+    write("006C9B94_family.json", vectors)
+
+
 
 
 
@@ -8014,6 +8076,7 @@ def main():
     bank_query_vectors(read)
     bank_window_vectors(read)
     bank_sort_vectors(read)
+    bank_meseta_dialog_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

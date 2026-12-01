@@ -6458,6 +6458,87 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingBankMesetaHost(bool display) : IBankMesetaHost
+	{
+		public List<long[]> Calls { get; } = [];
+
+		public List<byte[]> Packets { get; } = [];
+
+		public bool HasMesetaDisplay => display;
+
+		public bool Ready(byte[] window) => throw new InvalidOperationException();
+
+		public bool Confirmed(byte[] window) => throw new InvalidOperationException();
+
+		public void Apply(byte[] window, int value, int flag) => Calls.Add([115, value, flag]);
+
+		public void Refresh(byte[] window) => throw new InvalidOperationException();
+
+		public void Send(byte[] packet)
+		{
+			Calls.Add([111]);
+			Packets.Add(packet);
+		}
+
+		public void TakeFromCharacter(int amount) => Calls.Add([116, (uint)amount]);
+
+		public void GiveToCharacter(int amount) => Calls.Add([117, (uint)amount]);
+
+		public void ShowBankMeseta(int meseta) => Calls.Add([118, (uint)meseta]);
+
+		public void Release(BankAmountDialog dialog) => Calls.Add([119]);
+	}
+
+	[Fact]
+	public void BankMesetaDialogs_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C9B94_family.json");
+		Assert.Equal(16, vectors.Length);
+		(byte[]? contents, uint checksum, byte[]? record) = (BankContents.Contents, BankContents.Checksum, PsoBB.Save.CharacterSaveLoad.SystemRecord);
+		static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				byte[] bank = Convert.FromHexString(vector.GetProperty("bankHex").GetString()!);
+				byte[] systemRecord = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+				byte[] window = Convert.FromHexString(vector.GetProperty("windowHex").GetString()!);
+				(BankContents.Contents, BankContents.Checksum, PsoBB.Save.CharacterSaveLoad.SystemRecord) = (bank, 0x11223344, systemRecord);
+				BankAmountDialog? dialog = vector.GetProperty("dialog").GetBoolean()
+					? new BankAmountDialog { Flags = (ushort)vector.GetProperty("flags").GetInt32(), Amount = vector.GetProperty("amount").GetInt32() }
+					: null;
+				var host = new LoggingBankMesetaHost(vector.GetProperty("display").GetBoolean());
+				if (vector.GetProperty("entry").GetInt32() == 0x006C9B94)
+					BankWindow.ConfirmDeposit(window, ref dialog, host);
+				else
+					BankWindow.ConfirmWithdrawal(window, ref dialog, host);
+				long[][] expected = vector.GetProperty("calls").EnumerateArray()
+					.Where(call => call[0].GetUInt32() != 120)
+					.Select(call => call[0].GetUInt32() switch
+					{
+						111 or 119 => new long[] { call[0].GetUInt32() },
+						115 => [115, call[2].GetUInt32(), call[3].GetUInt32()],
+						_ => [call[0].GetUInt32(), call[2].GetUInt32()],
+					}).ToArray();
+				Assert.Equal(expected, host.Calls.ToArray());
+				if (host.Packets.Count > 0)
+					Assert.Equal(vector.GetProperty("packetHex").GetString(), Hex(host.Packets[0]));
+				Assert.Equal(vector.GetProperty("bankAfterHex").GetString(), Hex(bank));
+				Assert.Equal(vector.GetProperty("recordAfterHex").GetString(), Hex(systemRecord));
+				Assert.Equal(vector.GetProperty("checksumAfter").GetUInt32(), BankContents.Checksum);
+				byte[] windowAfter = Convert.FromHexString(vector.GetProperty("windowAfterHex").GetString()!);
+				Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(windowAfter.AsSpan(0x20)), BinaryPrimitives.ReadInt32LittleEndian(window.AsSpan(0x20)));
+				Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian(windowAfter.AsSpan(0x34)) == 0, dialog is null);
+				windowAfter.AsSpan(0x34, 4).CopyTo(window.AsSpan(0x34));
+				Assert.Equal(Hex(windowAfter), Hex(window));
+			}
+		}
+		finally
+		{
+			(BankContents.Contents, BankContents.Checksum, PsoBB.Save.CharacterSaveLoad.SystemRecord) = (contents, checksum, record);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
