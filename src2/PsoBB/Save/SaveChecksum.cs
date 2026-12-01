@@ -26,6 +26,13 @@ public static class SaveChecksum
 		return ~crc;
 	}
 
+	/// <summary>
+	/// 0x007A61B4: the plain reflected CRC-32 of the first <paramref name="length"/> bytes of <paramref name="data"/>; zero
+	/// for a length of zero or less.
+	/// </summary>
+	[Original(0x007A61B4)]
+	public static uint Crc32Length(ReadOnlySpan<byte> data, int length) => length <= 0 ? 0 : Crc32(data[..length]);
+
 	/// <summary>0x006C1E34: the plain reflected CRC-32 of <paramref name="data"/>.</summary>
 	[Original(0x006C1E34)]
 	public static uint Crc32(ReadOnlySpan<byte> data)

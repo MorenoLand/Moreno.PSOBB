@@ -7293,6 +7293,75 @@ def save_entry_table_vectors(read):
     write("006C87E8_family.json", vectors)
 
 
+def bank_contents_vectors(read):
+    """Batch 181: the bank contents at 0x00A95EE0 (0x006C8960, 0x006C8970, 0x006C8AB4, 0x006C89B8, 0x006C89E0) and the CRC 0x007A61B4."""
+    globals_base, scratch, code_page = 0x00A95D90, 0x40140000, 0x40180000
+    bank, packet, item = 0x40150000, 0x40160000, 0x40170000
+    stubs = [(0x00857E98, quest_window_logger(scratch, 107, b"\xc3")), (0x00858BF5, quest_window_logger(scratch, 108, b"\xc3"))]
+    args = {107: (False, 1), 108: (False, 5)}
+    lengths = {0x007A61B4: 167, 0x006C8960: 14, 0x006C8970: 69, 0x006C8AB4: 21, 0x006C89B8: 39, 0x006C89E0: 211}
+
+    def pattern_bank(count):
+        image = bytearray((i * 7 + 1) & 0xFF for i in range(0x12C8))
+        struct.pack_into("<i", image, 0, count)
+        return image
+
+    def flagged_bank(entries):
+        image = bytearray((i * 7 + 1) & 0xFF for i in range(0x12C8))
+        for k in range(200):
+            struct.pack_into("<H", image, 8 + 0x18 * k + 0x16, 0)
+        for k, descriptor, flag in entries:
+            image[8 + 0x18 * k: 8 + 0x18 * k + len(descriptor)] = descriptor
+            struct.pack_into("<H", image, 8 + 0x18 * k + 0x16, flag)
+        return image
+
+    weapon = bytes([0, 3, 2, 0, 9, 0, 0, 0, 0, 0, 0, 0])
+    other_weapon = bytes([0, 3, 2, 0, 8, 0, 0, 0, 0, 0, 0, 0])
+    mag = bytes([2, 5, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0])
+    tool = bytes([3, 1, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    cases = [(0x007A61B4, {"length": n}, pattern_bank(0), None) for n in (0, -5, 1, 7, 64, 0x12C8)]
+    cases += [(0x006C8960, {"index": k}, pattern_bank(0), None) for k in (0, 3)]
+    cases += [(0x006C8970, {"probe": weapon.hex()}, flagged_bank(e), weapon) for e in
+              ([], [(10, weapon, 0)], [(10, weapon, 1)], [(199, weapon, 0xFFFF)], [(5, other_weapon, 1)], [(5, other_weapon, 1), (6, weapon, 2)])]
+    cases += [(0x006C8970, {"probe": mag.hex()}, flagged_bank([(0, mag[:2] + bytes(10), 1)]), mag),
+              (0x006C8970, {"probe": tool.hex()}, flagged_bank([(3, mag, 1), (4, bytes([3, 1, 5]) + bytes(9), 1)]), tool),
+              (0x006C8970, {"probe": tool.hex()}, flagged_bank([(4, tool, 1)]), tool)]
+    cases += [(0x006C8AB4, {}, pattern_bank(c), None) for c in (0, 1, 5, 200, -1)]
+    cases += [(0x006C89B8, {"attached": a}, pattern_bank(3), None) for a in (True, False)]
+    for checksum, count in ((0x11223344, 2), (0x55667788, 0), (0x55667788, 1), (0x55667788, 3), (0x55667788, 200)):
+        cases.append((0x006C89E0, {"checksum": checksum, "count": count, "meseta": 123456}, pattern_bank(7), None))
+    vectors = []
+    for entry, p, bank_image, probe in cases:
+        state = bytearray((i * 13 + 7) & 0xFF for i in range(0x160))
+        struct.pack_into("<I", state, 0xA95EE0 - globals_base, bank if p.get("attached", True) else 0)
+        struct.pack_into("<I", state, 0xA95EE4 - globals_base, 0x11223344)
+        packet_image = bytearray((i * 11 + 5) & 0xFF for i in range(0x14 + 0x18 * 200))
+        if entry == 0x006C89E0:
+            struct.pack_into("<IiI", packet_image, 8, p["checksum"], p["count"], p["meseta"])
+        stack, ecx = [], bank
+        if entry == 0x007A61B4:
+            stack = [bank, p["length"] & 0xFFFFFFFF]
+        elif entry == 0x006C8960:
+            ecx = bank + 8 + 0x18 * p["index"]
+        elif entry == 0x006C8970:
+            stack = [item]
+        elif entry == 0x006C89E0:
+            stack = [packet]
+        memory = [(globals_base, bytes(state)), (scratch, bytes(0x2000)), (bank, bytes(bank_image)), (packet, bytes(packet_image)),
+                  (item, (probe or bytes(12)) + bytes(8))]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        result, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": ecx}, memory=memory,
+                             capture=[(globals_base, 0x160), (scratch, 0x2000), (bank, 0x12C8)])
+        vector = dict(p)
+        vector.update({"entry": entry, "bankAddress": bank, "ecx": ecx, "returned": result, "calls": quest_window_calls(cap, scratch, args),
+                       "globalsHex": bytes(state[0x14C:0x15C]).hex(), "globalsAfterHex": bytes(cap[globals_base][0x14C:0x15C]).hex(),
+                       "bankHex": bytes(bank_image).hex(), "bankAfterHex": bytes(cap[bank]).hex(),
+                       "packetHex": bytes(packet_image[:0x14 + 0x18 * max(0, p.get("count", 0))]).hex()})
+        vectors.append(vector)
+    write("006C89E0_family.json", vectors)
+
+
 
 
 
@@ -7633,6 +7702,7 @@ def main():
     save_task_vectors(read)
     save_task_wait_vectors(read)
     save_entry_table_vectors(read)
+    bank_contents_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

@@ -6046,6 +6046,69 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void BankContents_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C89E0_family.json");
+		Assert.Equal(29, vectors.Length);
+		(byte[]? contents, uint checksum, int awaiting) = (BankContents.Contents, BankContents.Checksum, BankContents.Awaiting);
+		static uint Word(byte[] globals, uint address) => BinaryPrimitives.ReadUInt32LittleEndian(globals.AsSpan((int)(address - 0x00A95EDC)));
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				byte[] globalsAfter = Convert.FromHexString(vector.GetProperty("globalsAfterHex").GetString()!);
+				byte[] bank = Convert.FromHexString(vector.GetProperty("bankHex").GetString()!);
+				string bankAfter = vector.GetProperty("bankAfterHex").GetString()!;
+				BankContents.Contents = Word(globals, 0x00A95EE0) == 0 ? null : bank;
+				(BankContents.Checksum, BankContents.Awaiting) = (Word(globals, 0x00A95EE4), (int)Word(globals, 0x00A95EE8));
+				switch (entry)
+				{
+					case 0x007A61B4:
+						Assert.Equal(returned, SaveChecksum.Crc32Length(bank, vector.GetProperty("length").GetInt32()));
+						break;
+					case 0x006C8960:
+					{
+						int offset = (int)(vector.GetProperty("ecx").GetUInt32() - vector.GetProperty("bankAddress").GetUInt32());
+						Span<byte> initialized = BankContents.InitializeEntry(bank.AsSpan(offset, BankContents.EntrySize));
+						Assert.True(initialized.Overlaps(bank.AsSpan(offset, 1)));
+						break;
+					}
+					case 0x006C8970:
+					{
+						byte[] probe = new byte[20];
+						Convert.FromHexString(vector.GetProperty("probe").GetString()!).CopyTo(probe, 0);
+						Assert.Equal(returned != 0, BankContents.Contains(bank, probe));
+						break;
+					}
+					case 0x006C8AB4:
+						Assert.Equal(returned, BankContents.ComputeChecksum(bank));
+						break;
+					case 0x006C89B8:
+						BankContents.Release();
+						Assert.Null(BankContents.Contents);
+						break;
+					default:
+					{
+						byte[] packet = Convert.FromHexString(vector.GetProperty("packetHex").GetString()!);
+						Assert.Equal(returned, BankContents.Receive(packet));
+						break;
+					}
+				}
+				Assert.Equal(bankAfter, Convert.ToHexString(bank).ToLowerInvariant());
+				Assert.Equal(Word(globalsAfter, 0x00A95EE4), BankContents.Checksum);
+				Assert.Equal((int)Word(globalsAfter, 0x00A95EE8), BankContents.Awaiting);
+			}
+		}
+		finally
+		{
+			(BankContents.Contents, BankContents.Checksum, BankContents.Awaiting) = (contents, checksum, awaiting);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
