@@ -234,6 +234,48 @@ public static class CharacterSlots
 		FloatA95DA4 = 1.5f;
 	}
 
+	/// <summary>The first float <see cref="ResetFloatsA95E7C"/> sets, at <c>0x00A95E7C</c>.</summary>
+	[OriginalGlobal(0x00A95E7C)]
+	public static float FloatA95E7C { get; set; }
+
+	/// <summary>The second float <see cref="ResetFloatsA95E7C"/> sets, at <c>0x00A95E80</c>.</summary>
+	[OriginalGlobal(0x00A95E80)]
+	public static float FloatA95E80 { get; set; }
+
+	/// <summary>The third float <see cref="ResetFloatsA95E7C"/> sets, at <c>0x00A95E84</c>.</summary>
+	[OriginalGlobal(0x00A95E84)]
+	public static float FloatA95E84 { get; set; }
+
+	/// <summary>The first float <see cref="ResetFloatsA95E8C"/> sets, at <c>0x00A95E8C</c>.</summary>
+	[OriginalGlobal(0x00A95E8C)]
+	public static float FloatA95E8C { get; set; }
+
+	/// <summary>The second float <see cref="ResetFloatsA95E8C"/> sets, at <c>0x00A95E90</c>.</summary>
+	[OriginalGlobal(0x00A95E90)]
+	public static float FloatA95E90 { get; set; }
+
+	/// <summary>The third float <see cref="ResetFloatsA95E8C"/> sets, at <c>0x00A95E94</c>.</summary>
+	[OriginalGlobal(0x00A95E94)]
+	public static float FloatA95E94 { get; set; }
+
+	/// <summary>0x006C829C: sets the three floats at <c>0x00A95E7C</c> to 1.0, 8.0 and 1.5.</summary>
+	[Original(0x006C829C)]
+	public static void ResetFloatsA95E7C()
+	{
+		FloatA95E7C = 1.0f;
+		FloatA95E80 = 8.0f;
+		FloatA95E84 = 1.5f;
+	}
+
+	/// <summary>0x006C87C8: sets the three floats at <c>0x00A95E8C</c> to 1.0, 8.0 and 1.5.</summary>
+	[Original(0x006C87C8)]
+	public static void ResetFloatsA95E8C()
+	{
+		FloatA95E8C = 1.0f;
+		FloatA95E90 = 8.0f;
+		FloatA95E94 = 1.5f;
+	}
+
 	/// <summary>
 	/// 0x006C44D0: when <paramref name="slot"/>'s in-use word (<see cref="SlotUsedOffset"/>) is set, fills the slot info
 	/// at <c>0x00A95E30</c>: the word at +0x3C cleared, the stats at record +0x370 and the name at record +0x3C0 (the

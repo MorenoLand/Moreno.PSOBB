@@ -7235,6 +7235,64 @@ def save_task_wait_vectors(read):
     write("006C8614_family.json", vectors)
 
 
+def save_entry_table_vectors(read):
+    """Batch 180: the 21-entry table at 0x00A95E9C (0x006C87E8, 0x006C8674, 0x006C8690, 0x006C86C4, 0x006C86F8, 0x006C86EC), the float resets 0x006C829C/0x006C87C8 and the large buffer 0x006C82BC/0x006C82DC."""
+    globals_base, scratch, code_page, obj = 0x00A95D90, 0x40140000, 0x40180000, 0x4012B000
+    table, source, dest, allocation = 0x40150000, 0x40152000, 0x40154000, 0x40156000
+    config = scratch + 0x3C0
+    value = lambda k: b"\xa1" + struct.pack("<I", config + 4 * k) + b"\xc3"
+    stubs = [(0x008581C5, quest_window_logger(scratch, 106, value(0))), (0x00857E98, quest_window_logger(scratch, 107, b"\xc3")),
+             (0x0082E940, quest_window_logger(scratch, 83, value(0))), (0x0086B688, quest_window_logger(scratch, 84, b"\xc3"))]
+    args = {106: (False, 1), 107: (False, 1), 83: (False, 1), 84: (False, 3)}
+    lengths = {0x006C829C: 31, 0x006C87C8: 31, 0x006C86EC: 11, 0x006C87E8: 29, 0x006C8674: 27, 0x006C8690: 50, 0x006C86C4: 39,
+               0x006C86F8: 206, 0x006C82BC: 32, 0x006C82DC: 22}
+    cases = [(0x006C829C, {}), (0x006C87C8, {}), (0x006C86EC, {}), (0x006C87E8, {}), (0x006C8674, {"attached": True}),
+             (0x006C8674, {"attached": False})]
+    cases += [(0x006C8690, {"index": i}) for i in (0, 1, 7, 20)]
+    cases += [(0x006C86C4, {"index": i}) for i in (-1, 0, 3, 5, 20, 21, 100)]
+    cases += [(0x006C86F8, {"count": c}) for c in (-2, 0, 1, 2, 3, 4, 5, 7, 8, 20, 21, 22, 40)]
+    cases += [(0x006C82BC, {"buffer": b}) for b in (0, 0x40157000)]
+    cases += [(0x006C82DC, {"buffer": b}) for b in (0, allocation)]
+    vectors = []
+    for entry, p in cases:
+        state = bytearray((i * 13 + 7) & 0xFF for i in range(0x120))
+        struct.pack_into("<I", state, 0xA95E9C - globals_base, table if p.get("attached", True) else 0)
+        table_image = bytearray((i * 7 + 1) & 0xFF for i in range(0x1A4))
+        for k in (3, 5):
+            struct.pack_into("<I", table_image, 0x14 * k + 0x10, 0xFFFFFFFF)
+        source_image = bytes((i * 11 + 5) & 0xFF for i in range(0x1C0))
+        dest_image = bytes((i * 3 + 9) & 0xFF for i in range(0x20))
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x40))
+        if "buffer" in p:
+            struct.pack_into("<I", image, 0x20, p["buffer"])
+            struct.pack_into("<I", image, 0x1C, 0x3000)
+        alloc_image = bytes((i * 9 + 2) & 0xFF for i in range(0x40))
+        work = bytearray(0x2000)
+        struct.pack_into("<I", work, 0x3C0, allocation)
+        stack = []
+        if entry == 0x006C8690:
+            stack = [dest, p["index"]]
+        elif entry == 0x006C86C4:
+            stack = [p["index"] & 0xFFFFFFFF]
+        elif entry == 0x006C86F8:
+            stack = [source, p["count"] & 0xFFFFFFFF]
+        memory = [(globals_base, bytes(state)), (scratch, bytes(work)), (obj, bytes(image)), (table, bytes(table_image)),
+                  (source, source_image), (dest, dest_image), (allocation, alloc_image)]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        result, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": obj}, memory=memory,
+                             capture=[(globals_base, 0x120), (scratch, 0x2000), (obj, 0x40), (table, 0x1A4), (dest, 0x20)])
+        vector = dict(p)
+        vector.update({"entry": entry, "objectAddress": obj, "tableAddress": table, "allocation": allocation,
+                       "calls": quest_window_calls(cap, scratch, args),
+                       "globalsHex": bytes(state[0xEC:0x118]).hex(), "globalsAfterHex": bytes(cap[globals_base][0xEC:0x118]).hex(),
+                       "tableHex": bytes(table_image).hex(), "tableAfterHex": bytes(cap[table]).hex(), "sourceHex": source_image.hex(),
+                       "destHex": dest_image.hex(), "destAfterHex": bytes(cap[dest]).hex(), "objectHex": bytes(image).hex(),
+                       "objectAfterHex": bytes(cap[obj]).hex()})
+        vectors.append(vector)
+    write("006C87E8_family.json", vectors)
+
+
 
 
 
@@ -7574,6 +7632,7 @@ def main():
     save_buffer_vectors(read)
     save_task_vectors(read)
     save_task_wait_vectors(read)
+    save_entry_table_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

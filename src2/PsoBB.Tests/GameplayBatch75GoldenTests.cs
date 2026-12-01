@@ -5932,6 +5932,120 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void SaveEntryTable_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C87E8_family.json");
+		Assert.Equal(34, vectors.Length);
+		(byte[]? entries, int count, int word98, int wordA4) = (SaveEntryTable.Entries, SaveEntryTable.Count, SaveEntryTable.WordA95E98, SaveEntryTable.WordA95EA4);
+		float[] floats = [CharacterSlots.FloatA95E7C, CharacterSlots.FloatA95E80, CharacterSlots.FloatA95E84, CharacterSlots.FloatA95E8C,
+			CharacterSlots.FloatA95E90, CharacterSlots.FloatA95E94];
+		static int Word(byte[] globals, uint address) => BinaryPrimitives.ReadInt32LittleEndian(globals.AsSpan((int)(address - 0x00A95E7C)));
+		static float Float(byte[] globals, uint address) => BitConverter.Int32BitsToSingle(Word(globals, address));
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				byte[] globalsAfter = Convert.FromHexString(vector.GetProperty("globalsAfterHex").GetString()!);
+				byte[] tableAfter = Convert.FromHexString(vector.GetProperty("tableAfterHex").GetString()!);
+				int[][] calls = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => (int)x.GetUInt32()).ToArray()).ToArray();
+				byte[] table = Convert.FromHexString(vector.GetProperty("tableHex").GetString()!);
+				SaveEntryTable.Entries = Word(globals, 0x00A95E9C) == 0 ? null : table;
+				(SaveEntryTable.Count, SaveEntryTable.WordA95E98, SaveEntryTable.WordA95EA4) =
+					(Word(globals, 0x00A95EA0), Word(globals, 0x00A95E98), Word(globals, 0x00A95EA4));
+				switch (entry)
+				{
+					case 0x006C829C or 0x006C87C8:
+					{
+						uint first = entry == 0x006C829C ? 0x00A95E7Cu : 0x00A95E8Cu;
+						if (entry == 0x006C829C)
+						{
+							CharacterSlots.ResetFloatsA95E7C();
+							Assert.Equal(Float(globalsAfter, first), CharacterSlots.FloatA95E7C);
+							Assert.Equal(Float(globalsAfter, first + 4), CharacterSlots.FloatA95E80);
+							Assert.Equal(Float(globalsAfter, first + 8), CharacterSlots.FloatA95E84);
+						}
+						else
+						{
+							CharacterSlots.ResetFloatsA95E8C();
+							Assert.Equal(Float(globalsAfter, first), CharacterSlots.FloatA95E8C);
+							Assert.Equal(Float(globalsAfter, first + 4), CharacterSlots.FloatA95E90);
+							Assert.Equal(Float(globalsAfter, first + 8), CharacterSlots.FloatA95E94);
+						}
+						break;
+					}
+					case 0x006C86EC:
+						SaveEntryTable.ClearWordA95EA4();
+						break;
+					case 0x006C87E8:
+						SaveEntryTable.Allocate();
+						Assert.Equal(calls[0][2], SaveEntryTable.Entries!.Length);
+						break;
+					case 0x006C8674:
+						SaveEntryTable.Release();
+						Assert.Equal(Word(globalsAfter, 0x00A95E9C) != 0, SaveEntryTable.Entries is not null);
+						Assert.Equal(Word(globals, 0x00A95E9C) != 0 ? 1 : 0, calls.Length);
+						break;
+					case 0x006C8690:
+					{
+						byte[] destination = Convert.FromHexString(vector.GetProperty("destHex").GetString()!);
+						SaveEntryTable.CopyEntry(destination, vector.GetProperty("index").GetInt32());
+						Assert.Equal(vector.GetProperty("destAfterHex").GetString(), Convert.ToHexString(destination).ToLowerInvariant());
+						break;
+					}
+					case 0x006C86C4:
+						SaveEntryTable.ClearEntryId(vector.GetProperty("index").GetInt32());
+						break;
+					case 0x006C86F8:
+						SaveEntryTable.Load(Convert.FromHexString(vector.GetProperty("sourceHex").GetString()!), vector.GetProperty("count").GetInt32());
+						break;
+					default:
+					{
+						byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+						uint allocation = vector.GetProperty("allocation").GetUInt32();
+						if (entry == 0x006C82BC)
+						{
+							SaveBufferObject.AllocateLargeBuffer(instance, length =>
+							{
+								Assert.Equal(calls[0][2], length);
+								return allocation;
+							});
+						}
+						else
+						{
+							byte[] buffer = Enumerable.Range(0, 0x4000).Select(i => (byte)(i * 9 + 2)).ToArray();
+							SaveBufferObject.ClearBuffer(instance, address =>
+							{
+								Assert.Equal(calls[0][2], (int)address);
+								return buffer;
+							});
+							int cleared = calls.Length == 0 ? 0 : calls[0][4];
+							Assert.All(buffer.Take(cleared), b => Assert.Equal(0, b));
+							Assert.NotEqual(0, buffer[cleared]);
+						}
+						Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+						break;
+					}
+				}
+				Assert.Equal(Word(globalsAfter, 0x00A95E98), SaveEntryTable.WordA95E98);
+				Assert.Equal(Word(globalsAfter, 0x00A95EA0), SaveEntryTable.Count);
+				Assert.Equal(Word(globalsAfter, 0x00A95EA4), SaveEntryTable.WordA95EA4);
+				if (entry != 0x006C87E8 && SaveEntryTable.Entries is not null)
+				{
+					Assert.Equal(tableAfter, SaveEntryTable.Entries);
+				}
+			}
+		}
+		finally
+		{
+			(SaveEntryTable.Entries, SaveEntryTable.Count, SaveEntryTable.WordA95E98, SaveEntryTable.WordA95EA4) = (entries, count, word98, wordA4);
+			(CharacterSlots.FloatA95E7C, CharacterSlots.FloatA95E80, CharacterSlots.FloatA95E84, CharacterSlots.FloatA95E8C,
+				CharacterSlots.FloatA95E90, CharacterSlots.FloatA95E94) = (floats[0], floats[1], floats[2], floats[3], floats[4], floats[5]);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

@@ -33,6 +33,43 @@ public static class SaveBufferObject
 		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(LengthOffset), 0);
 	}
 
+	/// <summary>The buffer length 0x006C82BC allocates.</summary>
+	public const int LargeBufferLength = 0x14000;
+
+	/// <summary>
+	/// 0x006C82BC: when the buffer word is clear, stores <see cref="LargeBufferLength"/> in the length word and the address
+	/// <paramref name="allocate"/> returns for that length (0x82E940) in the buffer word.
+	/// </summary>
+	[Original(0x006C82BC)]
+	public static void AllocateLargeBuffer(byte[] instance, Func<int, uint> allocate)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(allocate);
+		if (BinaryPrimitives.ReadUInt32LittleEndian(instance.AsSpan(BufferOffset)) != 0)
+		{
+			return;
+		}
+		BinaryPrimitives.WriteInt32LittleEndian(instance.AsSpan(LengthOffset), LargeBufferLength);
+		BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(BufferOffset), allocate(LargeBufferLength));
+	}
+
+	/// <summary>
+	/// 0x006C82DC: when the buffer word is set, zeroes as many bytes of the buffer <paramref name="resolve"/> maps it to as
+	/// the length word gives (0x86B688, absorbed by the runtime).
+	/// </summary>
+	[Original(0x006C82DC)]
+	public static void ClearBuffer(byte[] instance, Func<uint, Memory<byte>> resolve)
+	{
+		ArgumentNullException.ThrowIfNull(instance);
+		ArgumentNullException.ThrowIfNull(resolve);
+		uint buffer = BinaryPrimitives.ReadUInt32LittleEndian(instance.AsSpan(BufferOffset));
+		if (buffer == 0)
+		{
+			return;
+		}
+		resolve(buffer).Span[..BinaryPrimitives.ReadInt32LittleEndian(instance.AsSpan(LengthOffset))].Clear();
+	}
+
 	/// <summary>
 	/// The 0x006C7A80 destructor: restores <see cref="Vtable"/>, releases the buffer (<see cref="ReleaseBuffer"/>) and runs
 	/// the base destructor 0x8171E8.
