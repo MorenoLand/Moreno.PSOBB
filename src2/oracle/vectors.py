@@ -7730,6 +7730,439 @@ def bank_meseta_dialog_vectors(read):
     write("006C9B94_family.json", vectors)
 
 
+def header_vector_defaults_vectors(read):
+    """0x006001B0..0x006023E0: twelve CRT dynamic initializers, each storing (1.0, 8.0, 1.5) into one
+    of twelve consecutive float triples at 0x00A8E29C + 12 * index (table entries at 0x009A261C..)."""
+    import struct
+    base = 0x00A8E29C
+    span = 12 * 12
+    entries = [0x006001B0, 0x0060054C, 0x00600968, 0x00600B98, 0x00600E84, 0x00600EA4,
+               0x0060114C, 0x00601680, 0x00601A98, 0x00601D80, 0x00602104, 0x006023E0]
+    generator = random.Random(0x6001B0)
+    fills = [
+        bytes(span),
+        b"\xFF" * span,
+        struct.pack("<36f", *([1.0, 8.0, 1.5] * 12)),
+        struct.pack("<36I", *([0x80000000, 0x7FC00000, 0x7F800000] * 12)),
+        bytes(generator.randrange(256) for _ in range(span)),
+    ]
+    vectors = []
+    for index, entry in enumerate(entries):
+        for fill in fills:
+            _, _, captured = run(
+                read,
+                entry,
+                31,
+                memory=[(base - 4, b"\xCC" * 4 + fill + b"\xCC" * 4)],
+                capture=[(base - 4, span + 8)],
+            )
+            after = bytes(captured[base - 4])
+            assert after[:4] == b"\xCC" * 4 and after[-4:] == b"\xCC" * 4
+            vectors.append({"entry": entry, "index": index, "before": fill.hex(), "after": after[4:-4].hex()})
+    write("006001B0_header_vectors.json", vectors)
+
+
+def map_object_switch_vectors(read):
+    """0x00600028 / 0x00600054 (vtable 0xB1C420) and 0x00601F28 / 0x00601F60 (vtable 0xB1D2A0): switch handlers on +0x240..+0x24F."""
+    import struct
+    obj = 0x40150000
+    patterns = [
+        bytes(16),
+        bytes(range(0x10, 0x20)),
+        b"\xFF" * 16,
+        struct.pack("<IIII", 0, 0x3F800000, 0x3F800000, 0x3F800000),
+        struct.pack("<IIII", 1, 0x3F800000, 0x3F800000, 0x3F800000),
+        struct.pack("<IIII", 1, 0x3727C5AC, 0x3727C5AC, 0x3727C5AC),
+        struct.pack("<IIII", 0, 0x3727C5AC, 0x3727C5AC, 0x3727C5AC),
+        struct.pack("<IIII", 2, 0x11111111, 0x22222222, 0x33333333),
+        struct.pack("<IIII", 0xFFFFFFFF, 0x41200000, 0x41200000, 0x2AAA),
+        struct.pack("<IIII", 0x80000000, 0xDEADBEEF, 0xCAFEBABE, 0x12345678),
+    ]
+    entries = [(0x00600028, 41), (0x00600054, 41), (0x00601F28, 55), (0x00601F60, 58)]
+    vectors = []
+    for address, size in entries:
+        for initial in patterns:
+            _, _, captured = run(
+                read,
+                address,
+                size,
+                registers={"ecx": obj},
+                memory=[(obj, bytes(0x240) + initial + bytes(0x20))],
+                capture=[(obj + 0x240, 16)],
+            )
+            vectors.append({"entry": f"{address:08X}", "initial": initial.hex(), "after": captured[obj + 0x240].hex()})
+    write("00600028_switch_family.json", vectors)
+
+
+def spinner_object_vectors(read):
+    """0x00601248 / 0x00601290 / 0x006012BC (vtable 0xB1CE60): ready flag, spin up and spin down on +0x240..+0x24F."""
+    import struct
+    obj = 0x40150000
+    vectors = []
+    # 0x00601248: cdecl callback taking the object pointer (null is ignored).
+    for pointer, initial in (
+        (obj, struct.pack("<IIII", 0x100, 0x200, 0x300, 0)),
+        (obj, struct.pack("<IIII", 0, 0, 0, 0xFFFFFFFF)),
+        (obj, struct.pack("<IIII", 1, 2, 3, 1)),
+        (0, struct.pack("<IIII", 0x100, 0x200, 0x300, 0)),
+        (0, struct.pack("<IIII", 0xAAAAAAAA, 0xBBBBBBBB, 0xCCCCCCCC, 0xDDDDDDDD)),
+    ):
+        _, _, captured = run(
+            read,
+            0x00601248,
+            19,
+            stack=[pointer],
+            memory=[(obj, bytes(0x240) + initial + bytes(0x20))],
+            capture=[(obj + 0x240, 16)],
+        )
+        vectors.append({"entry": "00601248", "null": pointer == 0, "initial": initial.hex(), "after": captured[obj + 0x240].hex()})
+    counters = [0, 1, 2, 3, 7, 0x7FFFFFFF, 0xFFFFFFFB, 0xFFFFFFFF]
+    speeds = [0, 0xCCC, 0xCCD, 0x1999, 0x327D, 0x3332, 0x3333, 0x3334, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0xFFFFFF4A]
+    for counter in counters:
+        for speed in speeds[::3] if counter not in (3, 0xFFFFFFFF) else speeds:
+            initial = struct.pack("<IIII", 0x1234, speed, counter, 1)
+            _, _, captured = run(
+                read,
+                0x00601290,
+                44,
+                registers={"ecx": obj},
+                memory=[(obj, bytes(0x240) + initial + bytes(0x20))],
+                capture=[(obj + 0x240, 16)],
+            )
+            vectors.append({"entry": "00601290", "null": False, "initial": initial.hex(), "after": captured[obj + 0x240].hex()})
+    for speed in speeds + [0xCCB, 0xD82, 0xD83, 0x80000001]:
+        initial = struct.pack("<IIII", 0xFFFF, speed, 5, 0)
+        _, _, captured = run(
+            read,
+            0x006012BC,
+            25,
+            registers={"ecx": obj},
+            memory=[(obj, bytes(0x240) + initial + bytes(0x20))],
+            capture=[(obj + 0x240, 16)],
+        )
+        vectors.append({"entry": "006012BC", "null": False, "initial": initial.hex(), "after": captured[obj + 0x240].hex()})
+    write("00601248_spinner_family.json", vectors)
+
+
+def spinner_part_roll_vectors(read):
+    """0x00601564 (vtable 0xB1CF60): adds 0xCCC to the roll angle at +0x28."""
+    import struct
+    obj = 0x40150000
+    vectors = []
+    for angle in (0, 1, 0xCCC, 0xF334, 0xFFFF, 0x10000, 0x7FFFF333, 0x7FFFF334, 0x7FFFFFFF, 0x80000000, 0xFFFFF334, 0xFFFFFFFF):
+        _, _, captured = run(
+            read,
+            0x00601564,
+            12,
+            registers={"ecx": obj},
+            memory=[(obj, bytes(0x28) + struct.pack("<I", angle) + bytes(0x44))],
+            capture=[(obj + 0x28, 4)],
+        )
+        vectors.append({"angle": angle, "result": struct.unpack("<I", captured[obj + 0x28])[0]})
+    write("00601564_roll.json", vectors)
+
+
+def kind_motion_vectors(read):
+    """0x00604EF8: per-kind setup of a motion/state block from a source record chain (thiscall, one argument)."""
+    import struct
+    import random as _random
+    SELF = 0x40150000
+    SOURCE = 0x40160000
+    RECORD = 0x40161000
+    TABLE = 0x40162000
+    REGION = 0x440
+    LENGTH = 0x508 - REGION
+    generator = _random.Random(0x604EF8)
+    kinds = [0x03, 0x08, 0x18, 0x36, 0x38, 0x62, 0x89, 0xA0, 0x1A, 0x1B, 0x21, 0x9D,
+             0x00, 0x01, 0x02, 0x04, 0x19, 0x1C, 0x20, 0x22, 0x37, 0x88, 0x9C, 0x9E, 0x9F, 0xA1, 0xFF]
+    cases = [(kind, True) for kind in kinds]
+    cases += [(0x9D, False), (0x1A, False), (0x03, False), (0x00, False)]
+    vectors = []
+    for kind, has_source in cases:
+        before = bytearray(generator.randrange(256) for _ in range(LENGTH))
+        before[0] = kind
+        self_image = bytearray(0x508)
+        self_image[REGION:] = before
+        table_value = generator.randrange(1 << 32)
+        record = bytearray(0x40)
+        struct.pack_into("<I", record, 0x2C, TABLE)
+        table = bytearray(0x40)
+        struct.pack_into("<I", table, 0x30, table_value)
+        source = SOURCE if has_source else 0
+        _, _, captured = run(
+            read,
+            0x00604EF8,
+            391,
+            stack=[source],
+            registers={"ecx": SELF},
+            memory=[(SELF, bytes(self_image)), (SOURCE, struct.pack("<I", RECORD)), (RECORD, bytes(record)), (TABLE, bytes(table))],
+            capture=[(SELF + REGION, LENGTH)],
+        )
+        vectors.append({
+            "entry": 0x00604EF8,
+            "has_source": has_source,
+            "kind": kind,
+            "record_table": TABLE,
+            "table_value": table_value,
+            "before": bytes(before).hex(),
+            "after": bytes(captured[SELF + REGION]).hex(),
+        })
+    write("00604EF8_family.json", vectors)
+
+
+def quantized_rectangle_vectors(read):
+    """0x00606A34: clamps +0x370 into [low, high] and stores truncated integer copies of the float rectangle (x/y biased by -1000 when >= 1000)."""
+    import struct
+    import random as _random
+    SELF = 0x40150000
+    REGION = 0x360
+    LENGTH = 0x3B8 - REGION
+    generator = _random.Random(0x606A34)
+    nan = struct.unpack("<f", struct.pack("<I", 0x7FC00000))[0]
+    inf = float("inf")
+    edge_floats = [1000.0, struct.unpack("<f", struct.pack("<I", 0x447A0001))[0], struct.unpack("<f", struct.pack("<I", 0x4479FFFF))[0],
+                   1000.5, 1999.75, 2147484672.0, 3147483648.0, -1000.0, struct.unpack("<f", struct.pack("<I", 0xC47A0001))[0], -999.9, -1001.5, 0.0, -0.0, 0.5, -0.5,
+                   0.99999994, -0.99999994, 1e9, 3e9, -3e9, 2147482624.0, 2147482752.0, -2147483648.0, -2147484672.0,
+                   nan, inf, -inf, 1e-30, -1e-30, 123.75, -12345.5, 1.4e-45]
+    clamps = [(5, 10, 20), (10, 10, 20), (15, 10, 20), (20, 10, 20), (25, 10, 20), (-5, -10, -1), (0, 5, 3), (4, 5, 3),
+              (6, 5, 3), (0x7FFFFFFF, 0, 0x7FFFFFFF), (-0x80000000, -0x80000000, 0), (-0x80000000, -0x7FFFFFFF, 0)]
+    cases = []
+    for index, value in enumerate(edge_floats):
+        cases.append((value, edge_floats[(index * 7 + 3) % len(edge_floats)], edge_floats[(index * 3 + 1) % len(edge_floats)],
+                      edge_floats[(index * 5 + 2) % len(edge_floats)], clamps[index % len(clamps)]))
+    for clamp in clamps:
+        cases.append((generator.uniform(-2000, 2000), generator.uniform(-2000, 2000), generator.uniform(-5, 5),
+                      generator.uniform(-2000, 2000), clamp))
+    for _ in range(12):
+        cases.append((generator.uniform(-1e6, 1e6), generator.uniform(-1e6, 1e6), generator.uniform(-1e6, 1e6),
+                      generator.uniform(-1e6, 1e6), (generator.randrange(-100, 100), generator.randrange(-50, 0), generator.randrange(0, 50))))
+    vectors = []
+    for x, y, height, width, (current, low, high) in cases:
+        before = bytearray(generator.randrange(256) for _ in range(LENGTH))
+        struct.pack_into("<ffff", before, 0, x, y, height, width)
+        struct.pack_into("<i", before, 0x10, current)
+        field60 = generator.randrange(1 << 32)
+        image = bytearray(0x400)
+        image[REGION:REGION + LENGTH] = before
+        struct.pack_into("<I", image, 0x60, field60)
+        _, _, captured = run(
+            read,
+            0x00606A34,
+            358,
+            stack=[low & 0xFFFFFFFF, high & 0xFFFFFFFF],
+            registers={"ecx": SELF, "fpcw": 0x027F},
+            memory=[(SELF, bytes(image))],
+            capture=[(SELF + REGION, LENGTH)],
+        )
+        vectors.append({
+            "entry": 0x00606A34,
+            "low": low,
+            "high": high,
+            "field60": field60,
+            "before": bytes(before).hex(),
+            "after": bytes(captured[SELF + REGION]).hex(),
+        })
+    write("00606A34_family.json", vectors)
+
+
+def object_state_steps_vectors(read):
+	"""0x00601BC0, 0x00603BC8, 0x00603C24, 0x00605080: small per-object state steps."""
+	import struct
+	obj = 0x40150000
+	constants = (0x0092E1E0, read(0x0092E1E0, 0x160))
+	fbits = lambda value: struct.unpack("<I", struct.pack("<f", value))[0]
+	vectors = []
+
+	# 0x00601BC0: ramp state machine on [this+0x24C] (state) and [this+0x248] (float level).
+	nan = 0x7FC00000
+	levels = [0, 0x80000000, fbits(0.25), fbits(0.5), fbits(0.5000001), fbits(0.75), fbits(0.9), fbits(1.0),
+			  fbits(1.4) - 1, fbits(1.4), fbits(1.4) + 1, fbits(0.8999999), fbits(0.9000001), fbits(2.0), fbits(-0.5),
+			  fbits(-3.0), fbits(1e-30), fbits(1e30), 0x7F800000, 0xFF800000, nan, 0x00000001]
+	for state in (0, 1, 2, 3, 4, -1):
+		for level in levels:
+			body = bytearray(0x250)
+			struct.pack_into("<I", body, 0x248, level)
+			struct.pack_into("<i", body, 0x24C, state)
+			_, _, captured = run(read, 0x00601BC0, 179, registers={"ecx": obj, "fpcw": 0x027F},
+								 memory=[(obj, bytes(body)), constants], capture=[(obj + 0x248, 8)])
+			level_after, state_after = struct.unpack("<Ii", captured[obj + 0x248])
+			vectors.append({"entry": 0x00601BC0, "state": state, "level": level,
+							"state_after": state_after, "level_after": level_after})
+
+	# 0x00603BC8: object pointer in eax; flag bit 0 of [+0x34] and signed byte kind at [+0x31].
+	for flags in (0, 1, 2, 3, 0xFFFFFFFE, 0xFFFFFFFF, 0x100):
+		for kind in (0, 5, 6, 7, 0x86, 0xFF, 0x06):
+			body = bytearray(0x40)
+			body[0x31] = kind
+			struct.pack_into("<I", body, 0x34, flags)
+			eax, _, _ = run(read, 0x00603BC8, 32, registers={"eax": obj}, memory=[(obj, bytes(body))])
+			vectors.append({"entry": 0x00603BC8, "flags": flags, "kind": kind, "result": eax})
+
+	# 0x00603C24: triangle-wave level at [+0x494], direction bit 0x40000000 of [+0x484].
+	values = [0, 0x80000000, fbits(0.01), fbits(0.03), fbits(0.029999), fbits(0.0300001), fbits(0.5), fbits(0.96),
+			  fbits(0.97), fbits(0.9699999), fbits(0.9700001), fbits(0.99), fbits(1.0), fbits(1.5), fbits(-0.5),
+			  fbits(-0.03), fbits(0.123456), fbits(0.99999994), 0x7F800000, 0xFF800000, nan, 0x00000001]
+	for flags in (0, 0x40000000, 0x12345678, 0xFFFFFFFF, 0xBFFFFFFF):
+		for value in values:
+			body = bytearray(0x4A0)
+			struct.pack_into("<I", body, 0x484, flags)
+			struct.pack_into("<I", body, 0x494, value)
+			_, _, captured = run(read, 0x00603C24, 126, registers={"ecx": obj, "fpcw": 0x027F},
+								 memory=[(obj, bytes(body)), constants], capture=[(obj + 0x484, 0x14)])
+			raw = captured[obj + 0x484]
+			flags_after = struct.unpack_from("<I", raw, 0)[0]
+			value_after = struct.unpack_from("<I", raw, 0x10)[0]
+			vectors.append({"entry": 0x00603C24, "flags": flags, "value": value,
+							"flags_after": flags_after, "value_after": value_after})
+
+	# 0x00605080: word [+0xB8] = (arg == 1 ? 0 : 1) + ([+0x3C4] == 0 ? 2 : 0) + 4 * byte [+0x49F].
+	for argument in (0, 1, 2, -1, 0x101):
+		for pointer in (0, 1, 0x80000000):
+			for count in (0, 1, 0x3F, 0x40, 0x80, 0xFF):
+				body = bytearray(0x4A0)
+				struct.pack_into("<H", body, 0xB8, 0xA5A5)
+				struct.pack_into("<I", body, 0x3C4, pointer)
+				body[0x49F] = count
+				_, _, captured = run(read, 0x00605080, 54, stack=[argument], registers={"ecx": obj},
+									 memory=[(obj, bytes(body))], capture=[(obj + 0xB6, 6)])
+				raw = captured[obj + 0xB6]
+				vectors.append({"entry": 0x00605080, "argument": argument & 0xFFFFFFFF, "pointer": pointer,
+								"count": count, "word_after": struct.unpack_from("<H", raw, 2)[0],
+								"around_after": raw.hex()})
+	write("00601BC0_family.json", vectors)
+
+
+def triangle_grid_cell_vectors(read):
+	"""0x006045E8: classifies a point (x, y) in the unit square into one of eight triangle cells."""
+	import struct
+	import random
+	point = 0x40160000
+	constants = (0x0092E2F0, read(0x0092E2F0, 0x40))
+	fbits = lambda value: struct.unpack("<I", struct.pack("<f", value))[0]
+	nan = 0x7FC00000
+	coordinates = [0.0, 0.1, 0.25, 1.0 / 3.0, 0.3333334, 0.4, 0.5, 0.6, 2.0 / 3.0, 0.6666668, 0.75, 0.9, 1.0]
+	pairs = [(fbits(x), fbits(y)) for x in coordinates for y in coordinates]
+	pairs += [(fbits(-0.5), fbits(0.5)), (fbits(1.5), fbits(0.5)), (fbits(0.5), fbits(-1.0)), (fbits(0.5), fbits(2.0)),
+			  (nan, fbits(0.5)), (fbits(0.1), nan), (fbits(0.5), nan), (fbits(0.9), nan), (0x80000000, 0x80000000)]
+	# Exact boundaries: y = 2x/... lines through the cell corners.
+	pairs += [(fbits(0.2), fbits(0.3)), (fbits(0.2), fbits(0.7)), (fbits(0.5), fbits(0.25)), (fbits(0.5), fbits(0.75)),
+			  (fbits(0.8), fbits(0.6)), (fbits(0.7), fbits(0.09)), (fbits(0.3), fbits(0.45)), (fbits(0.3), fbits(0.55))]
+	generator = random.Random(0x6045E8)
+	pairs += [(fbits(generator.random()), fbits(generator.random())) for _ in range(40)]
+	vectors = []
+	for x, y in pairs:
+		eax, _, _ = run(read, 0x006045E8, 171, registers={"eax": point, "fpcw": 0x027F},
+						memory=[(point, struct.pack("<II", x, y)), constants])
+		vectors.append({"x": x, "y": y, "result": eax})
+	write("006045E8_cells.json", vectors)
+
+
+def enemy_mode_slot_vectors(read):
+    """Batch 188 (e): base enemy virtuals 0x0060725C (reset mode), 0x00607284 (ensure active mode),
+    the slot-0x168 override 0x006074A0 (motion from mode) and 0x00607788 (returns the 0.0f constant)."""
+    import struct
+    scratch, code_page, obj, vtable = 0x40140000, 0x40180000, 0x40150000, 0x40142000
+    lengths = {0x0060725C: 37, 0x00607284: 89, 0x006074A0: 39, 0x00607788: 9}
+    stub = quest_window_logger(scratch, 1, b"\xc2\x04\x00")
+    modes = (0, 1, 2, 3, 4, -1, 5, 0x7FFF, -0x8000, 0x100)
+    cases = [(0x0060725C, m, 1) for m in modes]
+    cases += [(0x00607284, m, v) for m in modes for v in (1, 0)]
+    cases += [(0x00607284, m, v) for m, v in ((0, 2), (-1, -1), (4, 0x101))]
+    cases += [(0x006074A0, m, 1) for m in (0, 1, 2, 3, -2, 0x102)]
+    vectors = []
+    for index, (entry, mode, variant) in enumerate(cases):
+        image = bytearray((i * 11 + 5 + index) & 0xFF for i in range(0x400))
+        struct.pack_into("<I", image, 0, vtable)
+        struct.pack_into("<h", image, 0x32E, mode)
+        struct.pack_into("<i", image, 0x370, variant)
+        table = bytearray(0x200)
+        struct.pack_into("<I", table, 0x168, code_page)
+        work = bytearray(0x400)
+        stack = [0x1234 + index] if entry == 0x006074A0 else []
+        result, _, cap = run(read, entry, lengths[entry], stack, registers={"ecx": obj, "eax": 0xCAFEBABE},
+                             memory=[(obj, bytes(image)), (vtable, bytes(table)), (scratch, bytes(work)), (code_page, stub)],
+                             capture=[(obj, 0x400), (scratch, 0x400)])
+        log = bytes(cap[scratch])
+        calls = [list(struct.unpack_from("<3I", log, 0x100 + 32 * k)) for k in range(struct.unpack_from("<I", log, 0xF0)[0])]
+        vectors.append({"entry": entry, "mode": mode, "variant": variant, "objectAddress": obj,
+                        "returned": result if entry == 0x006074A0 else 0,
+                        "calls": [[c[1], c[2]] for c in calls],
+                        "objectHex": bytes(image).hex(), "objectAfterHex": bytes(cap[obj]).hex()})
+    for args in ([0, 0, 0, 0, 0, 0], [1, 2, 3, 4, 5, 6], [0xFFFFFFFF] * 6):
+        value, _, _, _ = run_extended(read, 0x00607788, 9, args, registers={"ecx": obj}, memory=[(obj, bytes(0x10))])
+        bits = struct.unpack("<I", struct.pack("<f", value))[0]
+        vectors.append({"entry": 0x00607788, "args": args, "resultBits": bits, "negative": math.copysign(1.0, value) < 0})
+    write("0060725C_family.json", vectors)
+
+
+def motion_test_entry_vectors(read):
+    """Batch 188 (e): motion-test entry helpers 0x00607DA8 (motion from entry), 0x00607FFD (entry lookup in 0x00A8E520),
+    0x0060814C (entry id is not 0x3F) and 0x00608C80 (entry reset)."""
+    import struct
+    obj, entry_at, table_base = 0x40150000, 0x40160000, 0x00A8E520
+    vectors = []
+    for index, (mode, first, second) in enumerate(((2, 0x1234, 0xABCD), (1, 0x1234, 0xABCD), (0, 0xFFFF, 0x8000),
+                                                   (3, 0x0000, 0x7FFF), (-2, 0x8001, 0x0001), (0x102, 0x00FF, 0xFF00),
+                                                   (2, 0x0000, 0xFFFF), (2, 0x5555, 0x0000))):
+        image = bytearray((i * 7 + 3 + index) & 0xFF for i in range(0x400))
+        struct.pack_into("<h", image, 0x32E, mode)
+        struct.pack_into("<I", image, 0x3C0, entry_at)
+        record = bytearray((i * 3 + 1) & 0xFF for i in range(0x24))
+        struct.pack_into("<HH", record, 0x1C, first, second)
+        result, _, cap = run(read, 0x00607DA8, 46, [0x77], registers={"ecx": obj, "eax": 0xCAFEBABE},
+                             memory=[(obj, bytes(image)), (entry_at, bytes(record))], capture=[(obj, 0x400), (entry_at, 0x24)])
+        vectors.append({"entry": 0x00607DA8, "mode": mode, "objectHex": bytes(image).hex(), "entryHex": bytes(record).hex(),
+                        "returned": result, "objectAfterHex": bytes(cap[obj]).hex(), "entryAfterHex": bytes(cap[entry_at]).hex()})
+    table = bytearray((i * 5 + 9) & 0xFF for i in range(0x240))
+    ids = [1, 2, 0, 0x3F, -1, 0, 0x100, 0x8000, 7, 0x00FF, 0x7FFF, 0, 3, 0x1000, 0xFFFE & 0x7FFF, 0]
+    for k, ident in enumerate(ids):
+        struct.pack_into("<H", table, 0x24 * k, ident & 0xFFFF)
+    for value in (0, 1, 2, 5, 11, 15, 16, 17, 0xFFFF, 0x8000, 0x7FFF, 0x10000, 0xABCD0003, 0x12340005, 0xFFFF000F,
+                  0x00010010, 0xFFFFFFF0, 0x0000000E, 0x0000000D, 0x80000004, 0x0003, 0x0009):
+        result, _, _ = run(read, 0x00607FFD, 36, [], registers={"eax": value, "edx": 0x5A5A5A5A},
+                           memory=[(table_base, bytes(table))])
+        vectors.append({"entry": 0x00607FFD, "value": value, "tableHex": bytes(table).hex(), "returned": result})
+    for ident in (0x3F, 0, 1, 0x40, 0x3E, 0xFFFF, 0x103F, 0xFFC1, 0x8000, 0x7FFF, 0x003F | 0x10000):
+        image = bytearray(0x400)
+        struct.pack_into("<I", image, 0x3C0, entry_at)
+        record = bytearray(0x24)
+        struct.pack_into("<I", record, 0, ident)
+        result, _, _ = run(read, 0x0060814C, 23, [], registers={"ecx": obj},
+                           memory=[(obj, bytes(image)), (entry_at, bytes(record))])
+        vectors.append({"entry": 0x0060814C, "entryHex": bytes(record).hex(), "returned": result})
+    for seed in (0, 1, 0x55, 0xFF):
+        record = bytes(((i * 13 + seed) & 0xFF) if seed != 0xFF else 0xFF for i in range(0x30))
+        result, edx, cap = run(read, 0x00608C80, 53, [], registers={"ecx": entry_at, "eax": 0x11111111, "edx": 0x22222222},
+                               memory=[(entry_at, record)], capture=[(entry_at, 0x30)])
+        vectors.append({"entry": 0x00608C80, "entryHex": record.hex(), "returned": result, "edx": edx,
+                        "entryAfterHex": bytes(cap[entry_at]).hex()})
+    write("00607DA8_family.json", vectors)
+
+
+def enemy_shared_resource_vectors(read):
+    """Batch 188 (e): 0x00609090 (clear 0x00A8E798), 0x006090A4 (store 1.0/8.0/1.5 at 0x00A8E78C..94),
+    0x006090C4 (copy 0x00A9428C into 0x00A8E798)."""
+    import struct
+    low, high = 0x00A8E780, 0x00A94280
+    vectors = []
+    cases = [(0x00609090, b, 0x13572468) for b in (0, 1, 0x80000000, 0xDEADBEEF, 0xFFFFFFFF)]
+    cases += [(0x006090A4, 0x0BADF00D, 0x13572468), (0x006090A4, 0, 0)]
+    cases += [(0x006090C4, b, s) for b, s in ((0, 0x12345678), (0xDEADBEEF, 0), (5, 0xFFFFFFFF), (0x40000000, 0x80000001))]
+    for index, (entry, bound, source) in enumerate(cases):
+        low_image = bytearray((i * 9 + 1 + index) & 0xFF for i in range(0x20))
+        struct.pack_into("<I", low_image, 0x18, bound)
+        high_image = bytearray((i * 17 + 2 + index) & 0xFF for i in range(0x20))
+        struct.pack_into("<I", high_image, 0x0C, source)
+        size = {0x00609090: 20, 0x006090A4: 31, 0x006090C4: 11}[entry]
+        result, _, cap = run(read, entry, size, [], registers={"eax": 0xCAFEBABE},
+                             memory=[(low, bytes(low_image)), (high, bytes(high_image))], capture=[(low, 0x20), (high, 0x20)])
+        after = bytes(cap[low])
+        vectors.append({"entry": entry, "bound": bound, "source": source, "initialHex": bytes(low_image[0xC:0x1C]).hex(),
+                        "returned": result if entry != 0x006090A4 else 0, "afterHex": after[0xC:0x1C].hex(),
+                        "sourceAfter": struct.unpack_from("<I", bytes(cap[high]), 0x0C)[0]})
+    write("00609090_family.json", vectors)
+
+
 
 
 
@@ -8077,6 +8510,18 @@ def main():
     bank_window_vectors(read)
     bank_sort_vectors(read)
     bank_meseta_dialog_vectors(read)
+    header_vector_defaults_vectors(read)
+    map_object_switch_vectors(read)
+    spinner_object_vectors(read)
+    spinner_part_roll_vectors(read)
+    kind_motion_vectors(read)
+    quantized_rectangle_vectors(read)
+    object_state_steps_vectors(read)
+    triangle_grid_cell_vectors(read)
+    enemy_mode_slot_vectors(read)
+    motion_test_entry_vectors(read)
+    enemy_shared_resource_vectors(read)
+    # newest generators are registered above this line
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

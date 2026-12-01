@@ -6540,6 +6540,433 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void HeaderVectorDefaultsInitializers_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006001B0_header_vectors.json");
+		Assert.Equal(60, vectors.Length);
+		Func<PsoBB.Mathematics.Vector3>[] getters = [() => HeaderVectorDefaults.Copy0, () => HeaderVectorDefaults.Copy1, () => HeaderVectorDefaults.Copy2, () => HeaderVectorDefaults.Copy3, () => HeaderVectorDefaults.Copy4, () => HeaderVectorDefaults.Copy5, () => HeaderVectorDefaults.Copy6, () => HeaderVectorDefaults.Copy7, () => HeaderVectorDefaults.Copy8, () => HeaderVectorDefaults.Copy9, () => HeaderVectorDefaults.Copy10, () => HeaderVectorDefaults.Copy11];
+		PsoBB.Mathematics.Vector3[] saved = getters.Select(getter => getter()).ToArray();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				byte[] before = Convert.FromHexString(vector.GetProperty("before").GetString()!);
+				for (int index = 0; index < 12; index++)
+				{
+					ReadOnlySpan<byte> slot = before.AsSpan(index * 12, 12);
+					SetHeaderVectorCopy(index, new PsoBB.Mathematics.Vector3(
+						BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(slot)),
+						BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(slot[4..])),
+						BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(slot[8..]))));
+				}
+
+				switch (vector.GetProperty("entry").GetUInt32())
+				{
+					case 0x006001B0: HeaderVectorDefaults.InitializeCopy0(); break;
+					case 0x0060054C: HeaderVectorDefaults.InitializeCopy1(); break;
+					case 0x00600968: HeaderVectorDefaults.InitializeCopy2(); break;
+					case 0x00600B98: HeaderVectorDefaults.InitializeCopy3(); break;
+					case 0x00600E84: HeaderVectorDefaults.InitializeCopy4(); break;
+					case 0x00600EA4: HeaderVectorDefaults.InitializeCopy5(); break;
+					case 0x0060114C: HeaderVectorDefaults.InitializeCopy6(); break;
+					case 0x00601680: HeaderVectorDefaults.InitializeCopy7(); break;
+					case 0x00601A98: HeaderVectorDefaults.InitializeCopy8(); break;
+					case 0x00601D80: HeaderVectorDefaults.InitializeCopy9(); break;
+					case 0x00602104: HeaderVectorDefaults.InitializeCopy10(); break;
+					case 0x006023E0: HeaderVectorDefaults.InitializeCopy11(); break;
+					default: throw new InvalidOperationException("unknown entry");
+				}
+
+				byte[] after = new byte[12 * 12];
+				for (int index = 0; index < 12; index++)
+				{
+					PsoBB.Mathematics.Vector3 copy = getters[index]();
+					BinaryPrimitives.WriteInt32LittleEndian(after.AsSpan(index * 12), BitConverter.SingleToInt32Bits(copy.X));
+					BinaryPrimitives.WriteInt32LittleEndian(after.AsSpan(index * 12 + 4), BitConverter.SingleToInt32Bits(copy.Y));
+					BinaryPrimitives.WriteInt32LittleEndian(after.AsSpan(index * 12 + 8), BitConverter.SingleToInt32Bits(copy.Z));
+				}
+
+				Assert.Equal(vector.GetProperty("after").GetString(), Convert.ToHexString(after).ToLowerInvariant());
+			}
+		}
+		finally
+		{
+			for (int index = 0; index < 12; index++)
+			{
+				SetHeaderVectorCopy(index, saved[index]);
+			}
+		}
+	}
+
+	private static void SetHeaderVectorCopy(int index, PsoBB.Mathematics.Vector3 value)
+	{
+		switch (index)
+		{
+			case 0: HeaderVectorDefaults.Copy0 = value; break;
+			case 1: HeaderVectorDefaults.Copy1 = value; break;
+			case 2: HeaderVectorDefaults.Copy2 = value; break;
+			case 3: HeaderVectorDefaults.Copy3 = value; break;
+			case 4: HeaderVectorDefaults.Copy4 = value; break;
+			case 5: HeaderVectorDefaults.Copy5 = value; break;
+			case 6: HeaderVectorDefaults.Copy6 = value; break;
+			case 7: HeaderVectorDefaults.Copy7 = value; break;
+			case 8: HeaderVectorDefaults.Copy8 = value; break;
+			case 9: HeaderVectorDefaults.Copy9 = value; break;
+			case 10: HeaderVectorDefaults.Copy10 = value; break;
+			case 11: HeaderVectorDefaults.Copy11 = value; break;
+			default: throw new ArgumentOutOfRangeException(nameof(index));
+		}
+	}
+
+	[Fact]
+	public void MapObjectSwitchHandlers_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00600028_switch_family.json");
+		Assert.Equal(40, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = new byte[0x270];
+			Convert.FromHexString(vector.GetProperty("initial").GetString()!).CopyTo(instance, 0x240);
+			string entry = vector.GetProperty("entry").GetString()!;
+			switch (entry)
+			{
+				case "00600028":
+					TiltScaleSwitchObject.Activate(instance);
+					break;
+				case "00600054":
+					TiltScaleSwitchObject.Deactivate(instance);
+					break;
+				case "00601F28":
+					ToggleScaleObject.Activate(instance);
+					break;
+				case "00601F60":
+					ToggleScaleObject.Deactivate(instance);
+					break;
+				default:
+					Assert.Fail($"unexpected entry {entry}");
+					break;
+			}
+			Assert.Equal(vector.GetProperty("after").GetString(), Convert.ToHexString(instance, 0x240, 16).ToLowerInvariant());
+		}
+	}
+
+	[Fact]
+	public void SpinnerObjectHandlers_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00601248_spinner_family.json");
+		Assert.Equal(69, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = new byte[0x270];
+			Convert.FromHexString(vector.GetProperty("initial").GetString()!).CopyTo(instance, 0x240);
+			string entry = vector.GetProperty("entry").GetString()!;
+			switch (entry)
+			{
+				case "00601248":
+					SpinnerObject.MarkEffectReady(vector.GetProperty("null").GetBoolean() ? null : instance);
+					break;
+				case "00601290":
+					SpinnerObject.SpinUp(instance);
+					break;
+				case "006012BC":
+					SpinnerObject.SpinDown(instance);
+					break;
+				default:
+					Assert.Fail($"unexpected entry {entry}");
+					break;
+			}
+			Assert.Equal(vector.GetProperty("after").GetString(), Convert.ToHexString(instance, 0x240, 16).ToLowerInvariant());
+		}
+	}
+
+	[Fact]
+	public void SpinnerPartAdvanceRoll_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00601564_roll.json");
+		Assert.Equal(12, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] instance = new byte[0x6C];
+			BinaryPrimitives.WriteUInt32LittleEndian(instance.AsSpan(0x28), vector.GetProperty("angle").GetUInt32());
+			SpinnerPart.AdvanceRoll(instance);
+			Assert.Equal(vector.GetProperty("result").GetUInt32(), BinaryPrimitives.ReadUInt32LittleEndian(instance.AsSpan(0x28)));
+		}
+	}
+
+	[Fact]
+	public void KindMotionSetup_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00604EF8_family.json");
+		Assert.Equal(31, vectors.Length);
+		const uint source = 0x40160000;
+		const uint record = 0x40161000;
+		foreach (JsonElement vector in vectors)
+		{
+			uint table = vector.GetProperty("record_table").GetUInt32();
+			byte[] sourceBytes = new byte[4];
+			BinaryPrimitives.WriteUInt32LittleEndian(sourceBytes, record);
+			byte[] recordBytes = new byte[0x40];
+			BinaryPrimitives.WriteUInt32LittleEndian(recordBytes.AsSpan(0x2C), table);
+			byte[] tableBytes = new byte[0x40];
+			BinaryPrimitives.WriteUInt32LittleEndian(tableBytes.AsSpan(0x30), vector.GetProperty("table_value").GetUInt32());
+			RegionMemory memory = new RegionMemory().Map(source, sourceBytes).Map(record, recordBytes).Map(table, tableBytes);
+			byte[] self = new byte[0x508];
+			Convert.FromHexString(vector.GetProperty("before").GetString()!).CopyTo(self, 0x440);
+			Assert.Equal((byte)vector.GetProperty("kind").GetInt32(), self[0x440]);
+			PsoBB.Game.KindMotionSetup.Apply(self, vector.GetProperty("has_source").GetBoolean() ? source : 0u, memory);
+			Assert.Equal(vector.GetProperty("after").GetString(), Convert.ToHexString(self.AsSpan(0x440)).ToLowerInvariant());
+		}
+	}
+
+	[Fact]
+	public void RectangleIntegerSnapshot_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00606A34_family.json");
+		Assert.Equal(56, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			byte[] self = new byte[0x3B8];
+			BinaryPrimitives.WriteUInt32LittleEndian(self.AsSpan(0x60), vector.GetProperty("field60").GetUInt32());
+			Convert.FromHexString(vector.GetProperty("before").GetString()!).CopyTo(self, 0x360);
+			PsoBB.Game.RectangleIntegerSnapshot.Update(self, vector.GetProperty("low").GetInt32(), vector.GetProperty("high").GetInt32());
+			Assert.Equal(vector.GetProperty("after").GetString(), Convert.ToHexString(self.AsSpan(0x360)).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("field60").GetUInt32(), BinaryPrimitives.ReadUInt32LittleEndian(self.AsSpan(0x60)));
+		}
+	}
+
+	[Fact]
+	public void ObjectStateSteps_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00601BC0_family.json");
+		Assert.Equal(381, vectors.Length);
+		int ramp = 0, mode = 0, wave = 0, selection = 0;
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x00601BC0)
+			{
+				byte[] owner = new byte[0x250];
+				BinaryPrimitives.WriteUInt32LittleEndian(owner.AsSpan(0x248), vector.GetProperty("level").GetUInt32());
+				BinaryPrimitives.WriteInt32LittleEndian(owner.AsSpan(0x24C), vector.GetProperty("state").GetInt32());
+				ObjectStateSteps.StepRamp(owner);
+				Assert.Equal(vector.GetProperty("level_after").GetUInt32(), BinaryPrimitives.ReadUInt32LittleEndian(owner.AsSpan(0x248)));
+				Assert.Equal(vector.GetProperty("state_after").GetInt32(), BinaryPrimitives.ReadInt32LittleEndian(owner.AsSpan(0x24C)));
+				ramp++;
+			}
+			else if (entry == 0x00603BC8)
+			{
+				byte[] owner = new byte[0x40];
+				owner[0x31] = (byte)vector.GetProperty("kind").GetInt32();
+				BinaryPrimitives.WriteUInt32LittleEndian(owner.AsSpan(0x34), vector.GetProperty("flags").GetUInt32());
+				Assert.Equal(vector.GetProperty("result").GetInt32(), ObjectStateSteps.SelectMode(owner));
+				mode++;
+			}
+			else if (entry == 0x00603C24)
+			{
+				byte[] owner = new byte[0x4A0];
+				BinaryPrimitives.WriteUInt32LittleEndian(owner.AsSpan(0x484), vector.GetProperty("flags").GetUInt32());
+				BinaryPrimitives.WriteUInt32LittleEndian(owner.AsSpan(0x494), vector.GetProperty("value").GetUInt32());
+				ObjectStateSteps.StepWave(owner);
+				Assert.Equal(vector.GetProperty("flags_after").GetUInt32(), BinaryPrimitives.ReadUInt32LittleEndian(owner.AsSpan(0x484)));
+				Assert.Equal(vector.GetProperty("value_after").GetUInt32(), BinaryPrimitives.ReadUInt32LittleEndian(owner.AsSpan(0x494)));
+				wave++;
+			}
+			else
+			{
+				Assert.Equal(0x00605080, entry);
+				byte[] owner = new byte[0x4A0];
+				BinaryPrimitives.WriteUInt16LittleEndian(owner.AsSpan(0xB8), 0xA5A5);
+				BinaryPrimitives.WriteUInt32LittleEndian(owner.AsSpan(0x3C4), vector.GetProperty("pointer").GetUInt32());
+				owner[0x49F] = (byte)vector.GetProperty("count").GetInt32();
+				ObjectStateSteps.UpdateSelectionWord(owner, unchecked((int)vector.GetProperty("argument").GetUInt32()));
+				Assert.Equal(vector.GetProperty("word_after").GetInt32(), BinaryPrimitives.ReadUInt16LittleEndian(owner.AsSpan(0xB8)));
+				Assert.Equal(vector.GetProperty("around_after").GetString(), Convert.ToHexString(owner, 0xB6, 6).ToLowerInvariant());
+				selection++;
+			}
+		}
+
+		Assert.Equal(132, ramp);
+		Assert.Equal(49, mode);
+		Assert.Equal(110, wave);
+		Assert.Equal(90, selection);
+	}
+
+	[Fact]
+	public void TriangleGridCell_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006045E8_cells.json");
+		Assert.Equal(226, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			float x = BitConverter.UInt32BitsToSingle(vector.GetProperty("x").GetUInt32());
+			float y = BitConverter.UInt32BitsToSingle(vector.GetProperty("y").GetUInt32());
+			Assert.Equal(vector.GetProperty("result").GetInt32(), PsoBB.Mathematics.TriangleGridClassifier.Classify(x, y));
+		}
+	}
+
+	[Fact]
+	public void EnemyModeSlots_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("0060725C_family.json");
+		Assert.Equal(42, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			int entry = vector.GetProperty("entry").GetInt32();
+			if (entry == 0x00607788)
+			{
+				float value = PsoBB.Enemy.EnemyModeSlots.ZeroValue();
+				Assert.Equal(vector.GetProperty("resultBits").GetUInt32(), BitConverter.SingleToUInt32Bits(value));
+				Assert.Equal(vector.GetProperty("negative").GetBoolean(), float.IsNegative(value));
+				continue;
+			}
+
+			byte[] enemy = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			List<int> calls = [];
+			long returned = 0;
+			switch (entry)
+			{
+				case 0x0060725C:
+					PsoBB.Enemy.EnemyModeSlots.ResetMode(enemy, calls.Add);
+					break;
+				case 0x00607284:
+					PsoBB.Enemy.EnemyModeSlots.EnsureActiveMode(enemy, calls.Add);
+					break;
+				case 0x006074A0:
+					returned = PsoBB.Enemy.EnemyModeSlots.SelectMotionForMode(enemy);
+					break;
+				default:
+					throw new InvalidOperationException($"unexpected entry {entry:X8}");
+			}
+
+			uint objectAddress = vector.GetProperty("objectAddress").GetUInt32();
+			JsonElement[] expectedCalls = vector.GetProperty("calls").EnumerateArray().ToArray();
+			Assert.Equal(expectedCalls.Length, calls.Count);
+			for (int index = 0; index < calls.Count; index++)
+			{
+				Assert.Equal(objectAddress, expectedCalls[index][0].GetUInt32());
+				Assert.Equal(expectedCalls[index][1].GetUInt32(), unchecked((uint)calls[index]));
+			}
+
+			Assert.Equal(vector.GetProperty("returned").GetInt64(), returned);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(enemy).ToLowerInvariant());
+		}
+	}
+
+	[Fact]
+	public void MotionTestEntries_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00607DA8_family.json");
+		Assert.Equal(45, vectors.Length);
+		byte[] savedEntries = PsoBB.Enemy.MotionTestEntries.Entries.ToArray();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				switch (entry)
+				{
+					case 0x00607DA8:
+					{
+						byte[] motionTest = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+						byte[] record = Convert.FromHexString(vector.GetProperty("entryHex").GetString()!);
+						int returned = PsoBB.Enemy.MotionTestEntries.SelectMotionFromEntry(motionTest, record);
+						Assert.Equal(vector.GetProperty("returned").GetInt64(), returned);
+						Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(motionTest).ToLowerInvariant());
+						Assert.Equal(vector.GetProperty("entryAfterHex").GetString(), Convert.ToHexString(record).ToLowerInvariant());
+						break;
+					}
+					case 0x00607FFD:
+					{
+						Convert.FromHexString(vector.GetProperty("tableHex").GetString()!).CopyTo(PsoBB.Enemy.MotionTestEntries.Entries, 0);
+						int value = unchecked((int)vector.GetProperty("value").GetUInt32());
+						int index = PsoBB.Enemy.MotionTestEntries.FindEntry(value);
+						Assert.Equal(vector.GetProperty("returned").GetUInt32(), unchecked((uint)PsoBB.Enemy.MotionTestEntries.EntryAddress(index)));
+						break;
+					}
+					case 0x0060814C:
+					{
+						byte[] record = Convert.FromHexString(vector.GetProperty("entryHex").GetString()!);
+						Assert.Equal(vector.GetProperty("returned").GetInt64(), PsoBB.Enemy.MotionTestEntries.IsNotTerminator(record));
+						break;
+					}
+					case 0x00608C80:
+					{
+						byte[] record = Convert.FromHexString(vector.GetProperty("entryHex").GetString()!);
+						int returned = PsoBB.Enemy.MotionTestEntries.ResetEntry(record.AsSpan(0, PsoBB.Enemy.MotionTestEntries.EntrySize));
+						Assert.Equal(vector.GetProperty("returned").GetInt64(), returned);
+						Assert.Equal(vector.GetProperty("entryAfterHex").GetString(), Convert.ToHexString(record).ToLowerInvariant());
+						break;
+					}
+					default:
+						throw new InvalidOperationException($"unexpected entry {entry:X8}");
+				}
+			}
+		}
+		finally
+		{
+			savedEntries.CopyTo(PsoBB.Enemy.MotionTestEntries.Entries, 0);
+		}
+	}
+
+	[Fact]
+	public void MotionTestSharedResource_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00609090_family.json");
+		Assert.Equal(11, vectors.Length);
+		float savedA = PsoBB.Enemy.MotionTestEntries.TuningA;
+		float savedB = PsoBB.Enemy.MotionTestEntries.TuningB;
+		float savedC = PsoBB.Enemy.MotionTestEntries.TuningC;
+		int savedBound = PsoBB.Enemy.MotionTestEntries.BoundSharedResource;
+		int savedShared = PsoBB.Enemy.MotionTestEntries.SharedEnemyResource;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				byte[] initial = Convert.FromHexString(vector.GetProperty("initialHex").GetString()!);
+				PsoBB.Enemy.MotionTestEntries.TuningA = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(initial.AsSpan(0)));
+				PsoBB.Enemy.MotionTestEntries.TuningB = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(initial.AsSpan(4)));
+				PsoBB.Enemy.MotionTestEntries.TuningC = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(initial.AsSpan(8)));
+				PsoBB.Enemy.MotionTestEntries.BoundSharedResource = unchecked((int)vector.GetProperty("bound").GetUInt32());
+				PsoBB.Enemy.MotionTestEntries.SharedEnemyResource = unchecked((int)vector.GetProperty("source").GetUInt32());
+
+				int entry = vector.GetProperty("entry").GetInt32();
+				int returned = 0;
+				switch (entry)
+				{
+					case 0x00609090:
+						returned = PsoBB.Enemy.MotionTestEntries.ReleaseSharedResource();
+						break;
+					case 0x006090A4:
+						PsoBB.Enemy.MotionTestEntries.InitializeTuning();
+						break;
+					case 0x006090C4:
+						returned = PsoBB.Enemy.MotionTestEntries.BindSharedResource();
+						break;
+					default:
+						throw new InvalidOperationException($"unexpected entry {entry:X8}");
+				}
+
+				byte[] after = new byte[16];
+				BinaryPrimitives.WriteInt32LittleEndian(after.AsSpan(0), BitConverter.SingleToInt32Bits(PsoBB.Enemy.MotionTestEntries.TuningA));
+				BinaryPrimitives.WriteInt32LittleEndian(after.AsSpan(4), BitConverter.SingleToInt32Bits(PsoBB.Enemy.MotionTestEntries.TuningB));
+				BinaryPrimitives.WriteInt32LittleEndian(after.AsSpan(8), BitConverter.SingleToInt32Bits(PsoBB.Enemy.MotionTestEntries.TuningC));
+				BinaryPrimitives.WriteInt32LittleEndian(after.AsSpan(12), PsoBB.Enemy.MotionTestEntries.BoundSharedResource);
+				Assert.Equal(vector.GetProperty("afterHex").GetString(), Convert.ToHexString(after).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("returned").GetUInt32(), unchecked((uint)returned));
+				Assert.Equal(vector.GetProperty("sourceAfter").GetUInt32(), unchecked((uint)PsoBB.Enemy.MotionTestEntries.SharedEnemyResource));
+			}
+		}
+		finally
+		{
+			PsoBB.Enemy.MotionTestEntries.TuningA = savedA;
+			PsoBB.Enemy.MotionTestEntries.TuningB = savedB;
+			PsoBB.Enemy.MotionTestEntries.TuningC = savedC;
+			PsoBB.Enemy.MotionTestEntries.BoundSharedResource = savedBound;
+			PsoBB.Enemy.MotionTestEntries.SharedEnemyResource = savedShared;
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

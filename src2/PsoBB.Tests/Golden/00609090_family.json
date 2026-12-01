@@ -1,0 +1,101 @@
+[
+	{
+		"entry": 6328464,
+		"bound": 0,
+		"source": 324478056,
+		"initialHex": "6d767f88919aa3acb5bec7d000000000",
+		"returned": 0,
+		"afterHex": "6d767f88919aa3acb5bec7d000000000",
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6328464,
+		"bound": 1,
+		"source": 324478056,
+		"initialHex": "6e778089929ba4adb6bfc8d101000000",
+		"returned": 1,
+		"afterHex": "6e778089929ba4adb6bfc8d100000000",
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6328464,
+		"bound": 2147483648,
+		"source": 324478056,
+		"initialHex": "6f78818a939ca5aeb7c0c9d200000080",
+		"returned": 2147483648,
+		"afterHex": "6f78818a939ca5aeb7c0c9d200000000",
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6328464,
+		"bound": 3735928559,
+		"source": 324478056,
+		"initialHex": "7079828b949da6afb8c1cad3efbeadde",
+		"returned": 3735928559,
+		"afterHex": "7079828b949da6afb8c1cad300000000",
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6328464,
+		"bound": 4294967295,
+		"source": 324478056,
+		"initialHex": "717a838c959ea7b0b9c2cbd4ffffffff",
+		"returned": 4294967295,
+		"afterHex": "717a838c959ea7b0b9c2cbd400000000",
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6328484,
+		"bound": 195948557,
+		"source": 324478056,
+		"initialHex": "727b848d969fa8b1bac3ccd50df0ad0b",
+		"returned": 0,
+		"afterHex": "0000803f000000410000c03f0df0ad0b",
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6328484,
+		"bound": 0,
+		"source": 0,
+		"initialHex": "737c858e97a0a9b2bbc4cdd600000000",
+		"returned": 0,
+		"afterHex": "0000803f000000410000c03f00000000",
+		"sourceAfter": 0
+	},
+	{
+		"entry": 6328516,
+		"bound": 0,
+		"source": 305419896,
+		"initialHex": "747d868f98a1aab3bcc5ced700000000",
+		"returned": 305419896,
+		"afterHex": "747d868f98a1aab3bcc5ced778563412",
+		"sourceAfter": 305419896
+	},
+	{
+		"entry": 6328516,
+		"bound": 3735928559,
+		"source": 0,
+		"initialHex": "757e879099a2abb4bdc6cfd8efbeadde",
+		"returned": 0,
+		"afterHex": "757e879099a2abb4bdc6cfd800000000",
+		"sourceAfter": 0
+	},
+	{
+		"entry": 6328516,
+		"bound": 5,
+		"source": 4294967295,
+		"initialHex": "767f88919aa3acb5bec7d0d905000000",
+		"returned": 4294967295,
+		"afterHex": "767f88919aa3acb5bec7d0d9ffffffff",
+		"sourceAfter": 4294967295
+	},
+	{
+		"entry": 6328516,
+		"bound": 1073741824,
+		"source": 2147483649,
+		"initialHex": "778089929ba4adb6bfc8d1da00000040",
+		"returned": 2147483649,
+		"afterHex": "778089929ba4adb6bfc8d1da01000080",
+		"sourceAfter": 2147483649
+	}
+]

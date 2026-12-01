@@ -1,0 +1,63 @@
+using System.Buffers.Binary;
+
+namespace PsoBB.Game;
+
+/// <summary>
+/// The 0x250-byte map object whose vtable is <c>0xB1C420</c> (constructed by 0x00600158 on top of the shared
+/// object base 0x005E959C). It keeps a scale vector at +0x240..+0x248 and an X-axis tilt angle (16-bit turn units)
+/// at +0x24C; its render step (0x00600080) rotates by the tilt, scales by the vector and rotates back.
+/// Vtable slots 12 and 13 switch it between a ten-times enlarged, tilted pose and its neutral pose.
+/// </summary>
+public static class TiltScaleSwitchObject
+{
+	/// <summary>The vtable written at +0 by the constructor.</summary>
+	public const uint Vtable = 0x00B1C420;
+
+	/// <summary>The offset of the scale vector's X component (float).</summary>
+	public const int ScaleXOffset = 0x240;
+
+	/// <summary>The offset of the scale vector's Y component (float).</summary>
+	public const int ScaleYOffset = 0x244;
+
+	/// <summary>The offset of the scale vector's Z component (float).</summary>
+	public const int ScaleZOffset = 0x248;
+
+	/// <summary>The offset of the X-axis tilt angle in 16-bit turn units.</summary>
+	public const int TiltOffset = 0x24C;
+
+	/// <summary>The raw bits of 10.0f, the switched-on scale.</summary>
+	public const int EnlargedScaleBits = 0x41200000;
+
+	/// <summary>The raw bits of 1.0f, the neutral scale.</summary>
+	public const int NeutralScaleBits = 0x3F800000;
+
+	/// <summary>The switched-on tilt, 0x2AAA (one sixth of a turn).</summary>
+	public const int EnlargedTilt = 0x2AAA;
+
+	/// <summary>
+	/// The 0x00600028 handler (vtable slot 12): sets the tilt to 0x2AAA and all three scale components to 10.0f.
+	/// </summary>
+	/// <param name="instance">The object's bytes (at least 0x250).</param>
+	[Original(0x00600028)]
+	public static void Activate(Span<byte> instance)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(instance[TiltOffset..], EnlargedTilt);
+		BinaryPrimitives.WriteInt32LittleEndian(instance[ScaleZOffset..], EnlargedScaleBits);
+		BinaryPrimitives.WriteInt32LittleEndian(instance[ScaleYOffset..], EnlargedScaleBits);
+		BinaryPrimitives.WriteInt32LittleEndian(instance[ScaleXOffset..], EnlargedScaleBits);
+	}
+
+	/// <summary>
+	/// The 0x00600054 handler (vtable slot 13): clears the tilt and resets all three scale components to 1.0f,
+	/// the same state the constructor 0x00600158 leaves.
+	/// </summary>
+	/// <param name="instance">The object's bytes (at least 0x250).</param>
+	[Original(0x00600054)]
+	public static void Deactivate(Span<byte> instance)
+	{
+		BinaryPrimitives.WriteInt32LittleEndian(instance[TiltOffset..], 0);
+		BinaryPrimitives.WriteInt32LittleEndian(instance[ScaleZOffset..], NeutralScaleBits);
+		BinaryPrimitives.WriteInt32LittleEndian(instance[ScaleYOffset..], NeutralScaleBits);
+		BinaryPrimitives.WriteInt32LittleEndian(instance[ScaleXOffset..], NeutralScaleBits);
+	}
+}
