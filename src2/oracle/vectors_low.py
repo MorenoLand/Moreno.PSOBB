@@ -17,8 +17,9 @@ from unicorn.x86_const import UC_X86_REG_EAX  # noqa: E402
 LOG = 0x41000000
 LOG_COUNT = LOG
 LOG_ENTRIES = LOG + 0x100
-LOG_ENTRY = 0x100
-LOG_SIZE = 0x100 + 0x40 * LOG_ENTRY
+LOG_ENTRY = 0x400
+LOG_SHIFT = 10
+LOG_SIZE = 0x100 + 0x100 * LOG_ENTRY
 STUBS = 0x41100000
 STUB_PAGE = 0x400
 FS_BASE = 0x41300000
@@ -37,18 +38,19 @@ class Stub:
     relative: stack addresses print as offsets from the first stack address any relative stub logged in the vector
     ("stack", "stack+1a"), so pointers into one local buffer can be told apart.
     writes: (argument index, value) dwords the stub writes through a pointer argument before it returns.
+    fills: (argument index, bytes) copied to the address the argument holds before it returns (length a multiple of 4).
     """
 
-    def __init__(self, ident, args=0, regs=(), ret=0, pop=0, deref=(), stores=(), relative=False, writes=()):
+    def __init__(self, ident, args=0, regs=(), ret=0, pop=0, deref=(), stores=(), relative=False, writes=(), fills=()):
         self.ident, self.args, self.regs, self.pop, self.relative = ident, args, tuple(regs), pop, relative
         self.ret = list(ret) if isinstance(ret, (list, tuple)) else [ret]
-        self.deref, self.stores, self.writes = list(deref), list(stores), list(writes)
+        self.deref, self.stores, self.writes, self.fills = list(deref), list(stores), list(writes), list(fills)
 
     def code(self, page):
         """Return the stub body placed at page (its return table at +0x380, call counter at +0x3C0)."""
         table, counter = page + 0x380, page + 0x3C0
         body = b"\x56\x57"
-        body += b"\xa1" + struct.pack("<I", LOG_COUNT) + b"\xc1\xe0\x08\x05" + struct.pack("<I", LOG_ENTRIES)
+        body += b"\xa1" + struct.pack("<I", LOG_COUNT) + b"\xc1\xe0" + bytes([LOG_SHIFT]) + b"\x05" + struct.pack("<I", LOG_ENTRIES)
         body += b"\xc7\x00" + struct.pack("<I", self.ident & 0xFFFFFFFF) + b"\x89\x48\x04\x89\x50\x08"
         for k in range(8):
             body += b"\x8b\x74\x24" + bytes([0x0C + 4 * k]) + b"\x89\x70" + bytes([0x0C + 4 * k])
@@ -67,12 +69,18 @@ class Stub:
             if inner is not None:
                 body += b"\x8b\xb6" + struct.pack("<I", inner)
             if skip:
-                body += b"\x81\xc6" + struct.pack("<I", skip)
+                body += b"\x81\xc6" + struct.pack("<I", skip & 0xFFFFFFFF)
             body += b"\x8d\xb8" + struct.pack("<I", offset)
             body += b"\x85\xf6\x74\x09\x51\xb9" + struct.pack("<I", length) + b"\xf3\xa4\x59"
             offset += length
         if offset > LOG_ENTRY:
             raise ValueError("deref data does not fit a log entry")
+        for index, data in self.fills:
+            if len(data) % 4:
+                raise ValueError("fill data must be whole dwords")
+            body += b"\x8b\x7c\x24" + bytes([0x0C + 4 * index])
+            for k in range(0, len(data), 4):
+                body += b"\xc7\x87" + struct.pack("<I", k) + data[k: k + 4]
         body += b"\x5f\x5e"
         for address, value in self.stores:
             body += b"\xc7\x05" + struct.pack("<II", address, value & 0xFFFFFFFF)
@@ -119,11 +127,12 @@ def relative_word(value, frame):
     return "stack" if offset == 0 else f"stack+{offset:x}" if offset > 0 else f"stack-{-offset:x}"
 
 
-def scenario(read, entry, size, regions, stubs=(), ecx=0, edx=0, stack=(), registers=None, count=1000000, **extra):
-    """Run entry with the given regions and stubs and return one vector."""
+def scenario(read, entry, size, regions, stubs=(), ecx=0, edx=0, stack=(), registers=None, count=1000000, patches=(),
+             **extra):
+    """Run entry with the given regions and stubs and return one vector; patches are unrecorded code (address, bytes)."""
     regions = [(address, bytes(data)) for address, data in regions]
     regions.append((FS_BASE, struct.pack("<I", FS_SENTINEL) + bytes(0x7C)))
-    memory = list(regions) + [(LOG, bytes(LOG_SIZE))]
+    memory = list(regions) + [(LOG, bytes(LOG_SIZE))] + [(address, bytes(code)) for address, code in patches]
     by_ident = {}
     for index, stub in enumerate(stubs):
         page = STUBS + STUB_PAGE * index
@@ -766,10 +775,158 @@ def start_game_vectors(read):
     write("00404040_family.json", vectors)
 
 
+# Batch L5: the back-text controller's steps and slot windows at 0x004015F8..0x00402824.
+
+def slot_window_vectors(read):
+    """Batch L5: 0x004015F8..0x00402824, the back-text controller's steps, the slot windows and two small tasks."""
+    vectors = []
+    windows, slot_base, panels, held_task = 0x00A3AE00, 0x00A3B040, 0x00A3B1A0, 0x00A3A900
+    info, names, message, counter = 0x40230000, 0x40231000, 0x40232000, 0x40240000
+    level_text = "Lv5".encode("utf-16-le") + bytes(2)
+    memset_code = 0x41280000
+    memset = [(memset_code, b"\x57\x8b\x7c\x24\x08\x8a\x44\x24\x0c\x8b\x4c\x24\x10\x89\xfa\xf3\xaa\x89\xd0\x5f\xc3"),
+              (0x0086B688, b"\xe9" + struct.pack("<i", memset_code - (0x0086B688 + 5)))]
+    rodata = [(0x008F85B8, read(0x008F85B8, 0x40)), (0x008F86B8, read(0x008F86B8, 0x58))]
+
+    def window_globals(counter_pointer=counter):
+        image = bytearray(fill(0x80, 0x33))
+        struct.pack_into("<I", image, 0x0C, 0x40250000)
+        struct.pack_into("<I", image, 0x24, 0x40250100)
+        for k in range(6):
+            struct.pack_into("<I", image, 0x40 + 4 * k, 0x40250200 + 0x10 * k)
+        struct.pack_into("<I", image, 0x6C, counter_pointer)
+        return bytes(image)
+
+    def slot_base_object(index, value):
+        image = bytearray(fill(0x100, 0x44))
+        struct.pack_into("<I", image, 0xEC, index)
+        struct.pack_into("<I", image, 0xAC + 0x10 * index, value)
+        return bytes(image)
+
+    def info_records():
+        image = bytearray(fill(0x40, 0x55))
+        struct.pack_into("<4I", image, 0x00, 0x40233000, names, 4, 0x77)
+        struct.pack_into("<4I", image, 0x10, 0x40233100, names + 0x100, 98, 0)
+        struct.pack_into("<4I", image, 0x20, 0x40233200, names + 0x200, 0xFFFFFFFF, 0x12345678)
+        return bytes(image)
+
+    def name_texts():
+        image = bytearray(fill(0x300, 0x66))
+        short = "Ash".encode("utf-16-le") + bytes(2)
+        image[0:len(short)] = short
+        long = "".join(chr(0x41 + k % 26) for k in range(70)).encode("utf-16-le")
+        image[0x100:0x100 + len(long)] = long
+        empty = bytes(2)
+        image[0x200:0x202] = empty
+        return bytes(image)
+
+    message_text = ("No data".encode("utf-16-le") + bytes(2)).ljust(0x40, b"\x00")
+    panels_image = struct.pack("<8I", 0x40260000, 1, 2, 0x40260100, 3, 0x40260200, 0x40260300, 4)
+
+    def slot_regions(index=2, value=10):
+        return [(windows, window_globals()), (slot_base, dword(0) * 4 + dword(OBJECT2) + dword(0) * 3),
+                (OBJECT2, slot_base_object(index, value)), (info, info_records()), (names, name_texts()),
+                (message, message_text)] + rodata
+
+    def slot_stubs(found):
+        return [Stub(0x006C44D0, args=1, ret=found), Stub(0x00792FE8, args=2, ret=message),
+                Stub(0x00857E29, args=3, ret=3, fills=[(0, level_text)]),
+                Stub(0x0040D3AC, args=1, regs=("ecx",), pop=4, deref=[(0, 0x2C)]),
+                Stub(0x0040E3F8, args=1, regs=("ecx",), pop=4, deref=[(0, 0x224)]),
+                Stub(0x0040E424, args=4, regs=("ecx",), pop=16, deref=[((0, None, -0x20), 0x224)]),
+                Stub(0x0040E148, args=2, regs=("ecx",), pop=8, deref=[(1, 0x20)]),
+                Stub(0x0040E19C, args=2, regs=("ecx",), pop=8)]
+
+    patterns = ([info, 0, info + 0x10, info + 0x20, info, 0],
+                [0, info + 0x10, info, info + 0x20, 0, info + 0x10],
+                [info + 0x20, info, 0, info + 0x10, info, info],
+                [info + 0x10, 0, 0, info, info + 0x20, 0])
+
+    # 0x00401664: fills the slot windows of one kind (0..4) for a layout (0..3); other kinds do nothing.
+    for kind in range(5):
+        for layout in range(4):
+            found = list(patterns[(kind + layout) % 4]) * 2
+            vectors.append(scenario(read, 0x00401664, 3997, slot_regions(index=layout % 3, value=7 + layout),
+                                    slot_stubs(found), ecx=OBJECT, stack=[kind, layout], patches=memset, message=message, found=found))
+    for kind in (5, -1):
+        vectors.append(scenario(read, 0x00401664, 3997, slot_regions(), slot_stubs([info]), ecx=OBJECT, stack=[kind, 1], found=[info], message=message,
+                                patches=memset))
+    for kind in (1, 2, 3, 4):
+        vectors.append(scenario(read, 0x00401664, 3997, slot_regions(), slot_stubs([0]), ecx=OBJECT, stack=[kind, 2], found=[0], message=message,
+                                patches=memset))
+
+    # 0x00402604: formats a number through message (0x39, 1); the destination is a stack buffer.
+    for value in (5, 100, -1):
+        vectors.append(scenario(read, 0x00402604, 29, [(message, message_text)],
+                                [Stub(0x00792FE8, args=2, ret=message), Stub(0x00857E29, args=3, ret=value & 0xFF, fills=[(0, level_text)])],
+                                ecx=OBJECT, stack=[0x30000000 - 0x8000, value], message=message, formatted=value & 0xFF))
+
+    # 0x00402624: creates the layout's child tasks at +0x2C/+0x30/+0x34.
+    children = Stub(0x004088B8, args=3, ret=[0x40270000, 0x40270100, 0x40270200])
+    for layout in (0, 1, 2, 3, 4, -1):
+        vectors.append(scenario(read, 0x00402624, 138, [(OBJECT, fill(0x40))], [children], ecx=OBJECT, stack=[layout],
+                                children=children.ret))
+
+    # 0x004026B0 / 0x00402750: move the panels held at 0xA3B1A0.. to the layout's positions.
+    move = Stub(0x00414C94, args=1, regs=("ecx",), pop=4, deref=[(0, 8)])
+    for entry, size in ((0x004026B0, 96), (0x00402750, 80)):
+        for layout in (0, 1, 2, 3, 4, -1):
+            vectors.append(scenario(read, entry, size, [(panels, panels_image)] + rodata, [move], ecx=OBJECT, stack=[layout]))
+
+    # 0x00402730: three float defaults.
+    vectors.append(scenario(read, 0x00402730, 31, [(0x00A3A6C0, fill(0x20, 0x5A))]))
+
+    # 0x00402710: step 2 refreshes the slot windows (kinds 2 and 4).
+    for layout in range(4):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<I", image, 0x28, layout)
+        vectors.append(scenario(read, 0x00402710, 29, [(OBJECT, bytes(image))] + slot_regions(index=1, value=20 + layout),
+                                slot_stubs(list(patterns[layout]) * 2), ecx=OBJECT, patches=memset, message=message,
+                                found=list(patterns[layout]) * 2))
+
+    # 0x004015F8: step 1 waits for the counter at [0xA3AE6C]+0x20 to reach 12, then builds the windows.
+    build = [Stub(0x0040D520, args=1), Stub(0x0040E2F0, args=1), Stub(0x0040E004, args=2), children, move]
+    for count, layout in ((11, 0), (-1, 1), (12, 0), (12, 1), (12, 2), (12, 3), (1000, 2)):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<I", image, 0x28, layout)
+        timer = bytearray(fill(0x40, 0x77))
+        struct.pack_into("<i", timer, 0x20, count)
+        vectors.append(scenario(read, 0x004015F8, 107,
+                                [(OBJECT, bytes(image)), (counter, bytes(timer)), (panels, panels_image)] + slot_regions(),
+                                slot_stubs(list(patterns[layout]) * 2) + build, ecx=OBJECT, patches=memset, message=message,
+                                found=list(patterns[layout]) * 2, children=children.ret))
+
+    # 0x004027A0: step 0 creates the panels and the counter, places the panels and moves to step 1.
+    for layout in (0, 1, 2, 3, 4):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<I", image, 0x28, layout)
+        vectors.append(scenario(read, 0x004027A0, 40, [(OBJECT, bytes(image)), (panels, panels_image)] + rodata,
+                                [Stub(0x00414D60, args=1), Stub(0x0040F008, args=2), move], ecx=OBJECT))
+
+    # 0x004027C8 / 0x004027E8: the save probe steps.
+    for result in (0, -251, 1):
+        vectors.append(scenario(read, 0x004027C8, 32, [(OBJECT, fill(0x40))],
+                                [Stub(0x006C44AC, ret=0x009CEAC8), Stub(0x0082C198, args=2, ret=result)], ecx=OBJECT, result=result,
+                                name=0x009CEAC8))
+    for result in (-251, 0, 1, -255):
+        vectors.append(scenario(read, 0x004027E8, 24, [(OBJECT, fill(0x40))], [Stub(0x006C3158, ret=result)], ecx=OBJECT,
+                                result=result))
+
+    # 0x00402824 / 0x00402800: the idle task's destructor (vtable 0xAF2120, instance 0xA3A900) and deleting form.
+    base_dtor, free = Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)
+    vectors.append(scenario(read, 0x00402824, 87, [(OBJECT, fill(0x40)), (held_task, dword(OBJECT) + dword(0x99))], [base_dtor],
+                            ecx=OBJECT))
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x00402800, 33, [(OBJECT, fill(0x40)), (held_task, dword(OBJECT) + dword(0x99))],
+                                [base_dtor, free], ecx=OBJECT, stack=[flags]))
+    write("004015F8_family.json", vectors)
+
+
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
     ad_screen_vectors(read)
+    slot_window_vectors(read)
     start_game_screen_vectors(read)
     start_game_vectors(read)
     character_figure_vectors(read)

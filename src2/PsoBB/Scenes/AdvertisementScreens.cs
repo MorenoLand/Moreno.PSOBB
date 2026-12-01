@@ -51,6 +51,31 @@ public interface IAdvertisementScreenHost : INativeObjectHost
 	void RunStep(uint handler, uint instance);
 }
 
+/// <summary>The native services the back-text controller's step handlers (table <c>0x9A2D68</c>) call.</summary>
+public interface IControllerStepHost : ISlotWindowHost
+{
+	/// <summary>0x414D60: creates the panels held at <c>0xA3B1A0..</c> under the parent (cdecl).</summary>
+	void CreatePanels(uint parent);
+
+	/// <summary>0x40F008: creates the counter task held at <c>0xA3AE6C</c> under the parent (cdecl parent, argument).</summary>
+	void CreateCounter(uint parent, int argument);
+
+	/// <summary>0x40D520: creates the frame windows held at <c>0xA3AE0C</c> under the parent (cdecl).</summary>
+	void CreateFrameWindows(uint parent);
+
+	/// <summary>0x40E2F0: creates the summary windows held at <c>0xA3AE40..</c> under the parent (cdecl).</summary>
+	void CreateSummaryWindows(uint parent);
+
+	/// <summary>0x40E004: creates the slot list held at <c>0xA3AE24</c> for a layout (cdecl parent, layout).</summary>
+	void CreateSlotList(uint parent, int layout);
+
+	/// <summary>0x4088B8: creates a 0x2C-byte child task of the given type under the parent (cdecl parent, type, flags).</summary>
+	uint CreateChild(uint parent, int type, int flags);
+
+	/// <summary>0x414C94: moves a panel to the (x, y) float pair at <paramref name="position"/> (thiscall on the panel).</summary>
+	void MovePanel(uint panel, uint position);
+}
+
 /// <summary>
 /// The f256_ad_pic_2 picture screen (vtable <c>0xAF2028</c>), the f256_backtext screen (vtable <c>0xAF2060</c>) and
 /// the back-text controller (vtable <c>0xAF20C0</c>, single instance at <c>0xA3A6DC</c>).
@@ -98,6 +123,21 @@ public static class AdvertisementScreens
 
 	/// <summary>The dword the controller copies to +4 on creation.</summary>
 	public const uint ControllerTag = 0x009A2D78;
+
+	/// <summary>The second scale globals reset by <see cref="ResetSecondScales"/>.</summary>
+	public const uint SecondScales = 0x00A3A6D0;
+
+	/// <summary>The counter task step 1 waits on (its +0x20 reaching 12).</summary>
+	public const uint Counter = 0x00A3AE6C;
+
+	/// <summary>The panels the layout positions move: <c>0xA3B1A0</c>, <c>0xA3B1AC</c>, <c>0xA3B1B4</c>, <c>0xA3B1B8</c>.</summary>
+	public const uint Panels = 0x00A3B1A0;
+
+	/// <summary>The panel position pairs at <c>0x8F85B8..0x8F85F0</c>.</summary>
+	public const uint PanelPositions = 0x008F85B8;
+
+	/// <summary>The counter value step 1 waits for.</summary>
+	public const int CounterReady = 12;
 
 	/// <summary>The curtain depth bias at <c>0x8F8490</c> (-0.01).</summary>
 	public static readonly float CurtainDepthBias = BitConverter.Int32BitsToSingle(unchecked((int)0xBC23D70A));
@@ -270,6 +310,123 @@ public static class AdvertisementScreens
 		memory.WriteUInt32(instance + 0x20, current);
 		return count;
 	}
+
+	/// <summary>Step 0 (table <c>0x9A2D68</c>): creates and places the panels for the layout (+0x28), creates the counter, then step 1.</summary>
+	[Original(0x004027A0)]
+	public static void StepOpen(uint instance, INativeMemory memory, IControllerStepHost host)
+	{
+		host.CreatePanels(instance);
+		PlaceMainPanels(Layout(instance, memory), memory, host);
+		host.CreateCounter(instance, 0);
+		memory.WriteUInt32(instance + 0x1C, 1);
+	}
+
+	/// <summary>
+	/// Step 1: once the counter's +0x20 reaches 12 (signed), creates and fills the frame, summary and list windows,
+	/// creates the layout's children, places the side panels, then step 2.
+	/// </summary>
+	[Original(0x004015F8)]
+	public static void StepBuild(uint instance, INativeMemory memory, IControllerStepHost host)
+	{
+		if ((int)memory.ReadUInt32(memory.ReadUInt32(Counter) + 0x20) < CounterReady)
+			return;
+		host.CreateFrameWindows(instance);
+		SlotWindows.Fill(0, Layout(instance, memory), memory, host);
+		host.CreateSummaryWindows(instance);
+		SlotWindows.Fill(1, Layout(instance, memory), memory, host);
+		host.CreateSlotList(instance, Layout(instance, memory));
+		SlotWindows.Fill(3, Layout(instance, memory), memory, host);
+		CreateLayoutChildren(instance, Layout(instance, memory), memory, host);
+		PlaceSidePanels(Layout(instance, memory), memory, host);
+		memory.WriteUInt32(instance + 0x1C, 2);
+	}
+
+	/// <summary>Step 2: refreshes the summary texts (kind 2) and the list values (kind 4) for the layout.</summary>
+	[Original(0x00402710)]
+	public static void StepRefresh(uint instance, INativeMemory memory, IControllerStepHost host)
+	{
+		SlotWindows.Fill(2, Layout(instance, memory), memory, host);
+		SlotWindows.Fill(4, Layout(instance, memory), memory, host);
+	}
+
+	/// <summary>
+	/// Creates the layout's child tasks: layout 0 types 0x1C/0x0B at +0x2C/+0x34, layout 1 types 0x1F/0x20/0x1E at
+	/// +0x2C/+0x30/+0x34, layouts 2 and 3 types 0x22/0x21 at +0x2C/+0x34.
+	/// </summary>
+	[Original(0x00402624)]
+	public static void CreateLayoutChildren(uint instance, int layout, INativeMemory memory, IControllerStepHost host)
+	{
+		switch (layout)
+		{
+			case 0:
+				memory.WriteUInt32(instance + 0x2C, host.CreateChild(instance, 0x1C, 0));
+				memory.WriteUInt32(instance + 0x34, host.CreateChild(instance, 0x0B, 0));
+				break;
+			case 1:
+				memory.WriteUInt32(instance + 0x2C, host.CreateChild(instance, 0x1F, 0));
+				memory.WriteUInt32(instance + 0x30, host.CreateChild(instance, 0x20, 0));
+				memory.WriteUInt32(instance + 0x34, host.CreateChild(instance, 0x1E, 0));
+				break;
+			case 2 or 3:
+				memory.WriteUInt32(instance + 0x2C, host.CreateChild(instance, 0x22, 0));
+				memory.WriteUInt32(instance + 0x34, host.CreateChild(instance, 0x21, 0));
+				break;
+		}
+	}
+
+	/// <summary>
+	/// Moves the side panels <c>0xA3B1B4</c>/<c>0xA3B1B8</c>: layout 1 both (to <c>0x8F85E4</c>, <c>0x8F85DC</c>),
+	/// layout 2 the first (to <c>0x8F85E4</c>), layout 3 the second (to <c>0x8F85EC</c>).
+	/// </summary>
+	[Original(0x004026B0)]
+	public static void PlaceSidePanels(int layout, INativeMemory memory, IControllerStepHost host)
+	{
+		switch (layout)
+		{
+			case 1:
+				host.MovePanel(memory.ReadUInt32(Panels + 0x14), PanelPositions + 0x2C);
+				host.MovePanel(memory.ReadUInt32(Panels + 0x18), PanelPositions + 0x24);
+				break;
+			case 2:
+				host.MovePanel(memory.ReadUInt32(Panels + 0x14), PanelPositions + 0x2C);
+				break;
+			case 3:
+				host.MovePanel(memory.ReadUInt32(Panels + 0x18), PanelPositions + 0x34);
+				break;
+		}
+	}
+
+	/// <summary>Stores the scales 1, 8 and 1.5 at <c>0xA3A6D0..D8</c>.</summary>
+	[Original(0x00402730)]
+	public static void ResetSecondScales(INativeMemory memory)
+	{
+		memory.WriteUInt32(SecondScales, 0x3F800000);
+		memory.WriteUInt32(SecondScales + 4, 0x41000000);
+		memory.WriteUInt32(SecondScales + 8, 0x3FC00000);
+	}
+
+	/// <summary>
+	/// Moves the main panel for the layout: layout 0 <c>0xA3B1A0</c> to <c>0x8F85B8</c>, layout 1 <c>0xA3B1AC</c> to
+	/// <c>0x8F85C0</c>, layouts 2 and 3 <c>0xA3B1AC</c> to <c>0x8F85C8</c>.
+	/// </summary>
+	[Original(0x00402750)]
+	public static void PlaceMainPanels(int layout, INativeMemory memory, IControllerStepHost host)
+	{
+		switch (layout)
+		{
+			case 0:
+				host.MovePanel(memory.ReadUInt32(Panels), PanelPositions);
+				break;
+			case 1:
+				host.MovePanel(memory.ReadUInt32(Panels + 0x0C), PanelPositions + 0x08);
+				break;
+			case 2 or 3:
+				host.MovePanel(memory.ReadUInt32(Panels + 0x0C), PanelPositions + 0x10);
+				break;
+		}
+	}
+
+	private static int Layout(uint instance, INativeMemory memory) => (int)memory.ReadUInt32(instance + 0x28);
 
 	private static void ReleaseHeldList(uint held, INativeMemory memory, IAdvertisementScreenHost host)
 	{
