@@ -36,12 +36,13 @@ class Stub:
     stores: (address, value) dwords the stub writes before it returns.
     relative: stack addresses print as offsets from the first stack address any relative stub logged in the vector
     ("stack", "stack+1a"), so pointers into one local buffer can be told apart.
+    writes: (argument index, value) dwords the stub writes through a pointer argument before it returns.
     """
 
-    def __init__(self, ident, args=0, regs=(), ret=0, pop=0, deref=(), stores=(), relative=False):
+    def __init__(self, ident, args=0, regs=(), ret=0, pop=0, deref=(), stores=(), relative=False, writes=()):
         self.ident, self.args, self.regs, self.pop, self.relative = ident, args, tuple(regs), pop, relative
         self.ret = list(ret) if isinstance(ret, (list, tuple)) else [ret]
-        self.deref, self.stores = list(deref), list(stores)
+        self.deref, self.stores, self.writes = list(deref), list(stores), list(writes)
 
     def code(self, page):
         """Return the stub body placed at page (its return table at +0x380, call counter at +0x3C0)."""
@@ -75,6 +76,8 @@ class Stub:
         body += b"\x5f\x5e"
         for address, value in self.stores:
             body += b"\xc7\x05" + struct.pack("<II", address, value & 0xFFFFFFFF)
+        for index, value in self.writes:
+            body += b"\x8b\x44\x24" + bytes([4 + 4 * index]) + b"\xc7\x00" + struct.pack("<I", value & 0xFFFFFFFF)
         body += b"\x8b\x15" + struct.pack("<I", counter) + b"\x8b\x04\x95" + struct.pack("<I", table)
         body += b"\xff\x05" + struct.pack("<I", counter)
         body += b"\xc2" + struct.pack("<H", self.pop) if self.pop else b"\xc3"
@@ -594,12 +597,182 @@ def start_game_screen_vectors(read):
     write("0040287C_family.json", vectors)
 
 
+# Batch L4: the start-game screen's mode entries and account save, and the character-select rows, at
+# 0x004045DC..0x004066F0.
+
+def start_game_vectors(read):
+    """Batch L2: 0x004045DC..0x004066F0, the start-game mode entries, account save, character rows and deleters."""
+    vectors = []
+    modes = 0x009A2DA0
+    mode_table = read(modes, 29 * 8)
+    screen = OBJECT
+    text = 0x40280000
+    text_body = "Message text".encode("utf-16-le").ljust(0x20, b"\0")
+
+    def table_without(mode):
+        image = bytearray(mode_table)
+        struct.pack_into("<I", image, 8 * mode, 0)
+        return bytes(image)
+
+    def screen_image(mode, child=0):
+        image = bytearray(fill(0x1290))
+        struct.pack_into("<I", image, 0x1C, mode)
+        struct.pack_into("<I", image, 0x1288, child)
+        return bytes(image)
+
+    entry_stubs = [Stub(h, regs=("ecx",)) for h in (0x0061CDB0, 0x00404E28, 0x00404CD8, 0x00404DFC)]
+
+    # 0x00405734: the mode-5 entry clears +0x58 and enters mode 6.
+    for mode, table in ((5, mode_table), (6, mode_table), (5, table_without(6))):
+        vectors.append(scenario(read, 0x00405734, 41, [(screen, screen_image(mode)), (modes, table)], entry_stubs, ecx=screen))
+
+    # 0x00405760: the mode-3/23 entry releases the window children.
+    vectors.append(scenario(read, 0x00405760, 6, [(screen, screen_image(3))], [Stub(0x00404A34, regs=("ecx",))], ecx=screen))
+
+    # 0x004057F4: resets the screen and enters mode 28 (build mode 1) or 26.
+    for build, table in ((0, mode_table), (1, mode_table), (2, mode_table), (0, table_without(26))):
+        vectors.append(scenario(read, 0x004057F4, 168, [(screen, screen_image(7)), (modes, table), (0x00A3A938, fill(8, 0x33))],
+                                entry_stubs + [Stub(0x006DC358, ret=build)], ecx=screen, build=build))
+
+    # 0x0040589C / 0x0040590C: copy text 0x47/13 or 0x47/12 into the message buffer and enter mode 27.
+    for entry in (0x0040589C, 0x0040590C):
+        for mode, child, table in ((0, OBJECT2, mode_table), (27, 0, mode_table), (4, 0, table_without(27))):
+            child_image = bytearray(fill(0x10, 0x11))
+            struct.pack_into("<H", child_image, 8, 0x8000)
+            regions = [(screen, screen_image(mode, child)), (modes, table), (OBJECT2, bytes(child_image)),
+                       (0x00A3A920, fill(4, 0x44)), (text, text_body)]
+            stubs = entry_stubs + [Stub(0x00792FE8, args=2, ret=text), Stub(0x00857FED, args=2, deref=[(1, 0x20)])]
+            vectors.append(scenario(read, entry, 110, regions, stubs, ecx=screen, stack=[0x1234, 0x5678]))
+
+    # 0x004045DC: saves the account and the encrypted password when ACCOUNT_CHECK is 1; clears it in build mode 1.
+    account = bytearray(0x60)
+    account[0:0x30] = "player01".encode("utf-16-le").ljust(0x30, b"\0")
+    account[0x30:0x60] = bytes(range(0x30, 0x60))
+    for check, build in ((1, 0), (0, 0), (2, 0), (1, 1), (0, 1)):
+        stubs = [Stub(0x0082D3C0, args=2, writes=[(1, check)], deref=[(0, 16)]), Stub(0x006DC358, ret=build),
+                 Stub(0x0082D564, args=2, deref=[(0, 16), (1, 0x30)]),
+                 Stub(0x00763FD0, args=2, regs=("ecx",), pop=8, deref=[(0, 0x30)]),
+                 Stub(0x00763D08, args=2, regs=("ecx",), pop=8, deref=[(0, 0x30)]),
+                 Stub(0x0082D628, args=3, deref=[(0, 16), (1, 0x30)])]
+        vectors.append(scenario(read, 0x004045DC, 247, [(0x008F87F0, read(0x008F87F0, 0x60)), (0x00A46B9C, bytes(account))],
+                                stubs, check=check, build=build))
+
+    # 0x00404AA8: five float defaults at 0xA3A924.
+    vectors.append(scenario(read, 0x00404AA8, 51, [(0x00A3A920, fill(0x20))]))
+
+    # 0x00406354: the scales 1, 8 and 1.5 at 0xA3AB94.
+    vectors.append(scenario(read, 0x00406354, 31, [(0x00A3AB90, fill(0x10))]))
+
+    highlights, status, label, slots = 0x40220000, 0x40230000, 0x40250000, 0x40260000
+    menus = (0x40270000, 0x40270100, 0x40270200, 0x40270300)
+    positions = (0x008F8900, read(0x008F8900, 0x90))
+
+    def highlight_image(count):
+        image = bytearray(fill(0x1E0, 0x66))
+        struct.pack_into("<I", image, 0x20, count)
+        return bytes(image)
+
+    # 0x00406684: clears the highlight flags and the count.
+    for count in (0, 1, 5, 12):
+        vectors.append(scenario(read, 0x00406684, 36, [(highlights, highlight_image(count))], ecx=highlights))
+
+    # 0x00406624: appends a highlight rectangle at a position, sized by 0x8F8984/0x8F8988.
+    custom = struct.pack("<4f", -12.5, 1e30, 0.1, 3.3)
+    for count, source in ((0, 0x008F8908), (5, 0x008F8940), (11, 0x40290000), (3, 0x40290008)):
+        vectors.append(scenario(read, 0x00406624, 95, [(highlights, highlight_image(count)), positions, (0x40290000, custom)],
+                                ecx=highlights, stack=[source]))
+
+    def menu_image(kind, step=0, caption=0, handles=None, children=(0, 0)):
+        image = bytearray(fill(0x80))
+        struct.pack_into("<iI", image, 0x1C, step, kind & 0xFFFFFFFF)
+        struct.pack_into("<6I", image, 0x2C, status, *menus, highlights)
+        struct.pack_into("<2I", image, 0x48, *children)
+        struct.pack_into("<I", image, 0x50, caption)
+        for index, handle in enumerate(handles or [0] * 10):
+            struct.pack_into("<I", image, 0x54 + 4 * index, handle)
+        return bytes(image)
+
+    # 0x004062F8: the list-ready check of menu +0x30 (kinds 0, 1) or +0x34 (kind 2).
+    for kind, ready in ((-1, 1), (0, 1), (1, 0), (2, 1), (2, 0), (3, 1)):
+        vectors.append(scenario(read, 0x004062F8, 49, [(screen, menu_image(kind))],
+                                [Stub(0x0040FBFC, args=1, regs=("ecx",), pop=4, ret=ready)], ecx=screen,
+                                stack=[kind & 0xFFFFFFFF], ready=ready))
+
+    def label_image(flags):
+        image = bytearray(fill(0x90, 0x77))
+        struct.pack_into("<H", image, 0x84, flags)
+        return bytes(image)
+
+    caption_stubs = [Stub(0x00735708, args=2, ret=label, deref=[(0, 8)]), Stub(0x00792FE8, args=2, ret=text),
+                     Stub(0x00735C90, args=3, regs=("ecx",), pop=12), Stub(0x00736390, args=1, regs=("ecx",), pop=4)]
+
+    # 0x00406374: creates the caption label at the position for (argument, kind).
+    for argument, kind, index, flags in ((0, 0, 0, 0x1234), (0, 1, 5, 0xFF3F), (0, 2, 0, 0), (2, 0, 7, 0x8000)):
+        vectors.append(scenario(read, 0x00406374, 154, [(screen, menu_image(kind)), (label, label_image(flags))], caption_stubs,
+                                ecx=screen, stack=[argument, index]))
+
+    # 0x00405BD4: releases the handles, resets the lists of the kind and updates the caption.
+    child_image = bytearray(fill(0x40, 0x11))
+    struct.pack_into("<H", child_image, 8, 0x8000)
+    struct.pack_into("<H", child_image, 0x28, 0x0002)
+    release_stubs = [Stub(0x007127B0, regs=("ecx",)), Stub(0x0040F6E8, regs=("ecx",)), Stub(0x00414B68, regs=("ecx",))]
+    every = [0x40300000 + 0x10 * k for k in range(10)]
+    some = [0x40300000 if k in (0, 4, 9) else 0 for k in range(10)]
+    for kind, waiting, step, caption, handles, children in (
+            (0, 1, 0, 0x40310000, every, (0, 0)),
+            (1, 1, 0, 0, some, (OBJECT2, OBJECT2 + 0x20)),
+            (1, 0, 10, 0, None, (0, OBJECT2 + 0x20)),
+            (1, 0, 10, 0, None, (OBJECT2, 0)),
+            (2, -3, 11, 0x40310000, some, (OBJECT2, OBJECT2 + 0x20)),
+            (2, 0, 11, 0, None, (0, 0)),
+            (0, 0, 30, 0, every, (0, 0)),
+            (3, -1, -5, 0, None, (0, 0))):
+        status_image = bytearray(fill(0x20, 0x22))
+        struct.pack_into("<i", status_image, 0x1C, waiting)
+        regions = [(screen, menu_image(kind, step, caption, handles, children)), (status, bytes(status_image)),
+                   (highlights, highlight_image(3)), (OBJECT2, bytes(child_image)), (label, label_image(0x0101))]
+        vectors.append(scenario(read, 0x00405BD4, 417, regions, release_stubs + caption_stubs, ecx=screen))
+
+    # 0x00405F64: fills the character rows of the kind from the slot infos; a region at 0 lets a null info be read.
+    names = 0x402A0000
+    name_body = b"".join(f"Name{k}".encode("utf-16-le").ljust(0x20, b"\0") for k in range(4))
+    slot_body = b"".join(struct.pack("<4I", 0x402B0000 + k, 0x99, count, flag)
+                         for k, (count, flag) in enumerate(((3, 1), (0, 0), (0x7FFFFFFF, 1), (9, 2))))
+    s = [slots + 0x10 * k for k in range(4)]
+    for kind, ready, infos in (
+            (0, 1, [s[0], s[0], s[1], s[1], s[2], s[2], s[3], s[3]]),
+            (0, 1, [0, 0, s[2], s[2], s[0], 0, s[3], s[2]]),
+            (1, 1, [s[0], s[0], s[1], s[1], s[2], s[2], s[3], s[3], s[1], s[2], s[3]]),
+            (1, 1, [s[2], 0, 0, s[0], s[0], s[0], s[1], s[1], 0, s[0], 0]),
+            (2, 1, [s[0], s[1], s[2]]),
+            (2, 1, [0, s[3], 0]),
+            (0, 0, [s[0]]),
+            (3, 1, [s[0]]),
+            (-1, 1, [s[0]])):
+        texts = [names + 0x20 * (k % 4) for k in range(len(infos))]
+        stubs = [Stub(0x0040FBFC, args=1, regs=("ecx",), pop=4, ret=ready), Stub(0x006C44D0, args=1, ret=infos),
+                 Stub(0x007087DC, args=1, ret=texts), Stub(0x00857FED, args=2, deref=[(1, 0x20)]),
+                 Stub(0x00792FE8, args=2, ret=text), Stub(0x00414A24, args=1, regs=("ecx",), pop=4, deref=[(0, 0x14)])]
+        regions = [(screen, menu_image(kind)), (highlights, highlight_image(1)), positions, (0x00A3AB60, fill(0x34, 0x55)),
+                   (names, name_body), (slots, slot_body), (0, struct.pack("<4I", 0x402B00FF, 0, 0, 0))]
+        vectors.append(scenario(read, 0x00405F64, 915, regions, stubs, ecx=screen, ready=ready, infos=infos, texts=texts))
+
+    # 0x004066A8 / 0x004066CC / 0x004066F0: deleting destructors (0x5B8424 / 0x4EBBAC + 0x857E98, 0x406714 + 0x5C2F74).
+    for entry, destroy, free in ((0x004066A8, 0x005B8424, 0x00857E98), (0x004066CC, 0x004EBBAC, 0x00857E98),
+                                 (0x004066F0, 0x00406714, 0x005C2F74)):
+        for flags in (0, 1, 2, 3):
+            vectors.append(scenario(read, entry, 33, [(OBJECT, fill(0x40))], [Stub(destroy, regs=("ecx",)), Stub(free, args=1)],
+                                    ecx=OBJECT, stack=[flags]))
+    write("00404040_family.json", vectors)
+
+
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
     ad_screen_vectors(read)
-    character_figure_vectors(read)
     start_game_screen_vectors(read)
+    start_game_vectors(read)
+    character_figure_vectors(read)
 
 
 if __name__ == "__main__":
