@@ -2215,6 +2215,279 @@ def screen_widget_vectors(read):
     write("0040AE34_family.json", vectors)
 
 
+# Batch L12: the effect sweep, frame windows (vtable 0xAF2AE0), shared screen state 8 (vtable 0xAF2BA0) and the slot list
+# (vtable 0xAF2C38) with its entries (vtable 0xAF2C48) at 0x0040D234..0x0040E004.
+
+def slot_list_vectors(read):
+    """Batch L12: 0x0040D234..0x0040E004, the effect sweep, frame windows, choice screen and slot list."""
+    vectors = []
+    obj, parent, record, menu, label = 0x40200000, 0x40260000, 0x40250000, 0x40270000, 0x40280000
+    second = 0x40210000
+    globals_base = 0x00A3AE0C
+    base_dtor, free = Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)
+    construct = Stub(0x008193CC, args=1, regs=("ecx",), pop=4)
+    fpu = {"fpcw": X87_DOUBLE}
+
+    def image(size, seed=0xEE, **cells):
+        data = bytearray(fill(size, seed))
+        for offset, value in cells.items():
+            struct.pack_into("<I", data, int(offset[1:], 16), value & 0xFFFFFFFF)
+        return bytes(data)
+
+    def globals_image(**cells):
+        data = bytearray(fill(0x24, 0x5A))
+        for address, value in cells.items():
+            struct.pack_into("<I", data, int(address[1:], 16) - globals_base, value & 0xFFFFFFFF)
+        return globals_base, bytes(data)
+
+    def floats(data, offset, *values):
+        for k, value in enumerate(values):
+            if isinstance(value, int):
+                struct.pack_into("<I", data, offset + 4 * k, value)
+            else:
+                struct.pack_into("<f", data, offset + 4 * k, value)
+
+    def picked(stores, ident):
+        return [(address, value) for i, address, value in stores if i == ident]
+
+    constants = [(0x008FA1A4, read(0x008FA1A4, 4)), (0x008FA1EC, read(0x008FA1EC, 0x10)),
+                 (0x008FA244, read(0x008FA244, 0x24))]
+
+    # 0x0040D234: the effect sweep step (kind +0x220, timer +0x224, effects +0x20, positions +0xA0).
+    effects = [0x40400000 + 0x100 * k for k in range(32)]
+    sweep_cases = [
+        # kind, timer, count, null slots, stores
+        (1, 5, 3, (), ()),
+        (0, 240, 3, (), ()),
+        (0, 239, 14, (3,), ()),
+        (0, 0, 3, (), ()),
+        (0, 19, 3, (), ()),
+        (0, 20, 3, (1,), ()),
+        (0, 59, 4, (), ()),
+        (0, 79, 5, (2, 4), ()),
+        (0, 100, 0, (), ()),
+        (0, 100, -1, (), ()),
+        (0, 0x7FFFFFFF, 2, (), ()),
+        (0, -5, 2, (), ()),
+        (0, 30, 3, (), [(0x00508DB8, obj + 0x1C, 1)]),
+        (0, 30, 3, (), [(0x00509580, obj + 0x20, 0x40500000)]),
+        (0, 0x7FFFFFFE, 32, (0, 31), ()),
+    ]
+    for kind, timer, count, nulls, stores in sweep_cases:
+        data = bytearray(image(0x228, x220=kind, x224=timer, x1C=count))
+        for k in range(32):
+            struct.pack_into("<I", data, 0x20 + 4 * k, 0 if k in nulls else effects[k])
+            floats(data, 0xA0 + 12 * k, k * 1.25 - 3.0, 0.5 * k, -7.0 + k)
+        stubs = [Stub(0x00509580, regs=("ecx",), stores=picked(stores, 0x00509580)), Stub(0x00508F48, regs=("ecx",)),
+                 Stub(0x00508DB8, args=1, regs=("ecx",), pop=4, deref=[(0, 12)], stores=picked(stores, 0x00508DB8))]
+        vectors.append(scenario(read, 0x0040D234, 260, [(obj, bytes(data)), constants[0]], stubs, registers=dict(fpu, ecx=obj),
+                                stores=[list(s) for s in stores]))
+
+    # 0x0040D338: the frame windows' deleting destructor (clears both holding globals).
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x0040D338, 114, [(obj, fill(0x170)), globals_image(xA3AE0C=obj, xA3AE10=second)],
+                                [base_dtor, free], ecx=obj, stack=[flags]))
+
+    # 0x0040D3AC: add a frame record (thiscall, record pointer).
+    for count, flags in ((0, 0), (3, 0xFFFFFFFC), (6, 2), (7, 0), (9, 1)):
+        source = bytearray(bytes((k * 11 + 5) & 0xFF for k in range(0x2C)))
+        struct.pack_into("<I", source, 0x28, flags)
+        vectors.append(scenario(read, 0x0040D3AC, 370, [(obj, image(0x170, x150=count)), (record, bytes(source))], ecx=obj,
+                                stack=[record]))
+
+    # 0x0040D520: create the two frame windows under the parent.
+    tag = (0x009A3150, read(0x009A3150, 4))
+    for first, held_second, allocated in ((0, 0, (obj, second)), (0x40600000, 0, (obj, second)), (0, 0x40600000, (obj, second)),
+                                          (0, 0, (0, second)), (0, 0, (0, 0)), (0, 0, (obj, 0))):
+        regions = [(obj, fill(0x170)), (second, fill(0x170, 0x11)), globals_image(xA3AE0C=first, xA3AE10=held_second), tag]
+        vectors.append(scenario(read, 0x0040D520, 316, regions, [Stub(0x005CABA4, args=1, ret=list(allocated)), construct],
+                                stack=[parent], allocated=list(allocated)))
+
+    # 0x0040D65C: the frame windows' step (fade in, slide, snap at step 14).
+    def frame_record(data, slot, start, target, current, alpha, flags, age):
+        base = 0x1C + 0x2C * slot
+        floats(data, base, start[0], start[1], target[0], target[1], current[0], current[1], 180.0, 38.0)
+        struct.pack_into("<I", data, base + 0x20, 0x0036BC88)
+        floats(data, base + 0x24, alpha)
+        struct.pack_into("<I", data, base + 0x28, flags)
+        struct.pack_into("<I", data, 0x154 + 4 * slot, age & 0xFFFFFFFF)
+
+    step_sets = [
+        [((10.0, 20.0), (130.0, 181.0), (10.0, 20.0), 0.0, 3, 0), ((0.0, 0.0), (1.0, 1.0), (5.0, 5.0), 0.5, 0, 3),
+         ((-30.0, 7.5), (210.0, -11.25), (40.0, 2.0), 0.97, 3, 13), ((1.0, 2.0), (3.0, 4.0), (9.0, 9.0), 0.2, 3, 14),
+         ((100.0, 100.0), (25.0, 400.0), (50.0, 50.0), 0.95, 1, 5), ((7.0, 8.0), (9.0, 10.0), (11.0, 12.0), 1.0, 0xFFFFFFFF, 20),
+         ((0.1, 0.2), (0.3, 0.4), (0.5, 0.6), 0x7FC00000, 3, -1)],
+        [((33.0, 44.0), (55.0, 66.0), (77.0, 88.0), -0.5, 2, 0), ((1e6, -1e6), (-1e6, 1e6), (0.0, 0.0), 2.0, 0xFFFFFFFD, 1),
+         ((3.0, 3.0), (3.0, 3.0), (3.0, 3.0), 0.05, 0x80000003, 0x7FFFFFFF), ((0.0, 0.0), (0.0, 0.0), (0.0, 0.0), 0.0, 0, 0),
+         ((16.0, 32.0), (176.0, 272.0), (16.0, 32.0), 0.6, 3, 7), ((-1.0, -2.0), (-3.0, -4.0), (-5.0, -6.0), 0.9, 2, 14),
+         ((12.5, 25.0), (37.5, 50.0), (62.5, 75.0), 0.999, 1, 13)],
+    ]
+    for records in step_sets:
+        data = bytearray(image(0x170, x150=7))
+        for slot, (start, target, current, alpha, flags, age) in enumerate(records):
+            frame_record(data, slot, start, target, current, alpha, flags, age)
+        vectors.append(scenario(read, 0x0040D65C, 156, [(obj, bytes(data))] + constants[1:2], registers=dict(fpu, ecx=obj)))
+
+    # 0x0040D6F8: the frame windows' draw step.
+    quad_deref = [((0, None, 8), 8), ((0, 0), 32), ((0, 4), 16)]
+    draw_cases = [
+        # scene mode, count, shown flags, alphas, stores
+        (0, 3, (1, 1, 1), (0.5, 0.5, 0.5), ()),
+        (1, 0, (1, 1, 1), (0.5, 0.5, 0.5), ()),
+        (1, 3, (1, 0, 3), (0.0, 0.5, 1.0), ()),
+        (1, 7, (1, 3, 1, 0xFFFFFFFF, 1, 1, 1), (2.0, 2.2, -0.5, 0.25, 0.999, 1e-3, 0x7FC00000), ()),
+        (1, 5, (1, 1, 1, 1, 1), (0.1, 0.2, 0.3, 0.4, 0.5), [(0x0082B5D8, obj + 0x150, 2)]),
+    ]
+    for mode, count, shown, alphas, stores in draw_cases:
+        data = bytearray(image(0x170, x150=count))
+        for slot in range(7):
+            base = 0x1C + 0x2C * slot
+            floats(data, base, 1.0, 2.0, 3.0, 4.0, 20.0 * slot - 15.5, 33.25 + slot, 180.0 + slot, 38.0 - slot)
+            struct.pack_into("<I", data, base + 0x20, (0x0036BC88, 0x12345678, 0xFF000000, 0)[slot % 4])
+            floats(data, base + 0x24, alphas[slot] if slot < len(alphas) else 0.75)
+            struct.pack_into("<I", data, base + 0x28, shown[slot] if slot < len(shown) else 1)
+        stubs = [Stub(0x0082ACFC, args=2), Stub(0x0082B5D8, args=4, deref=quad_deref, stores=picked(stores, 0x0082B5D8))]
+        vectors.append(scenario(read, 0x0040D6F8, 376, [(obj, bytes(data)), (0x00A16380, dword(mode))] + constants[1:2], stubs,
+                                registers=dict(fpu, ecx=obj), stores=[list(s) for s in stores]))
+
+    # 0x0040D894 / 0x0040D870: shared screen state 8's destructor (clears 0xA3AE18) and deleting form.
+    vectors.append(scenario(read, 0x0040D894, 87, [(obj, fill(0x24)), globals_image(xA3AE18=obj)], [base_dtor], ecx=obj))
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x0040D870, 33, [(obj, fill(0x24)), globals_image(xA3AE18=obj)], [base_dtor, free],
+                                ecx=obj, stack=[flags]))
+
+    # 0x0040D8EC: shared screen state 8's constructor (ten allocations, three menu items, the caption texts).
+    children = [0x40300000 + 0x400 * k for k in range(10)]
+    texts = [0x41500000, 0x41500100]
+    for owner, allocated in ((parent, children), (0, [0] * 10), (parent, [c if k % 2 else 0 for k, c in enumerate(children)]),
+                             (parent, [0 if k % 2 else c for k, c in enumerate(children)])):
+        stubs = [construct, Stub(0x007A6198, args=1), Stub(0x005CABA4, args=1, ret=allocated),
+                 Stub(0x004010B0, args=1, regs=("ecx",), pop=4), Stub(0x004012CC, args=1, regs=("ecx",), pop=4),
+                 Stub(0x00410934, args=1, regs=("ecx",), pop=4), Stub(0x00415154, args=2, regs=("ecx",), pop=8),
+                 Stub(0x0041571C, args=1, regs=("ecx",), pop=4), Stub(0x00412F2C, args=3, regs=("ecx",), pop=12),
+                 Stub(0x00412354, args=4, regs=("ecx",), pop=16), Stub(0x00412094, args=1, regs=("ecx",), pop=4),
+                 Stub(0x0040B72C, args=1, regs=("ecx",), pop=4), Stub(0x00792FE8, args=2, ret=texts),
+                 Stub(0x0040B7B4, args=2, regs=("ecx",), pop=8), Stub(0x004088B8, args=3, ret=0x40700000)]
+        regions = [(obj, fill(0x24)), globals_image(xA3AE1C=7), (0x009A3178, read(0x009A3178, 4))]
+        vectors.append(scenario(read, 0x0040D8EC, 810, regions, stubs, ecx=obj, stack=[owner], allocated=allocated,
+                                texts=texts))
+
+    # 0x0040DC18: shared screen state 8's step (cancel, caption follows the selection, decided entries 0..2).
+    step_cases = [
+        # cancel pressed, selection, shown, decided, stores
+        (1, 0, 0, 1, ()),
+        (0, 0, 0, 0, ()),
+        (0, 0, 0, 1, ()),
+        (0, 1, 0, 1, ()),
+        (0, 2, 2, 1, ()),
+        (0, 3, 1, 1, ()),
+        (0, 1, 1, 2, ()),
+        (0, 1, 0, 1, [(0x0040B7B4, menu + 0x44, 2)]),
+        (0, -1, 0, 1, ()),
+        (0, 2, 0, 0, ()),
+    ]
+    for pressed, selection, shown, decided, stores in step_cases:
+        regions = [(obj, image(0x24, x1C=menu, x20=label)), (menu, image(0x50, 0x44, x44=selection, x4C=decided)),
+                   globals_image(xA3AE1C=shown), (0x00A0F678, dword(0x00000400))]
+        stubs = [Stub(0x0081E1F4), Stub(0x0040E220, args=1, ret=pressed), Stub(0x00814298, args=4), Stub(0x007A60DC, args=1),
+                 Stub(0x00792FE8, args=2, ret=0x41500200),
+                 Stub(0x0040B7B4, args=2, regs=("ecx",), pop=8, stores=picked(stores, 0x0040B7B4)),
+                 Stub(0x008215A0), Stub(0x0081E1D4), Stub(0x00821560)]
+        vectors.append(scenario(read, 0x0040DC18, 151, regions, stubs, ecx=obj, pressed=pressed, text=0x41500200,
+                                stores=[list(s) for s in stores]))
+
+    # 0x0040DCD4 / 0x0040DCB0: the slot list entry's destructor and deleting form.
+    vectors.append(scenario(read, 0x0040DCD4, 77, [(obj, fill(0x6C))], [base_dtor], ecx=obj))
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x0040DCB0, 33, [(obj, fill(0x6C))], [base_dtor, free], ecx=obj, stack=[flags]))
+
+    # 0x0040DD24: the slot list's deleting destructor (releases the entries, clears the globals for the layout).
+    entries = 0x40300000
+    table = (0x008FA268, read(0x008FA268, 0x18))
+    for layout, held, flags in ((0, (1, 1, 1, 1), 1), (1, (1, 0, 1, 0, 1, 1), 0), (4, (1,), 3), (5, (1, 1), 1), (2, (0, 0, 0), 2),
+                                (3, (1, 1, 1), 0)):
+        data = bytearray(image(0x38, x1C=layout))
+        children_data = bytearray(fill(0x600, 0x33))
+        for k in range(6):
+            struct.pack_into("<I", data, 0x20 + 4 * k, entries + 0x100 * k if k < len(held) and held[k] else 0)
+            struct.pack_into("<H", children_data, 0x100 * k + 8, (0x0000, 0x8000, 0xFFFE, 0x1234, 0x0001, 0x7FFF)[k])
+        regions = [(obj, bytes(data)), (entries, bytes(children_data)),
+                   globals_image(xA3AE24=obj, xA3AE28=obj, xA3AE2C=0x40800000), table]
+        vectors.append(scenario(read, 0x0040DD24, 221, regions, [base_dtor, free], ecx=obj, stack=[flags]))
+
+    # 0x0040DE04: the slot list entry's constructor.
+    entry_tag = (0x009A3198, read(0x009A3198, 4))
+    for owner in (parent, 0):
+        vectors.append(scenario(read, 0x0040DE04, 108, [(obj, fill(0x6C)), entry_tag], [construct], ecx=obj, stack=[owner]))
+
+    # 0x0040DE70: the slot list entry's step through the state table at 0x9A317C (states 1 and 3 run the ported handlers).
+    steps_table = (0x009A317C, read(0x009A317C, 0x18))
+
+    def entry_image(state, previous, age, current=(10.0, 20.0), start=(0.0, 0.0), target=(150.0, 300.0), alpha=0.25, shown=1):
+        data = bytearray(image(0x6C, x1C=state, x20=previous, x24=age, x44=shown))
+        floats(data, 0x28, current[0], current[1], start[0], start[1], target[0], target[1], alpha)
+        floats(data, 0x48, 1.0, 2.0, 3.0, 4.0, 0.59375, 0.703125, 0.7421875, 0.25, 0.125)
+        return bytes(data)
+
+    for state, previous, age, stores in ((0, 5, 0, [(0x0040E1B0, obj + 0x1C, 1)]), (0, 0, 3, ()), (1, 1, 3, ()), (1, 1, 14, ()),
+                                         (1, 2, 9, ()), (2, 2, 7, ()), (3, 3, 0, ()), (3, 1, 2, ()), (4, 4, 0x7FFFFFFF, ()),
+                                         (5, 4, 1, ()), (2, 2, 0xFFFFFFFF, [(0x0061CDB0, obj + 0x1C, 3)])):
+        alpha = 0.03 if state == 3 and previous == 3 else 0.6
+        stubs = [Stub(0x0040E1B0, regs=("ecx",), stores=picked(stores, 0x0040E1B0)),
+                 Stub(0x0061CDB0, regs=("ecx",), stores=picked(stores, 0x0061CDB0))]
+        vectors.append(scenario(read, 0x0040DE70, 41, [(obj, entry_image(state, previous, age, alpha=alpha)), steps_table]
+                                + constants[2:], stubs, registers=dict(fpu, ecx=obj), stores=[list(s) for s in stores]))
+
+    # 0x0040DE9C: the slot list entry's draw step.
+    draw_stubs = [Stub(0x0082BB30, regs=("ecx",)), Stub(0x00829CC8, regs=("ecx",)), Stub(0x0082BB60, regs=("ecx", "edx")),
+                  Stub(0x0082B440, args=1, regs=("ecx",), pop=4, deref=[("ecx", 32)]), Stub(0x004AC444)]
+    for shown, mode, alpha in ((0, 1, 0.5), (1, 0, 0.5), (1, 1, 0.0), (1, 1, 0.5), (1, 1, 1.0), (1, 1, 1.01), (1, 1, -0.25),
+                               (0xFFFFFFFF, 7, 0.3333)):
+        data = bytearray(entry_image(1, 1, 0, shown=shown))
+        floats(data, 0x68, alpha)
+        regions = [(obj, bytes(data)), (0x00A16380, dword(mode)), globals_image(xA3AE2C=0x40800000)] + constants[2:]
+        vectors.append(scenario(read, 0x0040DE9C, 134, regions, draw_stubs, registers=dict(fpu, ecx=obj)))
+
+    # 0x0040DF24: state 1, the slide and fade-in.
+    slide_cases = [
+        # age, current, start, target, alpha
+        (0, (10.0, 20.0), (10.0, 20.0), (160.0, 320.0), 0.0),
+        (13, (140.0, 300.0), (10.0, 20.0), (160.0, 320.0), 0.9),
+        (14, (140.0, 300.0), (10.0, 20.0), (160.0, 320.0), 0.9),
+        (100, (1.0, 1.0), (2.0, 2.0), (-77.75, 12.125), 0.1),
+        (-1, (0.1, -0.2), (0.3, 0.7), (-1.9, 2.3), 0.95),
+        (5, (1e5, -1e5), (3.0, 1.0), (7.0, 1e-3), 0.9333333),
+        (7, (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), 0x7FC00000),
+        (2, (25.5, 26.5), (100.0, 200.0), (50.0, 75.0), 2.0),
+    ]
+    for age, current, start, target, alpha in slide_cases:
+        vectors.append(scenario(read, 0x0040DF24, 168, [(obj, entry_image(1, 1, age, current, start, target, alpha))]
+                                + constants[2:], registers=dict(fpu, ecx=obj)))
+
+    # 0x0040DFCC: state 3, the fade-out.
+    for alpha in (1.0, 0.5, 0.07, 0x3D888889, 0.05, 0.0, -1.0, 0x7FC00000):
+        vectors.append(scenario(read, 0x0040DFCC, 56, [(obj, entry_image(3, 3, 4, alpha=alpha))] + constants[2:],
+                                registers=dict(fpu, ecx=obj)))
+
+    # 0x0040E004: create the slot list for a layout (one entry per row).
+    list_cases = [
+        # held list, layout, allocations, stores
+        (0x40600000, 0, (obj,), ()),
+        (0, 0, (0,), ()),
+        (0, 0, [obj] + [entries + 0x100 * k for k in range(4)], [(0x0040E1F8, 0x00A3AE2C, 0x40800000)]),
+        (0, 1, [obj] + [entries + 0x100 * k if k % 3 else 0 for k in range(6)], ()),
+        (0, 4, [obj, entries], ()),
+        (0, 5, [obj], ()),
+        (0, 3, [obj, 0, 0, 0], ()),
+    ]
+    for held, layout, allocated, stores in list_cases:
+        regions = [(obj, fill(0x38)), (entries, fill(0x600, 0x33)), globals_image(xA3AE24=held), entry_tag, table]
+        stubs = [Stub(0x005CABA4, args=1, ret=list(allocated)), construct, Stub(0x0040E1F8, stores=picked(stores, 0x0040E1F8))]
+        vectors.append(scenario(read, 0x0040E004, 321, regions, stubs, stack=[parent, layout], allocated=list(allocated),
+                                stores=[list(s) for s in stores]))
+    write("0040D234_family.json", vectors)
+
+
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
@@ -2229,6 +2502,7 @@ def main(read=None):
     ad_draw_line_vectors(read)
     screen_decoration_vectors(read)
     screen_widget_vectors(read)
+    slot_list_vectors(read)
 
 
 if __name__ == "__main__":
