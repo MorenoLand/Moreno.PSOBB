@@ -922,6 +922,173 @@ def slot_window_vectors(read):
     write("004015F8_family.json", vectors)
 
 
+
+# Batch L3: the save-data check task (vtable 0xAF23B0) and the save-check prompt (vtable 0xAF2438) at
+# 0x004074D4..0x00407F3C.
+
+TASK = 0x40200000
+PROMPT = 0x40210000
+PARENT = 0x40270000
+
+
+def save_check_vectors(read):
+    """Batch L3: 0x004074D4..0x00407F3C, the save-data check task and the save-check prompt."""
+    vectors = []
+    table = (0x009A2FA0, read(0x009A2FA0, 0x68))
+    base_dtor, free = Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)
+    construct_base = Stub(0x008193CC, args=1, regs=("ecx",), pop=4)
+
+    def task(state=0, result=0x5A5A5A5A, kind=0, slot=2):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<4I", image, 0x1C, state & 0xFFFFFFFF, result & 0xFFFFFFFF, kind & 0xFFFFFFFF, slot)
+        return TASK, bytes(image)
+
+    def task_globals(held=TASK, busy=1, pending=0):
+        return [(0x00A3ACF0, dword(held)), (0x00AAB3AC, dword(busy)), (0x00A95DE0, dword(pending)), table]
+
+    def task_stubs(mode=0, supported=1, ready=1, validate=0, exists=0, clear=0, status=0, guild=0, screen=0, start=7):
+        return [Stub(0x0061CDB0), Stub(0x006DC358, args=1, ret=mode), Stub(0x0082C204, args=1, ret=supported),
+                Stub(0x007083D4, ret=ready), Stub(0x0082C1E0, args=1, ret=validate),
+                Stub(0x006C44AC, ret=0x009CEAC8), Stub(0x006C44B4, ret=0x009CEB64), Stub(0x00782DB4, ret=0x009F9838),
+                Stub(0x0082C198, args=2, ret=exists), Stub(0x0082C21C, args=2, ret=clear), Stub(0x0082C3A8, args=1, ret=status),
+                Stub(0x006C2914, args=1, ret=guild), Stub(0x00782F84, ret=screen), Stub(0x006C78A0),
+                Stub(0x006C3E24, ret=start)]
+
+    def run_task(entry, size, state=0, kind=0, held=TASK, pending=0, stack=(), **returns):
+        regions = [task(state, kind=kind)] + task_globals(held=held, pending=pending)
+        return scenario(read, entry, size, regions, task_stubs(**returns) + [base_dtor, free], ecx=TASK, stack=stack,
+                        **{k: v for k, v in returns.items()})
+
+    # 0x004074F8: the task's destructor; 0x004074D4 its deleting form.
+    vectors.append(run_task(0x004074F8, 89, state=3))
+    for flags in (0, 1, 2, 3):
+        vectors.append(run_task(0x004074D4, 33, stack=[flags]))
+
+    # 0x00407554: create the task (cdecl parent, kind, slot); 0x00407620 its constructor; 0x00407AC4 its restart.
+    for held, parent, kind, slot, allocated in ((TASK, PARENT, 0, 0, TASK), (0, 0, 0, 0, TASK), (0, PARENT, -1, 0, TASK),
+                                                (0, PARENT, 1, 0, TASK), (0, PARENT, 0, -1, TASK), (0, PARENT, 0, 4, TASK),
+                                                (0, PARENT, 0, 0, TASK), (0, PARENT, 0, 3, TASK), (0, PARENT, 0, 1, 0),
+                                                (0, PARENT, 0x7FFFFFFF, 2, TASK), (0, PARENT, 0, 0x80000000, TASK)):
+        regions = [task(9, kind=0x77)] + task_globals(held=held, busy=0)
+        vectors.append(scenario(read, 0x00407554, 203, regions,
+                                [Stub(0x005CABA4, args=1, ret=allocated), construct_base, Stub(0x0061CDB0)],
+                                stack=[parent, kind & 0xFFFFFFFF, slot & 0xFFFFFFFF], allocated=allocated))
+    for parent, kind, slot in ((PARENT, 0, 2), (0, 5, -1)):
+        regions = [task(9, kind=0x77)] + task_globals(held=0, busy=0)
+        vectors.append(scenario(read, 0x00407620, 141, regions, [construct_base, Stub(0x0061CDB0)], ecx=TASK,
+                                stack=[parent, kind & 0xFFFFFFFF, slot & 0xFFFFFFFF]))
+    for state in (0, 6):
+        vectors.append(run_task(0x00407AC4, 26, state=state))
+
+    # 0x004076B0: the task's result (+0x20).
+    for result in (0, 0xFFFFFFFF, 1):
+        vectors.append(scenario(read, 0x004076B0, 4, [task(result=result)], ecx=TASK))
+
+    # 0x004076B4: run the step handler of the current state (states 0..11 and the empty slot 12).
+    for state in range(13):
+        vectors.append(run_task(0x004076B4, 17, state=state))
+
+    # 0x00407734: whether the build mode (0x6DC358) is zero.
+    for mode in (0, 1, 3):
+        vectors.append(scenario(read, 0x00407734, 19, [], [Stub(0x006DC358, args=1, ret=mode)], mode=mode))
+
+    # 0x00407748: fail into state 11.
+    for state in (11, 5, 0):
+        vectors.append(run_task(0x00407748, 34, state=state))
+
+    # 0x004076C8: state 0, check the save handle and go to state 1.
+    for case in (dict(mode=1), dict(supported=0), dict(ready=0), dict(validate=0xFFFFFF01), dict(kind=3), dict(state=1),
+                 dict(), dict(kind=-1)):
+        state, kind = case.pop("state", 0), case.pop("kind", 0)
+        vectors.append(run_task(0x004076C8, 105, state=state, kind=kind, **case))
+
+    # 0x0040776C / 0x0040780C / 0x004078AC: check a save file (missing: odd state, else even state once cleared).
+    for entry, missing_state, found_state in ((0x0040776C, 3, 2), (0x0040780C, 5, 4), (0x004078AC, 7, 6)):
+        for state, exists, clear in ((1, 0xFFFFFF05, 0), (missing_state, 0xFFFFFF05, 0), (1, 0, 0), (found_state, 0, 0),
+                                     (1, 0, 0xFFFFFF01), (1, 0xFFFFFF01, 0), (1, 0xFFFFFF06, 0)):
+            vectors.append(run_task(entry, 115, state=state, exists=exists, clear=clear))
+
+    # 0x004077E0 / 0x00407880 / 0x00407920: in the release build go to state 3 / 5 / 7.
+    for entry, target in ((0x004077E0, 3), (0x00407880, 5), (0x00407920, 7)):
+        for state, mode in ((2, 1), (2, 0), (target, 0)):
+            vectors.append(run_task(entry, 44, state=state, mode=mode))
+
+    # 0x0040794C / 0x004079D0: wait for the pending operation, read the status and go to state 8 / 10.
+    for entry, target in ((0x0040794C, 8), (0x004079D0, 10)):
+        for state, mode, pending, ready in ((7, 1, 0, 1), (7, 0, 0xC, 1), (7, 0, 0, 1), (7, 0, 0, 0), (target, 0, 0, 1),
+                                            (7, 0, -1, 1)):
+            vectors.append(run_task(entry, 72, state=state, mode=mode, pending=pending, ready=ready, status=0x1234))
+
+    # 0x00407994: start the guild load and go to state 9 (no entry handler).
+    for state, guild in ((8, 1), (8, 0), (9, 0), (8, -1)):
+        vectors.append(run_task(0x00407994, 57, state=state, guild=guild))
+
+    # 0x00407A18: apply the screen settings and finish with result 0.
+    for state, screen in ((10, 0), (10, 1), (11, 1), (10, 0x100)):
+        vectors.append(run_task(0x00407A18, 60, state=state, screen=screen))
+
+    # 0x00407A54 / 0x00407A74 / 0x00407AA4: the entry handlers of states 10, 8 and 7.
+    for ready in (1, 0):
+        vectors.append(run_task(0x00407A54, 30, state=10, ready=ready))
+        vectors.append(run_task(0x00407A74, 47, state=8, ready=ready))
+    for start in (7, 0xFFFF0000, 6, 8):
+        vectors.append(run_task(0x00407AA4, 31, state=7, start=start))
+
+    # The prompt (vtable 0xAF2438, 0x34 bytes, single instance at 0xA3AD08).
+    def prompt(state=0, kind=0, counter=0, pad=1, word8=0x8000):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<H", image, 8, word8)
+        struct.pack_into("<5I", image, 0x1C, state & 0xFFFFFFFF, 0x5A5A, kind & 0xFFFFFFFF, counter & 0xFFFFFFFF, 0x6B6B)
+        struct.pack_into("<I", image, 0x30, pad & 0xFFFFFFFF)
+        return PROMPT, bytes(image)
+
+    masks = bytearray(fill(0x28, 0x3C))
+    struct.pack_into("<2I", masks, 0, 0x00000100, 0x00000200)
+    struct.pack_into("<I", masks, 0x24, 0x00004000)
+    prompt_globals = [(0x00A3AD04, dword(0x99)), (0x00A3AD08, dword(PROMPT)), (0x009A3020, read(0x009A3020, 4)),
+                      (0x00ACA338, dword(PARENT)), (0x00A0F674, bytes(masks))]
+
+    def prompt_stubs(pressed=(0,), allocated=PROMPT, controller=1):
+        return [Stub(0x007C1160, args=1, regs=("ecx",), pop=4, ret=list(pressed)), Stub(0x007A630C, args=4, regs=("ecx",), pop=0x10),
+                Stub(0x0070873C), Stub(0x0061CDB0), Stub(0x00415700), Stub(0x00415138), Stub(0x00694C6C, ret=controller),
+                Stub(0x005CABA4, args=1, ret=allocated), construct_base, base_dtor, free]
+
+    # 0x00407B04: the prompt's destructor; 0x00407AE0 its deleting form; 0x00407B5C release its textures.
+    vectors.append(scenario(read, 0x00407B04, 87, [prompt()] + prompt_globals, prompt_stubs(), ecx=PROMPT))
+    for flags in (0, 1, 2, 3):
+        vectors.append(scenario(read, 0x00407AE0, 33, [prompt()] + prompt_globals, prompt_stubs(), ecx=PROMPT, stack=[flags]))
+    vectors.append(scenario(read, 0x00407B5C, 21, prompt_globals, prompt_stubs()))
+
+    # 0x00407B74: create the prompt under [0xACA338]; 0x00407BF0 its constructor.
+    for held, allocated in ((PROMPT, PROMPT), (0, PROMPT), (0, 0)):
+        regions = [prompt(state=7, kind=9, counter=0x33)] + [(a, dword(held) if a == 0x00A3AD08 else d) for a, d in prompt_globals]
+        vectors.append(scenario(read, 0x00407B74, 121, regions, prompt_stubs(allocated=allocated, controller=3),
+                                allocated=allocated, controller=3))
+    for parent, controller in ((PARENT, 0), (0, 0xFFFFFFFF)):
+        vectors.append(scenario(read, 0x00407BF0, 123, [prompt(state=7, kind=9, counter=0x33)] + prompt_globals,
+                                prompt_stubs(controller=controller), ecx=PROMPT, stack=[parent], controller=controller))
+
+    # 0x00407F08 / 0x00407F3C: whether the active pad pressed confirm (or dismiss) / cancel.
+    for entry, size in ((0x00407F08, 49), (0x00407F3C, 45)):
+        for pad, pressed in ((0, 0), (1, 1), (3, 0x80), (0xFFFFFFFF, 1), (0x10000000, 0)):
+            vectors.append(scenario(read, entry, size, [prompt(pad=pad)] + prompt_globals, prompt_stubs(pressed=(pressed,)),
+                                    ecx=PROMPT, pressed=[pressed]))
+
+    # 0x00407C6C: the prompt's step.
+    cases = [(0, 0, 7, ()), (1, 0, 7, ()), (2, 0, 150, ()), (2, 0, 151, ()), (2, 0, -5, ()), (2, 0, 0x7FFFFFFF, ()),
+             (4, 0, 9, ()), (5, 0, 9, ()), (-1, 0, 9, ())]
+    for kind in list(range(14)) + [-1, 0x100]:
+        for pressed in ((1, 0), (0, 1), (0, 0), (0x40, 0)):
+            if kind == 0 and pressed != (0, 0):
+                continue
+            cases.append((3, kind, 200, pressed))
+    for state, kind, counter, pressed in cases:
+        word8 = 0x8000 if state != 4 else 0xFFFE
+        vectors.append(scenario(read, 0x00407C6C, 667, [prompt(state, kind, counter, word8=word8)] + prompt_globals,
+                                prompt_stubs(pressed=pressed or (0,)), ecx=PROMPT, pressed=list(pressed)))
+    write("004074D4_family.json", vectors)
+
+
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
@@ -930,6 +1097,7 @@ def main(read=None):
     start_game_screen_vectors(read)
     start_game_vectors(read)
     character_figure_vectors(read)
+    save_check_vectors(read)
 
 
 if __name__ == "__main__":
