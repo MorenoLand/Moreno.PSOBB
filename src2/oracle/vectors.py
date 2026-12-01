@@ -7101,6 +7101,70 @@ def save_buffer_vectors(read):
     write("006C7950_family.json", vectors)
 
 
+def save_task_vectors(read):
+    """Batch 178: the save task's handlers 0x006C7AF8, 0x006C7B5C, 0x006C7BE0, 0x006C7C34, 0x006C7C88, 0x006C7CAC, 0x006C7E58, 0x006C7E98, 0x006C7FF0, 0x006C80A0, 0x006C80D4."""
+    globals_base, scratch, code_page, obj, watched = 0x00A95D90, 0x40140000, 0x40180000, 0x4012B000, 0x4012C000
+    config = scratch + 0x3C0
+    value = lambda k, n=0: b"\xa1" + struct.pack("<I", config + 4 * k) + (b"\xc2" + struct.pack("<H", n) if n else b"\xc3")
+    ret_n = lambda n: b"\xc2" + struct.pack("<H", n) if n else b"\xc3"
+    stubs = [(0x008173B4, quest_window_logger(scratch, 90, value(0))), (0x007127B0, quest_window_logger(scratch, 91, b"\xc3")),
+             (0x00735708, quest_window_logger(scratch, 92, value(1))),
+             (0x007930DC, quest_window_logger(scratch, 93, b"\x8b\x44\x24\x04\x05" + struct.pack("<I", 0x10000) + b"\xc3")),
+             (0x00735C90, quest_window_logger(scratch, 94, ret_n(0xC))), (0x00736138, quest_window_logger(scratch, 95, ret_n(4))),
+             (0x0073AE38, quest_window_logger(scratch, 96, ret_n(8))), (0x0077EBE8, quest_window_logger(scratch, 97, value(2))),
+             (0x0073A888, quest_window_logger(scratch, 98, value(3))), (0x0082C2D8, quest_window_logger(scratch, 99, value(4))),
+             (0x0082C260, quest_window_logger(scratch, 100, value(5))), (0x006C2914, quest_window_logger(scratch, 101, value(6))),
+             (0x006C2944, quest_window_logger(scratch, 102, value(6))), (0x006C3DE4, quest_window_logger(scratch, 103, value(6)))]
+    args = {90: (True, 0), 91: (True, 0), 92: (False, 2), 93: (False, 1), 94: (True, 3), 95: (True, 1), 96: (True, 2), 97: (True, 0),
+            98: (False, 2), 99: (False, 3), 100: (False, 4), 101: (False, 1), 102: (False, 0), 103: (False, 0)}
+    lengths = {0x006C7AF8: 97, 0x006C7B5C: 129, 0x006C7BE0: 82, 0x006C7C34: 84, 0x006C7C88: 36, 0x006C7CAC: 36, 0x006C7E58: 63,
+               0x006C7E98: 73, 0x006C7FF0: 51, 0x006C80A0: 51, 0x006C80D4: 37}
+    box, panel, buffer = 0x50000030, 0x50000034, 0x40160000
+    # settings: alive, new panel, poll, new box, query, write, load
+    base = [1, 0x51000000, 1, 0x52000000, 0, 0, 0]
+    with_setting = lambda k, v: [v if i == k else s for i, s in enumerate(base)]
+    full = {0x20: buffer, 0x24: 1, 0x28: 3, 0x30: box, 0x34: panel, 0x38: watched}
+    cases = []
+    for entry in (0x006C7C88, 0x006C7CAC):
+        cases += [(entry, full, base), (entry, full, with_setting(0, 0)), (entry, {**full, **{0x30: 0, 0x34: 0}}, base)]
+    cases += [(0x006C7C34, full, base), (0x006C7C34, {**full, **{0x34: 0}}, base), (0x006C7E58, full, with_setting(0, 0))]
+    cases += [(0x006C7BE0, {**full, **{0x24: h}}, base) for h in (0, 1, 0xFFFFFFF0, 0xFFFFFFF1)]
+    cases += [(0x006C7AF8, {**full, **{0x38: 0}}, base), (0x006C7AF8, full, with_setting(2, 0)), (0x006C7AF8, full, with_setting(2, 2)),
+              (0x006C7AF8, full, base)]
+    for q in (0, -255, -251, -1, 5, -2):
+        cases.append((0x006C7B5C, full, with_setting(4, q & 0xFFFFFFFF)))
+    cases += [(0x006C7B5C, {**full, **{0x20: 0}}, base), (0x006C7B5C, full, with_setting(5, 1)), (0x006C7B5C, full, with_setting(5, 0xFFFFFF01))]
+    for entry in (0x006C7E98, 0x006C7FF0, 0x006C80D4):
+        cases += [(entry, full, base), (entry, full, with_setting(6, 1)), (entry, full, with_setting(6, 0xFFFFFFFF))]
+    cases += [(0x006C80A0, full, base), (0x006C80A0, full, with_setting(4, 0xFFFFFF05)), (0x006C80A0, full, [0] + base[1:4] + [7] + base[5:])]
+    vectors = []
+    for entry, fields, settings in cases:
+        state = bytearray((i * 13 + 7) & 0xFF for i in range(0x100))
+        image = bytearray((i * 5 + 3) & 0xFF for i in range(0x40))
+        for offset, field in fields.items():
+            struct.pack_into("<I", image, offset, field)
+        watched_image = bytes((i * 3 + 0x10) & 0xFF for i in range(0x10))
+        work = bytearray(0x2000)
+        for k, setting in enumerate(settings):
+            struct.pack_into("<I", work, 0x3C0 + 4 * k, setting)
+        memory = [(globals_base, bytes(state)), (scratch, bytes(work)), (obj, bytes(image)), (watched, watched_image)]
+        for index, (address, stub) in enumerate(stubs):
+            memory += [(code_page + 0x100 * index, stub), (address, b"\x68" + struct.pack("<I", code_page + 0x100 * index) + b"\xc3")]
+        _, _, cap = run(read, entry, lengths[entry], [], registers={"ecx": obj}, memory=memory,
+                        capture=[(globals_base, 0x100), (scratch, 0x2000), (obj, 0x40), (watched, 0x10)])
+        after = bytes(cap[globals_base])
+        vectors.append({"entry": entry, "objectAddress": obj, "settings": list(settings), "objectHex": bytes(image).hex(),
+                        "objectAfterHex": bytes(cap[obj]).hex(), "watchedHex": watched_image.hex(), "watchedAfterHex": bytes(cap[watched]).hex(),
+                        "calls": quest_window_calls(cap, scratch, args), "flags": struct.unpack_from("<I", state, 0xA95E88 - globals_base)[0],
+                        "flagsAfter": struct.unpack_from("<I", after, 0xA95E88 - globals_base)[0],
+                        "pending": struct.unpack_from("<I", state, 0xA95DE0 - globals_base)[0],
+                        "pendingAfter": struct.unpack_from("<I", after, 0xA95DE0 - globals_base)[0]})
+    for vector in vectors:
+        vector["characterName"] = read(0x009CEAC8, 0x20).split(b"\x00")[0].decode()
+        vector["systemName"] = read(0x009CEB0C, 0x20).split(b"\x00")[0].decode()
+    write("006C7AF8_family.json", vectors)
+
+
 
 
 
@@ -7438,6 +7502,7 @@ def main():
     character_slot_more_vectors(read)
     character_slot_info_vectors(read)
     save_buffer_vectors(read)
+    save_task_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)

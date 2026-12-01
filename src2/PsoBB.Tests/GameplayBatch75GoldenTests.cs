@@ -5799,6 +5799,79 @@ public sealed class GameplayBatch75GoldenTests
 		}
 	}
 
+	private sealed class LoggingSaveTaskHost(uint[] settings, IReadOnlyDictionary<string, uint> names) : ISaveTaskHost
+	{
+		public List<int[]> Calls { get; } = [];
+		private void Log(params uint[] row) => Calls.Add(row.Concat(Enumerable.Repeat(0u, 8 - row.Length)).Select(x => (int)x).ToArray());
+		public bool IsAlive(uint handle) { Log(90, handle); return settings[0] != 0; }
+		public void Release(uint handle) => Log(91, handle);
+		public uint CreatePanel(uint layout, int rows) { Log(92, 0, layout, (uint)rows); return settings[1]; }
+		public uint GetText(int id) { Log(93, 0, (uint)id); return unchecked((uint)id + 0x10000); }
+		public void SetPanelText(uint panel, uint text, int column, int row) => Log(94, panel, text, (uint)column, (uint)row);
+		public void SetPanelX(uint panel, float x) => Log(95, panel, BitConverter.SingleToUInt32Bits(x));
+		public void ShowMessage(uint box, uint text, int mode) => Log(96, box, text, (uint)mode);
+		public int PollWatched(uint watched) { Log(97, watched); return (int)settings[2]; }
+		public uint CreateMessageBox(uint position, uint size) { Log(98, 0, position, size); return settings[3]; }
+		public int QueryFile(int handle, string name, uint info) { Log(99, 0, (uint)handle, names[name], info); return (int)settings[4]; }
+		public int WriteFile(int handle, string name, uint buffer, int pages) { Log(100, 0, (uint)handle, names[name], buffer, (uint)pages); return (int)settings[5]; }
+		public int LoadGuild(int handle) { Log(101, 0, (uint)handle); return (int)settings[6]; }
+		public int LoadSystem() { Log(102); return (int)settings[6]; }
+		public int LoadCharacter() { Log(103); return (int)settings[6]; }
+	}
+
+	[Fact]
+	public void SaveTaskHandlers_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C7AF8_family.json");
+		Assert.Equal(38, vectors.Length);
+		(uint flags, int pending) = (SaveTask.Flags, SystemSave.Pending);
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				uint[] settings = vector.GetProperty("settings").EnumerateArray().Select(x => x.GetUInt32()).ToArray();
+				var names = new Dictionary<string, uint>
+				{
+					[vector.GetProperty("characterName").GetString()!] = 0x009CEAC8,
+					[vector.GetProperty("systemName").GetString()!] = 0x009CEB0C,
+				};
+				Assert.Equal(SaveFileCheck.CharacterName, vector.GetProperty("characterName").GetString());
+				Assert.Equal(SaveFileCheck.SystemName, vector.GetProperty("systemName").GetString());
+				var host = new LoggingSaveTaskHost(settings, names);
+				byte[] task = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] watched = Convert.FromHexString(vector.GetProperty("watchedHex").GetString()!);
+				var memory = new RegionMemory().Map(0x4012C000, watched);
+				SaveTask.Flags = vector.GetProperty("flags").GetUInt32();
+				SystemSave.Pending = vector.GetProperty("pending").GetInt32();
+				Action<byte[], ISaveTaskHost> handler = entry switch
+				{
+					0x006C7C88 => SaveTask.ReleasePanel,
+					0x006C7CAC => SaveTask.ReleaseMessageBox,
+					0x006C7C34 => SaveTask.ShowChoices,
+					0x006C7E58 => SaveTask.ShowSecondChoice,
+					0x006C7BE0 => SaveTask.ReportFailure,
+					0x006C7AF8 => (t, h) => SaveTask.WaitWatched(t, h, memory),
+					0x006C7B5C => SaveTask.WriteCharacter,
+					0x006C7E98 => SaveTask.LoadCharacter,
+					0x006C7FF0 => SaveTask.LoadGuild,
+					0x006C80A0 => SaveTask.QuerySystem,
+					_ => SaveTask.LoadSystem,
+				};
+				handler(task, host);
+				Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => (int)x.GetUInt32()).ToArray()), host.Calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(task).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("watchedAfterHex").GetString(), Convert.ToHexString(watched).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("flagsAfter").GetUInt32(), SaveTask.Flags);
+				Assert.Equal(vector.GetProperty("pendingAfter").GetInt32(), SystemSave.Pending);
+			}
+		}
+		finally
+		{
+			(SaveTask.Flags, SystemSave.Pending) = (flags, pending);
+		}
+	}
+
 	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
