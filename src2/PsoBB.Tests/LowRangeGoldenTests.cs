@@ -7,19 +7,8 @@ using Xunit;
 namespace PsoBB.Tests;
 
 /// <summary>Golden Unicorn verification of the ports below 0x00600000 (batches L1 and up).</summary>
-public sealed class LowRangeGoldenTests
+public sealed partial class LowRangeGoldenTests
 {
-	/// <summary>Records every native call the ports make, in the generator's line format.</summary>
-	private class RecordingObjectHost(LowRangeVector machine) : INativeObjectHost
-	{
-		protected LowRangeVector Machine { get; } = machine;
-		public uint Allocated { get; set; }
-		public void DestroyBase(uint instance) => Machine.Call(0x008171E8).Ecx(instance).Add();
-		public void Free(uint instance) => Machine.Call(0x005C2F74).Arg(instance).Add();
-		public uint Allocate(int size) { Machine.Call(0x005CABA4).Arg(size).Add(); return Allocated; }
-		public void ConstructBase(uint instance, uint parent) => Machine.Call(0x008193CC).Ecx(instance).Arg(parent).Add();
-	}
-
 	private sealed class AdvertisementHost(LowRangeVector machine) : RecordingObjectHost(machine), IAdvertisementScreenHost
 	{
 		public int Deferred { get; set; }

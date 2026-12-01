@@ -116,3 +116,14 @@ internal sealed class LowRangeCall(LowRangeVector owner, uint ident)
 	public LowRangeCall Data(uint address, int length) => Data(owner.Bytes(address, length));
 	public void Add() => owner.Calls.Add(_text);
 }
+
+/// <summary>Records every native call the ports make, in the generator's line format.</summary>
+internal class RecordingObjectHost(LowRangeVector machine) : INativeObjectHost
+{
+	protected LowRangeVector Machine { get; } = machine;
+	public uint Allocated { get; set; }
+	public void DestroyBase(uint instance) => Machine.Call(0x008171E8).Ecx(instance).Add();
+	public void Free(uint instance) => Machine.Call(0x005C2F74).Arg(instance).Add();
+	public uint Allocate(int size) { Machine.Call(0x005CABA4).Arg(size).Add(); return Allocated; }
+	public void ConstructBase(uint instance, uint parent) => Machine.Call(0x008193CC).Ecx(instance).Arg(parent).Add();
+}
