@@ -184,6 +184,174 @@ public static class BankContents
 		return false;
 	}
 
+	/// <summary>The words at <c>0x00A95ECC</c>, <c>0x00A95ED0</c>, <c>0x00A95ED4</c>, <c>0x00A95ED8</c> and <c>0x00A95EDC</c> that <see cref="ResetWindowWords"/> clears.</summary>
+	[OriginalGlobal(0x00A95ECC)]
+	public static int WordA95ECC { get; set; }
+
+	/// <inheritdoc cref="WordA95ECC"/>
+	[OriginalGlobal(0x00A95ED0)]
+	public static int WordA95ED0 { get; set; }
+
+	/// <inheritdoc cref="WordA95ECC"/>
+	[OriginalGlobal(0x00A95ED4)]
+	public static int WordA95ED4 { get; set; }
+
+	/// <inheritdoc cref="WordA95ECC"/>
+	[OriginalGlobal(0x00A95ED8)]
+	public static int WordA95ED8 { get; set; }
+
+	/// <inheritdoc cref="WordA95ECC"/>
+	[OriginalGlobal(0x00A95EDC)]
+	public static int WordA95EDC { get; set; }
+
+	/// <summary>0x006C932C: clears the five words from <c>0x00A95ECC</c> to <c>0x00A95EDC</c>.</summary>
+	[Original(0x006C932C)]
+	public static void ResetWindowWords() => (WordA95ECC, WordA95ED0, WordA95ED4, WordA95ED8, WordA95EDC) = (0, 0, 0, 0, 0);
+
+	/// <summary>
+	/// 0x006C8E50: for an <paramref name="index"/> up to 199 whose entry is in use, copies its item into
+	/// <paramref name="item"/> (<see cref="CopyItem"/>), replaced by its base item when <see cref="ItemKindTable"/> lists
+	/// its kind.
+	/// </summary>
+	/// <returns><see langword="true"/> when the entry was in use.</returns>
+	[Original(0x006C8E50)]
+	public static bool PeekItem(int index, Span<byte> item)
+	{
+		if (index > Capacity - 1)
+		{
+			return false;
+		}
+		Span<byte> entry = Entry(RequireContents(), index);
+		if (!InUse(entry))
+		{
+			return false;
+		}
+		CopyItem(entry, item);
+		ToBaseWhenListed(item);
+		return true;
+	}
+
+	/// <summary>
+	/// 0x006C8F1C: <see cref="PeekItem"/> that also stores the entry's signed amount word in <paramref name="amount"/>, or 1
+	/// when the item is replaced by its base item.
+	/// </summary>
+	/// <returns><see langword="true"/> when the entry was in use.</returns>
+	[Original(0x006C8F1C)]
+	public static bool PeekItem(int index, Span<byte> item, ref int amount)
+	{
+		if (index > Capacity - 1)
+		{
+			return false;
+		}
+		Span<byte> entry = Entry(RequireContents(), index);
+		if (!InUse(entry))
+		{
+			return false;
+		}
+		CopyItem(entry, item);
+		amount = BinaryPrimitives.ReadInt16LittleEndian(entry[0x14..]);
+		if (ToBaseWhenListed(item))
+		{
+			amount = 1;
+		}
+		return true;
+	}
+
+	/// <summary>
+	/// 0x006C9100: moves every in-use entry down into the earliest unused entry before it, resetting the entry it came from
+	/// (<see cref="CharacterSaveFixup.ClearItem"/> and zero amount and in-use words). The count is not changed.
+	/// </summary>
+	[Original(0x006C9100)]
+	public static void Compact()
+	{
+		byte[] contents = RequireContents();
+		for (int target = 0; target < Capacity - 1; target++)
+		{
+			Span<byte> slot = Entry(contents, target);
+			if (InUse(slot))
+			{
+				continue;
+			}
+			for (int source = target + 1; source < Capacity; source++)
+			{
+				Span<byte> moved = Entry(contents, source);
+				if (InUse(moved))
+				{
+					moved.CopyTo(slot);
+					CharacterSaveFixup.ClearItem(moved);
+					BinaryPrimitives.WriteUInt32LittleEndian(moved[0x14..], 0);
+					break;
+				}
+			}
+		}
+	}
+
+	/// <summary>
+	/// 0x006C91A8: how much more of the stacking tool <paramref name="item"/> the bank takes: the
+	/// <see cref="StackLimit"/> of the first in-use entry matching its bytes 0, 1, 2 and 4 less that entry's signed amount,
+	/// otherwise the item's own limit when the count is below 200. Zero for anything else.
+	/// </summary>
+	[Original(0x006C91A8)]
+	public static int Room(ReadOnlySpan<byte> item)
+	{
+		byte[] contents = RequireContents();
+		if (item[0] != 3 || !CanStack(item))
+		{
+			return 0;
+		}
+		for (int index = 0; index < Capacity; index++)
+		{
+			Span<byte> entry = Entry(contents, index);
+			if (InUse(entry) && entry[0] == item[0] && entry[1] == item[1] && entry[2] == item[2] && entry[4] == item[4])
+			{
+				return StackLimit(entry) - BinaryPrimitives.ReadInt16LittleEndian(entry[0x14..]);
+			}
+		}
+		return BinaryPrimitives.ReadInt32LittleEndian(contents) > Capacity - 1 ? 0 : StackLimit(item);
+	}
+
+	/// <summary>0x006C927C: whether the count is below 200.</summary>
+	[Original(0x006C927C)]
+	public static bool HasRoom() => BinaryPrimitives.ReadInt32LittleEndian(RequireContents()) <= Capacity - 1;
+
+	/// <summary>
+	/// 0x006C9294: resets the first in-use entry whose first six bytes match <paramref name="item"/>
+	/// (<see cref="CharacterSaveFixup.ClearItemBlockEntry"/>) and saves the contents (<see cref="SaveToRecord"/>). The count
+	/// is not changed.
+	/// </summary>
+	/// <returns><see langword="true"/> when an entry was reset.</returns>
+	[Original(0x006C9294)]
+	public static bool Remove(ReadOnlySpan<byte> item)
+	{
+		byte[] contents = RequireContents();
+		for (int index = 0; index < Capacity; index++)
+		{
+			Span<byte> entry = Entry(contents, index);
+			if (InUse(entry) && entry[..6].SequenceEqual(item[..6]))
+			{
+				CharacterSaveFixup.ClearItemBlockEntry(entry);
+				SaveToRecord();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static bool ToBaseWhenListed(Span<byte> item)
+	{
+		if (ItemKindTable.Classify(ItemKindTable.GetInstance(), item) == 0)
+		{
+			return false;
+		}
+		Span<byte> baseItem = stackalloc byte[InventoryLookup.DescriptorSize];
+		InventoryLookup.BaseItem(baseItem, item);
+		baseItem.CopyTo(item);
+		return true;
+	}
+
+	private static byte[] RequireContents() =>
+		Contents ?? throw new InvalidOperationException("The bank contents at 0x00A95EE0 are not allocated.");
+
 	private static Span<byte> Entry(byte[] contents, int index) => contents.AsSpan(EntriesOffset + index * EntrySize, EntrySize);
 
 	private static bool InUse(ReadOnlySpan<byte> entry) => BinaryPrimitives.ReadInt16LittleEndian(entry[InUseOffset..]) != 0;

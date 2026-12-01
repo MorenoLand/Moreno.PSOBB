@@ -6221,6 +6221,80 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void BankQueries_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006C9100_family.json");
+		Assert.Equal(45, vectors.Length);
+		(byte[]? contents, uint checksum, byte[]? system, byte guard, byte[]? instance) =
+			(BankContents.Contents, BankContents.Checksum, CharacterSaveLoad.SystemRecord, ItemKindTable.Guard, ItemKindTable.Instance);
+		int[] words = [BankContents.WordA95ECC, BankContents.WordA95ED0, BankContents.WordA95ED4, BankContents.WordA95ED8, BankContents.WordA95EDC];
+		static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
+		static int Word(byte[] globals, uint address) => BinaryPrimitives.ReadInt32LittleEndian(globals.AsSpan((int)(address - 0x00A95ECC)));
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int entry = vector.GetProperty("entry").GetInt32();
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				byte[] globalsAfter = Convert.FromHexString(vector.GetProperty("globalsAfterHex").GetString()!);
+				byte[] bank = Convert.FromHexString(vector.GetProperty("bankHex").GetString()!);
+				byte[] record = Convert.FromHexString(vector.GetProperty("recordHex").GetString()!);
+				byte[] item = Convert.FromHexString(vector.GetProperty("itemHex").GetString()!);
+				byte[] output = Convert.FromHexString(vector.GetProperty("outHex").GetString()!);
+				byte[] amountBytes = Convert.FromHexString(vector.GetProperty("amountHex").GetString()!);
+				(BankContents.Contents, BankContents.Checksum, CharacterSaveLoad.SystemRecord) = (bank, (uint)Word(globals, 0x00A95EE4), record);
+				(BankContents.WordA95ECC, BankContents.WordA95ED0, BankContents.WordA95ED4, BankContents.WordA95ED8, BankContents.WordA95EDC) =
+					(Word(globals, 0x00A95ECC), Word(globals, 0x00A95ED0), Word(globals, 0x00A95ED4), Word(globals, 0x00A95ED8), Word(globals, 0x00A95EDC));
+				(ItemKindTable.Guard, ItemKindTable.Instance) = (1, ItemKindTable.Construct(new byte[ItemKindTable.Size], 0));
+				switch (entry)
+				{
+					case 0x006C8E50:
+						Assert.Equal(returned != 0, BankContents.PeekItem(vector.GetProperty("index").GetInt32(), output));
+						break;
+					case 0x006C8F1C:
+					{
+						int amount = BinaryPrimitives.ReadInt32LittleEndian(amountBytes);
+						Assert.Equal(returned != 0, BankContents.PeekItem(vector.GetProperty("index").GetInt32(), output, ref amount));
+						BinaryPrimitives.WriteInt32LittleEndian(amountBytes, amount);
+						break;
+					}
+					case 0x006C9100:
+						BankContents.Compact();
+						break;
+					case 0x006C91A8:
+						Assert.Equal((int)returned, BankContents.Room(item));
+						break;
+					case 0x006C927C:
+						Assert.Equal(returned != 0, BankContents.HasRoom());
+						break;
+					case 0x006C9294:
+						Assert.Equal(returned != 0, BankContents.Remove(item));
+						break;
+					default:
+						BankContents.ResetWindowWords();
+						break;
+				}
+				Assert.Equal(vector.GetProperty("bankAfterHex").GetString(), Hex(bank));
+				Assert.Equal(vector.GetProperty("recordAfterHex").GetString(), Hex(record));
+				Assert.Equal(vector.GetProperty("outAfterHex").GetString(), Hex(output));
+				Assert.Equal(vector.GetProperty("amountAfterHex").GetString(), Hex(amountBytes));
+				Assert.Equal((uint)Word(globalsAfter, 0x00A95EE4), BankContents.Checksum);
+				Assert.Equal([Word(globalsAfter, 0x00A95ECC), Word(globalsAfter, 0x00A95ED0), Word(globalsAfter, 0x00A95ED4), Word(globalsAfter, 0x00A95ED8),
+					Word(globalsAfter, 0x00A95EDC)], [BankContents.WordA95ECC, BankContents.WordA95ED0, BankContents.WordA95ED4, BankContents.WordA95ED8,
+					BankContents.WordA95EDC]);
+			}
+		}
+		finally
+		{
+			(BankContents.Contents, BankContents.Checksum, CharacterSaveLoad.SystemRecord, ItemKindTable.Guard, ItemKindTable.Instance) =
+				(contents, checksum, system, guard, instance);
+			(BankContents.WordA95ECC, BankContents.WordA95ED0, BankContents.WordA95ED4, BankContents.WordA95ED8, BankContents.WordA95EDC) =
+				(words[0], words[1], words[2], words[3], words[4]);
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

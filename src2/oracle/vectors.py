@@ -7496,6 +7496,75 @@ def bank_deposit_vectors(read):
     write("006C8ACC_family.json", vectors)
 
 
+def bank_query_vectors(read):
+    """Batch 184: bank queries 0x006C8E50/0x006C8F1C/0x006C91A8/0x006C927C, the compaction 0x006C9100, the removal 0x006C9294 and 0x006C932C."""
+    globals_base, scratch = 0x00A95D90, 0x40140000
+    bank, record, item, out, amount = 0x40150000, 0x40160000, 0x40170000, 0x40171000, 0x40172000
+    lengths = {0x006C8E50: 204, 0x006C8F1C: 233, 0x006C9100: 166, 0x006C91A8: 210, 0x006C927C: 23, 0x006C9294: 131, 0x006C932C: 28}
+
+    def bank_image(count, entries, all_used=False):
+        image = bytearray((i * 7 + 1) & 0xFF for i in range(0x12C8))
+        struct.pack_into("<i", image, 0, count)
+        for k in range(200):
+            struct.pack_into("<H", image, 8 + 0x18 * k + 0x16, 1 if all_used else 0)
+        for k, descriptor, amount_value, flag in entries:
+            image[8 + 0x18 * k: 8 + 0x18 * k + len(descriptor)] = descriptor
+            struct.pack_into("<HH", image, 8 + 0x18 * k + 0x14, amount_value & 0xFFFF, flag)
+        return image
+
+    weapon, rare, mate, mate2, grinder, big = (bytes([0, 3, 2, 0, 9, 1]), bytes([0, 0xAD, 0, 0, 4, 2]), bytes([3, 0, 0, 7, 0, 0]),
+                                               bytes([3, 0, 1, 0, 0, 0]), bytes([3, 2, 0, 0, 0, 0]), bytes([3, 0x10, 0, 0, 0, 0]))
+    stocked = [(0, weapon, 1, 1), (1, rare, 1, 1), (2, mate, 4, 1), (5, mate2, 9, 0xFFFF), (6, big, 0xFFF0, 1), (199, grinder, 1, 1)]
+    cases = []
+    for entry in (0x006C8E50, 0x006C8F1C):
+        cases += [(entry, {"index": i, "count": 6, "entries": stocked}) for i in (0, 1, 2, 3, 5, 6, 199, 200, 1000)]
+    cases += [(0x006C9100, {"count": c, "entries": e, "allUsed": u}) for c, e, u in
+              ((0, [], False), (6, stocked, False), (3, [(3, weapon, 1, 1), (4, mate, 2, 1), (198, rare, 1, 1)], False),
+               (200, [], True), (2, [(0, weapon, 1, 1), (199, mate, 3, 1)], False))]
+    probes = [weapon, mate, bytes([3, 0, 0, 9, 0, 0]), bytes([3, 0, 0, 7, 5, 5]), mate2, big, grinder, bytes([3, 9, 9, 0, 0, 0])]
+    for probe in probes:
+        cases.append((0x006C91A8, {"probe": probe.hex(), "count": 6, "entries": stocked}))
+    cases += [(0x006C91A8, {"probe": bytes([3, 1, 1, 0, 0, 0]).hex(), "count": c, "entries": stocked}) for c in (199, 200)]
+    cases += [(0x006C927C, {"count": c, "entries": []}) for c in (-1, 0, 199, 200, 1000)]
+    for probe in (weapon, rare, mate, bytes([3, 0, 0, 7, 0, 1]), mate2, bytes([9, 9, 9, 9, 9, 9])):
+        cases.append((0x006C9294, {"probe": probe.hex(), "count": 6, "entries": stocked}))
+    cases.append((0x006C932C, {"count": 0, "entries": []}))
+    vectors = []
+    for entry, p in cases:
+        state = bytearray((i * 13 + 7) & 0xFF for i in range(0x160))
+        struct.pack_into("<I", state, 0xA95EE0 - globals_base, bank)
+        struct.pack_into("<I", state, 0xA95DF8 - globals_base, record)
+        struct.pack_into("<I", state, 0xA95EE4 - globals_base, 0x11223344)
+        singleton = bytearray(0x10)
+        singleton[0] = 1
+        struct.pack_into("<III", singleton, 4, 0x00B445B8, 0x009F80C0, 0x50)
+        bank_bytes = bank_image(p["count"], p["entries"], p.get("allUsed", False))
+        record_image = bytes((i * 3 + 4) & 0xFF for i in range(0x1500))
+        item_image = (bytes.fromhex(p.get("probe", "")) + bytes((i * 5 + 9) & 0xFF for i in range(20)))[:20]
+        out_image = bytes((i * 9 + 2) & 0xFF for i in range(0x20))
+        amount_image = bytes((i * 11 + 6) & 0xFF for i in range(8))
+        stack = []
+        if entry == 0x006C8E50:
+            stack = [p["index"], out]
+        elif entry == 0x006C8F1C:
+            stack = [p["index"], out, amount]
+        elif entry in (0x006C91A8, 0x006C9294):
+            stack = [item]
+        memory = [(globals_base, bytes(state)), (scratch, bytes(0x100)), (bank, bytes(bank_bytes)), (record, record_image),
+                  (item, item_image), (out, out_image), (amount, amount_image), (0x00A9B430, bytes(singleton))]
+        result, _, cap = run(read, entry, lengths[entry], stack, memory=memory,
+                             capture=[(globals_base, 0x160), (bank, 0x12C8), (record, 0x1500), (out, 0x20), (amount, 8)])
+        vector = {k: v for k, v in p.items() if k != "entries"}
+        vector["entries"] = [[k, x.hex(), m, f] for k, x, m, f in p["entries"]]
+        vector.update({"entry": entry, "returned": result, "itemHex": item_image.hex(),
+                       "globalsHex": bytes(state[0x13C:0x15C]).hex(), "globalsAfterHex": bytes(cap[globals_base][0x13C:0x15C]).hex(),
+                       "bankHex": bytes(bank_bytes).hex(), "bankAfterHex": bytes(cap[bank]).hex(), "recordHex": record_image.hex(),
+                       "recordAfterHex": bytes(cap[record]).hex(), "outHex": out_image.hex(), "outAfterHex": bytes(cap[out]).hex(),
+                       "amountHex": amount_image.hex(), "amountAfterHex": bytes(cap[amount]).hex()})
+        vectors.append(vector)
+    write("006C9100_family.json", vectors)
+
+
 
 
 
@@ -7839,6 +7908,7 @@ def main():
     bank_contents_vectors(read)
     bank_entry_vectors(read)
     bank_deposit_vectors(read)
+    bank_query_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
