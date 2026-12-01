@@ -1,3 +1,4 @@
+using PsoBB.Core;
 using System.Buffers.Binary;
 
 namespace PsoBB.Game;
@@ -59,5 +60,73 @@ public static class TiltScaleSwitchObject
 		BinaryPrimitives.WriteInt32LittleEndian(instance[ScaleZOffset..], NeutralScaleBits);
 		BinaryPrimitives.WriteInt32LittleEndian(instance[ScaleYOffset..], NeutralScaleBits);
 		BinaryPrimitives.WriteInt32LittleEndian(instance[ScaleXOffset..], NeutralScaleBits);
+	}
+
+	/// <summary>The object size the factory 0x006000C4 allocates.</summary>
+	public const int ObjectSize = 0x250;
+
+	/// <summary>The state flag the constructor sets in the word at <see cref="MapObject.StateFlagsOffset"/>.</summary>
+	public const uint ConstructFlags = 0x2;
+
+	/// <summary>
+	/// The 0x00600080 render hook (vtable slot 61): on render pass 1 rotates the transform stack head around X by
+	/// the tilt (+0x24C), on pass 2 scales it by the scale vector at +0x240, on pass 3 rotates it back by the
+	/// negated tilt; any other pass does nothing.
+	/// </summary>
+	/// <param name="instance">The object's address.</param>
+	/// <param name="memory">The native memory.</param>
+	/// <param name="host">The engine services.</param>
+	[Original(0x00600080)]
+	public static void Render(uint instance, INativeMemory memory, IMapObjectHost host)
+	{
+		switch (MapObject.RenderPass)
+		{
+			case 1:
+				host.RotateX((int)memory.ReadUInt32(instance + TiltOffset));
+				break;
+			case 2:
+				host.Scale(instance + ScaleXOffset);
+				break;
+			case 3:
+				host.RotateX(unchecked(-(int)memory.ReadUInt32(instance + TiltOffset)));
+				break;
+		}
+	}
+
+	/// <summary>
+	/// The 0x006000C4 factory (cdecl): returns zero for a zero argument or a failed 0x250-byte allocation, otherwise
+	/// constructs the object with <see cref="Construct"/> under the task list at 0x00ACA36C and returns it.
+	/// </summary>
+	/// <param name="argument">The spawn argument.</param>
+	/// <param name="memory">The native memory.</param>
+	/// <param name="host">The engine services.</param>
+	/// <returns>The new object's address, or zero.</returns>
+	[Original(0x006000C4)]
+	public static uint Create(uint argument, INativeMemory memory, IMapObjectHost host) =>
+		MapObject.Create(ObjectSize, argument, (instance, parent, value) => Construct(instance, parent, value, memory, host), host);
+
+	/// <summary>
+	/// The 0x00600158 constructor (thiscall, two arguments): runs the object base constructor 0x005E959C, stores
+	/// <see cref="Vtable"/>, sets flag 0x2 in the state flags at +0x1DC, clears the tilt and sets the scale vector to
+	/// 1.0f. Returns the object.
+	/// </summary>
+	/// <param name="instance">The object's address.</param>
+	/// <param name="parent">The task list handed to the base constructor.</param>
+	/// <param name="argument">The spawn argument handed to the base constructor.</param>
+	/// <param name="memory">The native memory.</param>
+	/// <param name="host">The engine services.</param>
+	/// <returns>The object's address.</returns>
+	[Original(0x00600158)]
+	public static uint Construct(uint instance, uint parent, uint argument, INativeMemory memory, IMapObjectHost host)
+	{
+		host.ConstructBase(instance, parent, argument);
+		uint flags = memory.ReadUInt32(instance + MapObject.StateFlagsOffset);
+		memory.WriteUInt32(instance, Vtable);
+		memory.WriteUInt32(instance + MapObject.StateFlagsOffset, flags | ConstructFlags);
+		memory.WriteUInt32(instance + TiltOffset, 0);
+		memory.WriteUInt32(instance + ScaleZOffset, NeutralScaleBits);
+		memory.WriteUInt32(instance + ScaleYOffset, NeutralScaleBits);
+		memory.WriteUInt32(instance + ScaleXOffset, NeutralScaleBits);
+		return instance;
 	}
 }

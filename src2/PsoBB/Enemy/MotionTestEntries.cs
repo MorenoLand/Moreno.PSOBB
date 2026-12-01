@@ -143,4 +143,157 @@ public static class MotionTestEntries
 		BoundSharedResource = value;
 		return value;
 	}
+
+	/// <summary>Byte offset, in an entry, of its kind word (0..3; see <see cref="MotionTestObject.DrawEntryModel"/>).</summary>
+	public const int EntryKindOffset = 0x02;
+
+	/// <summary>Byte offset, in an entry, of the raw float the draw routine translates by along Y.</summary>
+	public const int EntryHeightOffset = 0x04;
+
+	/// <summary>Byte offset, in an entry, of its model (copied to the motion-test object's +0x34).</summary>
+	public const int EntryModelOffset = 0x08;
+
+	/// <summary>Byte offset, in an entry, of its texture list (copied to the motion-test object's +0x24).</summary>
+	public const int EntryTexturesOffset = 0x0C;
+
+	/// <summary>Byte offset, in an entry, of the dword written to the motion-test object's +0xA4 record.</summary>
+	public const int EntryRecordValueOffset = 0x10;
+
+	/// <summary>Byte offset, in an entry of kind 1 or 3, of its motion bank.</summary>
+	public const int EntryMotionBankOffset = 0x14;
+
+	/// <summary>Byte offset, in an entry of kind 1 or 3, of its motion table.</summary>
+	public const int EntryMotionTableOffset = 0x18;
+
+	/// <summary>Byte offset, in an entry of kind 1 or 3, of the signed frame limit word.</summary>
+	public const int EntryFrameLimitOffset = 0x20;
+
+	/// <summary>Number of bytes of the motion record that the kind 1 and 3 inserts copy into <c>+0x14..+0x21</c>.</summary>
+	public const int MotionRecordSize = 0x0E;
+
+	/// <summary>
+	/// Inserts a kind-0 entry (<c>0x00608218</c>, cdecl); see <see cref="AddEntry"/>. The motion fields <c>+0x14..+0x21</c>
+	/// are zeroed.
+	/// </summary>
+	/// <param name="id">The entry identifier; only its low 16 bits are used (signed).</param>
+	/// <param name="model">The model stored at <c>+0x08</c>.</param>
+	/// <param name="textures">The texture list stored at <c>+0x0C</c>.</param>
+	/// <param name="recordValue">The value stored at <c>+0x10</c>.</param>
+	/// <param name="height">The raw float stored at <c>+0x04</c>.</param>
+	[Original(0x00608218)]
+	public static void AddKind0Entry(int id, uint model, uint textures, uint recordValue, uint height) =>
+		AddEntry(id, 0, model, textures, recordValue, height, default);
+
+	/// <summary>
+	/// Inserts a kind-1 (motion model) entry (<c>0x00608470</c>, cdecl); see <see cref="AddEntry"/>. The first
+	/// <see cref="MotionRecordSize"/> bytes of <paramref name="motion"/> (bank, table, selector, mode-2 selector, frame
+	/// limit) go to <c>+0x14..+0x21</c>.
+	/// </summary>
+	/// <param name="id">The entry identifier; only its low 16 bits are used (signed).</param>
+	/// <param name="model">The model stored at <c>+0x08</c>.</param>
+	/// <param name="textures">The texture list stored at <c>+0x0C</c>.</param>
+	/// <param name="recordValue">The value stored at <c>+0x10</c>.</param>
+	/// <param name="height">The raw float stored at <c>+0x04</c>.</param>
+	/// <param name="motion">The motion record (the original's pointer argument).</param>
+	[Original(0x00608470)]
+	public static void AddKind1Entry(int id, uint model, uint textures, uint recordValue, uint height, ReadOnlySpan<byte> motion) =>
+		AddEntry(id, 1, model, textures, recordValue, height, motion);
+
+	/// <summary>
+	/// Inserts a kind-2 (chunk model) entry (<c>0x006086E8</c>, cdecl); see <see cref="AddEntry"/>. The motion fields
+	/// <c>+0x14..+0x21</c> are zeroed.
+	/// </summary>
+	/// <param name="id">The entry identifier; only its low 16 bits are used (signed).</param>
+	/// <param name="model">The model stored at <c>+0x08</c>.</param>
+	/// <param name="textures">The texture list stored at <c>+0x0C</c>.</param>
+	/// <param name="recordValue">The value stored at <c>+0x10</c>.</param>
+	/// <param name="height">The raw float stored at <c>+0x04</c>.</param>
+	[Original(0x006086E8)]
+	public static void AddKind2Entry(int id, uint model, uint textures, uint recordValue, uint height) =>
+		AddEntry(id, 2, model, textures, recordValue, height, default);
+
+	/// <summary>
+	/// Inserts a kind-3 (second motion model) entry (<c>0x0060895C</c>, cdecl); see <see cref="AddKind1Entry"/> for the
+	/// motion record.
+	/// </summary>
+	/// <param name="id">The entry identifier; only its low 16 bits are used (signed).</param>
+	/// <param name="model">The model stored at <c>+0x08</c>.</param>
+	/// <param name="textures">The texture list stored at <c>+0x0C</c>.</param>
+	/// <param name="recordValue">The value stored at <c>+0x10</c>.</param>
+	/// <param name="height">The raw float stored at <c>+0x04</c>.</param>
+	/// <param name="motion">The motion record (the original's pointer argument).</param>
+	[Original(0x0060895C)]
+	public static void AddKind3Entry(int id, uint model, uint textures, uint recordValue, uint height, ReadOnlySpan<byte> motion) =>
+		AddEntry(id, 3, model, textures, recordValue, height, motion);
+
+	/// <summary>
+	/// The insert shared by <c>0x00608218..0x0060895C</c>: walks the table, which is kept sorted by the signed identifier
+	/// word, and uses the first empty slot (identifier 0) it reaches; at the first entry whose identifier is not below
+	/// <paramref name="id"/> it gives up on an equal identifier, otherwise, unless the last slot is in use, moves the entries
+	/// from there one slot up (<c>memmove</c>), resets the freed slot (<see cref="ResetEntry"/>) and uses it. Nothing is
+	/// written when all sixteen identifiers are below <paramref name="id"/>. The used slot receives the identifier, the kind,
+	/// <paramref name="height"/> (+4), <paramref name="model"/> (+8), <paramref name="textures"/> (+0xC),
+	/// <paramref name="recordValue"/> (+0x10) and the motion record or zeroes (+0x14..+0x21).
+	/// </summary>
+	/// <param name="id">The entry identifier; only its low 16 bits are used (signed).</param>
+	/// <param name="kind">The entry kind.</param>
+	/// <param name="model">The model.</param>
+	/// <param name="textures">The texture list.</param>
+	/// <param name="recordValue">The record value.</param>
+	/// <param name="height">The raw height float.</param>
+	/// <param name="motion">The motion record for kinds 1 and 3; empty for kinds 0 and 2.</param>
+	private static void AddEntry(int id, ushort kind, uint model, uint textures, uint recordValue, uint height, ReadOnlySpan<byte> motion)
+	{
+		short key = unchecked((short)id);
+		Span<byte> table = Entries;
+		int slot = -1;
+		for (int index = 0; index < EntryCount; index++)
+		{
+			short existing = BinaryPrimitives.ReadInt16LittleEndian(table[(index * EntrySize)..]);
+			if (existing == 0)
+			{
+				slot = index;
+				break;
+			}
+			if (existing < key)
+				continue;
+			if (existing == key || BinaryPrimitives.ReadInt16LittleEndian(table[((EntryCount - 1) * EntrySize)..]) != 0)
+				return;
+			if (index < EntryCount - 1)
+				table.Slice(index * EntrySize, (EntryCount - 1 - index) * EntrySize).CopyTo(table[((index + 1) * EntrySize)..]);
+			ResetEntry(table.Slice(index * EntrySize, EntrySize));
+			slot = index;
+			break;
+		}
+		if (slot < 0)
+			return;
+		Span<byte> entry = table.Slice(slot * EntrySize, EntrySize);
+		BinaryPrimitives.WriteInt16LittleEndian(entry, key);
+		BinaryPrimitives.WriteUInt16LittleEndian(entry[EntryKindOffset..], kind);
+		BinaryPrimitives.WriteUInt32LittleEndian(entry[EntryHeightOffset..], height);
+		BinaryPrimitives.WriteUInt32LittleEndian(entry[EntryModelOffset..], model);
+		BinaryPrimitives.WriteUInt32LittleEndian(entry[EntryTexturesOffset..], textures);
+		BinaryPrimitives.WriteUInt32LittleEndian(entry[EntryRecordValueOffset..], recordValue);
+		Span<byte> motionFields = entry.Slice(EntryMotionBankOffset, MotionRecordSize);
+		if (kind == 1 || kind == 3)
+			motion[..MotionRecordSize].CopyTo(motionFields);
+		else
+			motionFields.Clear();
+	}
+
+	/// <summary>Resets all sixteen entries with <see cref="ResetEntry"/> (<c>0x00608BDC</c>).</summary>
+	/// <returns><c>4</c> (the original's <c>eax</c>, left by the last reset).</returns>
+	[Original(0x00608BDC)]
+	public static int ResetAllEntries()
+	{
+		int result = 0;
+		for (int index = 0; index < EntryCount; index++)
+			result = ResetEntry(Entries.AsSpan(index * EntrySize, EntrySize));
+		return result;
+	}
+
+	/// <summary>Thunk that runs <see cref="ResetAllEntries"/> (<c>0x00608BD4</c>).</summary>
+	/// <returns>The result of <see cref="ResetAllEntries"/>.</returns>
+	[Original(0x00608BD4)]
+	public static int ResetAllEntriesThunk() => ResetAllEntries();
 }
