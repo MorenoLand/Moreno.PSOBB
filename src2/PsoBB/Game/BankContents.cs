@@ -446,6 +446,67 @@ public static class BankContents
 		Awaiting = 0;
 	}
 
+	/// <summary>
+	/// 0x006DBEDC: exchange-sorts the first <paramref name="count"/> 0x18-byte entries in place, swapping a later entry ahead
+	/// whenever the earlier one's key is greater. Mode 0 keys on byte 0, mode 1 on bytes 0 and 1, mode 2 on bytes 0, 1
+	/// and 2 (each unsigned); any other mode leaves the entries as they are.
+	/// </summary>
+	/// <param name="entries">The entries.</param>
+	/// <param name="count">The number of entries to sort.</param>
+	/// <param name="mode">How many key bytes to compare, less one.</param>
+	[Original(0x006DBEDC)]
+	public static void SortEntries(Span<byte> entries, int count, int mode)
+	{
+		Span<byte> held = stackalloc byte[EntrySize];
+		for (int earlier = 0; earlier < count - 1; earlier++)
+		{
+			for (int later = earlier + 1; later < count; later++)
+			{
+				Span<byte> first = entries.Slice(earlier * EntrySize, EntrySize);
+				Span<byte> second = entries.Slice(later * EntrySize, EntrySize);
+				if (!SortsAfter(first, second, mode))
+				{
+					continue;
+				}
+				first.CopyTo(held);
+				second.CopyTo(first);
+				held.CopyTo(second);
+			}
+		}
+	}
+
+	/// <summary>
+	/// 0x006C9008: <see cref="Compact"/>s the bank, sorts its counted entries on their first three bytes, then sends the
+	/// <c>BD 04</c> packet with amount zero and direction 2.
+	/// </summary>
+	/// <param name="send">Sends the packet (<c>0x00800518</c>).</param>
+	/// <exception cref="ArgumentNullException"><paramref name="send"/> is null.</exception>
+	[Original(0x006C9008)]
+	public static void SortAndSend(Action<byte[]> send)
+	{
+		ArgumentNullException.ThrowIfNull(send);
+		Compact();
+		byte[] contents = RequireContents();
+		SortEntries(contents.AsSpan(EntriesOffset, Capacity * EntrySize), BinaryPrimitives.ReadInt32LittleEndian(contents), 2);
+		send(MesetaPacket(0, 2));
+	}
+
+	private static bool SortsAfter(ReadOnlySpan<byte> first, ReadOnlySpan<byte> second, int mode)
+	{
+		if (mode is < 0 or > 2)
+		{
+			return false;
+		}
+		for (int key = 0; key <= mode; key++)
+		{
+			if (first[key] != second[key])
+			{
+				return first[key] > second[key];
+			}
+		}
+		return false;
+	}
+
 	private static byte[] MesetaPacket(int amount, byte direction)
 	{
 		byte[] packet = [0xBD, 0x04, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, direction, 0, 0xFF, 0xFF];

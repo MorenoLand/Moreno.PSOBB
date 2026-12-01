@@ -6425,6 +6425,40 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void BankSort_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006DBEDC_family.json");
+		Assert.Equal(19, vectors.Length);
+		byte[]? contents = BankContents.Contents;
+		static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				int count = vector.GetProperty("count").GetInt32();
+				if (vector.GetProperty("entry").GetInt32() == 0x006DBEDC)
+				{
+					byte[] entries = Convert.FromHexString(vector.GetProperty("entriesHex").GetString()!);
+					BankContents.SortEntries(entries, count, vector.GetProperty("mode").GetInt32());
+					Assert.Equal(vector.GetProperty("entriesAfterHex").GetString(), Hex(entries));
+					continue;
+				}
+				byte[] bank = Convert.FromHexString(vector.GetProperty("bankHex").GetString()!);
+				BankContents.Contents = bank;
+				List<byte[]> packets = [];
+				BankContents.SortAndSend(packets.Add);
+				Assert.Equal(vector.GetProperty("bankAfterHex").GetString(), Hex(bank));
+				Assert.Equal(vector.GetProperty("calls").GetArrayLength(), packets.Count);
+				Assert.Equal(vector.GetProperty("packetHex").GetString(), Hex(packets[0]));
+			}
+		}
+		finally
+		{
+			BankContents.Contents = contents;
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");

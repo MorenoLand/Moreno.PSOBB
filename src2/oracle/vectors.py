@@ -7629,6 +7629,45 @@ def bank_window_vectors(read):
     write("006CA088_family.json", vectors)
 
 
+def bank_sort_vectors(read):
+    """Batch 186: the entry sort 0x006DBEDC and the bank compact-sort-send 0x006C9008."""
+    scratch, code_page, bank, entries = 0x40140000, 0x40180000, 0x40150000, 0x40160000
+    copy_packet = b"\x56\x57\x8b\xf1\xbf" + struct.pack("<I", scratch + 0x800) + b"\xb9\x04\x00\x00\x00\xf3\xa5\x5f\x5e\xc3"
+    stub = quest_window_logger(scratch, 111, copy_packet)
+    vectors = []
+    for count, mode, seed in ((0, 2, 1), (1, 0, 2), (2, 0, 3), (2, 1, 4), (5, 0, 5), (5, 1, 6), (5, 2, 7), (12, 2, 8), (12, 3, 9),
+                              (12, -1, 10), (30, 1, 11), (30, 2, 12), (-3, 2, 13), (200, 2, 14)):
+        data = bytearray(0x12C0)
+        for i in range(0x12C0):
+            data[i] = (i * 37 + seed * 11 + (i // 24) * 5) & 0xFF
+        for i in range(200):
+            data[i * 24] = (i * 7 + seed) % 4
+            data[i * 24 + 1] = (i * 5 + seed * 3) % 3
+            data[i * 24 + 2] = (i * 11 + seed) % 3
+        result, _, cap = run(read, 0x006DBEDC, 774, [entries, count, mode], memory=[(entries, bytes(data))], capture=[(entries, 0x12C0)],
+                             count=20000000)
+        vectors.append({"entry": 0x006DBEDC, "count": count, "mode": mode, "entriesHex": bytes(data).hex(), "entriesAfterHex": bytes(cap[entries]).hex()})
+    for count, seed in ((0, 1), (3, 2), (9, 3), (40, 4), (199, 5)):
+        bank_bytes = bytearray((i * 29 + seed * 3) & 0xFF for i in range(0x12C8))
+        struct.pack_into("<ii", bank_bytes, 0, count, 1234 + seed)
+        for i in range(200):
+            base = 8 + i * 24
+            used = 0 if (i * (seed + 3) + seed) % 5 < 2 else 1 + (i & 3)
+            struct.pack_into("<h", bank_bytes, base + 0x16, used)
+            bank_bytes[base] = (i * 3 + seed) % 4
+            bank_bytes[base + 1] = (i + seed) % 3
+            bank_bytes[base + 2] = (i * 7) % 3
+        state = bytearray(0x10)
+        struct.pack_into("<I", state, 0, bank)
+        memory = [(0x00A95EE0, bytes(state)), (bank, bytes(bank_bytes)), (scratch, bytes(0x1000)), (code_page, stub),
+                  (0x00800518, b"\x68" + struct.pack("<I", code_page) + b"\xc3")]
+        result, _, cap = run(read, 0x006C9008, 246, [], memory=memory, capture=[(bank, 0x12C8), (scratch, 0x1000)], count=20000000)
+        calls = quest_window_calls(cap, scratch, {111: (True, 0)})
+        vectors.append({"entry": 0x006C9008, "count": count, "calls": calls, "packetHex": bytes(cap[scratch][0x800:0x810]).hex(),
+                        "bankHex": bytes(bank_bytes).hex(), "bankAfterHex": bytes(cap[bank]).hex()})
+    write("006DBEDC_family.json", vectors)
+
+
 
 
 
@@ -7974,6 +8013,7 @@ def main():
     bank_deposit_vectors(read)
     bank_query_vectors(read)
     bank_window_vectors(read)
+    bank_sort_vectors(read)
     table_group_average_vectors(read)
     table_cutscene_bridge_vectors(read)
     table_pointer_write_vectors(read)
