@@ -1472,6 +1472,283 @@ def ending_vectors(read):
     write("0040A080_family.json", vectors)
 
 
+# Batch L9: the save-check prompt's messages, the AdDrawLine task (vtables 0xAF2540 / 0xAF2550) and the model
+# preview task (vtable 0xAF25B0) at 0x004080AC..0x00408F21.
+
+ADL_GROUP = 0x40200000
+ADL_CHILD = 0x40210000
+ADL_SEGMENTS = 0x40220000
+ADL_LINES = 0x40230000
+ADL_PREVIEW = 0x40240000
+ADL_PREVIEW_MODEL = 0x40250000
+ADL_FAKE_VTABLE = 0x40260000
+ADL_FAKE_DELETE = 0x40270000
+ADL_FAKE_DATA = 0x40270400
+ADL_LINE_TABLE = 0x40280000
+ADL_LINE_ENTRIES = 0x40290400
+
+
+def line_record(ident, x0, y0, z0, color0, x1, y1, z1, color1, speed, width):
+    """One 0x2C-byte line record: id, start (x, y, depth, colour), end (x, y, depth, colour), speed and width."""
+    return struct.pack("<I3fI3fI2f", ident & 0xFFFFFFFF, x0, y0, z0, color0, x1, y1, z1, color1, speed, width)
+
+
+def float_word(value):
+    """The bits of a float."""
+    return struct.unpack("<I", struct.pack("<f", value))[0]
+
+
+def ad_draw_line_vectors(read):
+    """0x004080AC..0x00408F21: the save-check prompt's messages, the AdDrawLine task and the model preview task."""
+    vectors = []
+    status = 0x00A3ACF0
+
+    def status_block(**cells):
+        image = bytearray(fill(0x50, 0x5A))
+        for address, value in cells.items():
+            struct.pack_into("<I", image, int(address, 16) - status, value & 0xFFFFFFFF)
+        return status, bytes(image)
+
+    rodata = [(0x009A3028, read(0x009A3028, 8)), (0x008F8F80, read(0x008F8F80, 0x34))]
+
+    def allocate(*values):
+        return Stub(0x005CABA4, args=1, ret=list(values) or [0])
+
+    construct_base = Stub(0x008193CC, args=1, regs=("ecx",), pop=4)
+    base_dtor, free = Stub(0x008171E8, regs=("ecx",)), Stub(0x005C2F74, args=1)
+    virtual_delete = Stub(ADL_FAKE_DELETE, args=1, regs=("ecx",), pop=4)
+    fake_vtable = (ADL_FAKE_VTABLE, struct.pack("<II", ADL_FAKE_DELETE, ADL_FAKE_DATA))
+
+    # 0x004080AC: draw the save-check prompt message picked by its kind at +0x24.
+    message, draw = Stub(0x00792FE8, args=2, ret=0x402A0000), Stub(0x007AB534, args=3)
+    for code in list(range(14)) + [-1, 100, 0x7FFFFFFF]:
+        image = bytearray(fill(0x40))
+        struct.pack_into("<i", image, 0x24, code)
+        vectors.append(scenario(read, 0x004080AC, 340, [(ADL_GROUP, bytes(image)), (0x008F8EC4, read(0x008F8EC4, 52))],
+                                [message, draw], ecx=ADL_GROUP, text=0x402A0000))
+
+    # 0x00408200: open the prompt held at 0xA3AD08 with a kind; 0x0040821C read its choice at 0xA3AD04; 0x00408224 the scales;
+    # 0x00408244 clear the two cells; 0x0040835C advance and draw the spinner.
+    for held, code in ((0, 5), (ADL_GROUP, 0), (ADL_GROUP, 7), (ADL_GROUP, -1)):
+        vectors.append(scenario(read, 0x00408200, 25, [status_block(A3AD08=held), (ADL_GROUP, fill(0x40))], stack=[code]))
+    for value in (0, 0x12345678):
+        vectors.append(scenario(read, 0x0040821C, 6, [status_block(A3AD04=value)]))
+    vectors.append(scenario(read, 0x00408224, 31, [status_block()]))
+    vectors.append(scenario(read, 0x00408244, 23, [status_block()], [Stub(0x0041560C), Stub(0x00415A28)]))
+    vectors.append(scenario(read, 0x0040835C, 11, [], [Stub(0x007BC4E8), Stub(0x007BC508)]))
+
+    # 0x00408280 / 0x0040830C / 0x00408CD8: destructors (vtables 0xAF2540 / 0xAF2550 / 0xAF25B0) and their deleting forms.
+    def group_image(child=0):
+        image = bytearray(fill(0x40))
+        struct.pack_into("<I", image, 0x20, child)
+        return ADL_GROUP, bytes(image)
+
+    child_image = (ADL_CHILD, struct.pack("<I", ADL_FAKE_VTABLE) + fill(0x3C, 0x11))
+    for child in (0, ADL_CHILD):
+        vectors.append(scenario(read, 0x00408280, 102, [group_image(child), child_image, fake_vtable],
+                                [base_dtor, virtual_delete], ecx=ADL_GROUP))
+    for flags, child in ((0, ADL_CHILD), (1, 0), (2, ADL_CHILD), (3, ADL_CHILD)):
+        vectors.append(scenario(read, 0x0040825C, 33, [group_image(child), child_image, fake_vtable],
+                                [base_dtor, virtual_delete, free], ecx=ADL_GROUP, stack=[flags]))
+    for dtor, deleting in ((0x0040830C, 0x004082E8), (0x00408CD8, 0x00408CB4)):
+        vectors.append(scenario(read, dtor, 77, [(ADL_GROUP, fill(0x40))], [base_dtor], ecx=ADL_GROUP))
+        for flags in (0, 1, 2, 3):
+            vectors.append(scenario(read, deleting, 33, [(ADL_GROUP, fill(0x40))], [base_dtor, free], ecx=ADL_GROUP, stack=[flags]))
+
+    # 0x0040840C: the line segment constructor (parent, record, owner; ret 0xC).
+    records = [
+        line_record(1, 0.0, 0.0, 10.0, 0x10203040, 3.0, 4.0, 20.0, 0x50607080, 1.0, 2.0),
+        line_record(2, 100.0, 50.0, 0.5, 0xFF0000FF, 40.0, -30.0, 2.0, 0x00FF00FF, 4.0, 3.0),
+        line_record(3, -12.5, 7.25, 3.0, 0x80808080, 17.75, -41.0, 9.0, 0x7F7F7F7F, 2.5, 1.5),
+        line_record(4, 1.0, 2.0, 0.0, 0x00000000, 1.0, 2.0, 0.0, 0xFFFFFFFF, 2.0, 4.0),
+        line_record(5, 320.0, 240.0, 1.0, 0xFFFFFFFF, 0.0, 0.0, 1.0, 0x00000000, 0.0, 8.0),
+        line_record(6, 0.1, 0.2, 0.3, 0x01020304, 1.7, -2.9, 0.7, 0xF0E0D0C0, 0.33, 0.6),
+        line_record(-1, 5.0, 5.0, -4.0, 0x12345678, 5.0, 25.0, -8.0, 0x87654321, 5.0, -2.0),
+    ]
+
+    def build_segment(record, owner):
+        regions = [(ADL_SEGMENTS, fill(0xB0)), (ADL_LINES, record)] + rodata
+        return scenario(read, 0x0040840C, 672, regions, [construct_base], registers={"ecx": ADL_SEGMENTS, "fpcw": X87_DOUBLE},
+                        stack=[0x40290000, ADL_LINES, owner])
+
+    for record in records:
+        vectors.append(build_segment(record, ADL_GROUP))
+
+    # 0x00408368: create a segment unless the record is absent or its speed is zero (cdecl parent, record, owner).
+    def speed_record(bits):
+        image = bytearray(records[0])
+        struct.pack_into("<I", image, 0x24, bits)
+        return bytes(image)
+
+    for record, allocated in ((records[0], ADL_SEGMENTS), (speed_record(0), ADL_SEGMENTS), (speed_record(0x80000000), ADL_SEGMENTS),
+                              (speed_record(0x7FC00000), ADL_SEGMENTS), (records[1], 0), (None, ADL_SEGMENTS)):
+        vectors.append(scenario(read, 0x00408368, 164, [(ADL_SEGMENTS, fill(0xB0)), (ADL_LINES, record or records[0])] + rodata,
+                                [allocate(allocated), construct_base],
+                                stack=[0x40290000, ADL_LINES if record else 0, ADL_GROUP], registers={"fpcw": X87_DOUBLE},
+                                allocations=[allocated]))
+
+    # The line table entry: count, (key, record index) pairs and the records.
+    def line_table(pairs, table_records):
+        image = bytearray(fill(0x400, 0x3C))
+        struct.pack_into("<III", image, 0, len(pairs), ADL_LINE_TABLE + 0x10, ADL_LINE_TABLE + 0x100)
+        for index, (key, which) in enumerate(pairs):
+            struct.pack_into("<iI", image, 0x10 + 8 * index, key, which)
+        for index, record in enumerate(table_records):
+            image[0x100 + 0x2C * index: 0x100 + 0x2C * (index + 1)] = record
+        return ADL_LINE_TABLE, bytes(image)
+
+    seg = [ADL_SEGMENTS + 0xC0 * k for k in range(4)]
+
+    def segment_region(chain=()):
+        image = bytearray(fill(0xC0 * 4, 0x77))
+        for index, address in enumerate(chain):
+            struct.pack_into("<I", image, (address - ADL_SEGMENTS) + 0x10, chain[index + 1] if index + 1 < len(chain) else 0)
+        return ADL_SEGMENTS, bytes(image)
+
+    def child_task(first=0):
+        image = bytearray(fill(0x40, 0x11))
+        struct.pack_into("<I", image, 0x18, first)
+        return ADL_CHILD, bytes(image)
+
+    table_records = [records[0], records[1], speed_record(0), records[2]]
+
+    # 0x004086AC: the line group constructor (parent, table entry, scale; ret 0xC).
+    cases = [
+        # scale, chain, pairs, allocations
+        (2.0, (), (), [ADL_CHILD]),
+        (4.0, (seg[2], seg[3]), ((-1, 0), (5, 1), (-1, 2), (-1, 3)), [ADL_CHILD, seg[0], seg[1]]),
+        (0.0, (seg[2],), ((-1, 0), (-1, 1)), [ADL_CHILD, seg[0], seg[1]]),
+        (-0.0, (seg[2],), ((-1, 0),), [ADL_CHILD, seg[0]]),
+        (float("nan"), (seg[2],), ((-1, 0),), [ADL_CHILD, seg[0]]),
+        (0.5, (), ((-1, 0), (-1, 1)), [ADL_CHILD, 0, seg[1]]),
+        (3.0, (), ((-1, 3), (7, 0)), [0, seg[0]]),
+    ]
+    for scale, chain, pairs, allocations in cases:
+        regions = [(ADL_GROUP, fill(0x40)), child_task(chain[0] if chain else 0), segment_region(chain),
+                   line_table(pairs, table_records), (0x00000000, bytes(0x20))] + rodata
+        vectors.append(scenario(read, 0x004086AC, 521, regions, [allocate(*allocations), construct_base],
+                                registers={"ecx": ADL_GROUP, "fpcw": X87_DOUBLE}, stack=[0x40290000, ADL_LINE_TABLE, float_word(scale)],
+                                allocations=allocations))
+
+    # 0x004088B8: create the line group of a table entry (cdecl parent, index, scale).
+    entries = bytearray(fill(0x30, 0x2E))
+    struct.pack_into("<III", entries, 0x0C, 1, ADL_LINE_TABLE + 0x10, ADL_LINE_TABLE + 0x100)
+    for table, allocations in ((0, [ADL_GROUP]), (ADL_LINE_ENTRIES, [0]), (ADL_LINE_ENTRIES, [ADL_GROUP, ADL_CHILD, seg[0]])):
+        regions = [status_block(A3AD14=table), (ADL_LINE_ENTRIES, bytes(entries)), (ADL_GROUP, fill(0x40)), child_task(), segment_region(),
+                   line_table(((-1, 0),), table_records)] + rodata
+        vectors.append(scenario(read, 0x004088B8, 165, regions, [allocate(*allocations), construct_base],
+                                stack=[0x40290000, 1, 0x40000000], registers={"fpcw": X87_DOUBLE}, allocations=allocations))
+
+    # 0x00408960: delete the line archive held at 0xA3AD18.
+    for held in (0, ADL_CHILD):
+        vectors.append(scenario(read, 0x00408960, 31, [status_block(A3AD18=held, A3AD14=ADL_LINE_ENTRIES), child_image, fake_vtable],
+                                [virtual_delete]))
+
+    # 0x00408980: the line group's step.
+    for child in (0, ADL_CHILD):
+        vectors.append(scenario(read, 0x00408980, 29, [group_image(child)], [Stub(0x00817574, regs=("ecx",))], ecx=ADL_GROUP))
+
+    # 0x004089A0: the line group's draw.
+    for flag, deferred, scene, mode, child in ((0, 1, 0, 0, ADL_CHILD), (0, 0, 0, 0, ADL_CHILD), (0, 0, 2, 1, 0), (1, 0, 0, 0, ADL_CHILD),
+                                               (1, 0, 2, 1, ADL_CHILD), (1, 0, 2, 0, ADL_CHILD), (1, 0, 2, 2, 0), (1, 0, 3, 1, 0)):
+        image = bytearray(group_image(child)[1])
+        struct.pack_into("<I", image, 0x28, flag)
+        stubs = [Stub(0x008173D0, regs=("ecx",), ret=deferred), Stub(0x007A61A4, ret=scene), Stub(0x007A9044),
+                 Stub(0x00818F50, regs=("ecx",)), Stub(0x007A9318), Stub(0x007A93D8)]
+        vectors.append(scenario(read, 0x004089A0, 85, [(ADL_GROUP, bytes(image)), (0x00A16380, dword(mode))], stubs, ecx=ADL_GROUP,
+                                deferred=deferred, scene=scene))
+
+    # 0x004089F8: the segment's step: advance the head until the time reaches the length, then spawn the followers.
+    def stepped(record, time, owner=0, word=0xFFFF):
+        image = bytearray.fromhex(build_segment(record, owner)["after"][0][1])
+        struct.pack_into("<f", image, 0x4C, time)
+        struct.pack_into("<H", image, 8, word)
+        return bytes(image)
+
+    step_cases = [
+        # record, time, owner, word, pairs, allocations, group scale
+        (records[0], 0.0, 0, 0xFFFF, (), [], 1.0),
+        (records[1], 3.0, 0, 0x0010, (), [], 1.0),
+        (records[2], 1.0, 0, 0x1234, (), [], 1.0),
+        (records[5], 0.0, 0, 0xFFEF, (), [], 1.0),
+        (records[3], 0.0, 0, 0xFFFF, (), [], 1.0),
+        (records[4], 0.0, 0, 0xFFFF, (), [], 1.0),
+        (records[0], 4.0, 0, 0xFFFF, (), [], 1.0),
+        (records[0], 4.0, ADL_GROUP, 0x0011, (), [], 1.0),
+        (records[1], 30.0, ADL_GROUP, 0x0000, ((1, 0), (2, 1), (2, 2), (2, 3), (9, 0)), [seg[1], seg[2]], 2.0),
+        (records[1], 100.0, ADL_GROUP, 0xFFFF, ((2, 0), (2, 3)), [0, seg[2]], 0.0),
+        (records[1], 100.0, ADL_GROUP, 0xFFFF, ((2, 0),), [seg[1]], float("nan")),
+    ]
+    for record, time, owner, word, pairs, allocations, scale in step_cases:
+        group = bytearray(group_image(ADL_CHILD)[1])
+        struct.pack_into("<IIf", group, 0x1C, ADL_LINE_TABLE, ADL_CHILD, scale)
+        regions = [(ADL_SEGMENTS, stepped(record, time, owner, word) + fill(0x10, 0x77)), (ADL_SEGMENTS + 0xC0, fill(0x240, 0x66)),
+                   (ADL_GROUP, bytes(group)), line_table(pairs, table_records)] + rodata
+        vectors.append(scenario(read, 0x004089F8, 521, regions, [allocate(*allocations), construct_base],
+                                registers={"ecx": ADL_SEGMENTS, "fpcw": X87_DOUBLE}, allocations=allocations))
+
+    # 0x00408C04: the segment's draw.
+    vectors.append(scenario(read, 0x00408C04, 26, [(ADL_SEGMENTS, stepped(records[2], 1.0))],
+                            [Stub(0x007A9044), Stub(0x0082B1A0, args=3, deref=[(0, 0x40)])], ecx=ADL_SEGMENTS))
+
+    # 0x00408C20: load "AdDrawLineTask.prs", hold it at 0xA3AD18 and its table at 0xA3AD14.
+    archive_image = (ADL_CHILD, struct.pack("<I", ADL_FAKE_VTABLE) + fill(0x10, 0x11))
+    for allocated in (ADL_CHILD, 0):
+        regions = [status_block(), archive_image, fake_vtable, (0x008F8F64, read(0x008F8F64, 0x14))]
+        stubs = [Stub(0x008581C5, args=1, ret=allocated), Stub(0x005D7150, args=2, regs=("ecx",), pop=8, deref=[(0, 0x14)]),
+                 Stub(ADL_FAKE_DATA, regs=("ecx",), ret=ADL_LINE_ENTRIES)]
+        vectors.append(scenario(read, 0x00408C20, 148, regions, stubs, allocated=allocated, data=ADL_LINE_ENTRIES))
+
+    # 0x00408D28: the model preview task's constructor (parent; ret 4).
+    for parent in (0x40290000, 0):
+        stubs = [construct_base, Stub(0x006C1BCC, args=1, ret=0x402A0000), Stub(0x006ABEFC, args=1, ret=ADL_PREVIEW_MODEL),
+                 Stub(0x006AC1A4, args=1, regs=("ecx",), pop=4, deref=[(0, 12)]), Stub(0x005D6A3C, regs=("ecx",))]
+        vectors.append(scenario(read, 0x00408D28, 156, [(ADL_PREVIEW, fill(0x40)), status_block()], stubs, ecx=ADL_PREVIEW,
+                                stack=[parent], player=0x402A0000, model=ADL_PREVIEW_MODEL))
+
+    # 0x00408DC4: the preview step: 0x00408DD8 the camera, 0x00408E28 the backdrop of the selection at 0xA3AD30.
+    tables = [(0x008F93A0, read(0x008F93A0, 0x10C))]
+    camera = [Stub(0x004D31F4, args=1), Stub(0x004D3374, args=1, deref=[((0, None, 0x14), 4), ((0, None, 0x1C), 0x18)])]
+    backdrop = Stub(0x00794418, args=3, deref=[(1, 12), (2, 16)])
+
+    def selection(index):
+        image = bytearray(status_block()[1])
+        image[0xA3AD30 - status] = index & 0xFF
+        return status, bytes(image)
+
+    for index in (0, 5, 12):
+        vectors.append(scenario(read, 0x00408DC4, 19, [selection(index)] + tables, camera + [backdrop],
+                                registers={"ecx": ADL_PREVIEW, "fpcw": X87_DOUBLE}))
+    vectors.append(scenario(read, 0x00408DD8, 80, [], camera, ecx=ADL_PREVIEW))
+    for index in range(13):
+        vectors.append(scenario(read, 0x00408E28, 133, [selection(index)] + tables, [backdrop],
+                                registers={"ecx": ADL_PREVIEW, "fpcw": X87_DOUBLE}))
+
+    # 0x00408EF8: the model's variant from +0x964 (model in eax); 0x00408F21 place it (variant in eax, selection in dl).
+    def model_region(flags):
+        image = bytearray(fill(0x970, 0x55))
+        struct.pack_into("<I", image, 0x964, flags)
+        return ADL_PREVIEW_MODEL, bytes(image)
+
+    for flags in (0, 0x40, 0x80, 0xC0, 0xFFFFFF3F, 0xFFFFFFFF):
+        vectors.append(scenario(read, 0x00408EF8, 32, [model_region(flags)], registers={"eax": ADL_PREVIEW_MODEL}, model=ADL_PREVIEW_MODEL))
+    placement = [Stub(0x006AC1A4, args=1, regs=("ecx",), pop=4, deref=[(0, 12)]), Stub(0x006AC1BC, args=1, regs=("ecx",), pop=4)]
+    angles = [(0x008F8FE0, read(0x008F8FE0, 0x3C0)), (0x008F94A0, read(0x008F94A0, 0x0C))]
+    for variant, selected in ((0, 0), (0, 0x12345607), (1, 0xFF03), (1, 11), (2, 2), (2, 12), (3, 4), (-1, 4)):
+        regions = [status_block(A3AD34=ADL_PREVIEW_MODEL), (ADL_PREVIEW_MODEL, fill(0x970, 0x55))] + angles
+        vectors.append(scenario(read, 0x00408F21, 330, regions, placement,
+                                registers={"eax": variant & 0xFFFFFFFF, "edx": selected, "fpcw": X87_DOUBLE},
+                                variant=variant & 0xFFFFFFFF))
+
+    # 0x00408EB0: select an entry (cdecl char) and place the model, unless 0xA9CD68 is 3 or 0xA9C1F4 is set.
+    for mode, busy, argument, flags in ((3, 0, 4, 0), (0, 1, 4, 0), (0, 0, 4, 0), (1, 0, 0x109, 0x40), (2, 0, 7, 0x80),
+                                        (0, 0, 0xFFFFFF00, 0xC0)):
+        regions = [status_block(A3AD34=ADL_PREVIEW_MODEL), model_region(flags), (0x00A9CD68, dword(mode)), (0x00A9C1F4, dword(busy))]
+        vectors.append(scenario(read, 0x00408EB0, 66, regions + angles, placement, stack=[argument],
+                                registers={"fpcw": X87_DOUBLE}))
+    write("004080AC_family.json", vectors)
+
+
 def main(read=None):
     """Write every low-range fixture."""
     read = read or image_reader()
@@ -1483,6 +1760,7 @@ def main(read=None):
     save_check_vectors(read)
     ending_credits_vectors(read)
     ending_vectors(read)
+    ad_draw_line_vectors(read)
 
 
 if __name__ == "__main__":
