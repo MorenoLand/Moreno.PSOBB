@@ -1,0 +1,1267 @@
+[
+	{
+		"entry": 6727616,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			286331153,
+			572662306
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee77777777eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee0000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"6052b300c8fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000001000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee0000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00668b74 ecx=40200000 11111111 22222222",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c955c 402000c0 +000020c100000000000020c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9568 402000cc +000070c100000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9574 402000d8 +0000a0c000000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9580 402000e4 +000020c1000000000000a0c1",
+			"0082da80"
+		]
+	},
+	{
+		"entry": 6727616,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			286331153,
+			572662306
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000005000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee77777777eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee0000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"6052b300c8fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000005000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee1400eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00668b74 ecx=40200000 11111111 22222222",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c955c 402000c0 +000020c100000000000020c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9568 402000cc +000070c100000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9574 402000d8 +0000a0c000000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9580 402000e4 +000020c1000000000000a0c1",
+			"0082da80"
+		]
+	},
+	{
+		"entry": 6727616,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			286331153,
+			572662306
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f000000fdffffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee77777777eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee0001eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"6052b300c8fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f000000fdffffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000001000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee1401eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00668b74 ecx=40200000 11111111 22222222",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c955c 402000c0 +000020c100000000000020c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9568 402000cc +000070c100000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9574 402000d8 +0000a0c000000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9580 402000e4 +000020c1000000000000a0c1",
+			"0082da80"
+		]
+	},
+	{
+		"entry": 6727616,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			286331153,
+			572662306
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000001000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee77777777eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee0000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"6052b300c8fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000001000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee0000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00668b74 ecx=40200000 11111111 22222222",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c955c 402000c0 +000020c100000000000020c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9568 402000cc +000070c100000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9574 402000d8 +0000a0c000000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9580 402000e4 +000020c1000000000000a0c1",
+			"0082da80"
+		]
+	},
+	{
+		"entry": 6727616,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			286331153,
+			572662306
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000000000080eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee77777777eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeeeffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"6052b300c8fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000000000080eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000001000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeeeffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00668b74 ecx=40200000 11111111 22222222",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c955c 402000c0 +000020c100000000000020c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9568 402000cc +000070c100000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9574 402000d8 +0000a0c000000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9580 402000e4 +000020c1000000000000a0c1",
+			"0082da80"
+		]
+	},
+	{
+		"entry": 6727616,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			286331153,
+			572662306
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f000000ffffff7feeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee77777777eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee1400eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"6052b300c8fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee2301cdabeeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f000000ffffff7feeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1075904512,
+				"eeeeeeeeeeeeeeee1400eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00668b74 ecx=40200000 11111111 22222222",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c955c 402000c0 +000020c100000000000020c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9568 402000cc +000070c100000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9574 402000d8 +0000a0c000000000000070c1",
+			"0082da80",
+			"0082d990 ecx=00a21740",
+			"0082d838 ecx=40200068 +0000c03f000020c000006040",
+			"0082d8bc ecx=00000000 edx=abcd0123",
+			"00830aa0 ecx=00000000 edx=009c9580 402000e4 +000020c1000000000000a0c1",
+			"0082da80"
+		]
+	},
+	{
+		"entry": 6727860,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			3735879683
+		],
+		"format_dwords": [
+			4587569,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"call_00859B37": [
+			49,
+			70
+		],
+		"call_005CABA4": [
+			1078984704
+		],
+		"eax": 1,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": []
+	},
+	{
+		"entry": 6727860,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			3735879683
+		],
+		"format_dwords": [
+			4587569,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"call_00859B37": [
+			49,
+			70
+		],
+		"call_005CABA4": [
+			1078984704
+		],
+		"eax": 1,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"c052b300c4fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000ffffffff18000000000000000300eeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00857e29 stack 00939bb0 0000001f",
+			"00859b37 00000031",
+			"00859b37 00000046",
+			"005caba4 00000070",
+			"008193cc ecx=40500000 40a00350",
+			"00857dec 4050001c stack 00000020 +31004600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+		]
+	},
+	{
+		"entry": 6727860,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			3735945215
+		],
+		"format_dwords": [
+			6422625,
+			99,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"call_00859B37": [
+			65,
+			66,
+			67
+		],
+		"call_005CABA4": [
+			1078984704
+		],
+		"eax": 1,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeab00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeab00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"c052b300c4fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000ffffffff1800000000000000ffffeeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00857e29 stack 00939bb0 000000ab",
+			"00859b37 00000061",
+			"00859b37 00000062",
+			"00859b37 00000063",
+			"005caba4 00000070",
+			"008193cc ecx=40500000 40a00350",
+			"00857dec 4050001c stack 00000020 +41004200430000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+		]
+	},
+	{
+		"entry": 6727860,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			3735879680
+		],
+		"format_dwords": [
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"call_00859B37": [
+			0
+		],
+		"call_005CABA4": [
+			1078984704
+		],
+		"eax": 1,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"c052b300c4fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000ffffffff18000000000000000000eeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00857e29 stack 00939bb0 0000001f",
+			"005caba4 00000070",
+			"008193cc ecx=40500000 40a00350",
+			"00857dec 4050001c stack 00000020 +00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+		]
+	},
+	{
+		"entry": 6727860,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			3735879687
+		],
+		"format_dwords": [
+			120,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"call_00859B37": [
+			88
+		],
+		"call_005CABA4": [
+			0
+		],
+		"eax": 1,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00857e29 stack 00939bb0 0000001f",
+			"00859b37 00000078",
+			"005caba4 00000070"
+		]
+	},
+	{
+		"entry": 6727860,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			3735879744
+		],
+		"format_dwords": [
+			6422625,
+			3276849,
+			6553699,
+			3407923,
+			6684773,
+			3538997,
+			3670071,
+			122,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"call_00859B37": [
+			65,
+			66,
+			49,
+			50,
+			67,
+			68,
+			51,
+			52,
+			69,
+			70,
+			53,
+			54,
+			55,
+			56,
+			90
+		],
+		"call_005CABA4": [
+			1078984704
+		],
+		"eax": 1,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"c052b300c4fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000ffffffff18000000000000004000eeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00857e29 stack 00939bb0 0000001f",
+			"00859b37 00000061",
+			"00859b37 00000062",
+			"00859b37 00000031",
+			"00859b37 00000032",
+			"00859b37 00000063",
+			"00859b37 00000064",
+			"00859b37 00000033",
+			"00859b37 00000034",
+			"00859b37 00000065",
+			"00859b37 00000066",
+			"00859b37 00000035",
+			"00859b37 00000036",
+			"00859b37 00000037",
+			"00859b37 00000038",
+			"00859b37 0000007a",
+			"005caba4 00000070",
+			"008193cc ecx=40500000 40a00350",
+			"00857dec 4050001c stack 00000020 +410042003100320043004400330034004500460035003600370038005a0000000000000000000000000000000000000000000000000000000000000000000000"
+		]
+	},
+	{
+		"entry": 6727860,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			3735879682
+		],
+		"format_dwords": [
+			6881357,
+			6619224,
+			68,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"call_00859B37": [
+			2882338893,
+			2882338889,
+			2882338904,
+			2882338885,
+			2882338884
+		],
+		"call_005CABA4": [
+			1078984704
+		],
+		"eax": 1,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee1f00000003000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee01000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"c052b300c4fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000ffffffff18000000000000000200eeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00857e29 stack 00939bb0 0000001f",
+			"00859b37 0000004d",
+			"00859b37 00000069",
+			"00859b37 00000058",
+			"00859b37 00000065",
+			"00859b37 00000044",
+			"005caba4 00000070",
+			"008193cc ecx=40500000 40a00350",
+			"00857dec 4050001c stack 00000020 +4d004900580045004400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+		]
+	},
+	{
+		"entry": 6727860,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			3735879683
+		],
+		"format_dwords": [
+			7995514,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"call_00859B37": [
+			90,
+			90
+		],
+		"call_005CABA4": [
+			1078984704
+		],
+		"eax": 1,
+		"regions": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeef0ffffff03000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000080eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee34120000eeeeeeee0000c03f000020c000006040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeef0ffffff03000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00002140eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee00000080eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				10261760,
+				"b09a9300c49a930000000000dc9a9300f49a9300109b930000000000289b9300f0949c000c959c0006000300e8fca800e4fca800e0fca800dcfca800d8fca800d4fca800d0fca800ccfca800c8fca800c4fca800c0fca80001000000000020c100000000000020c1000070c100000000000070c10000a0c000000000000070c1000020c1000000000000a0c10000000000000000000000000000000000000000"
+			],
+			[
+				1078984704,
+				"c052b300c4fca800eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000ffffffff18000000000000000300eeee00000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				11313960,
+				"5003a040"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"00857e29 stack 00939bb0 fffffff0",
+			"00859b37 0000007a",
+			"00859b37 0000007a",
+			"005caba4 00000070",
+			"008193cc ecx=40500000 40a00350",
+			"00857dec 4050001c stack 00000020 +5a005a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+		]
+	},
+	{
+		"entry": 6728960,
+		"ecx": 0,
+		"edx": 0,
+		"stack": [],
+		"eax": 0,
+		"regions": [
+			[
+				11074720,
+				"eeeeeeeeeeeeeeee11111111222222223333333344444444eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				11074720,
+				"eeeeeeeeeeeeeeee0000803f000000410000c03f44444444eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": []
+	},
+	{
+		"entry": 6729016,
+		"ecx": 0,
+		"edx": 0,
+		"stack": [],
+		"call_008581C5": [
+			1085276160
+		],
+		"call_008009DC": [
+			1086324736
+		],
+		"eax": 1086324736,
+		"regions": [
+			[
+				11074736,
+				"eeeeeeeeeeeeeeee5555555566666666eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				11074736,
+				"eeeeeeeeeeeeeeee0000c0400000b040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"008581c5 00000440",
+			"005b7a84 ecx=40b00000 00000005 009c951c 00000000 00000000 00000000",
+			"005b90d0 ecx=40b00000",
+			"008009dc 00939b38"
+		]
+	},
+	{
+		"entry": 6729016,
+		"ecx": 0,
+		"edx": 0,
+		"stack": [],
+		"call_008581C5": [
+			0
+		],
+		"call_008009DC": [
+			1086324752
+		],
+		"eax": 1086324752,
+		"regions": [
+			[
+				11074736,
+				"eeeeeeeeeeeeeeee5555555566666666eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				11074736,
+				"eeeeeeeeeeeeeeee1000c04000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"008581c5 00000440",
+			"008009dc 00939b38"
+		]
+	},
+	{
+		"entry": 6729016,
+		"ecx": 0,
+		"edx": 0,
+		"stack": [],
+		"call_008581C5": [
+			1085276160
+		],
+		"call_008009DC": [
+			0
+		],
+		"eax": 0,
+		"regions": [
+			[
+				11074736,
+				"eeeeeeeeeeeeeeee5555555566666666eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				11074736,
+				"eeeeeeeeeeeeeeee000000000000b040eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"008581c5 00000440",
+			"005b7a84 ecx=40b00000 00000005 009c951c 00000000 00000000 00000000",
+			"005b90d0 ecx=40b00000",
+			"008009dc 00939b38"
+		]
+	}
+]
