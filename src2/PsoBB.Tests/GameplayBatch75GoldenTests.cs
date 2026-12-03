@@ -9998,6 +9998,2170 @@ public sealed class GameplayBatch75GoldenTests
 	}
 
 	[Fact]
+	public void HisyoGunSoutokufuNpcBodies_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00610604_family.json");
+		Assert.Equal(68, vectors.Length);
+		uint savedHisyo = PsoBB.Enemy.HisyoNpcBody.Model, savedGunb2 = PsoBB.Enemy.Gunb2NpcBody.Model;
+		uint savedGunm = PsoBB.Enemy.GunmNpcBody.Model, savedSoutokufu = PsoBB.Enemy.SoutokufuNpcBody.Model;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				uint[] typeWords = vector.GetProperty("typeWords").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				uint[] settings = vector.GetProperty("settings").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				byte[] modelBytes = Convert.FromHexString(vector.GetProperty("modelHex").GetString()!);
+				RegionMemory memory = new RegionMemory()
+					.Map(PsoBB.Enemy.HisyoNpcBody.TypeWordGlobal, BitConverter.GetBytes(typeWords[0]))
+					.Map(PsoBB.Enemy.Gunb2NpcBody.TypeWordGlobal, BitConverter.GetBytes(typeWords[1]))
+					.Map(PsoBB.Enemy.GunmNpcBody.TypeWordGlobal, BitConverter.GetBytes(typeWords[2]))
+					.Map(PsoBB.Enemy.SoutokufuNpcBody.TypeWordGlobal, BitConverter.GetBytes(typeWords[3]))
+					.Map(vector.GetProperty("model").GetUInt32(), modelBytes)
+					.Map(vector.GetProperty("parts").GetUInt32(), Convert.FromHexString(vector.GetProperty("partsHex").GetString()!));
+				JsonElement globals = vector.GetProperty("globals");
+				PsoBB.Enemy.HisyoNpcBody.Model = globals.GetProperty("00A8E9DC").GetUInt32();
+				PsoBB.Enemy.Gunb2NpcBody.Model = globals.GetProperty("00A8E9E8").GetUInt32();
+				PsoBB.Enemy.GunmNpcBody.Model = globals.GetProperty("00A8E9F4").GetUInt32();
+				PsoBB.Enemy.SoutokufuNpcBody.Model = globals.GetProperty("00A8EA00").GetUInt32();
+				int entry = vector.GetProperty("entry").GetInt32();
+				bool bodyBase = entry is 0x00610764 or 0x00610628 or 0x00610604;
+				List<uint[]> calls = [];
+				LoggingNpcBodyModelHost modelHost = new(settings[2], calls);
+				Action<byte[], uint> constructBase = (o, arg) => { Assert.Same(instance, o); calls.Add([bodyBase ? 1u : 14u, address, arg, 0, 0, 0, 0, 0]); };
+				Action<byte[], uint> setup = (o, arg) => { Assert.Same(instance, o); calls.Add([2, address, arg, 0, 0, 0, 0, 0]); };
+				Action<byte[]> finish = o => { Assert.Same(instance, o); calls.Add([3, address, 0, 0, 0, 0, 0, 0]); };
+				Func<byte[], uint> free = o => { Assert.Same(instance, o); calls.Add([7, 0, address, 0, 0, 0, 0, 0]); return settings[4]; };
+				Func<byte[], uint> destroyBase = o => { Assert.Same(instance, o); calls.Add([bodyBase ? 13u : 15u, address, 0, 0, 0, 0, 0, 0]); return settings[3]; };
+				Func<uint, int, uint> entryModel = (archive, index) => { calls.Add([16, archive, unchecked((uint)index), 0, 0, 0, 0, 0]); return settings[5]; };
+				Func<uint, int, uint> entryTextures = (archive, index) => { calls.Add([17, archive, unchecked((uint)index), 0, 0, 0, 0, 0]); return settings[6]; };
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				switch (entry)
+				{
+					case 0x00610764:
+						PsoBB.Enemy.HisyoNpcBody.Construct(instance, stack[0], stack[1], memory, constructBase, setup, finish);
+						Assert.Equal(address, returned);
+						break;
+					case 0x00610A48:
+						PsoBB.Enemy.Gunb2NpcBody.Construct(instance, stack[0], stack[1], memory, constructBase, setup, finish);
+						Assert.Equal(address, returned);
+						break;
+					case 0x00610D2C:
+						PsoBB.Enemy.GunmNpcBody.Construct(instance, stack[0], stack[1], memory, constructBase, setup, finish);
+						Assert.Equal(address, returned);
+						break;
+					case 0x00611010:
+						PsoBB.Enemy.SoutokufuNpcBody.Construct(instance, stack[0], stack[1], memory, constructBase, setup, entryModel, entryTextures, finish);
+						Assert.Equal(address, returned);
+						break;
+					case 0x00610864: Assert.Equal(returned, PsoBB.Enemy.HisyoNpcBody.CreateModel(modelHost)); break;
+					case 0x00610B48: Assert.Equal(returned, PsoBB.Enemy.Gunb2NpcBody.CreateModel(modelHost)); break;
+					case 0x00610E2C: Assert.Equal(returned, PsoBB.Enemy.GunmNpcBody.CreateModel(modelHost)); break;
+					case 0x00611114: Assert.Equal(returned, PsoBB.Enemy.SoutokufuNpcBody.CreateModel(modelHost)); break;
+					case 0x00610678: PsoBB.Enemy.HisyoNpcBody.ReleaseModel(modelHost); break;
+					case 0x0061095C: PsoBB.Enemy.Gunb2NpcBody.ReleaseModel(modelHost); break;
+					case 0x00610C40: PsoBB.Enemy.GunmNpcBody.ReleaseModel(modelHost); break;
+					case 0x00610F24: PsoBB.Enemy.SoutokufuNpcBody.ReleaseModel(modelHost); break;
+					case 0x00610628: Assert.Equal(returned, PsoBB.Enemy.HisyoNpcBody.Destroy(instance, destroyBase)); break;
+					case 0x0061090C: Assert.Equal(returned, PsoBB.Enemy.Gunb2NpcBody.Destroy(instance, destroyBase)); break;
+					case 0x00610BF0: Assert.Equal(returned, PsoBB.Enemy.GunmNpcBody.Destroy(instance, destroyBase)); break;
+					case 0x00610ED4: Assert.Equal(returned, PsoBB.Enemy.SoutokufuNpcBody.Destroy(instance, destroyBase)); break;
+					case 0x00610604: Assert.Equal(returned, PsoBB.Enemy.HisyoNpcBody.DeletingDestroy(instance, stack[0], destroyBase, free)); break;
+					case 0x006108E8: Assert.Equal(returned, PsoBB.Enemy.Gunb2NpcBody.DeletingDestroy(instance, stack[0], destroyBase, free)); break;
+					case 0x00610BCC: Assert.Equal(returned, PsoBB.Enemy.GunmNpcBody.DeletingDestroy(instance, stack[0], destroyBase, free)); break;
+					case 0x00610EB0: Assert.Equal(returned, PsoBB.Enemy.SoutokufuNpcBody.DeletingDestroy(instance, stack[0], destroyBase, free)); break;
+					default:
+						throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("modelHex").GetString(), Convert.ToHexString(modelBytes).ToLowerInvariant());
+				JsonElement after = vector.GetProperty("globalsAfter");
+				Assert.Equal(after.GetProperty("00A8E9DC").GetUInt32(), PsoBB.Enemy.HisyoNpcBody.Model);
+				Assert.Equal(after.GetProperty("00A8E9E8").GetUInt32(), PsoBB.Enemy.Gunb2NpcBody.Model);
+				Assert.Equal(after.GetProperty("00A8E9F4").GetUInt32(), PsoBB.Enemy.GunmNpcBody.Model);
+				Assert.Equal(after.GetProperty("00A8EA00").GetUInt32(), PsoBB.Enemy.SoutokufuNpcBody.Model);
+				Assert.True(vector.GetProperty("otherGlobalsUnchanged").GetBoolean());
+				Assert.True(vector.GetProperty("modelUnchanged").GetBoolean());
+				Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+			}
+		}
+		finally
+		{
+			PsoBB.Enemy.HisyoNpcBody.Model = savedHisyo;
+			PsoBB.Enemy.Gunb2NpcBody.Model = savedGunb2;
+			PsoBB.Enemy.GunmNpcBody.Model = savedGunm;
+			PsoBB.Enemy.SoutokufuNpcBody.Model = savedSoutokufu;
+		}
+	}
+
+	[Fact]
+	public void AmbientFadeObject_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00610604_ambient_fade.json");
+		Assert.Equal(15, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			uint[] settings = vector.GetProperty("settings").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+			uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+			byte[] render = Convert.FromHexString(vector.GetProperty("renderHex").GetString()!);
+			byte[] save = Convert.FromHexString(vector.GetProperty("saveHex").GetString()!);
+			RegionMemory memory = new RegionMemory()
+				.Map(vector.GetProperty("renderBase").GetUInt32(), render)
+				.Map(vector.GetProperty("saveBase").GetUInt32(), save);
+			List<uint[]> calls = [];
+			uint renderStateEdx = 0;
+			Action<byte[]> destroyBase = o => { Assert.Same(instance, o); calls.Add([1, address, 0, 0, 0, 0, 0, 0]); };
+			Func<byte[], uint> free = o => { Assert.Same(instance, o); calls.Add([2, 0, address, 0, 0, 0, 0, 0]); return settings[0]; };
+			Action<byte[]> constructBase = o => { Assert.Same(instance, o); calls.Add([3, address, 0, 0, 0, 0, 0, 0]); };
+			Action<byte[]> reset = o => { Assert.Same(instance, o); calls.Add([4, address, 0, 0, 0, 0, 0, 0]); };
+			Action<uint> setAmbient = color => calls.Add([5, 0, color, 0, 0, 0, 0, 0]);
+			Func<uint, uint, uint, uint, uint> setRenderState = (ecx, edx, first, second) =>
+			{
+				renderStateEdx = edx;
+				calls.Add([6, ecx, first, second, 0, 0, 0, 0]);
+				return settings[1];
+			};
+			uint returned = vector.GetProperty("returned").GetUInt32();
+			int entry = vector.GetProperty("entry").GetInt32();
+			switch (entry)
+			{
+				case 0x00611198:
+					Assert.Equal(returned, PsoBB.Rendering.AmbientFadeObject.DeletingDestroy(instance, stack[0], destroyBase, free));
+					break;
+				case 0x006111BC:
+					PsoBB.Rendering.AmbientFadeObject.Destroy(instance, destroyBase);
+					break;
+				case 0x0061120C:
+					PsoBB.Rendering.AmbientFadeObject.Construct(instance, constructBase, reset);
+					Assert.Equal(address, returned);
+					break;
+				case 0x00611264:
+					Assert.Equal(returned, PsoBB.Rendering.AmbientFadeObject.BeginDraw(address, memory, setAmbient, setRenderState));
+					Assert.Equal(vector.GetProperty("renderStateEdx").GetUInt32(), renderStateEdx);
+					break;
+				default:
+					throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+			}
+			Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), calls);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("renderAfterHex").GetString(), Convert.ToHexString(render).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("saveAfterHex").GetString(), Convert.ToHexString(save).ToLowerInvariant());
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
+	private sealed class BLoggingAirconHost(uint address, byte[] instance, uint[] settings, List<uint[]> calls) : PsoBB.Game.IAirconObjectHost
+	{
+		public void ConstructBase(byte[] o, uint argument) { Assert.Same(instance, o); calls.Add([1, address, argument, 0, 0, 0, 0, 0]); }
+		public uint DestroyBase(byte[] o) { Assert.Same(instance, o); calls.Add([2, address, 0, 0, 0, 0, 0, 0]); return settings[3]; }
+		public void ApplySpawn(byte[] o, uint record) { Assert.Same(instance, o); calls.Add([3, address, record, 0, 0, 0, 0, 0]); }
+		public uint Free(byte[] o) { Assert.Same(instance, o); calls.Add([7, 0, address, 0, 0, 0, 0, 0]); return settings[1]; }
+		public uint IsVisible(byte[] o, uint rangeBits, uint heightBits) { Assert.Same(instance, o); calls.Add([8, address, rangeBits, heightBits, 0, 0, 0, 0]); return settings[2]; }
+		public void PushMatrix() => calls.Add([9, 0, 0, 0, 0, 0, 0, 0]);
+		public void Translate(uint vector) => calls.Add([10, vector, 0, 0, 0, 0, 0, 0]);
+		public void RotateY(uint matrix, uint angle) => calls.Add([11, matrix, angle, 0, 0, 0, 0, 0]);
+		public void SetTextures(uint textures) => calls.Add([12, textures, 0, 0, 0, 0, 0, 0]);
+		public void DrawNode(uint node) => calls.Add([13, 0, node, 0, 0, 0, 0, 0]);
+		public void DrawModel(uint model) => calls.Add([14, model, 0, 0, 0, 0, 0, 0]);
+		public void PopMatrix() => calls.Add([15, 0, 0, 0, 0, 0, 0, 0]);
+	}
+
+	private sealed class BLoggingFieldHoleHost(uint address, byte[] instance, uint[] settings, List<uint[]> calls) : PsoBB.Game.IFieldHoleHost
+	{
+		public void ConstructBase(byte[] o, uint argument) { Assert.Same(instance, o); calls.Add([1, address, argument, 0, 0, 0, 0, 0]); }
+		public uint DestroyBase(byte[] o) { Assert.Same(instance, o); calls.Add([2, address, 0, 0, 0, 0, 0, 0]); return settings[0]; }
+		public void ApplySpawn(byte[] o, uint record) { Assert.Same(instance, o); calls.Add([3, address, record, 0, 0, 0, 0, 0]); }
+		public void Unregister(byte[] o) { Assert.Same(instance, o); calls.Add([4, 0, address, 0, 0, 0, 0, 0]); }
+		public void ReleaseColliders(byte[] o) { Assert.Same(instance, o); calls.Add([5, address, 0, 0, 0, 0, 0, 0]); }
+		public void UpdateBody(byte[] o) { Assert.Same(instance, o); calls.Add([6, address, 0, 0, 0, 0, 0, 0]); }
+		public void InitializeColliders(byte[] o, uint table, uint count) { Assert.Same(instance, o); calls.Add([7, address, table, count, 0, 0, 0, 0]); }
+		public void Register(byte[] o) { Assert.Same(instance, o); calls.Add([8, address, 0, 0, 0, 0, 0, 0]); }
+		public void SetState(byte[] o, uint first, uint second) { Assert.Same(instance, o); calls.Add([9, address, first, second, 0, 0, 0, 0]); }
+		public uint Free(byte[] o) { Assert.Same(instance, o); calls.Add([10, 0, address, 0, 0, 0, 0, 0]); return settings[1]; }
+	}
+
+	private static uint[][] BCalls(JsonElement vector) =>
+		vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+
+	[Fact]
+	public void AmbientFadeObjectSteps_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006112E0_fade_steps.json");
+		Assert.Equal(100, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] render = Convert.FromHexString(vector.GetProperty("renderHex").GetString()!);
+			byte[] save = Convert.FromHexString(vector.GetProperty("saveHex").GetString()!);
+			uint returned = vector.GetProperty("returned").GetUInt32();
+			List<uint[]> calls = [];
+			int entry = vector.GetProperty("entry").GetInt32();
+			switch (entry)
+			{
+				case 0x006112E0:
+					PsoBB.Rendering.AmbientFadeObject.RestoreRenderState(new RegionMemory()
+						.Map(vector.GetProperty("renderBase").GetUInt32(), render)
+						.Map(vector.GetProperty("saveBase").GetUInt32(), save));
+					break;
+				case 0x0061132C:
+					PsoBB.Rendering.AmbientFadeObject.StepFade(instance);
+					break;
+				case 0x00611374:
+					Assert.Equal(returned, PsoBB.Rendering.AmbientFadeObject.IsFading(instance));
+					break;
+				case 0x006113A0:
+				{
+					static PsoBB.Mathematics.Vector3 Point(JsonElement e)
+					{
+						float[] xyz = e.EnumerateArray().Select(x => (float)x.GetDouble()).ToArray();
+						return new PsoBB.Mathematics.Vector3(xyz[0], xyz[1], xyz[2]);
+					}
+					Assert.Equal(returned, PsoBB.Rendering.AmbientFadeObject.UpdateRange(instance, Point(vector.GetProperty("camera")), Point(vector.GetProperty("point"))));
+					break;
+				}
+				case 0x00611408:
+				{
+					uint slotResult = vector.GetProperty("slotResult").GetUInt32();
+					Assert.Equal(returned, PsoBB.Rendering.AmbientFadeObject.ResetRange(instance, o =>
+					{
+						Assert.Same(instance, o);
+						calls.Add([1, address, 0, 0, 0, 0, 0, 0]);
+						return slotResult;
+					}));
+					break;
+				}
+				default:
+					throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+			}
+			Assert.Equal(BCalls(vector), calls);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("renderAfterHex").GetString(), Convert.ToHexString(render).ToLowerInvariant());
+			Assert.True(vector.GetProperty("saveUnchanged").GetBoolean());
+			Assert.Equal(vector.GetProperty("saveHex").GetString(), Convert.ToHexString(save).ToLowerInvariant());
+		}
+	}
+
+	[Fact]
+	public void AirconObjects_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006112E0_aircon.json");
+		Assert.Equal(44, vectors.Length);
+		uint saved01 = PsoBB.Game.Aircon01Object.Archive, saved02 = PsoBB.Game.Aircon02Object.Archive;
+		uint savedType01 = PsoBB.Game.Aircon01Object.TypeName, savedType02 = PsoBB.Game.Aircon02Object.TypeName;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				uint[] settings = vector.GetProperty("settings").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				uint[] typeWords = vector.GetProperty("typeWords").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				uint[] models = vector.GetProperty("models").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				byte[] modelBytes = Convert.FromHexString(vector.GetProperty("modelHex").GetString()!);
+				RegionMemory memory = new RegionMemory()
+					.Map(vector.GetProperty("model").GetUInt32(), modelBytes)
+					.Map(vector.GetProperty("parts").GetUInt32(), Convert.FromHexString(vector.GetProperty("partsHex").GetString()!))
+					.Map(vector.GetProperty("node").GetUInt32(), Convert.FromHexString(vector.GetProperty("nodeHex").GetString()!));
+				PsoBB.Game.Aircon01Object.TypeName = typeWords[0];
+				PsoBB.Game.Aircon02Object.TypeName = typeWords[1];
+				PsoBB.Game.Aircon01Object.Archive = models[0];
+				PsoBB.Game.Aircon02Object.Archive = models[1];
+				List<uint[]> calls = [];
+				BLoggingAirconHost host = new(address, instance, settings, calls);
+				LoggingNpcBodyModelHost modelHost = new(settings[0], calls);
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				int entry = vector.GetProperty("entry").GetInt32();
+				switch (entry)
+				{
+					case 0x0061152C:
+						PsoBB.Game.Aircon01Object.Construct(instance, stack[0], stack[1], memory, host);
+						Assert.Equal(address, returned);
+						break;
+					case 0x006117D0:
+						PsoBB.Game.Aircon02Object.Construct(instance, stack[0], stack[1], memory, host);
+						Assert.Equal(address, returned);
+						break;
+					case 0x00611440:
+						Assert.Equal(returned, PsoBB.Game.Aircon01Object.Destroy(instance, host));
+						break;
+					case 0x006116E4:
+						Assert.Equal(returned, PsoBB.Game.Aircon02Object.Destroy(instance, host));
+						break;
+					case 0x0061141C:
+						Assert.Equal(returned, PsoBB.Game.Aircon01Object.DeletingDestroy(instance, stack[0], host));
+						break;
+					case 0x006116C0:
+						Assert.Equal(returned, PsoBB.Game.Aircon02Object.DeletingDestroy(instance, stack[0], host));
+						break;
+					case 0x006115D8:
+						PsoBB.Game.Aircon01Object.Draw(instance, address, memory, host);
+						break;
+					case 0x0061187C:
+						PsoBB.Game.Aircon02Object.Draw(instance, address, memory, host);
+						break;
+					case 0x0061163C:
+						Assert.Equal(returned, PsoBB.Game.Aircon01Object.Load(modelHost));
+						break;
+					case 0x006118D4:
+						Assert.Equal(returned, PsoBB.Game.Aircon02Object.Load(modelHost));
+						break;
+					case 0x00611490:
+						PsoBB.Game.Aircon01Object.Release(modelHost);
+						break;
+					case 0x00611734:
+						PsoBB.Game.Aircon02Object.Release(modelHost);
+						break;
+					default:
+						throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				Assert.Equal(BCalls(vector), calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				uint[] modelsAfter = vector.GetProperty("modelsAfter").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				Assert.Equal(modelsAfter[0], PsoBB.Game.Aircon01Object.Archive);
+				Assert.Equal(modelsAfter[1], PsoBB.Game.Aircon02Object.Archive);
+				Assert.Equal(vector.GetProperty("modelHex").GetString(), Convert.ToHexString(modelBytes).ToLowerInvariant());
+				Assert.True(vector.GetProperty("otherGlobalsUnchanged").GetBoolean());
+				Assert.True(vector.GetProperty("modelUnchanged").GetBoolean());
+				Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+			}
+		}
+		finally
+		{
+			PsoBB.Game.Aircon01Object.Archive = saved01;
+			PsoBB.Game.Aircon02Object.Archive = saved02;
+			PsoBB.Game.Aircon01Object.TypeName = savedType01;
+			PsoBB.Game.Aircon02Object.TypeName = savedType02;
+		}
+	}
+
+	[Fact]
+	public void SuctionHoleAndFieldObjects_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006112E0_hole_object.json");
+		Assert.Equal(36, vectors.Length);
+		uint savedType = PsoBB.Game.SuctionHoleObject.TypeName;
+		float savedA = PsoBB.Game.FieldObjectTuning.TuningA, savedB = PsoBB.Game.FieldObjectTuning.TuningB, savedC = PsoBB.Game.FieldObjectTuning.TuningC;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				uint[] settings = vector.GetProperty("settings").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(s => s.GetUInt32()).ToArray();
+				byte[] tuning = Convert.FromHexString(vector.GetProperty("tuningHex").GetString()!);
+				PsoBB.Game.SuctionHoleObject.TypeName = vector.GetProperty("typeWord").GetUInt32();
+				PsoBB.Game.FieldObjectTuning.TuningA = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(tuning.AsSpan(0x8)));
+				PsoBB.Game.FieldObjectTuning.TuningB = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(tuning.AsSpan(0xC)));
+				PsoBB.Game.FieldObjectTuning.TuningC = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(tuning.AsSpan(0x10)));
+				List<uint[]> calls = [];
+				BLoggingFieldHoleHost host = new(address, instance, settings, calls);
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				int entry = vector.GetProperty("entry").GetInt32();
+				switch (entry)
+				{
+					case 0x00611A60:
+						PsoBB.Game.SuctionHoleObject.Construct(instance, stack[0], stack[1], host);
+						Assert.Equal(address, returned);
+						break;
+					case 0x006121EC:
+					{
+						uint editTarget = vector.GetProperty("editTarget").GetUInt32();
+						PsoBB.Game.SuctionHoleObject.RefreshFromEdit(instance, address, a => a == editTarget);
+						break;
+					}
+					case 0x0061197C:
+						Assert.Equal(returned, PsoBB.Game.SuctionHoleObject.Destroy(instance, host));
+						break;
+					case 0x00611958:
+						Assert.Equal(returned, PsoBB.Game.SuctionHoleObject.DeletingDestroy(instance, stack[0], host));
+						break;
+					case 0x00612364:
+						Assert.Equal(returned, PsoBB.Game.FieldObjectB24DC0.Destroy(instance, host));
+						break;
+					case 0x00612340:
+						Assert.Equal(returned, PsoBB.Game.FieldObjectB24DC0.DeletingDestroy(instance, stack[0], host));
+						break;
+					case 0x00612320:
+						PsoBB.Game.FieldObjectTuning.Initialize();
+						break;
+					default:
+						throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				Assert.Equal(BCalls(vector), calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				byte[] tuningAfter = Convert.FromHexString(vector.GetProperty("tuningAfterHex").GetString()!);
+				Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(tuningAfter.AsSpan(0x8)), BitConverter.SingleToInt32Bits(PsoBB.Game.FieldObjectTuning.TuningA));
+				Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(tuningAfter.AsSpan(0xC)), BitConverter.SingleToInt32Bits(PsoBB.Game.FieldObjectTuning.TuningB));
+				Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(tuningAfter.AsSpan(0x10)), BitConverter.SingleToInt32Bits(PsoBB.Game.FieldObjectTuning.TuningC));
+				Assert.Equal(Convert.ToHexString(tuning.AsSpan(0, 8)), Convert.ToHexString(tuningAfter.AsSpan(0, 8)));
+				Assert.Equal(Convert.ToHexString(tuning.AsSpan(0x14)), Convert.ToHexString(tuningAfter.AsSpan(0x14)));
+				Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+			}
+		}
+		finally
+		{
+			PsoBB.Game.SuctionHoleObject.TypeName = savedType;
+			PsoBB.Game.FieldObjectTuning.TuningA = savedA;
+			PsoBB.Game.FieldObjectTuning.TuningB = savedB;
+			PsoBB.Game.FieldObjectTuning.TuningC = savedC;
+		}
+	}
+
+	private sealed class LoggingNpcPlayerCharHost(Dictionary<string, uint> idents, uint objectAddress = 0, byte[]? instance = null) : PsoBB.Enemy.INpcPlayerCharHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public List<string> Colors { get; } = [];
+		public uint[] Settings { get; set; } = new uint[8];
+		public Queue<uint> Allocations { get; } = new();
+		public Dictionary<uint, uint> CallbackIdents { get; } = [];
+		public INativeMemory? Memory { get; set; }
+		private uint Address(byte[] target) => ReferenceEquals(target, instance) ? objectAddress : throw new InvalidOperationException("Unknown object.");
+		private void Log(string name, uint ecx, params uint[] arguments) => LogIdent(idents[name], ecx, arguments);
+		private void LogIdent(uint ident, uint ecx, params uint[] arguments)
+		{
+			uint[] entry = new uint[8];
+			entry[0] = ident;
+			entry[1] = ecx;
+			arguments.CopyTo(entry, 2);
+			Calls.Add(entry);
+		}
+		public void ConstructBase(byte[] target, uint argument) => throw new InvalidOperationException();
+		public void ApplySpawnRecord(byte[] target, uint spawnRecord) => throw new InvalidOperationException();
+		public void FinishConstruct(byte[] target) => throw new InvalidOperationException();
+		public uint GetLoaderModel(uint loader, int index) { Log("GetLoaderModel", loader, (uint)index); return 0x7000A000u + (uint)index; }
+		public uint GetLoaderTextures(uint loader, int index) => throw new InvalidOperationException();
+		public void DestroyBase(byte[] target) => Log("DestroyBase", Address(target));
+		public void Free(byte[] target) => Log("Free", 0, Address(target));
+		public void ReleaseTextures(uint textures) => Log("ReleaseTextures", textures);
+		public void FreeTextures(uint textures) => Log("FreeTextures", 0, textures);
+		public void ReleaseData(uint data) => Log("ReleaseData", 0, data);
+		public uint LoadData(uint name) => throw new InvalidOperationException();
+		public uint LoadTextures(uint name) => throw new InvalidOperationException();
+		public uint PlaySound(int soundId, uint position, uint argument2, uint argument3) { Log("PlaySound", 0, (uint)soundId, position, argument2, argument3); return Settings[0]; }
+		public uint Allocate(uint size) { Log("Allocate", 0, size); return Allocations.Dequeue(); }
+		public void LoadFile(uint name, uint buffer) => Log("LoadFile", 0, name, buffer);
+		public void ConstructMotionLoader(uint loader, uint count, uint descriptor, uint argument3, uint argument4, uint argument5) =>
+			Log("ConstructMotionLoader", loader, count, descriptor, argument3, argument4, argument5);
+		public uint AllocateMotionBuffer(uint size) { Log("AllocateMotionBuffer", 0, size); return Settings[0]; }
+		public int GetModelIndex(uint character) { Log("GetModelIndex", 0, character); return (int)Settings[1]; }
+		public uint LoadMotionFile(uint name, uint buffer, uint output, uint flags) { Log("LoadMotionFile", 0, name, buffer, output, flags); return Settings[2]; }
+		public void Translate(float x, float y, float z) =>
+			Log("Translate", 0, (uint)BitConverter.SingleToInt32Bits(x), (uint)BitConverter.SingleToInt32Bits(y), (uint)BitConverter.SingleToInt32Bits(z));
+		public uint GetColorAnimation(int index) { Log("GetColorAnimation", 0, (uint)index); return Settings[0]; }
+		public void SetMaterialColor(ReadOnlySpan<byte> color) { Log("SetMaterialColor", 0, 0); Colors.Add(Convert.ToHexString(color).ToLowerInvariant()); }
+		public void PushMatrix() => Log("PushMatrix", 0);
+		public void PopMatrix() => Log("PopMatrix", 0);
+		public void SaveMatrix(uint destination) => Log("SaveMatrix", destination);
+		public void TranslateBy(uint vector) => Log("TranslateBy", vector);
+		public void RotateBy(uint angles, uint alternateOrder) => Log("RotateBy", angles, alternateOrder);
+		public void ScaleBy(uint scale) => Log("ScaleBy", scale);
+		public void CallNodeCallback(uint function, uint argument) => LogIdent(CallbackIdents[function], 0, argument);
+		public uint CheckVisible(uint target, uint argument0, uint argument1) { Log("CheckVisible", target, argument0, argument1); return Memory!.ReadUInt32(target + 0x10); }
+		public uint GetEffectState(uint effectId) { Log("GetEffectState", 0, effectId); return (effectId >> 8) & 0xFF; }
+		public uint GetEffect(uint effectId) { Log("GetEffect", 0, effectId); return effectId & 0xFF; }
+		public void BeginEffectPass(int mode) => Log("BeginEffectPass", 0, (uint)mode);
+		public void ApplyKindMotion(uint target, uint effect)
+		{
+			Log("ApplyKindMotion", target, effect);
+			Memory!.WriteUInt32(0x00AF0360, 0xDEAD0001);
+			Memory.WriteUInt32(0x00AF034C, 0xDEAD0002);
+		}
+		public void DrawLayer(uint target, uint effect, int variant, int layer)
+		{
+			Log("DrawLayer", target, effect, (uint)variant, (uint)layer);
+			Memory!.WriteUInt32(0x00AF0374, 0xDEAD0003);
+		}
+		public uint GetNpcRecord(uint spawnRecord) { Log("GetNpcRecord", spawnRecord); return Settings[0]; }
+		public uint GetRecordExtra(uint value) { Log("GetRecordExtra", 0, value); return Settings[1]; }
+		public uint GetSpawnFlag(uint spawnRecord) { Log("GetSpawnFlag", spawnRecord); return Settings[2]; }
+		public uint GetKindClass(uint kind) { Log("GetKindClass", 0, kind); return Settings[3]; }
+		public void TranslateMatrix(uint matrix, uint vector) => Log("TranslateMatrix", matrix, vector);
+		public void RotateMatrixY(uint matrix, uint angle) => Log("RotateMatrixY", matrix, angle);
+		public void UpdateBodyModel(uint target, uint argument0, uint argument1, uint argument2) => Log("UpdateBodyModel", target, argument0, argument1, argument2);
+		public void ResetRenderState() => Log("ResetRenderState", 0);
+		public void SetTextureList(uint textures) => Log("SetTextureList", 0, textures);
+		public void PushMatrixFrom(uint matrix) => Log("PushMatrixFrom", matrix);
+		public void BeginModelDraw() => Log("BeginModelDraw", 0);
+		public void SetModelAlpha(float alpha) => Log("SetModelAlpha", 0, (uint)BitConverter.SingleToInt32Bits(alpha));
+		public void SetMotionBlend(uint first, uint second, int mode) => Log("SetMotionBlend", 0, first, second, (uint)mode);
+		public void EndMotionBlend() => Log("EndMotionBlend", 0);
+		public void FinishModelDraw() => Log("FinishModelDraw", 0);
+		public void EndModelDraw() => Log("EndModelDraw", 0);
+		public void FinishEffectPass() => Log("FinishEffectPass", 0);
+		public void PushViewMatrix() => Log("PushViewMatrix", 0);
+		public void PopViewMatrix() => Log("PopViewMatrix", 0);
+		public void BeginCharacterDraw(uint target) => Log("BeginCharacterDraw", 0, target);
+		public void EndCharacterDraw() => Log("EndCharacterDraw", 0);
+		public void ApplyMotion(uint motion) => Log("ApplyMotion", motion);
+		public void UpdateModel(uint target) => Log("UpdateModel", target);
+		public void DrawObject(uint model) => Log("DrawObject", 0, model);
+		public void BeginOverlay() => Log("BeginOverlay", 0);
+		public void EndOverlay() => Log("EndOverlay", 0);
+		public void DrawAttachment(uint model, uint character) => Log("DrawAttachment", 0, model, character);
+		public void UpdateShadow(uint target, uint first, uint second) => Log("UpdateShadow", target, first, second);
+	}
+
+	private static void LoadNpcPlayerCharGlobals(byte[] globals)
+	{
+		uint Word(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(globals.AsSpan(offset));
+		short Half(int offset) => BinaryPrimitives.ReadInt16LittleEndian(globals.AsSpan(offset));
+		for (int k = 0; k < PsoBB.Enemy.NpcPlayerChar.SlotCapacity; k++)
+			PsoBB.Enemy.NpcPlayerChar.Slots[k] = Word(4 * k);
+		PsoBB.Enemy.NpcPlayerChar.ActiveObject = Word(0x108);
+		PsoBB.Enemy.NpcPlayerChar.ColorNode = Half(0x10C);
+		for (int k = 0; k < 3; k++)
+			PsoBB.Enemy.NpcPlayerChar.HighlightNodes[k] = Half(0x110 + 2 * k);
+		PsoBB.Enemy.NpcPlayerChar.NodeCounter = (int)Word(0x124);
+		PsoBB.Enemy.NpcPlayerChar.DrawFlags = Word(0x12C);
+		PsoBB.Enemy.NpcPlayerChar.SettingsBuffer = Word(0x130);
+		PsoBB.Enemy.NpcPlayerChar.MotionLoader = Word(0x134);
+		PsoBB.Enemy.NpcPlayerChar.SlotCount = Word(0x138);
+		PsoBB.Enemy.NpcPlayerChar.Textures = Word(0x160);
+		PsoBB.Enemy.NpcPlayerChar.Data = Word(0x164);
+	}
+
+	private static byte[] StoreNpcPlayerCharGlobals(byte[] template)
+	{
+		byte[] globals = (byte[])template.Clone();
+		void Word(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(globals.AsSpan(offset), value);
+		void Half(int offset, short value) => BinaryPrimitives.WriteInt16LittleEndian(globals.AsSpan(offset), value);
+		for (int k = 0; k < PsoBB.Enemy.NpcPlayerChar.SlotCapacity; k++)
+			Word(4 * k, PsoBB.Enemy.NpcPlayerChar.Slots[k]);
+		Word(0x108, PsoBB.Enemy.NpcPlayerChar.ActiveObject);
+		Half(0x10C, PsoBB.Enemy.NpcPlayerChar.ColorNode);
+		for (int k = 0; k < 3; k++)
+			Half(0x110 + 2 * k, PsoBB.Enemy.NpcPlayerChar.HighlightNodes[k]);
+		Word(0x124, (uint)PsoBB.Enemy.NpcPlayerChar.NodeCounter);
+		Word(0x12C, PsoBB.Enemy.NpcPlayerChar.DrawFlags);
+		Word(0x130, PsoBB.Enemy.NpcPlayerChar.SettingsBuffer);
+		Word(0x134, PsoBB.Enemy.NpcPlayerChar.MotionLoader);
+		Word(0x138, PsoBB.Enemy.NpcPlayerChar.SlotCount);
+		Word(0x160, PsoBB.Enemy.NpcPlayerChar.Textures);
+		Word(0x164, PsoBB.Enemy.NpcPlayerChar.Data);
+		return globals;
+	}
+
+	private static uint[][] NpcPlayerCharGoldenCalls(JsonElement vector) =>
+		vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()).ToArray();
+
+	private static uint[] NpcPlayerCharGoldenWords(JsonElement vector, string name) =>
+		vector.GetProperty(name).EnumerateArray().Select(x => x.GetUInt32()).ToArray();
+
+	[Fact]
+	public void NpcPlayerCharObject_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_npc_player_char.json");
+		Assert.Equal(27, vectors.Length);
+		Dictionary<string, uint> idents = new()
+		{
+			["DestroyBase"] = 1, ["Free"] = 2, ["PlaySound"] = 3, ["ReleaseTextures"] = 4, ["FreeTextures"] = 5, ["ReleaseData"] = 6,
+			["Allocate"] = 7, ["LoadFile"] = 8, ["ConstructMotionLoader"] = 9, ["AllocateMotionBuffer"] = 10, ["GetModelIndex"] = 11,
+			["LoadMotionFile"] = 12,
+		};
+		byte[] saved = StoreNpcPlayerCharGlobals(new byte[0x170]);
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint entry = vector.GetProperty("entry").GetUInt32();
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				uint[] stack = NpcPlayerCharGoldenWords(vector, "stack");
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				LoadNpcPlayerCharGlobals(globals);
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				LoggingNpcPlayerCharHost host = new(idents, address, instance) { Settings = NpcPlayerCharGoldenWords(vector, "settings") };
+				foreach (uint allocation in NpcPlayerCharGoldenWords(vector, "allocations"))
+					host.Allocations.Enqueue(allocation);
+				RegionMemory memory = new RegionMemory().Map(PsoBB.Enemy.NpcPlayerChar.MotionNameTable, Convert.FromHexString(vector.GetProperty("nameTableHex").GetString()!));
+				uint? returned = null;
+				switch (entry)
+				{
+					case 0x00605C14: PsoBB.Enemy.NpcPlayerChar.DeletingDestroy(instance, stack[0], host); break;
+					case 0x00605C38: PsoBB.Enemy.NpcPlayerChar.Destroy(instance, host); break;
+					case 0x00605C88: returned = PsoBB.Enemy.NpcPlayerChar.PlayAmbientSound(address, host); break;
+					case 0x00605C9C: PsoBB.Enemy.NpcPlayerChar.Release(host); break;
+					case 0x00605B18: returned = PsoBB.Enemy.NpcPlayerChar.LoadShared(host); break;
+					case 0x00605950: returned = PsoBB.Enemy.NpcPlayerChar.LoadMotion(instance, address, memory, host); break;
+					default: throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				if (returned is uint result)
+					Assert.Equal(vector.GetProperty("returned").GetUInt32(), result);
+				Assert.Equal(NpcPlayerCharGoldenCalls(vector), host.Calls);
+				Assert.Empty(host.Allocations);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("globalsAfterHex").GetString(), Convert.ToHexString(StoreNpcPlayerCharGlobals(globals)).ToLowerInvariant());
+				Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+			}
+		}
+		finally
+		{
+			LoadNpcPlayerCharGlobals(saved);
+		}
+	}
+
+	[Fact]
+	public void NpcPlayerCharNodeColor_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_node_color.json");
+		Assert.Equal(38, vectors.Length);
+		Dictionary<string, uint> idents = new() { ["Translate"] = 1, ["GetColorAnimation"] = 2, ["SetMaterialColor"] = 3 };
+		byte[] saved = StoreNpcPlayerCharGlobals(new byte[0x170]);
+		int savedDifficulty = PsoBB.Game.MagicDamageCalculator.DifficultyLevel;
+		uint savedLighting = PsoBB.Rendering.NinjaMaterialState.LightingModeFlags;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint entry = vector.GetProperty("entry").GetUInt32();
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				LoadNpcPlayerCharGlobals(globals);
+				PsoBB.Game.MagicDamageCalculator.DifficultyLevel = (int)vector.GetProperty("difficulty").GetUInt32();
+				PsoBB.Rendering.NinjaMaterialState.LightingModeFlags = vector.GetProperty("lightingFlags").GetUInt32();
+				byte[] table = Convert.FromHexString(vector.GetProperty("tableHex").GetString()!);
+				byte[] handlers = new byte[(int)PsoBB.Enemy.NpcPlayerChar.KindCount * 4];
+				foreach (JsonProperty handler in vector.GetProperty("handlers").EnumerateObject())
+					BinaryPrimitives.WriteUInt32LittleEndian(handlers.AsSpan(4 * int.Parse(handler.Name)), handler.Value.GetUInt32());
+				byte[] color = Convert.FromHexString(vector.GetProperty("colorHex").GetString()!);
+				RegionMemory memory = new RegionMemory()
+					.Map(address, Convert.FromHexString(vector.GetProperty("objectHex").GetString()!))
+					.Map(PsoBB.Enemy.NpcPlayerChar.DifficultyRecordTables, table[..0x10])
+					.Map(vector.GetProperty("tablesAddress").GetUInt32() + 0x40, table[0x40..])
+					.Map(vector.GetProperty("recordsAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("recordHex").GetString()!))
+					.Map(vector.GetProperty("animAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("animHex").GetString()!))
+					.Map(PsoBB.Enemy.NpcPlayerChar.KindHandlers, handlers);
+				LoggingNpcPlayerCharHost host = new(idents) { Settings = [vector.GetProperty("animAddress").GetUInt32(), 0, 0, 0, 0, 0, 0, 0] };
+				switch (entry)
+				{
+					case 0x00605140: PsoBB.Enemy.NpcPlayerChar.ApplyNodeOffset(address, memory, host); break;
+					case 0x006051B4: PsoBB.Enemy.NpcPlayerChar.ReadNodeColor(address, color.AsSpan(0, 16), memory, host); break;
+					case 0x00605270:
+						PsoBB.Enemy.NpcPlayerChar.ApplyNodeColor(vector.GetProperty("colorPointer").GetUInt32() == 0 ? ReadOnlySpan<byte>.Empty : color.AsSpan(0, 16), host);
+						break;
+					case 0x006050B8: PsoBB.Enemy.NpcPlayerChar.DrawNodeCallback(memory, host); break;
+					default: throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				Assert.Equal(NpcPlayerCharGoldenCalls(vector), host.Calls);
+				Assert.Equal(vector.GetProperty("appliedColors").EnumerateArray().Select(c => c.GetString()!), host.Colors);
+				Assert.Equal(vector.GetProperty("globalsAfterHex").GetString(), Convert.ToHexString(StoreNpcPlayerCharGlobals(globals)).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("lightingFlagsAfter").GetUInt32(), PsoBB.Rendering.NinjaMaterialState.LightingModeFlags);
+				Assert.Equal(vector.GetProperty("colorAfterHex").GetString(), Convert.ToHexString(color).ToLowerInvariant());
+				Assert.True(vector.GetProperty("objectUnchanged").GetBoolean());
+			}
+		}
+		finally
+		{
+			LoadNpcPlayerCharGlobals(saved);
+			PsoBB.Game.MagicDamageCalculator.DifficultyLevel = savedDifficulty;
+			PsoBB.Rendering.NinjaMaterialState.LightingModeFlags = savedLighting;
+		}
+	}
+
+	[Fact]
+	public void NpcPlayerCharBlendWeights_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_blend_weights.json");
+		Assert.Equal(31, vectors.Length);
+		float[] savedCorners = (float[])PsoBB.Enemy.NpcPlayerChar.Corners.Clone();
+		int[] savedCells = (int[])PsoBB.Enemy.NpcPlayerChar.CellCorners.Clone();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				byte[] corners = Convert.FromHexString(vector.GetProperty("cornersHex").GetString()!);
+				for (int k = 0; k < PsoBB.Enemy.NpcPlayerChar.Corners.Length; k++)
+					PsoBB.Enemy.NpcPlayerChar.Corners[k] = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(corners.AsSpan(4 * k)));
+				byte[] cells = Convert.FromHexString(vector.GetProperty("cellCornersHex").GetString()!);
+				for (int k = 0; k < PsoBB.Enemy.NpcPlayerChar.CellCorners.Length; k++)
+					PsoBB.Enemy.NpcPlayerChar.CellCorners[k] = BinaryPrimitives.ReadInt32LittleEndian(cells.AsSpan(4 * k));
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				float x = BitConverter.Int32BitsToSingle((int)vector.GetProperty("x").GetUInt32());
+				float y = BitConverter.Int32BitsToSingle((int)vector.GetProperty("y").GetUInt32());
+				int cell = PsoBB.Enemy.NpcPlayerChar.ComputeBlendWeights(instance, x, y);
+				Assert.Equal(vector.GetProperty("returned").GetUInt32(), (uint)cell);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			}
+		}
+		finally
+		{
+			savedCorners.CopyTo(PsoBB.Enemy.NpcPlayerChar.Corners, 0);
+			savedCells.CopyTo(PsoBB.Enemy.NpcPlayerChar.CellCorners, 0);
+		}
+	}
+
+	[Fact]
+	public void NpcPlayerCharNodeWalk_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_node_walk.json");
+		Assert.Equal(22, vectors.Length);
+		Dictionary<string, uint> idents = new()
+		{
+			["PushMatrix"] = 1, ["PopMatrix"] = 2, ["SaveMatrix"] = 3, ["TranslateBy"] = 4, ["RotateBy"] = 5, ["ScaleBy"] = 6,
+		};
+		uint savedCursor = PsoBB.Enemy.NpcPlayerChar.MatrixSaveCursor;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint nodes = vector.GetProperty("nodesAddress").GetUInt32();
+				uint nodeCallback = vector.GetProperty("nodeCallback").GetUInt32();
+				uint modelCallback = vector.GetProperty("modelCallback").GetUInt32();
+				RegionMemory memory = new RegionMemory().Map(nodes, Convert.FromHexString(vector.GetProperty("nodesHex").GetString()!));
+				LoggingNpcPlayerCharHost host = new(idents);
+				host.CallbackIdents[nodeCallback] = vector.GetProperty("nodeCallbackIdent").GetUInt32();
+				host.CallbackIdents[modelCallback] = vector.GetProperty("modelCallbackIdent").GetUInt32();
+				PsoBB.Enemy.NpcPlayerChar.MatrixSaveCursor = vector.GetProperty("cursor").GetUInt32();
+				PsoBB.Enemy.NpcPlayerChar.WalkNodes(nodes, nodeCallback, modelCallback, memory, host);
+				Assert.Equal(NpcPlayerCharGoldenCalls(vector), host.Calls);
+				Assert.Equal(vector.GetProperty("cursorAfter").GetUInt32(), PsoBB.Enemy.NpcPlayerChar.MatrixSaveCursor);
+				Assert.Equal(vector.GetProperty("nodesHex").GetString(), vector.GetProperty("nodesAfterHex").GetString());
+			}
+		}
+		finally
+		{
+			PsoBB.Enemy.NpcPlayerChar.MatrixSaveCursor = savedCursor;
+		}
+	}
+
+	[Fact]
+	public void NpcPlayerCharEffectLayers_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_draw_all.json");
+		Assert.Equal(14, vectors.Length);
+		Dictionary<string, uint> idents = new()
+		{
+			["CheckVisible"] = 1, ["GetEffectState"] = 2, ["GetEffect"] = 3, ["BeginEffectPass"] = 4, ["ApplyKindMotion"] = 5,
+			["DrawLayer"] = 6, ["ResetRenderState"] = 7, ["FinishEffectPass"] = 8,
+		};
+		uint[] savedSlots = (uint[])PsoBB.Enemy.NpcPlayerChar.Slots.Clone();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint[] slots = NpcPlayerCharGoldenWords(vector, "slots");
+				slots.CopyTo(PsoBB.Enemy.NpcPlayerChar.Slots, 0);
+				byte[] render = Convert.FromHexString(vector.GetProperty("renderHex").GetString()!);
+				byte[] savedRender = Convert.FromHexString(vector.GetProperty("savedHex").GetString()!);
+				RegionMemory memory = new RegionMemory().Map(0x00AF0340, render).Map(0x00AAB500, savedRender);
+				foreach (JsonProperty entry in vector.GetProperty("objects").EnumerateObject())
+					memory.Map(slots[int.Parse(entry.Name)], Convert.FromHexString(entry.Value.GetString()!));
+				LoggingNpcPlayerCharHost host = new(idents) { Memory = memory };
+				PsoBB.Enemy.NpcPlayerChar.DrawEffectLayers(memory, host);
+				Assert.Equal(NpcPlayerCharGoldenCalls(vector), host.Calls);
+				Assert.Equal(vector.GetProperty("renderAfterHex").GetString(), Convert.ToHexString(render).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("savedAfterHex").GetString(), Convert.ToHexString(savedRender).ToLowerInvariant());
+				Assert.True(vector.GetProperty("objectsUnchanged").GetBoolean());
+			}
+		}
+		finally
+		{
+			savedSlots.CopyTo(PsoBB.Enemy.NpcPlayerChar.Slots, 0);
+		}
+	}
+
+	[Fact]
+	public void NpcPlayerCharSetup_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_setup.json");
+		Assert.Equal(14, vectors.Length);
+		Dictionary<string, uint> idents = new()
+		{
+			["GetNpcRecord"] = 1, ["GetRecordExtra"] = 2, ["GetSpawnFlag"] = 3, ["GetKindClass"] = 4, ["PushMatrix"] = 5,
+			["TranslateMatrix"] = 6, ["RotateMatrixY"] = 7, ["UpdateBodyModel"] = 8, ["PopMatrix"] = 9,
+		};
+		byte[] saved = StoreNpcPlayerCharGlobals(new byte[0x170]);
+		uint savedTypeName = PsoBB.Enemy.NpcPlayerChar.TypeName;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				uint spawn = vector.GetProperty("spawnAddress").GetUInt32();
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				LoadNpcPlayerCharGlobals(globals);
+				PsoBB.Enemy.NpcPlayerChar.TypeName = vector.GetProperty("typeName").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				RegionMemory memory = new RegionMemory()
+					.Map(spawn, Convert.FromHexString(vector.GetProperty("spawnHex").GetString()!))
+					.Map(vector.GetProperty("recordAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("recordHex").GetString()!));
+				LoggingNpcPlayerCharHost host = new(idents, address, instance) { Settings = [.. NpcPlayerCharGoldenWords(vector, "settings"), 0, 0, 0, 0] };
+				PsoBB.Enemy.NpcPlayerChar.Setup(instance, address, spawn, memory, host);
+				Assert.Equal(NpcPlayerCharGoldenCalls(vector), host.Calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("globalsAfterHex").GetString(), Convert.ToHexString(StoreNpcPlayerCharGlobals(globals)).ToLowerInvariant());
+			}
+		}
+		finally
+		{
+			LoadNpcPlayerCharGlobals(saved);
+			PsoBB.Enemy.NpcPlayerChar.TypeName = savedTypeName;
+		}
+	}
+
+	[Fact]
+	public void NpcPlayerCharMotionSlots_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_motion_slots.json");
+		Assert.Equal(9, vectors.Length);
+		Dictionary<string, uint> idents = new() { ["Allocate"] = 1, ["GetModelIndex"] = 2, ["GetLoaderModel"] = 3 };
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			Assert.Equal(PsoBB.Enemy.NpcPlayerChar.EmptyEntryValue, vector.GetProperty("emptyValue").GetUInt32());
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] heap = Convert.FromHexString(vector.GetProperty("heapHex").GetString()!);
+			RegionMemory memory = new RegionMemory()
+				.Map(vector.GetProperty("heapAddress").GetUInt32(), heap)
+				.Map(vector.GetProperty("rowsAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("rowsHex").GetString()!))
+				.Map(vector.GetProperty("flagsAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("flagsHex").GetString()!))
+				.Map(vector.GetProperty("characterAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("characterHex").GetString()!));
+			LoggingNpcPlayerCharHost host = new(idents, address, instance) { Settings = [0, vector.GetProperty("modelIndex").GetUInt32(), 0, 0, 0, 0, 0, 0] };
+			foreach (uint allocation in NpcPlayerCharGoldenWords(vector, "allocations"))
+				host.Allocations.Enqueue(allocation);
+			int returned = PsoBB.Enemy.NpcPlayerChar.SetupMotionSlots(instance, memory, host);
+			Assert.Equal(vector.GetProperty("returned").GetUInt32(), (uint)returned);
+			Assert.Equal(NpcPlayerCharGoldenCalls(vector), host.Calls);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("heapAfterHex").GetString(), Convert.ToHexString(heap).ToLowerInvariant());
+		}
+	}
+
+	[Fact]
+	public void NpcPlayerCharDrawLayer_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_draw_layer.json");
+		Assert.Equal(13, vectors.Length);
+		Dictionary<string, uint> idents = new()
+		{
+			["PushMatrix"] = 1, ["PopMatrix"] = 2, ["SaveMatrix"] = 3, ["TranslateBy"] = 4, ["RotateBy"] = 5, ["ScaleBy"] = 6,
+			["SetTextureList"] = 9, ["PushMatrixFrom"] = 10, ["BeginModelDraw"] = 11, ["SetModelAlpha"] = 12, ["SetMotionBlend"] = 13,
+			["ResetRenderState"] = 14, ["EndMotionBlend"] = 15, ["FinishModelDraw"] = 16, ["EndModelDraw"] = 17,
+		};
+		byte[] saved = StoreNpcPlayerCharGlobals(new byte[0x170]);
+		uint savedCursor = PsoBB.Enemy.NpcPlayerChar.MatrixSaveCursor;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				LoadNpcPlayerCharGlobals(globals);
+				PsoBB.Enemy.NpcPlayerChar.MatrixSaveCursor = vector.GetProperty("cursor").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				RegionMemory memory = new RegionMemory()
+					.Map(address, instance)
+					.Map(vector.GetProperty("motionAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("motionHex").GetString()!))
+					.Map(vector.GetProperty("recordAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("recordHex").GetString()!))
+					.Map(vector.GetProperty("nodesAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("nodesHex").GetString()!));
+				LoggingNpcPlayerCharHost host = new(idents);
+				host.CallbackIdents[PsoBB.Enemy.NpcPlayerChar.NodeCallbackFunction] = 7;
+				host.CallbackIdents[PsoBB.Enemy.NpcPlayerChar.ModelDrawer] = 8;
+				PsoBB.Enemy.NpcPlayerChar.DrawLayer(address, vector.GetProperty("motion").GetUInt32(), (int)vector.GetProperty("variant").GetUInt32(),
+					(int)vector.GetProperty("layer").GetUInt32(), memory, host);
+				Assert.Equal(NpcPlayerCharGoldenCalls(vector), host.Calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("globalsAfterHex").GetString(), Convert.ToHexString(StoreNpcPlayerCharGlobals(globals)).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("cursorAfter").GetUInt32(), PsoBB.Enemy.NpcPlayerChar.MatrixSaveCursor);
+			}
+		}
+		finally
+		{
+			LoadNpcPlayerCharGlobals(saved);
+			PsoBB.Enemy.NpcPlayerChar.MatrixSaveCursor = savedCursor;
+		}
+	}
+
+	[Fact]
+	public void NpcPlayerCharDraw_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_draw.json");
+		Assert.Equal(19, vectors.Length);
+		Dictionary<string, uint> idents = new()
+		{
+			["CheckVisible"] = 1, ["PushViewMatrix"] = 2, ["BeginCharacterDraw"] = 3, ["PushMatrix"] = 4, ["TranslateMatrix"] = 5,
+			["RotateMatrixY"] = 6, ["ApplyMotion"] = 7, ["UpdateModel"] = 8, ["PushMatrixFrom"] = 9, ["DrawObject"] = 10,
+			["PopMatrix"] = 11, ["BeginOverlay"] = 12, ["EndOverlay"] = 13, ["DrawAttachment"] = 14, ["GetEffectState"] = 15,
+			["GetEffect"] = 16, ["BeginEffectPass"] = 17, ["ApplyKindMotion"] = 18, ["DrawLayer"] = 19, ["ResetRenderState"] = 20,
+			["FinishEffectPass"] = 21, ["EndCharacterDraw"] = 22, ["UpdateShadow"] = 23, ["PopViewMatrix"] = 24,
+		};
+		foreach (JsonElement vector in vectors)
+		{
+			Assert.True(vector.GetProperty("tableUnchanged").GetBoolean());
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] table = new byte[PsoBB.Enemy.NpcPlayerChar.MotionTableSize];
+			foreach (JsonProperty entry in vector.GetProperty("entries").EnumerateObject())
+				Convert.FromHexString(entry.Value.GetString()!).CopyTo(table, int.Parse(entry.Name, System.Globalization.CultureInfo.InvariantCulture) * (int)PsoBB.Enemy.NpcPlayerChar.MotionEntrySize);
+			byte[] model = Convert.FromHexString(vector.GetProperty("modelHex").GetString()!);
+			byte[] render = Convert.FromHexString(vector.GetProperty("renderHex").GetString()!);
+			byte[] savedRender = Convert.FromHexString(vector.GetProperty("savedHex").GetString()!);
+			RegionMemory memory = new RegionMemory()
+				.Map(address, instance)
+				.Map(vector.GetProperty("tableAddress").GetUInt32(), table)
+				.Map(vector.GetProperty("characterAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("characterHex").GetString()!))
+				.Map(vector.GetProperty("modelAddress").GetUInt32(), model)
+				.Map(vector.GetProperty("listsAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("listsHex").GetString()!))
+				.Map(0x00AF0340, render)
+				.Map(0x00AAB500, savedRender);
+			LoggingNpcPlayerCharHost host = new(idents) { Memory = memory };
+			PsoBB.Enemy.NpcPlayerChar.Draw(address, memory, host);
+			Assert.Equal(NpcPlayerCharGoldenCalls(vector), host.Calls);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("modelAfterHex").GetString(), Convert.ToHexString(model).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("renderAfterHex").GetString(), Convert.ToHexString(render).ToLowerInvariant());
+			Assert.Equal(vector.GetProperty("savedAfterHex").GetString(), Convert.ToHexString(savedRender).ToLowerInvariant());
+		}
+	}
+
+	[Fact]
+	public void NpcPlayerCharBlendVertices_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006041DC_blend_vertices.json");
+		Assert.Equal(16, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			Assert.True(vector.GetProperty("othersUnchanged").GetBoolean());
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			RegionMemory memory = new RegionMemory()
+				.Map(address, Convert.FromHexString(vector.GetProperty("objectHex").GetString()!))
+				.Map(vector.GetProperty("chainAddress").GetUInt32(), Convert.FromHexString(vector.GetProperty("chainHex").GetString()!));
+			byte[]? target = null;
+			foreach (JsonElement stream in vector.GetProperty("streams").EnumerateArray())
+			{
+				byte[] data = Convert.FromHexString(stream.GetProperty("hex").GetString()!);
+				target ??= data;
+				memory.Map(stream.GetProperty("address").GetUInt32(), data);
+			}
+
+			Assert.Equal((int)vector.GetProperty("returned").GetUInt32(), PsoBB.Enemy.NpcPlayerChar.BlendVertices(address, memory));
+			Assert.Equal(vector.GetProperty("targetAfterHex").GetString(), Convert.ToHexString(target!).ToLowerInvariant());
+		}
+	}
+
+	private sealed class FLoggingCapsuleHost(List<uint[]> calls) : ICapsuleMapObjectHost, PsoBB.Enemy.INpcBodyModelHost
+	{
+		public uint Allocation { get; init; }
+		public int SessionKind { get; init; }
+		public uint LoaderModel { get; init; }
+		public uint LoaderTextures { get; init; }
+		public uint FindResult { get; init; }
+		public int InView { get; init; }
+		public Queue<uint> RandomValues { get; init; } = new();
+		private void Log(uint ident, uint ecx = 0, uint a = 0, uint b = 0, uint c = 0, uint d = 0, uint e = 0) => calls.Add([ident, ecx, a, b, c, d, e, 0]);
+		public uint Allocate(int size) { Log(1, 0, unchecked((uint)size)); return Allocation; }
+		public void LoadModel(uint model, int mode, uint descriptor, int argument3, int argument4, int argument5) =>
+			Log(2, model, unchecked((uint)mode), descriptor, unchecked((uint)argument3), unchecked((uint)argument4), unchecked((uint)argument5));
+		public void DestroyModel(uint model, int flags) => Log(3, model, unchecked((uint)flags));
+		public void Free(uint instance) => Log(4, 0, instance);
+		public void ReleaseColliders(uint instance) => Log(5, instance);
+		public void UnregisterEntity(uint instance) => Log(6, 0, instance);
+		public void DestroyObjectBase(uint instance) => Log(7, instance);
+		public void DestroyCapsuleBase(uint instance) => Log(8, instance);
+		public void ConstructCapsuleBase(uint instance, uint argument) => Log(9, instance, argument);
+		public void ApplySetData(uint instance, uint argument) => Log(10, instance, argument);
+		public void InitializeColliders(uint instance, uint table, int count) => Log(11, instance, table, unchecked((uint)count));
+		public void SetDisplay(uint instance, int first, int second) => Log(12, instance, unchecked((uint)first), unchecked((uint)second));
+		public void TransformColliders(uint instance) => Log(13, 0, instance);
+		public void RegisterEntity(uint instance) => Log(14, instance);
+		public void FinishCapsuleConstruction(uint instance) => Log(15, instance);
+		public int GetMultiplayerSessionKind() { Log(16); return SessionKind; }
+		public uint GetLoaderModel(uint loader, int index) { Log(17, loader, unchecked((uint)index)); return LoaderModel; }
+		public uint GetLoaderTextures(uint loader, int index) { Log(18, loader, unchecked((uint)index)); return LoaderTextures; }
+		public void PrepareLoader(uint loader) => Log(19, loader);
+		public uint FindModelNode(uint model, int index) { Log(20, 0, model, unchecked((uint)index)); return FindResult; }
+		public void PushMatrix() => Log(21);
+		public void Translate(uint vector) => Log(22, vector);
+		public void RotateY(uint matrix, uint angle) => Log(23, matrix, angle);
+		public void BindTextures(uint list) => Log(24, list);
+		public void DrawModel(uint model) => Log(25, 0, model);
+		public void DisableFog() => Log(26);
+		public void RestoreFog() => Log(27);
+		public void PopMatrix() => Log(28);
+		public void Scale(uint matrix, uint x, uint y, uint z) => Log(29, matrix, x, y, z);
+		public void TranslateComponents(uint matrix, uint x, uint y, uint z) => Log(30, matrix, x, y, z);
+		public void BeginMeshDraw() => Log(31);
+		public void EndMeshDraw() => Log(32);
+		public void DrawMesh(uint mesh) => Log(33, mesh);
+		public void DrawMeshNode(uint node) => Log(34, node);
+		public void DrawChunkModel(uint model) => Log(35, model);
+		public void BeginMotion() => Log(36);
+		public void EndMotion() => Log(37);
+		public int Random() { Log(38); return unchecked((int)RandomValues.Dequeue()); }
+		public int IsInView(uint instance, uint first, uint second) { Log(39, instance, first, second); return InView; }
+		public void MotionSlot2(uint motion, int first, int second) => Log(40, motion, unchecked((uint)first), unchecked((uint)second));
+		public void MotionSlot3(uint motion, int argument) => Log(41, motion, unchecked((uint)argument));
+		public void MotionSlot4(uint motion) => Log(42, motion);
+	}
+
+	// Order of the fixtures' globalsBefore/globalsAfter: 0xA8EA78, 0xA8EA98, 0xA8EAA4, 0xA8EAB0, 0xA8EAB4, 0xA8EAC0, 0xA8EACC.
+	private static uint[] FCapsuleGlobals() =>
+	[
+		Boss4MapObject.Model, CakeyaObject.Model, CapsuleObject.Model, InfoCapsuleObject.HiddenNodeFlags,
+		InfoCapsuleObject.Loader, CapMotoObject.Motion, CapMotoObject.LastClock,
+	];
+
+	private static void FSetCapsuleGlobals(uint[] values)
+	{
+		Boss4MapObject.Model = values[0];
+		CakeyaObject.Model = values[1];
+		CapsuleObject.Model = values[2];
+		InfoCapsuleObject.HiddenNodeFlags = values[3];
+		InfoCapsuleObject.Loader = values[4];
+		CapMotoObject.Motion = values[5];
+		CapMotoObject.LastClock = values[6];
+	}
+
+	private static uint[] FUInts(JsonElement vector, string name) => vector.GetProperty(name).EnumerateArray().Select(x => x.GetUInt32()).ToArray();
+
+	private static IEnumerable<uint[]> FCalls(JsonElement vector) =>
+		vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray());
+
+	[Fact]
+	public void CapsuleModelFactories_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00614CC8_capsule_models.json");
+		Assert.Equal(23, vectors.Length);
+		uint[] saved = FCapsuleGlobals();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint U(string name) => vector.GetProperty(name).GetUInt32();
+				FSetCapsuleGlobals(FUInts(vector, "globalsBefore"));
+				List<uint[]> calls = [];
+				FLoggingCapsuleHost host = new(calls) { Allocation = U("allocation"), LoaderModel = U("loaderModel"), FindResult = U("findResult") };
+				int entry = vector.GetProperty("entry").GetInt32();
+				switch (entry)
+				{
+					case 0x00614CC8:
+						Assert.Equal(U("returned"), Boss4MapObject.CreateModel(host));
+						break;
+					case 0x00615148:
+						Assert.Equal(U("returned"), CakeyaObject.CreateModel(host));
+						break;
+					case 0x006154BC:
+						Assert.Equal(U("returned"), CapsuleObject.CreateModel(host));
+						break;
+					case 0x0061586C:
+						Assert.Equal(U("returned"), InfoCapsuleObject.CreateLoader(host, host));
+						break;
+					case 0x00614F94:
+						CakeyaObject.ReleaseModel(host);
+						break;
+					case 0x0061530C:
+						CapsuleObject.ReleaseModel(host);
+						break;
+					case 0x006156C0:
+						InfoCapsuleObject.ReleaseLoader(host);
+						break;
+					default:
+						throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				Assert.Equal(FCalls(vector), calls);
+				Assert.Equal(FUInts(vector, "globalsAfter"), FCapsuleGlobals());
+				Assert.True(vector.GetProperty("otherGlobalsUnchanged").GetBoolean());
+				Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+			}
+		}
+		finally
+		{
+			FSetCapsuleGlobals(saved);
+		}
+	}
+
+	[Fact]
+	public void CapsuleObjectDestructors_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00614CC8_capsule_destructors.json");
+		Assert.Equal(20, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			RegionMemory memory = new RegionMemory().Map(address, instance);
+			uint[] stack = FUInts(vector, "stack");
+			List<uint[]> calls = [];
+			FLoggingCapsuleHost host = new(calls);
+			int entry = vector.GetProperty("entry").GetInt32();
+			switch (entry)
+			{
+				case 0x00614D70: CakeyaObject.Destroy(address, memory, host); break;
+				case 0x006151F0: CapsuleObject.Destroy(address, memory, host); break;
+				case 0x00615564: InfoCapsuleObject.Destroy(address, memory, host); break;
+				case 0x00615948: CapMotoObject.Destroy(address, memory, host); break;
+				case 0x00614D4C: CakeyaObject.DeletingDestroy(address, stack[0], memory, host); break;
+				case 0x006151CC: CapsuleObject.DeletingDestroy(address, stack[0], memory, host); break;
+				case 0x00615540: InfoCapsuleObject.DeletingDestroy(address, stack[0], memory, host); break;
+				case 0x00615924: CapMotoObject.DeletingDestroy(address, stack[0], memory, host); break;
+				default: throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+			}
+			Assert.Equal(FCalls(vector), calls);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+		}
+	}
+
+	[Fact]
+	public void CapsuleObjectConstructors_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00614CC8_capsule_constructors.json");
+		Assert.Equal(14, vectors.Length);
+		uint[] saved = FCapsuleGlobals();
+		int savedLobby = PsoBB.Net.GamePacketHandlers.LobbyMenuUseDeclaredCount;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint U(string name) => vector.GetProperty(name).GetUInt32();
+				byte[] Hex(string name) => Convert.FromHexString(vector.GetProperty(name).GetString()!);
+				uint address = U("objectAddress");
+				byte[] instance = Hex("objectHex");
+				byte[] loader = Hex("loaderHex");
+				byte[] parts = Hex("partsHex");
+				RegionMemory memory = new RegionMemory().Map(address, instance).Map(U("loader"), loader).Map(U("parts"), parts)
+					.Map(CapsuleObject.TypeWordGlobal, BitConverter.GetBytes(U("capsuleTypeWord")))
+					.Map(InfoCapsuleObject.TypeWordGlobal, BitConverter.GetBytes(U("infoCapsuleTypeWord")));
+				CapsuleObject.Model = U("loader");
+				InfoCapsuleObject.Loader = U("loader");
+				PsoBB.Net.GamePacketHandlers.LobbyMenuUseDeclaredCount = unchecked((int)U("lobbyFlag"));
+				uint[] stack = FUInts(vector, "stack");
+				List<uint[]> calls = [];
+				FLoggingCapsuleHost host = new(calls)
+				{
+					SessionKind = unchecked((int)U("sessionKind")), LoaderModel = U("loaderModel"), LoaderTextures = U("loaderTextures"),
+				};
+				int entry = vector.GetProperty("entry").GetInt32();
+				uint returned = entry switch
+				{
+					0x006153A8 => CapsuleObject.Construct(address, stack[0], stack[1], memory, host),
+					0x0061575C => InfoCapsuleObject.Construct(address, stack[0], stack[1], memory, host),
+					_ => throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}."),
+				};
+				Assert.Equal(U("returned"), returned);
+				Assert.Equal(FCalls(vector), calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("loaderHex").GetString(), Convert.ToHexString(loader).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("partsHex").GetString(), Convert.ToHexString(parts).ToLowerInvariant());
+				Assert.True(vector.GetProperty("inputsUnchanged").GetBoolean());
+				Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+			}
+		}
+		finally
+		{
+			FSetCapsuleGlobals(saved);
+			PsoBB.Net.GamePacketHandlers.LobbyMenuUseDeclaredCount = savedLobby;
+		}
+	}
+
+	[Fact]
+	public void CapsuleObjectDrawSteps_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00614CC8_capsule_renders.json");
+		Assert.Equal(32, vectors.Length);
+		uint[] saved = FCapsuleGlobals();
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint U(string name) => vector.GetProperty(name).GetUInt32();
+				uint address = U("objectAddress");
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] nodes = Convert.FromHexString(vector.GetProperty("nodesHex").GetString()!);
+				byte[] flags = BitConverter.GetBytes(U("flags"));
+				RegionMemory memory = new RegionMemory().Map(address, instance).Map(U("nodes"), nodes).Map(U("flagsAddress"), flags)
+					.Map(CapMotoObject.ClockAddress, BitConverter.GetBytes(U("clock")));
+				FSetCapsuleGlobals(FUInts(vector, "globalsBefore"));
+				List<uint[]> calls = [];
+				FLoggingCapsuleHost host = new(calls) { InView = unchecked((int)U("inView")) };
+				int entry = vector.GetProperty("entry").GetInt32();
+				switch (entry)
+				{
+					case 0x00614DD8: CakeyaObject.Draw(address, memory, host); break;
+					case 0x00615258: CapsuleObject.Draw(address, memory, host); break;
+					case 0x006155CC: InfoCapsuleObject.Draw(address, memory, host); break;
+					case 0x006159B0: CapMotoObject.Draw(address, memory, host); break;
+					case 0x006156AC: InfoCapsuleObject.AdvanceAngle(address, memory); break;
+					case 0x00615A2C: CapMotoObject.SyncMotion(memory, host); break;
+					default: throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				Assert.Equal(FCalls(vector), calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("nodesHex").GetString(), Convert.ToHexString(nodes).ToLowerInvariant());
+				Assert.True(vector.GetProperty("nodesUnchanged").GetBoolean());
+				Assert.Equal(U("flagsAfter"), BitConverter.ToUInt32(flags));
+				Assert.Equal(FUInts(vector, "globalsAfter"), FCapsuleGlobals());
+				Assert.True(vector.GetProperty("otherGlobalsUnchanged").GetBoolean());
+			}
+		}
+		finally
+		{
+			FSetCapsuleGlobals(saved);
+		}
+	}
+
+	[Fact]
+	public void CakeyaBlinkUpdate_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00614CC8_cakeya_update.json");
+		Assert.Equal(20, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			RegionMemory memory = new RegionMemory().Map(address, instance);
+			List<uint[]> calls = [];
+			FLoggingCapsuleHost host = new(calls) { RandomValues = new Queue<uint>(FUInts(vector, "random")) };
+			CakeyaObject.Update(address, memory, host);
+			Assert.Equal(FCalls(vector), calls);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+		}
+	}
+
+	private sealed class DLoggingMotionMapObjectHost(JsonElement vector, uint objectAddress) : IMotionMapObjectHost, ITaskObjectB252E0Host
+	{
+		public List<uint[]> Calls { get; } = [];
+		private void Log(uint ident, uint ecx, params uint[] args)
+		{
+			uint[] call = new uint[8];
+			call[0] = ident;
+			call[1] = ecx;
+			args.CopyTo(call, 2);
+			Calls.Add(call);
+		}
+		private uint Config(int index)
+		{
+			JsonElement config = vector.TryGetProperty("config", out JsonElement c) ? c : default;
+			return config.ValueKind == JsonValueKind.Array && index < config.GetArrayLength() ? config[index].GetUInt32() : 0;
+		}
+		public void ConstructBase(byte[] instance, uint argument) => Log(1, objectAddress, argument);
+		public void DestroyBase(byte[] instance) => Log(2, objectAddress);
+		public void Free(byte[] instance) => Log(3, 0, objectAddress);
+		public float GetCollisionRadius(byte[] instance, int index) { Log(4, objectAddress, (uint)index); return BitConverter.Int32BitsToSingle(unchecked((int)Config(0))); }
+		public void PushMatrix() => Log(5, 0);
+		public void TranslateMatrix(byte[] instance, int vectorOffset) => Log(6, objectAddress + (uint)vectorOffset);
+		public void RotateMatrixY(uint matrix, uint angle) => Log(7, matrix, angle);
+		public void BindTextures(uint textures) => Log(8, textures);
+		public void DrawMotionModel(uint model, uint motion, uint frame) => Log(9, 0, model, motion, frame);
+		public void DrawModel(uint model) => Log(10, 0, model);
+		public void PopMatrix() => Log(11, 0);
+		public int CheckPause() { Log(12, 0); return unchecked((int)Config(1)); }
+		public void UnregisterFieldEntity(byte[] instance) => Log(13, 0, objectAddress);
+		public void ReleaseColliders(byte[] instance) => Log(14, objectAddress);
+		public void EndOverlay() => Log(15, 0);
+		public void BeginOverlay() => Log(16, 0);
+		public void DrawSkinnedModel(uint model) => Log(17, model);
+		public void DrawAnimatedModel(uint model, uint motion, uint frame) => Log(18, model, motion, frame);
+		public void Hide(byte[] instance, int first, int second) => Log(19, objectAddress, (uint)first, (uint)second);
+		public uint GetArchiveModel(uint archive, int index) { Log(20, archive, (uint)index); return Config(2); }
+		public uint GetArchiveTextures(uint archive, int index) { Log(21, archive, (uint)index); return Config(3); }
+		public uint GetArchiveMotion(uint archive, int index) { Log(22, archive, (uint)index); return Config(4); }
+		public void ApplySpawn(byte[] instance, uint spawn) => Log(23, objectAddress, spawn);
+		public void InitializeColliders(byte[] instance, uint table, int count) => Log(24, objectAddress, table, (uint)count);
+		public void UpdateColliders(byte[] instance) => Log(25, 0, objectAddress);
+		public void RegisterFieldEntity(byte[] instance) => Log(26, objectAddress);
+		public void DeleteArchive(uint archive, int flags) => Log(27, archive, (uint)flags);
+		public uint Allocate(int size) { Log(28, 0, (uint)size); return Config(5); }
+		public void ConstructArchive(uint archive, int kind, uint descriptor, int arg2, int arg3, int arg4) =>
+			Log(29, archive, (uint)kind, descriptor, (uint)arg2, (uint)arg3, (uint)arg4);
+		public void FreeBuffer(uint buffer) => Log(30, 0, buffer);
+		public void DestroyTaskBase(byte[] instance) => Log(31, objectAddress);
+		public void DestroyB25338(byte[] instance) => Log(32, objectAddress);
+		public uint CheckDrawRange(byte[] instance, uint halfRange, uint range, uint height) { Log(33, objectAddress, halfRange, range, height); return Config(6); }
+		public uint CheckDraw(byte[] instance, uint first, uint second) { Log(34, objectAddress, first, second); return Config(7); }
+	}
+
+	private static void DAssertCalls(JsonElement vector, DLoggingMotionMapObjectHost host) =>
+		Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+
+	private static float DGlobalSingle(byte[] globals, int offset) => BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(globals.AsSpan(offset)));
+
+	private static int DSingleBits(float value) => BitConverter.SingleToInt32Bits(value);
+
+	[Fact]
+	public void MotionMapObject_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006131D0_motion_object.json");
+		Assert.Equal(81, vectors.Length);
+		float savedP1 = MotionMapObject.Parameter1, savedP2 = MotionMapObject.Parameter2, savedP3 = MotionMapObject.Parameter3;
+		int savedCount = PsoBB.Player.FieldEntityRegistry.NpcCount;
+		int savedArea = PsoBB.Scene.MapEventStateRegistry.CurrentAreaId;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint entry = vector.GetProperty("entry").GetUInt32();
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				byte[] globalsAfter = Convert.FromHexString(vector.GetProperty("globalsAfterHex").GetString()!);
+				uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(x => x.GetUInt32()).ToArray();
+				float[] m = vector.GetProperty("matrix").EnumerateArray().Select(x => BitConverter.Int32BitsToSingle(unchecked((int)x.GetUInt32()))).ToArray();
+				var view = new PsoBB.Mathematics.Matrix4x4(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
+				MotionMapObject.Parameter1 = DGlobalSingle(globals, 0x08);
+				MotionMapObject.Parameter2 = DGlobalSingle(globals, 0x0C);
+				MotionMapObject.Parameter3 = DGlobalSingle(globals, 0x10);
+				var host = new DLoggingMotionMapObjectHost(vector, address);
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				float StackSingle(int index) => BitConverter.Int32BitsToSingle(unchecked((int)stack[index]));
+				switch (entry)
+				{
+					case 0x006131D0: MotionMapObject.DeletingDestroy(instance, stack[0], host); break;
+					case 0x006131F4: MotionMapObject.Destroy(instance, host); break;
+					case 0x006132E4: MotionMapObject.Construct(instance, stack[0], host); Assert.Equal(address, returned); break;
+					case 0x00613244: Assert.Equal(returned, (uint)MotionMapObject.IsInView(instance, StackSingle(0), view, host)); break;
+					case 0x006132AC: Assert.Equal(returned, (uint)MotionMapObject.JustPassedFrame(instance, StackSingle(0))); break;
+					case 0x0061334C: MotionMapObject.Draw(instance, view, host); break;
+					case 0x0061345C: MotionMapObject.Update(instance, host); break;
+					case 0x0061347C: MotionMapObject.AdvanceFrame(instance); break;
+					case 0x006134A8: MotionMapObject.InitializeParameters(); break;
+					case 0x006134C8:
+					{
+						var entities = new byte[]?[16];
+						int k = 0;
+						foreach (JsonElement e in vector.GetProperty("entities").EnumerateArray())
+						{
+							entities[k++] = e.ValueKind == JsonValueKind.Null ? null : Convert.FromHexString(e.GetString()!);
+						}
+						PsoBB.Player.FieldEntityRegistry.NpcCount = vector.GetProperty("npcCount").GetInt32();
+						PsoBB.Scene.MapEventStateRegistry.CurrentAreaId = vector.GetProperty("area").GetInt32();
+						Assert.Equal(returned, (uint)MotionMapObject.IsPlayerNear(instance, StackSingle(0), entities));
+						break;
+					}
+					default: throw new InvalidOperationException($"unexpected entry {entry:X8}");
+				}
+				Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+				DAssertCalls(vector, host);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(DSingleBits(DGlobalSingle(globalsAfter, 0x08)), DSingleBits(MotionMapObject.Parameter1));
+				Assert.Equal(DSingleBits(DGlobalSingle(globalsAfter, 0x0C)), DSingleBits(MotionMapObject.Parameter2));
+				Assert.Equal(DSingleBits(DGlobalSingle(globalsAfter, 0x10)), DSingleBits(MotionMapObject.Parameter3));
+			}
+		}
+		finally
+		{
+			MotionMapObject.Parameter1 = savedP1;
+			MotionMapObject.Parameter2 = savedP2;
+			MotionMapObject.Parameter3 = savedP3;
+			PsoBB.Player.FieldEntityRegistry.NpcCount = savedCount;
+			PsoBB.Scene.MapEventStateRegistry.CurrentAreaId = savedArea;
+		}
+	}
+
+	[Fact]
+	public void BindObject_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006131D0_bind_object.json");
+		Assert.Equal(43, vectors.Length);
+		float savedP1 = BindObject.Parameter1, savedP2 = BindObject.Parameter2, savedP3 = BindObject.Parameter3;
+		uint savedArchive = BindObject.Archive, savedType = BindObject.TypeName, savedParent = MapObjectGlobals.FieldObjectParent;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint entry = vector.GetProperty("entry").GetUInt32();
+				uint address = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				byte[] globalsAfter = Convert.FromHexString(vector.GetProperty("globalsAfterHex").GetString()!);
+				uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(x => x.GetUInt32()).ToArray();
+				BindObject.Parameter1 = DGlobalSingle(globals, 0x14);
+				BindObject.Parameter2 = DGlobalSingle(globals, 0x18);
+				BindObject.Parameter3 = DGlobalSingle(globals, 0x1C);
+				BindObject.Archive = BinaryPrimitives.ReadUInt32LittleEndian(globals.AsSpan(0x20));
+				BindObject.TypeName = vector.GetProperty("typeWord").GetUInt32();
+				MapObjectGlobals.FieldObjectParent = vector.GetProperty("parent").GetUInt32();
+				var host = new DLoggingMotionMapObjectHost(vector, address);
+				uint returned = vector.GetProperty("returned").GetUInt32();
+				switch (entry)
+				{
+					case 0x00613538: BindObject.DeletingDestroy(instance, stack[0], host); break;
+					case 0x0061355C: BindObject.Destroy(instance, host); break;
+					case 0x006135C4: BindObject.Draw(instance, host); break;
+					case 0x00613644:
+					{
+						var memory = new RegionMemory();
+						uint holder = vector.GetProperty("holder").GetUInt32();
+						byte[] holderBytes = Convert.FromHexString(vector.GetProperty("holderHex").GetString()!);
+						byte[] holderCell = new byte[4];
+						BinaryPrimitives.WriteUInt32LittleEndian(holderCell, holder);
+						memory.Map(0x00A95AA8, holderCell);
+						if (holder != 0)
+						{
+							memory.Map(holder, holderBytes);
+							memory.Map(BinaryPrimitives.ReadUInt32LittleEndian(holderBytes.AsSpan(0x2C)), Convert.FromHexString(vector.GetProperty("registersHex").GetString()!));
+						}
+						BindObject.Update(instance, memory, host);
+						break;
+					}
+					case 0x00613694: BindObject.AdvanceFrame(instance); break;
+					case 0x006136C0: BindObject.ReleaseArchive(host); break;
+					case 0x00613758:
+					{
+						var memory = new RegionMemory().Map(vector.GetProperty("motion").GetUInt32(), Convert.FromHexString(vector.GetProperty("motionHex").GetString()!));
+						BindObject.Construct(instance, stack[0], memory, host);
+						Assert.Equal(address, returned);
+						break;
+					}
+					case 0x006138C0: BindObject.InitializeParameters(); break;
+					case 0x006138E0: Assert.Equal(returned, BindObject.LoadArchive(host)); break;
+					default: throw new InvalidOperationException($"unexpected entry {entry:X8}");
+				}
+				Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+				DAssertCalls(vector, host);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(DSingleBits(DGlobalSingle(globalsAfter, 0x14)), DSingleBits(BindObject.Parameter1));
+				Assert.Equal(DSingleBits(DGlobalSingle(globalsAfter, 0x18)), DSingleBits(BindObject.Parameter2));
+				Assert.Equal(DSingleBits(DGlobalSingle(globalsAfter, 0x1C)), DSingleBits(BindObject.Parameter3));
+				Assert.Equal(BinaryPrimitives.ReadUInt32LittleEndian(globalsAfter.AsSpan(0x20)), BindObject.Archive);
+			}
+		}
+		finally
+		{
+			BindObject.Parameter1 = savedP1;
+			BindObject.Parameter2 = savedP2;
+			BindObject.Parameter3 = savedP3;
+			BindObject.Archive = savedArchive;
+			BindObject.TypeName = savedType;
+			MapObjectGlobals.FieldObjectParent = savedParent;
+		}
+	}
+
+	[Fact]
+	public void TaskObjectB252E0Destructors_MatchUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006131D0_task_objects.json");
+		Assert.Equal(17, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint entry = vector.GetProperty("entry").GetUInt32();
+			uint address = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(x => x.GetUInt32()).ToArray();
+			var host = new DLoggingMotionMapObjectHost(vector, address);
+			switch (entry)
+			{
+				case 0x00613A28: TaskObjectB252E0.Destroy(instance, host); break;
+				case 0x00613964: TaskObjectB252E0.DeletingDestroy(instance, stack[0], host); break;
+				case 0x006139AC: TaskObjectB2530C.Destroy(instance, host); break;
+				case 0x00613988: TaskObjectB2530C.DeletingDestroy(instance, stack[0], host); break;
+				case 0x00613A78: TaskObjectB25338.DeletingDestroy(instance, stack[0], host.DestroyB25338, host); break;
+				default: throw new InvalidOperationException($"unexpected entry {entry:X8}");
+			}
+			Assert.True(vector.GetProperty("exceptionListRestored").GetBoolean());
+			DAssertCalls(vector, host);
+			Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+		}
+	}
+
+	private sealed class ELoggingDarkFalzHost(uint objectAddress, uint visible, uint[] output) : PsoBB.Game.IDarkFalzSceneryHost
+	{
+		private uint _allocation = 0x40160000;
+		public List<string> Calls { get; } = [];
+		private void Log(uint ident, uint ecx = 0, uint edx = 0, params uint[] args)
+		{
+			uint[] call = new uint[8];
+			call[0] = ident;
+			call[1] = ecx;
+			call[2] = edx;
+			args.CopyTo(call, 3);
+			Calls.Add(string.Join(",", call));
+		}
+		private static uint Bits(float value) => BitConverter.SingleToUInt32Bits(value);
+		public void ConstructTaskBase(byte[] instance, uint parent) => Log(1, objectAddress, 0, parent);
+		public void DestroyBase(byte[] instance) => Log(2, objectAddress);
+		public void Free(byte[] instance) => Log(3, 0, 0, objectAddress);
+		public void FreeMemory(uint block) => Log(4, 0, 0, block);
+		public void DeleteArchive(uint archive, int flags) => Log(5, archive, 0, (uint)flags);
+		public void ApplySpawn(byte[] instance, uint spawn) => Log(6, objectAddress, 0, spawn);
+		public uint GetLoaderModel(uint loader, int index) { Log(7, loader, 0, (uint)index); return unchecked(0x40170000u + ((uint)index << 6)); }
+		public uint GetLoaderTextures(uint loader, int index) { Log(8, loader, 0, (uint)index); return unchecked(0x40172000u + ((uint)index << 4)); }
+		public uint Allocate(int size) { Log(9, 0, 0, (uint)size); uint block = _allocation; _allocation += 0x100; return block; }
+		public uint CheckDraw(byte[] instance, uint first, uint second) { Log(10, objectAddress, 0, first, second); return visible; }
+		public void PushMatrixCopy() => Log(11);
+		public void TranslateByVector(ReadOnlySpan<byte> vector) =>
+			Log(12, 0, 0, BinaryPrimitives.ReadUInt32LittleEndian(vector), BinaryPrimitives.ReadUInt32LittleEndian(vector[4..]), BinaryPrimitives.ReadUInt32LittleEndian(vector[8..]));
+		public void BindTextures(uint textures) => Log(13, textures);
+		public void Translate(uint matrix, float x, float y, float z) => Log(14, matrix, 0, Bits(x), Bits(y), Bits(z));
+		public void RotateMatrixY(uint matrix, uint angle) => Log(15, matrix, angle);
+		public void DrawMotionModel(uint model, uint motion, uint frame) => Log(16, model, motion, frame);
+		public void PopMatrix() => Log(17);
+		public void RotateMatrixZ(uint matrix, uint angle) => Log(18, matrix, angle);
+		public void RotateMatrixX(uint matrix, uint angle) => Log(19, matrix, angle);
+		public void DrawModel(uint model) => Log(20, model);
+		public void PushMatrix(uint source) => Log(21, source);
+		public (float X, float Y, float Z) TransformVector(uint matrix, uint source, uint destination, float x, float y, float z)
+		{
+			Log(22, matrix, source, Bits(x), Bits(y), Bits(z), 0, destination);
+			return (BitConverter.UInt32BitsToSingle(output[0]), BitConverter.UInt32BitsToSingle(output[1]), BitConverter.UInt32BitsToSingle(output[2]));
+		}
+		public void PopMatrices(int count) => Log(23, (uint)count);
+	}
+
+	private static List<string> EDarkFalzCalls(JsonElement vector) =>
+		vector.GetProperty("calls").EnumerateArray().Select(call => string.Join(",", call.EnumerateArray().Select(value => value.GetUInt32()))).ToList();
+
+	private static byte[] EDarkFalzModels()
+	{
+		byte[] image = new byte[0x2000];
+		for (int index = 0; index < 8; index++)
+		{
+			BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(0x40 * index + 4), (uint)(0x40171000 + 0x40 * index));
+			BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(0x1000 + 0x40 * index + 0x14), (uint)(0x3F800000 + 0x10101 * index));
+		}
+		return image;
+	}
+
+	private static (Func<int> Rand, Func<int> Used) EDarkFalzRandSource(JsonElement vector)
+	{
+		int[] values = vector.GetProperty("rands").EnumerateArray().Select(value => value.GetInt32()).ToArray();
+		int next = 0;
+		return (() => values[next++], () => next);
+	}
+
+	[Fact]
+	public void DarkFalzSceneryLifecycle_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00613A9C_lifecycle.json");
+		Assert.Equal(22, vectors.Length);
+		uint savedArchive = PsoBB.Game.DarkFalzScenery.Archive;
+		uint savedParent = PsoBB.Game.DarkFalzScenery.ParentRoot;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint entry = vector.GetProperty("entry").GetUInt32();
+				uint objectAddress = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				ELoggingDarkFalzHost host = new(objectAddress, 0, [0, 0, 0]);
+				PsoBB.Game.DarkFalzScenery.Archive = vector.TryGetProperty("archive", out JsonElement archive) ? archive.GetUInt32() : 0;
+				PsoBB.Game.DarkFalzScenery.ParentRoot = vector.TryGetProperty("parent", out JsonElement parent) ? parent.GetUInt32() : 0;
+				switch (entry)
+				{
+					case 0x00613A9C:
+						PsoBB.Game.DarkFalzTower.Destroy(instance, host);
+						break;
+					case 0x00613B10:
+						PsoBB.Game.DarkFalzRocks.Destroy(instance, host);
+						break;
+					case 0x00613AEC:
+						PsoBB.Game.DarkFalzRocks.DeletingDestroy(instance, vector.GetProperty("flags").GetUInt32(), host);
+						break;
+					case 0x00613BDC:
+						PsoBB.Game.DarkFalzScenery.ReleaseArchive(host);
+						Assert.Equal(vector.GetProperty("archiveAfter").GetUInt32(), PsoBB.Game.DarkFalzScenery.Archive);
+						break;
+					case 0x00613BFC:
+						PsoBB.Game.DarkFalzScenery.ConstructBase(instance, host);
+						break;
+					case 0x00614390:
+						PsoBB.Game.DarkFalzTower.Construct(instance, vector.GetProperty("spawn").GetUInt32(), host);
+						break;
+					default:
+						throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(EDarkFalzCalls(vector), host.Calls);
+			}
+		}
+		finally
+		{
+			PsoBB.Game.DarkFalzScenery.Archive = savedArchive;
+			PsoBB.Game.DarkFalzScenery.ParentRoot = savedParent;
+		}
+	}
+
+	[Fact]
+	public void DarkFalzRocksConstruct_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00613A9C_rocks_construct.json");
+		Assert.Equal(11, vectors.Length);
+		uint savedArchive = PsoBB.Game.DarkFalzScenery.Archive;
+		uint savedParent = PsoBB.Game.DarkFalzScenery.ParentRoot;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint objectAddress = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] allocation = Enumerable.Repeat((byte)0xCD, 0x800).ToArray();
+				RegionMemory memory = new RegionMemory().Map(vector.GetProperty("allocationBase").GetUInt32(), allocation).Map(0x40170000, EDarkFalzModels());
+				ELoggingDarkFalzHost host = new(objectAddress, 0, [0, 0, 0]);
+				(Func<int> rand, Func<int> used) = EDarkFalzRandSource(vector);
+				PsoBB.Game.DarkFalzScenery.Archive = vector.GetProperty("archive").GetUInt32();
+				PsoBB.Game.DarkFalzScenery.ParentRoot = vector.GetProperty("parent").GetUInt32();
+				PsoBB.Game.DarkFalzRocks.Construct(instance, vector.GetProperty("spawn").GetUInt32(), rand, memory, host);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("allocationAfterHex").GetString(), Convert.ToHexString(allocation).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("randUsed").GetInt32(), used());
+				Assert.Equal(EDarkFalzCalls(vector), host.Calls);
+			}
+		}
+		finally
+		{
+			PsoBB.Game.DarkFalzScenery.Archive = savedArchive;
+			PsoBB.Game.DarkFalzScenery.ParentRoot = savedParent;
+		}
+	}
+
+	[Fact]
+	public void DarkFalzRocksUpdate_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00613A9C_rocks_update.json");
+		Assert.Equal(8, vectors.Length);
+		uint savedArchive = PsoBB.Game.DarkFalzScenery.Archive;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint objectAddress = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] allocation = Convert.FromHexString(vector.GetProperty("allocationHex").GetString()!);
+				RegionMemory memory = new RegionMemory().Map(vector.GetProperty("allocationBase").GetUInt32(), allocation).Map(0x40170000, EDarkFalzModels());
+				ELoggingDarkFalzHost host = new(objectAddress, 0, [0, 0, 0]);
+				(Func<int> rand, Func<int> used) = EDarkFalzRandSource(vector);
+				PsoBB.Game.DarkFalzScenery.Archive = vector.GetProperty("archive").GetUInt32();
+				PsoBB.Game.DarkFalzRocks.Update(instance, rand, memory, host);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("allocationAfterHex").GetString(), Convert.ToHexString(allocation).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("randUsed").GetInt32(), used());
+				Assert.Equal(EDarkFalzCalls(vector), host.Calls);
+			}
+		}
+		finally
+		{
+			PsoBB.Game.DarkFalzScenery.Archive = savedArchive;
+		}
+	}
+
+	[Fact]
+	public void DarkFalzSceneryRender_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00613A9C_render.json");
+		Assert.Equal(10, vectors.Length);
+		foreach (JsonElement vector in vectors)
+		{
+			uint objectAddress = vector.GetProperty("objectAddress").GetUInt32();
+			byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+			byte[] allocation = Convert.FromHexString(vector.GetProperty("allocationHex").GetString()!);
+			RegionMemory memory = new RegionMemory().Map(vector.GetProperty("allocationBase").GetUInt32(), allocation);
+			ELoggingDarkFalzHost host = new(objectAddress, vector.GetProperty("visible").GetUInt32(), [0, 0, 0]);
+			if (vector.GetProperty("entry").GetUInt32() == 0x00613C34)
+			{
+				PsoBB.Game.DarkFalzBirds.Render(instance, memory, host);
+			}
+			else
+			{
+				PsoBB.Game.DarkFalzRocks.Render(instance, memory, host);
+			}
+			Assert.Equal(EDarkFalzCalls(vector), host.Calls);
+		}
+	}
+
+	[Fact]
+	public void DarkFalzBirdsUpdate_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("00613A9C_birds_update.json");
+		Assert.Equal(12, vectors.Length);
+		uint[] savedStep = PsoBB.Game.DarkFalzBirds.ScratchStep;
+		uint[] savedOffset = PsoBB.Game.DarkFalzBirds.ScratchOffset;
+		static uint[] Words(byte[] bytes, int start) =>
+			[BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(start)), BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(start + 4)), BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(start + 8))];
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint objectAddress = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] instance = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				PsoBB.Game.DarkFalzBirds.ScratchStep = Words(globals, 0);
+				PsoBB.Game.DarkFalzBirds.ScratchOffset = Words(globals, 12);
+				uint[] output = vector.GetProperty("output").EnumerateArray().Select(value => value.GetUInt32()).ToArray();
+				ELoggingDarkFalzHost host = new(objectAddress, 0, output);
+				(Func<int> rand, Func<int> used) = EDarkFalzRandSource(vector);
+				PsoBB.Game.DarkFalzBirds.Update(instance, rand, host);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(instance).ToLowerInvariant());
+				byte[] after = new byte[24];
+				for (int k = 0; k < 3; k++)
+				{
+					BinaryPrimitives.WriteUInt32LittleEndian(after.AsSpan(4 * k), PsoBB.Game.DarkFalzBirds.ScratchStep[k]);
+					BinaryPrimitives.WriteUInt32LittleEndian(after.AsSpan(12 + 4 * k), PsoBB.Game.DarkFalzBirds.ScratchOffset[k]);
+				}
+				Assert.Equal(vector.GetProperty("globalsAfterHex").GetString(), Convert.ToHexString(after).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("randUsed").GetInt32(), used());
+				Assert.Equal(EDarkFalzCalls(vector), host.Calls);
+			}
+		}
+		finally
+		{
+			PsoBB.Game.DarkFalzBirds.ScratchStep = savedStep;
+			PsoBB.Game.DarkFalzBirds.ScratchOffset = savedOffset;
+		}
+	}
+
+	private sealed class GLoggingChatTriggerHost(JsonElement vector) : IChatTriggerHost, ICapMotoSetupHost
+	{
+		private readonly Queue<uint> _allocations = new(vector.GetProperty("allocations").EnumerateArray().Select(e => e.GetUInt32()));
+		private readonly Queue<int> _matches = new(vector.GetProperty("matches").EnumerateArray().Select(e => e.GetInt32()));
+		private readonly uint[] _config = vector.GetProperty("config").EnumerateArray().Select(e => e.GetUInt32()).ToArray();
+		public List<uint[]> Calls { get; } = [];
+		public List<string> Packets { get; } = [];
+		public string ColorHex { get; private set; } = "";
+		private uint Config(int index) => index < _config.Length ? _config[index] : 0;
+		private void Log(uint ident, uint ecx, params uint[] args)
+		{
+			uint[] call = new uint[8];
+			call[0] = ident;
+			call[1] = ecx;
+			args.CopyTo(call, 2);
+			Calls.Add(call);
+		}
+		public void Free(uint instance) => Log(1, 0, instance);
+		public uint Allocate(int size) { Log(2, 0, (uint)size); return _allocations.Dequeue(); }
+		public uint New(int size) { Log(3, 0, (uint)size); return _allocations.Dequeue(); }
+		public void ConstructTaskObject(uint instance, uint parent) => Log(4, instance, parent);
+		public void DestroyTaskObject(uint instance) => Log(5, instance);
+		public void ConstructEntity(uint instance, uint parent) => Log(6, instance, parent);
+		public void DestroyEntity(uint instance) => Log(7, instance);
+		public void ApplySpawn(uint instance, uint spawn) => Log(8, instance, spawn);
+		public void Delete(uint block) => Log(9, 0, block);
+		public void FreeFile(uint file) => Log(10, 0, file);
+		public void DeleteArchive(uint archive, int flags) => Log(11, archive, (uint)flags);
+		public void ConstructArchive(uint archive, int kind, uint descriptor, int arg2, int arg3, int arg4) =>
+			Log(12, archive, (uint)kind, descriptor, (uint)arg2, (uint)arg3, (uint)arg4);
+		public uint CreateMotion(int kind, uint node, int mode) { Log(13, 0, (uint)kind, node, (uint)mode); return Config(0); }
+		public void ConstructBase(uint instance, uint parent) => Log(14, instance, parent);
+		public void InitializeColliders(uint instance, uint table, int count) => Log(15, instance, table, (uint)count);
+		public void PlaceColliders(uint instance) => Log(16, 0, instance);
+		public void RegisterFieldEntity(uint instance) => Log(17, instance);
+		public void DeleteMotion(uint motion, int flags) => Log(18, motion, (uint)flags);
+		public int MatchKeyword(uint message, uint keyword, uint version) { Log(19, 0, message, keyword, version); return _matches.Dequeue(); }
+		public void ConstructScriptThread(uint thread, uint holder, uint label) => Log(20, thread, holder, label);
+		public void AttachTask(uint instance, uint parent) => Log(21, instance, parent);
+		public void DispatchSubcommand(byte[] record) { Log(22, 0); Packets.Add(Convert.ToHexString(record).ToLowerInvariant()); }
+		public byte IsLabelRunning(uint label) { Log(23, 0, label); return (byte)Config(1); }
+		public int IsTaskLive(uint task) { Log(24, task); return unchecked((int)Config(2)); }
+		public uint GetPlayer(uint slot) { Log(25, 0, slot); return Config(3); }
+		public int IsDebugDrawEnabled() { Log(26, 0); return unchecked((int)Config(4)); }
+		public void DrawRange(uint center, float radius, ReadOnlySpan<float> color)
+		{
+			Log(27, 0, center, unchecked((uint)BitConverter.SingleToInt32Bits(radius)));
+			byte[] bytes = new byte[16];
+			for (int i = 0; i < 4; i++)
+				BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4 * i), BitConverter.SingleToInt32Bits(color[i]));
+			ColorHex = Convert.ToHexString(bytes).ToLowerInvariant();
+		}
+	}
+
+	private static readonly (int Offset, Func<uint> Get, Action<uint> Set)[] GChatTriggerGlobals =
+	[
+		(0x00, () => PsoBB.Game.CapMotoObject.Motion, v => PsoBB.Game.CapMotoObject.Motion = v),
+		(0x04, () => PsoBB.Game.CapMotoObject.MotionSource, v => PsoBB.Game.CapMotoObject.MotionSource = v),
+		(0x08, () => PsoBB.Game.CapMotoObject.MotionState, v => PsoBB.Game.CapMotoObject.MotionState = v),
+		(0x0C, () => PsoBB.Game.CapMotoObject.LastClock, v => PsoBB.Game.CapMotoObject.LastClock = v),
+		(0x10, () => PsoBB.Game.CapMotoObject.Archive, v => PsoBB.Game.CapMotoObject.Archive = v),
+		(0x1C, () => PsoBB.Game.PlayerMessageBoard.Instance, v => PsoBB.Game.PlayerMessageBoard.Instance = v),
+		(0x2C, () => PsoBB.Game.ChatTriggerObject.Manager, v => PsoBB.Game.ChatTriggerObject.Manager = v),
+		(0x30, () => PsoBB.Game.ChatTriggerObject.KeywordTable, v => PsoBB.Game.ChatTriggerObject.KeywordTable = v),
+	];
+
+	private static void GRunChatTriggerFixture(string name, int count)
+	{
+		JsonElement[] vectors = GoldenVectors.Load(name);
+		Assert.Equal(count, vectors.Length);
+		uint[] savedGlobals = GChatTriggerGlobals.Select(g => g.Get()).ToArray();
+		byte savedVersion = PsoBB.Save.CharacterSaveLoad.PlayerVersion;
+		int savedArea = PsoBB.Scene.MapEventStateRegistry.CurrentAreaId;
+		uint savedDisplay = PsoBB.Scenes.Scene2TransitionOverlay.DisplayId;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint entry = vector.GetProperty("entry").GetUInt32();
+				uint[] stack = vector.GetProperty("stack").EnumerateArray().Select(e => e.GetUInt32()).ToArray();
+				uint ecx = vector.GetProperty("ecx").GetUInt32();
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				foreach ((int offset, _, Action<uint> set) in GChatTriggerGlobals)
+					set(BinaryPrimitives.ReadUInt32LittleEndian(globals.AsSpan(offset)));
+				foreach (JsonElement prop in vector.GetProperty("props").EnumerateArray())
+				{
+					uint address = prop[0].GetUInt32();
+					uint propValue = prop[1].GetUInt32();
+					if (address == 0x00A9CD44)
+						PsoBB.Save.CharacterSaveLoad.PlayerVersion = (byte)propValue;
+					else if (address == 0x00AAFCA0)
+						PsoBB.Scene.MapEventStateRegistry.CurrentAreaId = unchecked((int)propValue);
+					else if (address == 0x00A9C4F4)
+						PsoBB.Scenes.Scene2TransitionOverlay.DisplayId = propValue;
+				}
+				RegionMemory memory = new();
+				List<(uint Address, byte[] Bytes, string After)> regions = [];
+				foreach (JsonElement region in vector.GetProperty("regions").EnumerateArray())
+				{
+					byte[] bytes = Convert.FromHexString(region[1].GetString()!);
+					memory.Map(region[0].GetUInt32(), bytes);
+					regions.Add((region[0].GetUInt32(), bytes, region[2].GetString()!));
+				}
+				GLoggingChatTriggerHost host = new(vector);
+				uint? returned = null;
+				switch (entry)
+				{
+					case 0x00615A54: PsoBB.Game.CapMotoObject.Release(host); break;
+					case 0x00615B14: returned = PsoBB.Game.CapMotoObject.Construct(memory, ecx, stack[0], host); break;
+					case 0x00615BEC: returned = PsoBB.Game.CapMotoObject.Load(memory, host); break;
+					case 0x00615CF0: PsoBB.Game.ChatTriggerObject.Destroy(memory, ecx, host); break;
+					case 0x00615CCC: PsoBB.Game.ChatTriggerObject.DeletingDestroy(memory, ecx, stack[0], host); break;
+					case 0x00615D64: PsoBB.Game.ChatTriggerManager.Destroy(memory, ecx, host); break;
+					case 0x00615D40: PsoBB.Game.ChatTriggerManager.DeletingDestroy(memory, ecx, stack[0], host); break;
+					case 0x00615E54: PsoBB.Game.ChatTriggerObject.ReleaseKeywordTable(host); break;
+					case 0x00615F58: returned = PsoBB.Game.ChatTriggerManager.Construct(memory, ecx, stack[0], host); break;
+					case 0x006162F4: PsoBB.Game.ChatTriggerObject.ApplySettings(memory, ecx); break;
+					case 0x00615F84: PsoBB.Game.ChatTriggerObject.Construct(memory, ecx, stack[0], stack[1], host); break;
+					case 0x00615E70: returned = PsoBB.Game.ChatTriggerObject.Create(memory, stack[0], host); break;
+					case 0x006163A0: PsoBB.Game.ChatTriggerObject.HandleMessage(memory, stack[0], host); break;
+					case 0x006165AC: PsoBB.Game.ChatTriggerObject.CheckRange(memory, ecx, host); break;
+					case 0x00616538: PsoBB.Game.ChatTriggerObject.Update(memory, ecx, host); break;
+					case 0x006165F4: PsoBB.Game.ChatTriggerObject.DrawRangeMarker(memory, ecx, host); break;
+					case 0x00616928: PsoBB.Game.PlayerMessageBoard.Create(memory, stack[0], host); break;
+					case 0x00615DBC: PsoBB.Game.PlayerMessageBoard.DeletingDestroy(memory, ecx, stack[0], host); break;
+					case 0x00616A04: PsoBB.Game.PlayerMessageBoard.Step(memory, ecx); break;
+					case 0x00616A2C: PsoBB.Game.PlayerMessageBoard.Show(memory, unchecked((ushort)stack[0]), stack[1]); break;
+					default: throw new InvalidOperationException($"unexpected entry {entry:X8}");
+				}
+				string label = $"{name} entry {entry:X8}";
+				if (returned is uint value)
+					Assert.True(vector.GetProperty("returned").GetUInt32() == value, label);
+				uint[][] expectedCalls = vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(e => e.GetUInt32()).ToArray()).ToArray();
+				Assert.Equal(expectedCalls.Length, host.Calls.Count);
+				for (int i = 0; i < expectedCalls.Length; i++)
+					Assert.Equal(expectedCalls[i], host.Calls[i]);
+				Assert.Equal(vector.GetProperty("packets").EnumerateArray().Select(e => e.GetString()!).ToArray(), host.Packets.ToArray());
+				Assert.Equal(vector.GetProperty("colorHex").GetString(), host.ColorHex);
+				foreach ((uint address, byte[] bytes, string after) in regions)
+					Assert.True(after == Convert.ToHexString(bytes).ToLowerInvariant(), $"{label} region {address:X8}");
+				byte[] globalsAfter = Convert.FromHexString(vector.GetProperty("globalsAfterHex").GetString()!);
+				foreach ((int offset, Func<uint> get, _) in GChatTriggerGlobals)
+					Assert.True(BinaryPrimitives.ReadUInt32LittleEndian(globalsAfter.AsSpan(offset)) == get(), $"{label} global +{offset:X2}");
+			}
+		}
+		finally
+		{
+			for (int i = 0; i < GChatTriggerGlobals.Length; i++)
+				GChatTriggerGlobals[i].Set(savedGlobals[i]);
+			PsoBB.Save.CharacterSaveLoad.PlayerVersion = savedVersion;
+			PsoBB.Scene.MapEventStateRegistry.CurrentAreaId = savedArea;
+			PsoBB.Scenes.Scene2TransitionOverlay.DisplayId = savedDisplay;
+		}
+	}
+
+	[Fact]
+	public void CapMotoObjectSetup_MatchesUnicornGolden() => GRunChatTriggerFixture("00615A54_cap_moto.json", 9);
+
+	[Fact]
+	public void ChatTriggerObjectLifecycle_MatchesUnicornGolden() => GRunChatTriggerFixture("00615A54_chat_trigger.json", 41);
+
+	[Fact]
+	public void ChatTriggerObjectStep_MatchesUnicornGolden() => GRunChatTriggerFixture("00615A54_chat_trigger_step.json", 33);
+
+	[Fact]
+	public void PlayerMessageBoard_MatchesUnicornGolden() => GRunChatTriggerFixture("00615A54_message_board.json", 19);
+
+	private sealed class CLoggingBreakableTriggerHost : IBreakableTriggerHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public byte[]? Submitted { get; private set; }
+		public Queue<uint> FlagResults { get; } = new();
+		public Queue<uint> AliveResults { get; } = new();
+		public uint Allocation { get; set; }
+		public int Locked { get; set; }
+		public uint Found { get; set; }
+		private void Log(params uint[] call) => Calls.Add(call);
+		public void ConstructBase(uint instance, uint parent) => Log(1, instance, parent);
+		public void ApplyArgument(uint instance, uint argument) => Log(2, instance, argument);
+		public void FinishBaseConstruct(uint instance) => Log(3, instance);
+		public void InitializeColliders(uint instance, uint table, int count) => Log(4, instance, table, (uint)count);
+		public void SetColliderFlags(uint instance, int collider, uint bits) => Log(5, instance, (uint)collider, bits);
+		public void ClearColliderFlags(uint instance, int collider, uint bits) => Log(6, instance, (uint)collider, bits);
+		public void RegisterFieldEntity(uint instance) => Log(7, instance);
+		public void SpawnEffect(uint position, int kind) => Log(8, 0, position, (uint)kind);
+		public byte IsSwitchFlagSet(int flag) { Log(9, 0, (uint)flag); return unchecked((byte)FlagResults.Dequeue()); }
+		public void SetSwitchFlag(int flag, int area) => Log(10, 0, unchecked((uint)flag), unchecked((uint)area));
+		public void Submit(byte[] record) { Log(11, 0); Submitted = (byte[])record.Clone(); }
+		public uint IsAlive(uint task) { Log(12, task); return AliveResults.Dequeue(); }
+		public uint Allocate(int size) { Log(13, 0, (uint)size); return Allocation; }
+		public void ConstructScriptThread(uint thread, uint holder, int label) => Log(14, thread, holder, unchecked((uint)label));
+		public void SetParent(uint task, uint parent) => Log(15, task, parent);
+		public void ShowLabel(uint instance, int value) => Log(16, 0, instance, unchecked((uint)value));
+		public int IsInputLocked() { Log(17, 0); return Locked; }
+		public void RunBrokenStep(uint instance) => Log(18, instance);
+		public uint FindEntity(int id) { Log(19, 0, (uint)id); return Found; }
+		public void ApplyState(uint entity, short state, uint flag) => Log(20, entity, unchecked((uint)(int)state), flag);
+	}
+
+	[Fact]
+	public void BreakableTriggerObject_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006123CC_breakable.json");
+		Assert.Equal(100, vectors.Length);
+		const uint Attacker = 0x40153000, SetRecord = 0x40152000, Message = 0x40154000, Entity = 0x40156000, Record = 0x40158000, Region = 0x401FF000;
+		const int RegionLength = 0x42000;
+		byte[] pristine = Enumerable.Range(0, RegionLength).Select(k => unchecked((byte)(k * 7 + 3))).ToArray();
+		int savedArea = PsoBB.Scene.MapEventStateRegistry.CurrentAreaId;
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint entry = vector.GetProperty("entry").GetUInt32();
+				uint instance = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] obj = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] attacker = new byte[0x330];
+				JsonElement[] attackerFields = vector.GetProperty("attacker").EnumerateArray().ToArray();
+				bool hasAttacker = attackerFields.Length == 2;
+				if (hasAttacker)
+				{
+					BinaryPrimitives.WriteUInt16LittleEndian(attacker.AsSpan(0x1C), (ushort)attackerFields[0].GetInt32());
+					BinaryPrimitives.WriteUInt16LittleEndian(attacker.AsSpan(0x32C), (ushort)attackerFields[1].GetInt32());
+				}
+				byte[] set = new byte[8];
+				JsonElement setIndex = vector.GetProperty("setIndex");
+				if (setIndex.ValueKind != JsonValueKind.Null)
+					BinaryPrimitives.WriteInt16LittleEndian(set.AsSpan(4), unchecked((short)setIndex.GetInt32()));
+				JsonElement messageElement = vector.GetProperty("message");
+				bool hasMessage = messageElement.ValueKind != JsonValueKind.Null;
+				byte[] message = new byte[4];
+				if (hasMessage)
+					BinaryPrimitives.WriteUInt16LittleEndian(message, unchecked((ushort)messageElement.GetInt32()));
+				byte[] entity = Convert.FromHexString(vector.GetProperty("entityHex").GetString()!);
+				string recordHex = vector.GetProperty("recordHex").GetString()!;
+				byte[] record = recordHex.Length > 0 ? Convert.FromHexString(recordHex) : new byte[0x14];
+				byte[] region = (byte[])pristine.Clone();
+				byte[] holders = new byte[8];
+				BinaryPrimitives.WriteUInt32LittleEndian(holders, vector.GetProperty("activeHolder").GetUInt32());
+				BinaryPrimitives.WriteUInt32LittleEndian(holders.AsSpan(4), vector.GetProperty("idleHolder").GetUInt32());
+				var memory = new RegionMemory().Map(instance, obj).Map(Attacker, attacker).Map(SetRecord, set).Map(Message, message).Map(Entity, entity)
+					.Map(Record, record).Map(Region, region).Map(0x00AB02BC, BitConverter.GetBytes(0x40200000u)).Map(0x00A95AA4, holders)
+					.Map(0x00ACA384, BitConverter.GetBytes(vector.GetProperty("threadParent").GetUInt32()))
+					.Map(0x00ACA350, BitConverter.GetBytes(vector.GetProperty("baseParent").GetUInt32()));
+				PsoBB.Scene.MapEventStateRegistry.CurrentAreaId = vector.GetProperty("area").GetInt32();
+				var host = new CLoggingBreakableTriggerHost
+				{
+					Allocation = vector.GetProperty("allocation").GetUInt32(),
+					Locked = vector.GetProperty("locked").GetInt32(),
+					Found = vector.GetProperty("found").GetUInt32(),
+				};
+				foreach (JsonElement value in vector.GetProperty("flagResults").EnumerateArray())
+					host.FlagResults.Enqueue(value.GetUInt32());
+				foreach (JsonElement value in vector.GetProperty("aliveResults").EnumerateArray())
+					host.AliveResults.Enqueue(value.GetUInt32());
+				uint attackerAddress = hasAttacker ? Attacker : 0;
+				float? floatResult = null;
+				switch (entry)
+				{
+					case 0x006123E0:
+						floatResult = BreakableTriggerObject.TakeHit(instance, attackerAddress, memory, host);
+						break;
+					case 0x006123CC:
+						floatResult = BreakableTriggerObject.TakeHitSlot5C(instance, attackerAddress, memory, host);
+						break;
+					case 0x00612760:
+						floatResult = BreakableTriggerObject.TakeHitSlot60(instance, attackerAddress, memory, host);
+						break;
+					case 0x00612774:
+						floatResult = BreakableTriggerObject.TakeHitSlot64(instance, attackerAddress, memory, host);
+						break;
+					case 0x00612800:
+						Assert.Equal(vector.GetProperty("result").GetUInt32(), BreakableTriggerObject.Construct(instance, 0x4015A000, memory, host));
+						break;
+					case 0x006128D0:
+						BreakableTriggerObject.Configure(instance, memory, host);
+						break;
+					case 0x006129F4:
+						BreakableTriggerObject.Update(instance, memory, host);
+						break;
+					case 0x00612A2C:
+						BreakableTriggerObject.CheckBreak(instance, memory, host);
+						break;
+					case 0x00612B6C:
+						BreakableTriggerObject.SetState(instance, hasMessage ? Message : 0, vector.GetProperty("flag").GetUInt32(), memory, host);
+						break;
+					case 0x00612BF0:
+						BreakableTriggerObject.Hide(instance, host);
+						break;
+					case 0x00612BFC:
+						BreakableTriggerObject.HandleRecord(recordHex.Length > 0 ? Record : 0, memory, host);
+						break;
+					default:
+						throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				if (floatResult is float result)
+					Assert.Equal(vector.GetProperty("floatResult").GetUInt32(), BitConverter.SingleToUInt32Bits(result));
+				Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+				Assert.Equal(vector.GetProperty("submittedHex").GetString(), host.Submitted is null ? "" : Convert.ToHexString(host.Submitted).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(obj).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("entityAfterHex").GetString(), Convert.ToHexString(entity).ToLowerInvariant());
+				var changes = Enumerable.Range(0, RegionLength / 2).Select(i => 2 * i)
+					.Where(k => region[k] != pristine[k] || region[k + 1] != pristine[k + 1])
+					.Select(k => new long[] { k, BinaryPrimitives.ReadUInt16LittleEndian(region.AsSpan(k)) });
+				Assert.Equal(vector.GetProperty("tableChanges").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetInt64()).ToArray()), changes);
+			}
+		}
+		finally
+		{
+			PsoBB.Scene.MapEventStateRegistry.CurrentAreaId = savedArea;
+		}
+	}
+
+	private sealed class CLoggingLaserGuardHost : ILaserGuardHost
+	{
+		public List<uint[]> Calls { get; } = [];
+		public int Episode { get; set; }
+		public uint Check { get; set; }
+		public Queue<uint> Allocations { get; } = new();
+		public Queue<uint> TextureLists { get; } = new();
+		public uint TextureRecord { get; set; }
+		private void Log(params uint[] call) => Calls.Add(call);
+		public void UnregisterFieldEntity(uint instance) => Log(1, 0, instance);
+		public void ReleaseColliders(uint instance) => Log(2, instance);
+		public void DestroyBase(uint instance) => Log(3, instance);
+		public void Free(uint instance) => Log(4, 0, instance);
+		public int GetEpisode() { Log(5, 0); return Episode; }
+		public void PlaySound(uint sound, uint instance, uint position, uint third, uint fourth) => Log(6, 0, sound, instance, position, third, fourth);
+		public void AdvanceFrame(uint instance) => Log(7, instance);
+		public void SetColliderFlags(uint instance, int collider, uint bits) => Log(8, instance, (uint)collider, bits);
+		public void ClearColliderFlags(uint instance, int collider, uint bits) => Log(9, instance, (uint)collider, bits);
+		public uint CheckDraw(uint instance, uint first, uint second) { Log(10, instance, first, second); return Check; }
+		public void PushMatrix() => Log(11, 0);
+		public void Translate(uint position) => Log(12, position);
+		public void RotateY(uint matrix, uint angle) => Log(13, matrix, angle);
+		public void BindTextures(uint textures) => Log(14, textures);
+		public void BeginModelDraw() => Log(15, 0);
+		public void DrawAnimatedModel(uint model, uint textureRecord, uint frame) => Log(16, model, frame, textureRecord);
+		public void EndModelDraw() => Log(17, 0);
+		public void DrawModel(uint model) => Log(18, model);
+		public void PopMatrix() => Log(19, 0);
+		public void ReleaseTextures(uint textures) => Log(20, 0, textures);
+		public void FreeMemory(uint block) => Log(21, 0, block);
+		public void DestroyArchive(uint archive, uint flags) => Log(22, archive, flags);
+		public void ConstructBase(uint instance, uint parent) => Log(23, instance, parent);
+		public void ApplyArgument(uint instance, uint argument) => Log(24, instance, argument);
+		public uint GetModel(uint archive, int index) { Log(25, archive, (uint)index); return 0x0ABC8880; }
+		public uint GetTextureRecord(uint archive, int index) { Log(26, archive, (uint)index); return TextureRecord; }
+		public void InitializeColliders(uint instance, uint table, int count) => Log(27, instance, table, (uint)count);
+		public void AddToCollisionList(uint instance) => Log(28, 0, instance);
+		public void RegisterFieldEntity(uint instance) => Log(29, instance);
+		public void RunSlot44(uint instance) => Log(30, instance);
+		public uint AllocateMemory(int size) { Log(31, 0, (uint)size); return Allocations.Dequeue(); }
+		public void LoadArchive(uint archive, int mode, uint name, uint third, uint fourth, uint fifth) => Log(32, archive, (uint)mode, name, third, fourth, fifth);
+		public uint LoadTextures(uint name) { Log(33, 0, name); return 0x0ABC9990; }
+		public uint GetTextures(uint archive, int index) { Log(34, archive, (uint)index); return TextureLists.Dequeue(); }
+	}
+
+	[Fact]
+	public void LaserGuardObject_MatchesUnicornGolden()
+	{
+		JsonElement[] vectors = GoldenVectors.Load("006123CC_laserguard.json");
+		Assert.Equal(48, vectors.Length);
+		(float A, float B, float C, uint Block, uint Model, uint Archive) saved = (LaserGuardObject.ParameterA, LaserGuardObject.ParameterB,
+			LaserGuardObject.ParameterC, LaserGuardObject.TextureBlock, LaserGuardObject.SharedModel, LaserGuardObject.Archive);
+		try
+		{
+			foreach (JsonElement vector in vectors)
+			{
+				uint entry = vector.GetProperty("entry").GetUInt32();
+				uint instance = vector.GetProperty("objectAddress").GetUInt32();
+				byte[] obj = Convert.FromHexString(vector.GetProperty("objectHex").GetString()!);
+				byte[] block = Convert.FromHexString(vector.GetProperty("setBlockHex").GetString()!);
+				byte[] textureRecord = new byte[8];
+				BinaryPrimitives.WriteUInt32LittleEndian(textureRecord, 0x0ABC6660);
+				BinaryPrimitives.WriteUInt32LittleEndian(textureRecord.AsSpan(4), vector.GetProperty("count").GetUInt32());
+				uint textureRecordAddress = vector.GetProperty("textureRecord").GetUInt32();
+				var memory = new RegionMemory().Map(instance, obj).Map(vector.GetProperty("setBlock").GetUInt32(), block).Map(textureRecordAddress, textureRecord)
+					.Map(LaserGuardObject.SoundTable, Convert.FromHexString(vector.GetProperty("soundTableHex").GetString()!));
+				byte[] globals = Convert.FromHexString(vector.GetProperty("globalsHex").GetString()!);
+				LaserGuardObject.ParameterA = BitConverter.ToSingle(globals, 0x8);
+				LaserGuardObject.ParameterB = BitConverter.ToSingle(globals, 0xC);
+				LaserGuardObject.ParameterC = BitConverter.ToSingle(globals, 0x10);
+				LaserGuardObject.TextureBlock = BinaryPrimitives.ReadUInt32LittleEndian(globals.AsSpan(0x18));
+				LaserGuardObject.SharedModel = BinaryPrimitives.ReadUInt32LittleEndian(globals.AsSpan(0x1C));
+				LaserGuardObject.Archive = BinaryPrimitives.ReadUInt32LittleEndian(globals.AsSpan(0x20));
+				var host = new CLoggingLaserGuardHost
+				{
+					Episode = vector.GetProperty("episode").GetInt32(),
+					Check = vector.GetProperty("check").GetUInt32(),
+					TextureRecord = textureRecordAddress,
+				};
+				foreach (JsonElement value in vector.GetProperty("allocations").EnumerateArray())
+					host.Allocations.Enqueue(value.GetUInt32());
+				host.TextureLists.Enqueue(0x0ABC7770);
+				host.TextureLists.Enqueue(0x0ABC7774);
+				switch (entry)
+				{
+					case 0x00612D18:
+						LaserGuardObject.InitializeParameters();
+						break;
+					case 0x00612D38:
+						LaserGuardObject.DeletingDestroy(instance, vector.GetProperty("flags").GetUInt32(), memory, host);
+						break;
+					case 0x00612D5C:
+						LaserGuardObject.Destroy(instance, memory, host);
+						break;
+					case 0x00612DC4:
+						LaserGuardObject.SwitchOn(instance, memory, host);
+						break;
+					case 0x00612E04:
+						LaserGuardObject.PlaySwitchSound(instance, memory, host);
+						break;
+					case 0x00612E28:
+						LaserGuardObject.SwitchHold(instance, memory, host);
+						break;
+					case 0x00612E48:
+						LaserGuardObject.SwitchOff(instance, memory, host);
+						break;
+					case 0x00612E84:
+						LaserGuardObject.SwitchReset(instance, memory, host);
+						break;
+					case 0x00612EA4:
+						LaserGuardObject.Draw(instance, memory, host);
+						break;
+					case 0x00612F1C:
+						LaserGuardObject.ReleaseResources(memory, host);
+						break;
+					case 0x00612FE4:
+						Assert.Equal(vector.GetProperty("result").GetUInt32(), LaserGuardObject.Construct(instance, 0x0ABC1111, 0x0ABC2222, memory, host));
+						break;
+					case 0x006130E8:
+						LaserGuardObject.LoadResources(memory, host);
+						break;
+					default:
+						throw new InvalidOperationException($"Unexpected entry 0x{entry:X8}.");
+				}
+				BinaryPrimitives.WriteSingleLittleEndian(globals.AsSpan(0x8), LaserGuardObject.ParameterA);
+				BinaryPrimitives.WriteSingleLittleEndian(globals.AsSpan(0xC), LaserGuardObject.ParameterB);
+				BinaryPrimitives.WriteSingleLittleEndian(globals.AsSpan(0x10), LaserGuardObject.ParameterC);
+				BinaryPrimitives.WriteUInt32LittleEndian(globals.AsSpan(0x18), LaserGuardObject.TextureBlock);
+				BinaryPrimitives.WriteUInt32LittleEndian(globals.AsSpan(0x1C), LaserGuardObject.SharedModel);
+				BinaryPrimitives.WriteUInt32LittleEndian(globals.AsSpan(0x20), LaserGuardObject.Archive);
+				Assert.Equal(vector.GetProperty("calls").EnumerateArray().Select(c => c.EnumerateArray().Select(x => x.GetUInt32()).ToArray()), host.Calls);
+				Assert.Equal(vector.GetProperty("objectAfterHex").GetString(), Convert.ToHexString(obj).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("globalsAfterHex").GetString(), Convert.ToHexString(globals).ToLowerInvariant());
+				Assert.Equal(vector.GetProperty("setBlockAfterHex").GetString(), Convert.ToHexString(block).ToLowerInvariant());
+			}
+		}
+		finally
+		{
+			(LaserGuardObject.ParameterA, LaserGuardObject.ParameterB, LaserGuardObject.ParameterC, LaserGuardObject.TextureBlock,
+				LaserGuardObject.SharedModel, LaserGuardObject.Archive) = saved;
+		}
+	}
+
+	[Fact]
 	public void SubmitSlotStateFromTable_MatchesUnicornGolden()
 	{
 		JsonElement[] vectors = GoldenVectors.Load("006B2DB8.json");
