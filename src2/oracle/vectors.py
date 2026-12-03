@@ -14068,6 +14068,7 @@ def main():
     """Write every fixture used by the tests."""
     read = image_reader()
     from vectors_low import main as low_range_vectors; low_range_vectors(read)
+    from vectors_high import main as high_range_vectors; high_range_vectors(read)
     below_page_vectors(read)
     multiply_add_vectors(read)
     divide_vectors(read)
