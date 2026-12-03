@@ -898,5 +898,15 @@
 "ported_functions": 3280,
 "absorbed_functions": 52,
 "scope_open": 0
+},
+{
+"t": "2026-12-03 18:26",
+"done": 20.304,
+"ported_bytes": 742738,
+"absorbed_bytes": 949,
+"missing_bytes": 3550403,
+"ported_functions": 3389,
+"absorbed_functions": 52,
+"scope_open": 0
 }
 ]
