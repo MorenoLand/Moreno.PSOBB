@@ -61,7 +61,7 @@ public sealed class BlastAssetBundle
 /// <summary>
 /// Initializers for photon-blast render tasks (<c>0x007BA278</c>, <c>0x0068327C</c>, <c>0x00683398</c>, <c>0x00684AB0</c>).
 /// </summary>
-public static class BlastRenderTasks
+public static partial class BlastRenderTasks
 {
 	private const float DefaultAuraFadeStep = 0.04f;
 	private const float InitialAuraScale = 0.1f;
