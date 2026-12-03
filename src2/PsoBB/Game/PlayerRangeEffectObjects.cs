@@ -56,6 +56,16 @@ public interface IPlayerRangeEffectHost : INativeObjectHost
 	void SetPlayerValue(uint player, uint value);
 }
 
+/// <summary>The native callees of the player range effect constructor at <c>0x0066F328</c>.</summary>
+public interface IPlayerRangeEffectConstructionHost
+{
+	/// <summary>0x007BA278: the field entity base constructor (thiscall, one argument, ret 4).</summary>
+	void ConstructEntity(uint instance, uint parent);
+
+	/// <summary>0x007BA33C: the spawn record loader the constructor calls through the object's vtable (slot 5, thiscall, one argument, ret 4).</summary>
+	void ApplySpawnRecord(uint function, uint instance, uint spawn);
+}
+
 /// <summary>The three floats the two tuning initializers store at <c>0x00A8FD74</c> and <c>0x00A8FD84</c>.</summary>
 public static class PlayerRangeEffectTuning
 {
@@ -66,6 +76,14 @@ public static class PlayerRangeEffectTuning
 	/// <param name="memory">The native memory.</param>
 	[Original(0x0066ED60)]
 	public static void InitializeFirst(INativeMemory memory) => Store(FirstGlobal, memory);
+
+	/// <summary>The third set of tuning floats.</summary>
+	public const uint ThirdGlobal = 0x00A8FD90;
+
+	/// <summary>The 0x0066F3B4 initializer: stores 1.0, 8.0 and 1.5 at <see cref="ThirdGlobal"/>.</summary>
+	/// <param name="memory">The native memory.</param>
+	[Original(0x0066F3B4)]
+	public static void InitializeThird(INativeMemory memory) => Store(ThirdGlobal, memory);
 
 	/// <summary>The 0x0066EE70 initializer: stores 1.0, 8.0 and 1.5 at <see cref="SecondGlobal"/>.</summary>
 	/// <param name="memory">The native memory.</param>
@@ -131,6 +149,30 @@ public static class PlayerRangeEffectObject
 	{
 		memory.WriteUInt32(instance, Vtable);
 		host.DestroyEntity(instance);
+	}
+
+	/// <summary>The global the constructor copies into +4.</summary>
+	public const uint ConstructionGlobal = 0x009C9694;
+
+	/// <summary>
+	/// The 0x0066F328 constructor (thiscall, parent and spawn record, ret 8): runs the field entity base constructor, stores the vtable and the global at 0x009C9694 (+4), calls vtable slot 5 with the spawn
+	/// record and clears the direction at +0x90.
+	/// </summary>
+	/// <param name="instance">The object.</param>
+	/// <param name="parent">The parent passed to the base constructor.</param>
+	/// <param name="spawn">The spawn record.</param>
+	/// <param name="memory">The native memory.</param>
+	/// <param name="host">The callees.</param>
+	[Original(0x0066F328)]
+	public static void Construct(uint instance, uint parent, uint spawn, INativeMemory memory, IPlayerRangeEffectConstructionHost host)
+	{
+		host.ConstructEntity(instance, parent);
+		memory.WriteUInt32(instance, Vtable);
+		memory.WriteUInt32(instance + 4, memory.ReadUInt32(ConstructionGlobal));
+		host.ApplySpawnRecord(memory.ReadUInt32(Vtable + 0x14), instance, spawn);
+		memory.WriteUInt32(instance + 0x90, 0);
+		memory.WriteUInt32(instance + 0x94, 0);
+		memory.WriteUInt32(instance + 0x98, 0);
 	}
 
 	/// <summary>The 0x0066F2AC factory (cdecl, one argument): allocates the object and, when that works, runs the constructor with the parent global and the spawn record. Returns the object or zero.</summary>
