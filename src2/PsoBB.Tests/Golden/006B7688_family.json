@@ -1,0 +1,38 @@
+[
+	{
+		"indexA": 3,
+		"indexB": 5,
+		"wordIndex": 4,
+		"tA": 43981,
+		"tB": -12345,
+		"ptrEntry": 1074958336,
+		"sum": 1074958352,
+		"path": "ok",
+		"scratchHex": "10901240c7cfffffcdab0000",
+		"eax": 4660
+	},
+	{
+		"indexA": 7,
+		"indexB": 2,
+		"wordIndex": 1,
+		"tA": 9320,
+		"tB": 777,
+		"ptrEntry": 1074958336,
+		"sum": 1074958352,
+		"path": "ok",
+		"scratchHex": "109012400903000068240000",
+		"eax": 4660
+	},
+	{
+		"indexA": 3,
+		"indexB": 5,
+		"wordIndex": 4,
+		"tA": 43981,
+		"tB": -12345,
+		"ptrEntry": -16,
+		"sum": 0,
+		"path": "zero",
+		"scratchHex": "000000000000000000000000",
+		"eax": 4294954951
+	}
+]

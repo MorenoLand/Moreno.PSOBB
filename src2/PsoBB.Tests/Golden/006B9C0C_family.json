@@ -1,0 +1,444 @@
+[
+	{
+		"entry": 7054312,
+		"regionA95628": "000000000000000000000000000000000000000000000000000000000000000000000000eeeeeeee"
+	},
+	{
+		"entry": 7052300,
+		"mode": 0,
+		"storedBuffer": 1075253248,
+		"preparedBuffer": 1075257344,
+		"calls": [
+			[
+				6,
+				0
+			],
+			[
+				7,
+				0
+			],
+			[
+				8,
+				0
+			],
+			[
+				9,
+				0
+			]
+		],
+		"counters": [
+			0,
+			0,
+			0,
+			0
+		],
+		"stageCounts": [
+			0,
+			0
+		]
+	},
+	{
+		"entry": 7052300,
+		"mode": 1,
+		"storedBuffer": 1075253248,
+		"preparedBuffer": 1075257344,
+		"calls": [
+			[
+				1,
+				11097572
+			],
+			[
+				6,
+				32769
+			],
+			[
+				7,
+				273
+			],
+			[
+				8,
+				0
+			],
+			[
+				9,
+				0
+			]
+		],
+		"counters": [
+			65809,
+			4294934529,
+			263,
+			4
+		],
+		"stageCounts": [
+			263,
+			4
+		]
+	},
+	{
+		"entry": 7052300,
+		"mode": 2,
+		"storedBuffer": 1075253248,
+		"preparedBuffer": 1075257344,
+		"calls": [
+			[
+				2,
+				1075253248
+			],
+			[
+				6,
+				32770
+			],
+			[
+				7,
+				546
+			],
+			[
+				8,
+				0
+			],
+			[
+				9,
+				0
+			]
+		],
+		"counters": [
+			66082,
+			4294934530,
+			519,
+			7
+		],
+		"stageCounts": [
+			519,
+			7
+		]
+	},
+	{
+		"entry": 7052300,
+		"mode": 3,
+		"storedBuffer": 1075253248,
+		"preparedBuffer": 1075257344,
+		"calls": [
+			[
+				3,
+				3
+			],
+			[
+				2,
+				1075257344
+			],
+			[
+				6,
+				32770
+			],
+			[
+				7,
+				546
+			],
+			[
+				8,
+				0
+			],
+			[
+				9,
+				0
+			]
+		],
+		"counters": [
+			66082,
+			4294934530,
+			519,
+			7
+		],
+		"stageCounts": [
+			519,
+			7
+		]
+	},
+	{
+		"entry": 7052300,
+		"mode": 4,
+		"storedBuffer": 1075253248,
+		"preparedBuffer": 1075257344,
+		"calls": [
+			[
+				4,
+				1075253248
+			],
+			[
+				6,
+				32772
+			],
+			[
+				7,
+				1092
+			],
+			[
+				8,
+				0
+			],
+			[
+				9,
+				0
+			]
+		],
+		"counters": [
+			66628,
+			4294934532,
+			1031,
+			13
+		],
+		"stageCounts": [
+			1031,
+			13
+		]
+	},
+	{
+		"entry": 7052300,
+		"mode": 5,
+		"storedBuffer": 1075253248,
+		"preparedBuffer": 1075257344,
+		"calls": [
+			[
+				5,
+				11097572
+			],
+			[
+				6,
+				32773
+			],
+			[
+				7,
+				1365
+			],
+			[
+				8,
+				0
+			],
+			[
+				9,
+				0
+			]
+		],
+		"counters": [
+			66901,
+			4294934533,
+			1287,
+			16
+		],
+		"stageCounts": [
+			1287,
+			16
+		]
+	},
+	{
+		"entry": 7052300,
+		"mode": 6,
+		"storedBuffer": 1075253248,
+		"preparedBuffer": 1075257344,
+		"calls": [
+			[
+				6,
+				0
+			],
+			[
+				7,
+				0
+			],
+			[
+				8,
+				0
+			],
+			[
+				9,
+				0
+			]
+		],
+		"counters": [
+			0,
+			0,
+			0,
+			0
+		],
+		"stageCounts": [
+			0,
+			0
+		]
+	},
+	{
+		"entry": 7052484,
+		"name": "quest01_j.dat",
+		"nameAddress": 1074995200,
+		"size": -1,
+		"buffer": 1075261440,
+		"calls": [
+			[
+				1,
+				1074995200
+			]
+		],
+		"readBuffer": 0,
+		"bufferCell": "eeeeeeee",
+		"readyCell": "eeeeeeee",
+		"objectTableSha256": "f49b53e1c88048e00bd69930c0e614d00a23c4895b19ee2c283f8c31255377af",
+		"enemyTableSha256": "ef6133e24da243048acbbce527e6157e2114b8ce82a15f715869c3df751a679b"
+	},
+	{
+		"entry": 7052484,
+		"name": "quest01_j.dat",
+		"nameAddress": 1074995200,
+		"size": 512,
+		"buffer": 0,
+		"calls": [
+			[
+				1,
+				1074995200
+			],
+			[
+				2,
+				512
+			]
+		],
+		"readBuffer": 0,
+		"bufferCell": "eeeeeeee",
+		"readyCell": "eeeeeeee",
+		"objectTableSha256": "f49b53e1c88048e00bd69930c0e614d00a23c4895b19ee2c283f8c31255377af",
+		"enemyTableSha256": "ef6133e24da243048acbbce527e6157e2114b8ce82a15f715869c3df751a679b"
+	},
+	{
+		"entry": 7052484,
+		"name": "quest01_j.dat",
+		"nameAddress": 1074995200,
+		"size": 512,
+		"buffer": 1075261440,
+		"calls": [
+			[
+				1,
+				1074995200
+			],
+			[
+				2,
+				512
+			],
+			[
+				3,
+				1074995200
+			],
+			[
+				4,
+				1075261440
+			],
+			[
+				6,
+				1075261440
+			]
+		],
+		"readBuffer": 1075261440,
+		"bufferCell": "eeeeeeee",
+		"readyCell": "eeeeeeee",
+		"objectTableSha256": "f49b53e1c88048e00bd69930c0e614d00a23c4895b19ee2c283f8c31255377af",
+		"enemyTableSha256": "ef6133e24da243048acbbce527e6157e2114b8ce82a15f715869c3df751a679b"
+	},
+	{
+		"entry": 7054072,
+		"name": "quest01_j.dat",
+		"nameAddress": 1074995200,
+		"size": -1,
+		"buffer": 1075261440,
+		"calls": [
+			[
+				1,
+				1074995200
+			]
+		],
+		"readBuffer": 0,
+		"bufferCell": "eeeeeeee",
+		"readyCell": "eeeeeeee",
+		"objectTableSha256": "f49b53e1c88048e00bd69930c0e614d00a23c4895b19ee2c283f8c31255377af",
+		"enemyTableSha256": "ef6133e24da243048acbbce527e6157e2114b8ce82a15f715869c3df751a679b"
+	},
+	{
+		"entry": 7054072,
+		"name": "quest01_j.dat",
+		"nameAddress": 1074995200,
+		"size": 512,
+		"buffer": 0,
+		"calls": [
+			[
+				1,
+				1074995200
+			],
+			[
+				2,
+				512
+			]
+		],
+		"readBuffer": 0,
+		"bufferCell": "00000000",
+		"readyCell": "eeeeeeee",
+		"objectTableSha256": "f49b53e1c88048e00bd69930c0e614d00a23c4895b19ee2c283f8c31255377af",
+		"enemyTableSha256": "ef6133e24da243048acbbce527e6157e2114b8ce82a15f715869c3df751a679b"
+	},
+	{
+		"entry": 7054072,
+		"name": "quest01_j.dat",
+		"nameAddress": 1074995200,
+		"size": 512,
+		"buffer": 1075261440,
+		"calls": [
+			[
+				1,
+				1074995200
+			],
+			[
+				2,
+				512
+			],
+			[
+				3,
+				1074995200
+			],
+			[
+				5,
+				1075261440
+			],
+			[
+				6,
+				1075261440
+			]
+		],
+		"readBuffer": 1075261440,
+		"bufferCell": "00000000",
+		"readyCell": "0100eeee",
+		"objectTableSha256": "f6b0f24d48c69be1d6522a0ebed765eb72c094d462927799667a0a387d97b28e",
+		"enemyTableSha256": "e5990b3bd645a9bef93a944d26b25bd38ecfd993cc77accf8d0b9804113b108a"
+	},
+	{
+		"entry": 7053256,
+		"buffer": 1075253248,
+		"calls": [
+			[
+				5,
+				1075253248
+			]
+		],
+		"bufferCell": "00000000",
+		"readyCell": "0100eeee",
+		"objectTableSha256": "f6b0f24d48c69be1d6522a0ebed765eb72c094d462927799667a0a387d97b28e",
+		"enemyTableSha256": "e5990b3bd645a9bef93a944d26b25bd38ecfd993cc77accf8d0b9804113b108a"
+	},
+	{
+		"entry": 7053256,
+		"buffer": 0,
+		"calls": [
+			[
+				5,
+				0
+			]
+		],
+		"bufferCell": "00000000",
+		"readyCell": "0100eeee",
+		"objectTableSha256": "f6b0f24d48c69be1d6522a0ebed765eb72c094d462927799667a0a387d97b28e",
+		"enemyTableSha256": "e5990b3bd645a9bef93a944d26b25bd38ecfd993cc77accf8d0b9804113b108a"
+	}
+]

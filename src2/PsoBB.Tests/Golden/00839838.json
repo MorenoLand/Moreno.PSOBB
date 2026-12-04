@@ -1,0 +1,490 @@
+[
+	{
+		"stage": 0,
+		"bindFlags": 0,
+		"streamFlag": 0,
+		"returnValue": true,
+		"stageStates": [],
+		"streamArgs": [
+			0,
+			32
+		],
+		"indexCalls": 1,
+		"transformState": 0,
+		"transformMatrix": [],
+		"transformCalls": 0,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 0,
+		"bindFlags": 0,
+		"streamFlag": 1,
+		"returnValue": true,
+		"stageStates": [],
+		"streamArgs": [
+			0,
+			32
+		],
+		"indexCalls": 1,
+		"transformState": 0,
+		"transformMatrix": [],
+		"transformCalls": 0,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 0,
+		"bindFlags": 8,
+		"streamFlag": 0,
+		"returnValue": true,
+		"stageStates": [
+			[
+				0,
+				24,
+				0
+			]
+		],
+		"streamArgs": [
+			0,
+			32
+		],
+		"indexCalls": 1,
+		"transformState": 16,
+		"transformMatrix": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"transformCalls": 1,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 0,
+		"bindFlags": 8,
+		"streamFlag": 1,
+		"returnValue": true,
+		"stageStates": [
+			[
+				0,
+				24,
+				259
+			]
+		],
+		"streamArgs": [
+			0,
+			32
+		],
+		"indexCalls": 1,
+		"transformState": 16,
+		"transformMatrix": [
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.25,
+			0.25,
+			0.0,
+			1.0
+		],
+		"transformCalls": 1,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 0,
+		"bindFlags": 16,
+		"streamFlag": 0,
+		"returnValue": true,
+		"stageStates": [],
+		"streamArgs": [
+			0,
+			32
+		],
+		"indexCalls": 1,
+		"transformState": 0,
+		"transformMatrix": [],
+		"transformCalls": 0,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 0,
+		"bindFlags": 16,
+		"streamFlag": 1,
+		"returnValue": true,
+		"stageStates": [],
+		"streamArgs": [
+			0,
+			32
+		],
+		"indexCalls": 1,
+		"transformState": 0,
+		"transformMatrix": [],
+		"transformCalls": 0,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 1,
+		"bindFlags": 0,
+		"streamFlag": 0,
+		"returnValue": false,
+		"stageStates": [],
+		"streamArgs": [
+			1,
+			32
+		],
+		"indexCalls": 0,
+		"transformState": 0,
+		"transformMatrix": [],
+		"transformCalls": 0,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 1,
+		"bindFlags": 0,
+		"streamFlag": 1,
+		"returnValue": false,
+		"stageStates": [],
+		"streamArgs": [
+			1,
+			32
+		],
+		"indexCalls": 0,
+		"transformState": 0,
+		"transformMatrix": [],
+		"transformCalls": 0,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 1,
+		"bindFlags": 8,
+		"streamFlag": 0,
+		"returnValue": false,
+		"stageStates": [],
+		"streamArgs": [
+			1,
+			32
+		],
+		"indexCalls": 0,
+		"transformState": 0,
+		"transformMatrix": [],
+		"transformCalls": 0,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 1,
+		"bindFlags": 8,
+		"streamFlag": 1,
+		"returnValue": false,
+		"stageStates": [],
+		"streamArgs": [
+			1,
+			32
+		],
+		"indexCalls": 0,
+		"transformState": 0,
+		"transformMatrix": [],
+		"transformCalls": 0,
+		"aspectMatrixOut": [
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			1.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 1,
+		"bindFlags": 16,
+		"streamFlag": 0,
+		"returnValue": false,
+		"stageStates": [
+			[
+				0,
+				24,
+				2
+			]
+		],
+		"streamArgs": [
+			1,
+			32
+		],
+		"indexCalls": 0,
+		"transformState": 16,
+		"transformMatrix": [
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"transformCalls": 1,
+		"aspectMatrixOut": [
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"stage": 1,
+		"bindFlags": 16,
+		"streamFlag": 1,
+		"returnValue": false,
+		"stageStates": [
+			[
+				0,
+				24,
+				2
+			]
+		],
+		"streamArgs": [
+			1,
+			32
+		],
+		"indexCalls": 0,
+		"transformState": 16,
+		"transformMatrix": [
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"transformCalls": 1,
+		"aspectMatrixOut": [
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.5,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		]
+	}
+]

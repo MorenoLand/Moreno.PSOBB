@@ -1,0 +1,42 @@
+[
+	{
+		"id": 8738,
+		"arg": 13107,
+		"ctxPresent": true,
+		"initWord": 0,
+		"eax": 90,
+		"recordHex": "690300002222010003003333",
+		"releaseHex": "00000000",
+		"finalWordHex": "0000"
+	},
+	{
+		"id": 17476,
+		"arg": 21845,
+		"ctxPresent": true,
+		"initWord": 4,
+		"eax": 90,
+		"recordHex": "690300004444010003005555",
+		"releaseHex": "00000000",
+		"finalWordHex": "0000"
+	},
+	{
+		"id": 26214,
+		"arg": 30583,
+		"ctxPresent": true,
+		"initWord": 65531,
+		"eax": 90,
+		"recordHex": "690300006666010003007777",
+		"releaseHex": "00000000",
+		"finalWordHex": "fbff"
+	},
+	{
+		"id": 34952,
+		"arg": 39321,
+		"ctxPresent": false,
+		"initWord": 0,
+		"eax": 90,
+		"recordHex": "690300008888010003009999",
+		"releaseHex": "00000000",
+		"finalWordHex": "0000"
+	}
+]

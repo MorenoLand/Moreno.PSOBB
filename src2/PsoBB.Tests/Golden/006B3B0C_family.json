@@ -1,0 +1,52 @@
+[
+	{
+		"entry": 7027468,
+		"idHex": "11110000",
+		"targetHex": "11110000",
+		"found": true,
+		"idSeenHex": "11110000",
+		"recordHex": "c902ffff5a5a5a5a",
+		"slotHex": "00000000",
+		"releaseArgHex": "00000000"
+	},
+	{
+		"entry": 7027468,
+		"idHex": "11110000",
+		"targetHex": "22220000",
+		"found": true,
+		"idSeenHex": "11110000",
+		"recordHex": "",
+		"slotHex": "00401240",
+		"releaseArgHex": "5a5a5a5a"
+	},
+	{
+		"entry": 7027468,
+		"idHex": "11110000",
+		"targetHex": "22220000",
+		"found": false,
+		"idSeenHex": "11110000",
+		"recordHex": "",
+		"slotHex": "00000000",
+		"releaseArgHex": "00000000"
+	},
+	{
+		"entry": 7027556,
+		"idHex": "33330000",
+		"targetHex": "44440000",
+		"found": true,
+		"idSeenHex": "44440000",
+		"recordHex": "c902ffff33330000",
+		"slotHex": "00000000",
+		"releaseArgHex": "00000000"
+	},
+	{
+		"entry": 7027556,
+		"idHex": "33330000",
+		"targetHex": "44440000",
+		"found": false,
+		"idSeenHex": "44440000",
+		"recordHex": "",
+		"slotHex": "00000000",
+		"releaseArgHex": "00000000"
+	}
+]

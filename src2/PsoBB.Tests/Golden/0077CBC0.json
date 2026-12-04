@@ -1,0 +1,156 @@
+[
+	{
+		"rec1Color555": 32264,
+		"rec1SavedTitle": [
+			62,
+			125,
+			125,
+			101,
+			65422,
+			65438,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"knownCases": [
+			{
+				"token": "f1",
+				"expected": true
+			},
+			{
+				"token": "f12",
+				"expected": true
+			},
+			{
+				"token": "a",
+				"expected": true
+			},
+			{
+				"token": "0",
+				"expected": true
+			},
+			{
+				"token": "i",
+				"expected": false
+			},
+			{
+				"token": "bad",
+				"expected": false
+			}
+		],
+		"parseCases": [
+			{
+				"text": "",
+				"ret": -2,
+				"queuedCount": 0,
+				"cooldown": 0,
+				"queued": []
+			},
+			{
+				"text": "{f1}hello{A}",
+				"ret": 3,
+				"queuedCount": 2,
+				"cooldown": 30,
+				"queued": [
+					"f1",
+					"a"
+				]
+			},
+			{
+				"text": "{unknown}text",
+				"ret": 11,
+				"queuedCount": 0,
+				"cooldown": 30,
+				"queued": []
+			},
+			{
+				"text": "{f1",
+				"ret": 1,
+				"queuedCount": 0,
+				"cooldown": 30,
+				"queued": []
+			},
+			{
+				"text": "{x{b}y}",
+				"ret": 2,
+				"queuedCount": 1,
+				"cooldown": 30,
+				"queued": [
+					"b"
+				]
+			}
+		],
+		"popRet": 2,
+		"popCount": 2,
+		"popCooldown": 30,
+		"popRemaining": [
+			"a",
+			"0"
+		],
+		"flipCases": [
+			{
+				"targetSide": 1,
+				"startAngle": 45824,
+				"endAngle": 48896,
+				"flagA": 0,
+				"flagB": 1,
+				"pX": 29.840574264526367,
+				"pY": 79.98946380615234,
+				"pZ": 0.10000000149011612,
+				"pColor": 4286874756,
+				"sX": 26.159425735473633,
+				"sY": 10.01053524017334,
+				"sZ": 0.6000000238418579,
+				"sColor": 4294967295
+			},
+			{
+				"targetSide": 1,
+				"startAngle": 63488,
+				"endAngle": 66560,
+				"flagA": 1,
+				"flagB": 0,
+				"pX": 102.63887786865234,
+				"pY": 48.43059539794922,
+				"pZ": 0.10000000149011612,
+				"pColor": 4291546059,
+				"sX": -46.638877868652344,
+				"sY": 41.56940460205078,
+				"sZ": 0.6000000238418579,
+				"sColor": 4294967295
+			},
+			{
+				"targetSide": 0,
+				"startAngle": 78592,
+				"endAngle": 81664,
+				"flagA": 1,
+				"flagB": 0,
+				"pX": 29.840574264526367,
+				"pY": 79.98946380615234,
+				"pZ": 0.10000000149011612,
+				"pColor": 4286874756,
+				"sX": 26.159425735473633,
+				"sY": 10.01053524017334,
+				"sZ": 0.6000000238418579,
+				"sColor": 4294967295
+			},
+			{
+				"targetSide": -1,
+				"startAngle": 92160,
+				"endAngle": 95232,
+				"flagA": 1,
+				"flagB": 0,
+				"pX": -43.77050018310547,
+				"pY": 55.15997314453125,
+				"pZ": 0.6000000238418579,
+				"pColor": 4294967295,
+				"sX": 99.77050018310547,
+				"sY": 34.84002685546875,
+				"sZ": 0.10000000149011612,
+				"sColor": 4294704123
+			}
+		]
+	}
+]

@@ -1,0 +1,30 @@
+[
+	{
+		"entry": 7024296,
+		"created": true,
+		"eaxCell": 0,
+		"createHex": "b4ffff2f0180ffff0000000021430000",
+		"destroyHex": "0000000000000000"
+	},
+	{
+		"entry": 7024296,
+		"created": false,
+		"eaxCell": 0,
+		"createHex": "b4ffff2f0180ffff0000000021430000",
+		"destroyHex": "0000000000000000"
+	},
+	{
+		"entry": 7024360,
+		"created": true,
+		"eaxCell": 0,
+		"createHex": "b4ffff2f0180ffff0000000021430000",
+		"destroyHex": "00e0114040000000"
+	},
+	{
+		"entry": 7024360,
+		"created": false,
+		"eaxCell": 0,
+		"createHex": "b4ffff2f0180ffff0000000021430000",
+		"destroyHex": "0000000000000000"
+	}
+]

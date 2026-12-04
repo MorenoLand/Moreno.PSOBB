@@ -1,0 +1,239 @@
+[
+	{
+		"popCases": [
+			{
+				"value": 0,
+				"bits": 0
+			},
+			{
+				"value": 1,
+				"bits": 1
+			},
+			{
+				"value": 14648,
+				"bits": 7
+			},
+			{
+				"value": 65535,
+				"bits": 16
+			},
+			{
+				"value": 2147483649,
+				"bits": 2
+			}
+		],
+		"boundsCases": [
+			{
+				"seconds": 0,
+				"outOfBounds": true
+			},
+			{
+				"seconds": 59,
+				"outOfBounds": true
+			},
+			{
+				"seconds": 60,
+				"outOfBounds": false
+			},
+			{
+				"seconds": 1234,
+				"outOfBounds": false
+			},
+			{
+				"seconds": 35999,
+				"outOfBounds": false
+			},
+			{
+				"seconds": 36000,
+				"outOfBounds": true
+			}
+		],
+		"encodedFallback": 959987213,
+		"encodedZeroArg": 0,
+		"encodedValidArg": 959985448,
+		"decodeCases": [
+			{
+				"encoded": 0,
+				"raw": -1,
+				"orZero": 0,
+				"validated": 0
+			},
+			{
+				"encoded": 959987213,
+				"raw": 1845,
+				"orZero": 1845,
+				"validated": 1845
+			},
+			{
+				"encoded": 959985448,
+				"raw": 3600,
+				"orZero": 3600,
+				"validated": 3600
+			},
+			{
+				"encoded": 65636,
+				"raw": -1,
+				"orZero": 0,
+				"validated": 0
+			},
+			{
+				"encoded": 959985970,
+				"raw": 10,
+				"orZero": 10,
+				"validated": 0
+			}
+		],
+		"encodedName": [
+			47,
+			124,
+			65411,
+			111,
+			65418,
+			65422,
+			65411,
+			115,
+			65435,
+			0,
+			0,
+			0
+		],
+		"decodedName": [
+			80,
+			83,
+			79,
+			95,
+			84,
+			69,
+			65,
+			77,
+			49,
+			0,
+			0,
+			0
+		],
+		"timeSplits": [
+			{
+				"totalSeconds": 0,
+				"hours": 0,
+				"minutes": 0,
+				"seconds": 0
+			},
+			{
+				"totalSeconds": 59,
+				"hours": 0,
+				"minutes": 0,
+				"seconds": 59
+			},
+			{
+				"totalSeconds": 3661,
+				"hours": 1,
+				"minutes": 1,
+				"seconds": 1
+			},
+			{
+				"totalSeconds": 359999,
+				"hours": 99,
+				"minutes": 59,
+				"seconds": 59
+			},
+			{
+				"totalSeconds": 500000,
+				"hours": 99,
+				"minutes": 53,
+				"seconds": 20
+			}
+		],
+		"episodeCases": [
+			{
+				"epFlag": 0,
+				"epArg": -1,
+				"resolved": 0,
+				"flagsOffset": 1244,
+				"timesOffset": 1004,
+				"stageCount": 9,
+				"minSeconds": 2700,
+				"maxSeconds": 323991
+			},
+			{
+				"epFlag": 1,
+				"epArg": -1,
+				"resolved": 1,
+				"flagsOffset": 1252,
+				"timesOffset": 1040,
+				"stageCount": 5,
+				"minSeconds": 1500,
+				"maxSeconds": 179995
+			},
+			{
+				"epFlag": 0,
+				"epArg": 2,
+				"resolved": 2,
+				"flagsOffset": 1260,
+				"timesOffset": 1060,
+				"stageCount": 9,
+				"minSeconds": 2700,
+				"maxSeconds": 323991
+			}
+		],
+		"colorCases": [
+			{
+				"rgb555": 0,
+				"argb": 4278190080,
+				"repacked": 0
+			},
+			{
+				"rgb555": 32767,
+				"argb": 4294506744,
+				"repacked": 32767
+			},
+			{
+				"rgb555": 16917,
+				"argb": 4286611624,
+				"repacked": 16917
+			},
+			{
+				"rgb555": 31775,
+				"argb": 4294443256,
+				"repacked": 31775
+			}
+		],
+		"nullColor": 4294967295,
+		"teammateAdded": true,
+		"teammateNewCount": 3,
+		"teammateEncodedTeam": [
+			47,
+			124,
+			65411,
+			111,
+			65418,
+			65422,
+			65411,
+			115,
+			65435,
+			0,
+			0,
+			0
+		],
+		"teammateEncodedPlayer": [
+			55,
+			114,
+			103,
+			65419,
+			110,
+			65473,
+			126,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"teammateScore": 12345,
+		"partyCount": 3,
+		"timerStartedAfterBegin": 1,
+		"totalElapsed": 777,
+		"stage2Elapsed": 30,
+		"activeStage": 4,
+		"rankColorFlag": 287454020
+	}
+]

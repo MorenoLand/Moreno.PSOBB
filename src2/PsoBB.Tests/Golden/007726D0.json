@@ -1,0 +1,651 @@
+[
+	{
+		"label": "validate_nav_ok",
+		"mode": "validate",
+		"pos": [
+			0,
+			2,
+			0
+		],
+		"hOrig": [
+			0,
+			2,
+			0
+		],
+		"sPos": [
+			0,
+			2,
+			0
+		],
+		"tPos": [
+			0,
+			2,
+			0
+		],
+		"home": [
+			0,
+			0,
+			0
+		],
+		"spd": 0.0,
+		"rX": 0.0,
+		"rZ": 0.0,
+		"tStep": 0,
+		"wBlk": 0,
+		"sBlk": 0,
+		"colRad": 2.0,
+		"result": 1.0,
+		"endPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endTargetPos": [
+			10.0,
+			2.0,
+			10.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endYaw": 0,
+		"hookFlags": 0
+	},
+	{
+		"label": "validate_nav_wall_blocked",
+		"mode": "validate",
+		"pos": [
+			0,
+			2,
+			0
+		],
+		"hOrig": [
+			0,
+			2,
+			0
+		],
+		"sPos": [
+			0,
+			2,
+			0
+		],
+		"tPos": [
+			0,
+			2,
+			0
+		],
+		"home": [
+			0,
+			0,
+			0
+		],
+		"spd": 0.0,
+		"rX": 0.0,
+		"rZ": 0.0,
+		"tStep": 0,
+		"wBlk": 1,
+		"sBlk": 0,
+		"colRad": 2.0,
+		"result": 0.0,
+		"endPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endTargetPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endYaw": 0,
+		"hookFlags": 0
+	},
+	{
+		"label": "blocked_segment_far_clamp",
+		"mode": "wallchk",
+		"pos": [
+			0,
+			0,
+			0
+		],
+		"hOrig": [
+			10,
+			0,
+			10
+		],
+		"sPos": [
+			0,
+			0,
+			0
+		],
+		"tPos": [
+			0,
+			0,
+			0
+		],
+		"home": [
+			0,
+			0,
+			0
+		],
+		"spd": 0.0,
+		"rX": 0.0,
+		"rZ": 0.0,
+		"tStep": 0,
+		"wBlk": 1,
+		"sBlk": 0,
+		"colRad": 0.0,
+		"result": 1.0,
+		"endPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endTargetPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endYaw": 0,
+		"hookFlags": 0
+	},
+	{
+		"label": "steer_velocity_diag",
+		"mode": "steer",
+		"pos": [
+			0,
+			0,
+			0
+		],
+		"hOrig": [
+			0,
+			0,
+			0
+		],
+		"sPos": [
+			0,
+			0,
+			0
+		],
+		"tPos": [
+			10,
+			0,
+			10
+		],
+		"home": [
+			0,
+			0,
+			0
+		],
+		"spd": 4.0,
+		"rX": 0.0,
+		"rZ": 0.0,
+		"tStep": 0,
+		"wBlk": 0,
+		"sBlk": 0,
+		"colRad": 0.0,
+		"result": 1077216503.0,
+		"endPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endTargetPos": [
+			10.0,
+			0.0,
+			10.0
+		],
+		"endVel": [
+			2.828428030014038,
+			0.0,
+			2.828428030014038
+		],
+		"endYaw": 0,
+		"hookFlags": 0
+	},
+	{
+		"label": "wander_pick_new",
+		"mode": "wander",
+		"pos": [
+			0,
+			2,
+			0
+		],
+		"hOrig": [
+			0,
+			2,
+			0
+		],
+		"sPos": [
+			0,
+			2,
+			1
+		],
+		"tPos": [
+			0,
+			2,
+			1
+		],
+		"home": [
+			5,
+			2,
+			5
+		],
+		"spd": 0.0,
+		"rX": 5.0,
+		"rZ": 12.0,
+		"tStep": 2048,
+		"wBlk": 0,
+		"sBlk": 0,
+		"colRad": 0.0,
+		"result": 1.0,
+		"endPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			2.0,
+			1.0
+		],
+		"endTargetPos": [
+			10.0,
+			2.0,
+			5.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endYaw": 0,
+		"hookFlags": 0
+	},
+	{
+		"label": "wander_step_existing",
+		"mode": "wander",
+		"pos": [
+			0,
+			2,
+			0
+		],
+		"hOrig": [
+			0,
+			2,
+			0
+		],
+		"sPos": [
+			0,
+			2,
+			20
+		],
+		"tPos": [
+			0,
+			2,
+			20
+		],
+		"home": [
+			5,
+			2,
+			5
+		],
+		"spd": 0.0,
+		"rX": 5.0,
+		"rZ": 12.0,
+		"tStep": 2048,
+		"wBlk": 0,
+		"sBlk": 0,
+		"colRad": 0.0,
+		"result": 400.0,
+		"endPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			2.0,
+			20.0
+		],
+		"endTargetPos": [
+			0.0,
+			2.0,
+			20.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endYaw": 0,
+		"hookFlags": 6
+	},
+	{
+		"label": "retreat_sidestep_ok",
+		"mode": "retreat",
+		"pos": [
+			0,
+			2,
+			0
+		],
+		"hOrig": [
+			0,
+			2,
+			0
+		],
+		"sPos": [
+			0,
+			2,
+			0
+		],
+		"tPos": [
+			0,
+			2,
+			0
+		],
+		"home": [
+			0,
+			0,
+			0
+		],
+		"spd": 0.0,
+		"rX": 0.0,
+		"rZ": 0.0,
+		"tStep": 0,
+		"wBlk": 0,
+		"sBlk": 0,
+		"colRad": 0.0,
+		"result": 1.0,
+		"endPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endTargetPos": [
+			0.0,
+			2.0,
+			-1.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endYaw": 0,
+		"hookFlags": 0
+	},
+	{
+		"label": "dash_toward_target_ok",
+		"mode": "dash",
+		"pos": [
+			0,
+			2,
+			0
+		],
+		"hOrig": [
+			0,
+			2,
+			0
+		],
+		"sPos": [
+			0,
+			2,
+			0
+		],
+		"tPos": [
+			0,
+			2,
+			0
+		],
+		"home": [
+			0,
+			0,
+			0
+		],
+		"spd": 3.5,
+		"rX": 0.0,
+		"rZ": 0.0,
+		"tStep": 0,
+		"wBlk": 0,
+		"sBlk": 0,
+		"colRad": 0.0,
+		"result": 100.0,
+		"endPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endTargetPos": [
+			0.0,
+			2.0,
+			-1.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			-3.5
+		],
+		"endYaw": 0,
+		"hookFlags": 4
+	},
+	{
+		"label": "pursue_target_step",
+		"mode": "pursue",
+		"pos": [
+			0,
+			2,
+			0
+		],
+		"hOrig": [
+			0,
+			2,
+			0
+		],
+		"sPos": [
+			0,
+			2,
+			0
+		],
+		"tPos": [
+			0,
+			2,
+			0
+		],
+		"home": [
+			0,
+			0,
+			0
+		],
+		"spd": 2.5,
+		"rX": 6.0,
+		"rZ": 0.0,
+		"tStep": 4096,
+		"wBlk": 0,
+		"sBlk": 0,
+		"colRad": 0.0,
+		"result": 800.0,
+		"endPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endTargetPos": [
+			4.242641925811768,
+			2.0,
+			4.242641925811768
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endYaw": 4096,
+		"hookFlags": 6
+	},
+	{
+		"label": "advance_along_step",
+		"mode": "advance",
+		"pos": [
+			1,
+			2,
+			1
+		],
+		"hOrig": [
+			1,
+			2,
+			1
+		],
+		"sPos": [
+			1,
+			2,
+			1
+		],
+		"tPos": [
+			11,
+			2,
+			1
+		],
+		"home": [
+			0,
+			0,
+			0
+		],
+		"spd": 2.0,
+		"rX": 0.0,
+		"rZ": 0.0,
+		"tStep": 0,
+		"wBlk": 0,
+		"sBlk": 0,
+		"colRad": 0.0,
+		"result": 64.0,
+		"endPos": [
+			3.0,
+			2.0,
+			1.0
+		],
+		"endStartPos": [
+			1.0,
+			2.0,
+			1.0
+		],
+		"endTargetPos": [
+			11.0,
+			2.0,
+			1.0
+		],
+		"endVel": [
+			2.0,
+			0.0,
+			0.0
+		],
+		"endYaw": 0,
+		"hookFlags": 0
+	},
+	{
+		"label": "step_floor_snap",
+		"mode": "snap",
+		"pos": [
+			0,
+			2,
+			0
+		],
+		"hOrig": [
+			0,
+			2,
+			0
+		],
+		"sPos": [
+			0,
+			2,
+			0
+		],
+		"tPos": [
+			0,
+			2,
+			15
+		],
+		"home": [
+			0,
+			0,
+			0
+		],
+		"spd": 3.0,
+		"rX": 0.0,
+		"rZ": 0.0,
+		"tStep": 4096,
+		"wBlk": 0,
+		"sBlk": 0,
+		"colRad": 0.0,
+		"result": 200.0,
+		"endPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endStartPos": [
+			0.0,
+			2.0,
+			0.0
+		],
+		"endTargetPos": [
+			0.0,
+			2.0,
+			15.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endYaw": 0,
+		"hookFlags": 6
+	}
+]

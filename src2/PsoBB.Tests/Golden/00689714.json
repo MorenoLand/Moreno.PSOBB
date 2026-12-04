@@ -1,0 +1,29 @@
+[
+	{
+		"historyIndex": 0,
+		"slot0XZ": [
+			10.5,
+			-4.25
+		],
+		"prevPos": [
+			10.5,
+			2.0,
+			-4.25
+		],
+		"prevHeading": 17185,
+		"colors": [
+			170,
+			187,
+			204
+		],
+		"packedFlags": 1144201745,
+		"classId": -3,
+		"sectionId": 9,
+		"clampedSlots": [
+			0,
+			0,
+			11,
+			0
+		]
+	}
+]

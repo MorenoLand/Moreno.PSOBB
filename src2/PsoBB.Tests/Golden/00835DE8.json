@@ -1,0 +1,26 @@
+[
+	{
+		"stage": 0,
+		"stageStates": [
+			[
+				0,
+				24,
+				0
+			]
+		],
+		"transformState": 16,
+		"matrixSource": "ACC000"
+	},
+	{
+		"stage": 1,
+		"stageStates": [
+			[
+				1,
+				24,
+				0
+			]
+		],
+		"transformState": 17,
+		"matrixSource": "ACC000"
+	}
+]

@@ -1,0 +1,238 @@
+[
+	{
+		"kind": "acc",
+		"label": "acc_hit_close",
+		"fn": 7811308,
+		"ata": 200,
+		"ataScale": 1.3,
+		"evp": 150,
+		"distX": 5.0,
+		"shPen": 0,
+		"randW": 1073741824,
+		"result": 1,
+		"flagsEnd": 0,
+		"hitReactEnd": 2,
+		"hb0Flags": 67108864,
+		"popupCount": 0
+	},
+	{
+		"kind": "acc",
+		"label": "acc_miss_far_evp",
+		"fn": 7811308,
+		"ata": 100,
+		"ataScale": 1.0,
+		"evp": 450,
+		"distX": 120.0,
+		"shPen": 0,
+		"randW": 2147483648,
+		"result": 0,
+		"flagsEnd": 256,
+		"hitReactEnd": 0,
+		"hb0Flags": 0,
+		"popupCount": 1
+	},
+	{
+		"kind": "acc",
+		"label": "acc_ignore_range_pen",
+		"fn": 7811308,
+		"ata": 150,
+		"ataScale": 1.0,
+		"evp": 200,
+		"distX": 250.0,
+		"shPen": 1,
+		"randW": 1073741824,
+		"result": 1,
+		"flagsEnd": 0,
+		"hitReactEnd": 2,
+		"hb0Flags": 67108864,
+		"popupCount": 0
+	},
+	{
+		"kind": "acc",
+		"label": "simple_acc_hit",
+		"fn": 7829092,
+		"ata": 220,
+		"ataScale": 1.0,
+		"evp": 150,
+		"distX": 0.0,
+		"shPen": 0,
+		"randW": 1073741824,
+		"result": 1,
+		"flagsEnd": 0,
+		"hitReactEnd": 0,
+		"hb0Flags": 0,
+		"popupCount": 0
+	},
+	{
+		"kind": "acc",
+		"label": "simple_acc_miss",
+		"fn": 7829092,
+		"ata": 120,
+		"ataScale": 1.0,
+		"evp": 650,
+		"distX": 0.0,
+		"shPen": 0,
+		"randW": 1073741824,
+		"result": 0,
+		"flagsEnd": 0,
+		"hitReactEnd": 0,
+		"hb0Flags": 0,
+		"popupCount": 0
+	},
+	{
+		"kind": "cone",
+		"label": "cone_find_in_front",
+		"fn": 7810056,
+		"tYaw": 0,
+		"aYaw": 0,
+		"tgtPos": [
+			0.0,
+			0.0,
+			10.0
+		],
+		"localPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"hbRad": 5.0,
+		"wpnRange": 15.0,
+		"wpnCone": 8192,
+		"result": 0,
+		"hookFlags": 0,
+		"hb0Flags": 0,
+		"hitReactEnd": 0
+	},
+	{
+		"kind": "cone",
+		"label": "cone_find_behind_miss",
+		"fn": 7810056,
+		"tYaw": 0,
+		"aYaw": 0,
+		"tgtPos": [
+			0.0,
+			0.0,
+			-20.0
+		],
+		"localPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"hbRad": 5.0,
+		"wpnRange": 15.0,
+		"wpnCone": 4096,
+		"result": -1,
+		"hookFlags": 0,
+		"hb0Flags": 0,
+		"hitReactEnd": 0
+	},
+	{
+		"kind": "cone",
+		"label": "cone_trigger_confirm",
+		"fn": 7810656,
+		"tYaw": 16384,
+		"aYaw": 16384,
+		"tgtPos": [
+			12.0,
+			0.0,
+			0.0
+		],
+		"localPos": [
+			0.0,
+			0.0,
+			2.0
+		],
+		"hbRad": 5.0,
+		"wpnRange": 16.0,
+		"wpnCone": 8192,
+		"result": 1,
+		"hookFlags": 1,
+		"hb0Flags": 0,
+		"hitReactEnd": 0
+	},
+	{
+		"kind": "cone",
+		"label": "wrap_eval_hitbox",
+		"fn": 7828876,
+		"tYaw": 0,
+		"aYaw": 0,
+		"tgtPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"localPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"hbRad": 5.0,
+		"wpnRange": 10.0,
+		"wpnCone": 4096,
+		"result": 1,
+		"hookFlags": 2,
+		"hb0Flags": 0,
+		"hitReactEnd": 0
+	},
+	{
+		"kind": "cone",
+		"label": "wrap_mark_struck",
+		"fn": 7828972,
+		"tYaw": 0,
+		"aYaw": 0,
+		"tgtPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"localPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"hbRad": 5.0,
+		"wpnRange": 10.0,
+		"wpnCone": 4096,
+		"result": 1,
+		"hookFlags": 4,
+		"hb0Flags": 67108864,
+		"hitReactEnd": 1
+	},
+	{
+		"kind": "poison",
+		"label": "poison_wait_tick",
+		"hpStart": 500,
+		"timerStart": 10,
+		"diff": 0,
+		"result": 1,
+		"hpEnd": 500,
+		"timerEnd": 11,
+		"sfxCount": 0,
+		"sfxLast": -1
+	},
+	{
+		"kind": "poison",
+		"label": "poison_tick_45_dmg",
+		"hpStart": 500,
+		"timerStart": 44,
+		"diff": 3,
+		"result": 1,
+		"hpEnd": 487,
+		"timerEnd": 0,
+		"sfxCount": 1,
+		"sfxLast": 12
+	},
+	{
+		"kind": "poison",
+		"label": "poison_floor_1hp",
+		"hpStart": 3,
+		"timerStart": 44,
+		"diff": 3,
+		"result": 0,
+		"hpEnd": 1,
+		"timerEnd": 0,
+		"sfxCount": 1,
+		"sfxLast": 12
+	}
+]

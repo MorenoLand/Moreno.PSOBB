@@ -1,0 +1,32 @@
+[
+	{
+		"xBits": 1065353216,
+		"yBits": 3223322624,
+		"nonFinite": false
+	},
+	{
+		"xBits": 2147483648,
+		"yBits": 0,
+		"nonFinite": false
+	},
+	{
+		"xBits": 2139095040,
+		"yBits": 0,
+		"nonFinite": true
+	},
+	{
+		"xBits": 0,
+		"yBits": 4286578688,
+		"nonFinite": true
+	},
+	{
+		"xBits": 2143289345,
+		"yBits": 1065353216,
+		"nonFinite": true
+	},
+	{
+		"xBits": 1065353216,
+		"yBits": 4290772992,
+		"nonFinite": true
+	}
+]

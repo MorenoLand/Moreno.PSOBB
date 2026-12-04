@@ -1,0 +1,26 @@
+[
+	{
+		"id": 5,
+		"targetId": 7,
+		"sentinel": false,
+		"angleHex": "006000000010114005000000"
+	},
+	{
+		"id": 5,
+		"targetId": 7,
+		"sentinel": true,
+		"angleHex": "000000000000000000000000"
+	},
+	{
+		"id": 5,
+		"targetId": 48879,
+		"sentinel": false,
+		"angleHex": "000000000000000000000000"
+	},
+	{
+		"id": 0,
+		"targetId": 7,
+		"sentinel": false,
+		"angleHex": "000000000000000000000000"
+	}
+]

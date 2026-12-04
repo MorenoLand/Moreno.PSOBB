@@ -1,0 +1,98 @@
+[
+	{
+		"entry": 7025744,
+		"index": 0,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "000020410000a0410000f041",
+		"float4Hex": "0000b442",
+		"float5Hex": "00000000",
+		"dwordHex": "aa0a0000",
+		"innerArg1Hex": "80ffff2f",
+		"innerArg2Hex": "00d01140",
+		"innerDerefHex": "0a000000140000001e000000"
+	},
+	{
+		"entry": 7025744,
+		"index": 3,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "0000b44200a02a4500b03b45",
+		"float4Hex": "00c04c45",
+		"float5Hex": "00000000",
+		"dwordHex": "28000000",
+		"innerArg1Hex": "80ffff2f",
+		"innerArg2Hex": "0cd01140",
+		"innerDerefHex": "5a000000aa0a0000bb0b0000"
+	},
+	{
+		"entry": 7025852,
+		"index": 0,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "000020410000a0410000f041",
+		"float4Hex": "0000b442",
+		"float5Hex": "00000000",
+		"dwordHex": "aa0a0000",
+		"innerArg1Hex": "80ffff2f",
+		"innerArg2Hex": "00d01140",
+		"innerDerefHex": "0a000000140000001e000000"
+	},
+	{
+		"entry": 7025852,
+		"index": 3,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "0000b44200a02a4500b03b45",
+		"float4Hex": "00c04c45",
+		"float5Hex": "00000000",
+		"dwordHex": "28000000",
+		"innerArg1Hex": "80ffff2f",
+		"innerArg2Hex": "0cd01140",
+		"innerDerefHex": "5a000000aa0a0000bb0b0000"
+	},
+	{
+		"entry": 7025960,
+		"index": 0,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "000020410000a0410000f041",
+		"float4Hex": "0000b442",
+		"float5Hex": "00000000",
+		"dwordHex": "aa0a0000",
+		"innerArg1Hex": "80ffff2f",
+		"innerArg2Hex": "00d01140",
+		"innerDerefHex": "0a000000140000001e000000"
+	},
+	{
+		"entry": 7025960,
+		"index": 3,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "0000b44200a02a4500b03b45",
+		"float4Hex": "00c04c45",
+		"float5Hex": "00000000",
+		"dwordHex": "28000000",
+		"innerArg1Hex": "80ffff2f",
+		"innerArg2Hex": "0cd01140",
+		"innerDerefHex": "5a000000aa0a0000bb0b0000"
+	},
+	{
+		"entry": 7026068,
+		"index": 0,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "000020410000a0410000f041",
+		"float4Hex": "0000b442",
+		"float5Hex": "00a02a45",
+		"dwordHex": "bb0b0000",
+		"innerArg1Hex": "80ffff2f",
+		"innerArg2Hex": "00d01140",
+		"innerDerefHex": "0a000000140000001e000000"
+	},
+	{
+		"entry": 7026068,
+		"index": 3,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "0000b44200a02a4500b03b45",
+		"float4Hex": "00c04c45",
+		"float5Hex": "00002042",
+		"dwordHex": "32000000",
+		"innerArg1Hex": "80ffff2f",
+		"innerArg2Hex": "0cd01140",
+		"innerDerefHex": "5a000000aa0a0000bb0b0000"
+	}
+]

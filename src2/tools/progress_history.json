@@ -1,0 +1,1542 @@
+[
+{
+"t": "2026-11-30 21:46",
+"done": 13.62,
+"ported_bytes": 493486,
+"absorbed_bytes": 949,
+"missing_bytes": 3848143,
+"ported_functions": 1637,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 21:50",
+"done": 13.627,
+"ported_bytes": 493765,
+"absorbed_bytes": 949,
+"missing_bytes": 3847864,
+"ported_functions": 1640,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 21:53",
+"done": 13.638,
+"ported_bytes": 494180,
+"absorbed_bytes": 949,
+"missing_bytes": 3847380,
+"ported_functions": 1644,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 21:55",
+"done": 13.656,
+"ported_bytes": 494625,
+"absorbed_bytes": 949,
+"missing_bytes": 3846549,
+"ported_functions": 1646,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 21:57",
+"done": 13.696,
+"ported_bytes": 495006,
+"absorbed_bytes": 949,
+"missing_bytes": 3844763,
+"ported_functions": 1650,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 21:58",
+"done": 13.71,
+"ported_bytes": 495453,
+"absorbed_bytes": 949,
+"missing_bytes": 3844156,
+"ported_functions": 1653,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:00",
+"done": 13.72,
+"ported_bytes": 495906,
+"absorbed_bytes": 949,
+"missing_bytes": 3843703,
+"ported_functions": 1656,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:01",
+"done": 13.727,
+"ported_bytes": 496221,
+"absorbed_bytes": 949,
+"missing_bytes": 3843388,
+"ported_functions": 1659,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:02",
+"done": 13.737,
+"ported_bytes": 496665,
+"absorbed_bytes": 949,
+"missing_bytes": 3842944,
+"ported_functions": 1663,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:06",
+"done": 13.747,
+"ported_bytes": 497030,
+"absorbed_bytes": 949,
+"missing_bytes": 3842493,
+"ported_functions": 1669,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:09",
+"done": 13.792,
+"ported_bytes": 497325,
+"absorbed_bytes": 949,
+"missing_bytes": 3840503,
+"ported_functions": 1677,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:12",
+"done": 13.831,
+"ported_bytes": 498070,
+"absorbed_bytes": 949,
+"missing_bytes": 3838745,
+"ported_functions": 1691,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:15",
+"done": 13.868,
+"ported_bytes": 498762,
+"absorbed_bytes": 949,
+"missing_bytes": 3837122,
+"ported_functions": 1696,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:18",
+"done": 13.905,
+"ported_bytes": 499388,
+"absorbed_bytes": 949,
+"missing_bytes": 3835445,
+"ported_functions": 1697,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:20",
+"done": 13.914,
+"ported_bytes": 499683,
+"absorbed_bytes": 949,
+"missing_bytes": 3835069,
+"ported_functions": 1701,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:23",
+"done": 13.947,
+"ported_bytes": 500629,
+"absorbed_bytes": 949,
+"missing_bytes": 3833604,
+"ported_functions": 1711,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:26",
+"done": 13.96,
+"ported_bytes": 501273,
+"absorbed_bytes": 949,
+"missing_bytes": 3832997,
+"ported_functions": 1721,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:28",
+"done": 13.972,
+"ported_bytes": 501876,
+"absorbed_bytes": 949,
+"missing_bytes": 3832465,
+"ported_functions": 1724,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:31",
+"done": 14.007,
+"ported_bytes": 502907,
+"absorbed_bytes": 949,
+"missing_bytes": 3830905,
+"ported_functions": 1736,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:33",
+"done": 14.027,
+"ported_bytes": 503458,
+"absorbed_bytes": 949,
+"missing_bytes": 3830035,
+"ported_functions": 1737,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:35",
+"done": 14.051,
+"ported_bytes": 504497,
+"absorbed_bytes": 949,
+"missing_bytes": 3828984,
+"ported_functions": 1741,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:38",
+"done": 14.058,
+"ported_bytes": 504954,
+"absorbed_bytes": 949,
+"missing_bytes": 3828629,
+"ported_functions": 1756,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:40",
+"done": 14.072,
+"ported_bytes": 505571,
+"absorbed_bytes": 949,
+"missing_bytes": 3828012,
+"ported_functions": 1760,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:44",
+"done": 14.091,
+"ported_bytes": 506497,
+"absorbed_bytes": 949,
+"missing_bytes": 3827164,
+"ported_functions": 1775,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:46",
+"done": 14.101,
+"ported_bytes": 506917,
+"absorbed_bytes": 949,
+"missing_bytes": 3826744,
+"ported_functions": 1778,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:48",
+"done": 14.128,
+"ported_bytes": 507425,
+"absorbed_bytes": 949,
+"missing_bytes": 3825521,
+"ported_functions": 1780,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:50",
+"done": 14.143,
+"ported_bytes": 507980,
+"absorbed_bytes": 949,
+"missing_bytes": 3824884,
+"ported_functions": 1782,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:52",
+"done": 14.154,
+"ported_bytes": 508378,
+"absorbed_bytes": 949,
+"missing_bytes": 3824387,
+"ported_functions": 1783,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:54",
+"done": 14.191,
+"ported_bytes": 509278,
+"absorbed_bytes": 949,
+"missing_bytes": 3822740,
+"ported_functions": 1787,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:56",
+"done": 14.204,
+"ported_bytes": 509887,
+"absorbed_bytes": 949,
+"missing_bytes": 3822131,
+"ported_functions": 1788,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 22:57",
+"done": 14.209,
+"ported_bytes": 510013,
+"absorbed_bytes": 949,
+"missing_bytes": 3821944,
+"ported_functions": 1789,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:00",
+"done": 14.221,
+"ported_bytes": 510570,
+"absorbed_bytes": 949,
+"missing_bytes": 3821387,
+"ported_functions": 1791,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:02",
+"done": 14.23,
+"ported_bytes": 510969,
+"absorbed_bytes": 949,
+"missing_bytes": 3820988,
+"ported_functions": 1792,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:05",
+"done": 14.249,
+"ported_bytes": 511771,
+"absorbed_bytes": 949,
+"missing_bytes": 3820121,
+"ported_functions": 1793,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:07",
+"done": 14.257,
+"ported_bytes": 512080,
+"absorbed_bytes": 949,
+"missing_bytes": 3819796,
+"ported_functions": 1797,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:09",
+"done": 14.271,
+"ported_bytes": 512391,
+"absorbed_bytes": 949,
+"missing_bytes": 3819148,
+"ported_functions": 1801,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:11",
+"done": 14.271,
+"ported_bytes": 512601,
+"absorbed_bytes": 949,
+"missing_bytes": 3819148,
+"ported_functions": 1803,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:12",
+"done": 14.302,
+"ported_bytes": 513220,
+"absorbed_bytes": 949,
+"missing_bytes": 3817766,
+"ported_functions": 1807,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:14",
+"done": 14.312,
+"ported_bytes": 513641,
+"absorbed_bytes": 949,
+"missing_bytes": 3817323,
+"ported_functions": 1809,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:16",
+"done": 14.329,
+"ported_bytes": 514396,
+"absorbed_bytes": 949,
+"missing_bytes": 3816568,
+"ported_functions": 1811,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:19",
+"done": 14.35,
+"ported_bytes": 515298,
+"absorbed_bytes": 949,
+"missing_bytes": 3815622,
+"ported_functions": 1813,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:21",
+"done": 14.364,
+"ported_bytes": 515907,
+"absorbed_bytes": 949,
+"missing_bytes": 3815013,
+"ported_functions": 1814,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:22",
+"done": 14.379,
+"ported_bytes": 516552,
+"absorbed_bytes": 949,
+"missing_bytes": 3814368,
+"ported_functions": 1815,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:25",
+"done": 14.401,
+"ported_bytes": 517540,
+"absorbed_bytes": 949,
+"missing_bytes": 3813386,
+"ported_functions": 1819,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:27",
+"done": 14.405,
+"ported_bytes": 517728,
+"absorbed_bytes": 949,
+"missing_bytes": 3813198,
+"ported_functions": 1820,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:29",
+"done": 14.419,
+"ported_bytes": 518349,
+"absorbed_bytes": 949,
+"missing_bytes": 3812577,
+"ported_functions": 1825,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:34",
+"done": 14.438,
+"ported_bytes": 519220,
+"absorbed_bytes": 949,
+"missing_bytes": 3811706,
+"ported_functions": 1826,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:38",
+"done": 14.484,
+"ported_bytes": 519677,
+"absorbed_bytes": 949,
+"missing_bytes": 3809666,
+"ported_functions": 1835,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:41",
+"done": 14.489,
+"ported_bytes": 520157,
+"absorbed_bytes": 949,
+"missing_bytes": 3809447,
+"ported_functions": 1841,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:45",
+"done": 14.496,
+"ported_bytes": 520671,
+"absorbed_bytes": 949,
+"missing_bytes": 3809120,
+"ported_functions": 1843,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:47",
+"done": 14.496,
+"ported_bytes": 521723,
+"absorbed_bytes": 949,
+"missing_bytes": 3809120,
+"ported_functions": 1847,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:52",
+"done": 14.506,
+"ported_bytes": 522137,
+"absorbed_bytes": 949,
+"missing_bytes": 3808706,
+"ported_functions": 1852,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:54",
+"done": 14.618,
+"ported_bytes": 523000,
+"absorbed_bytes": 949,
+"missing_bytes": 3803682,
+"ported_functions": 1855,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-11-30 23:57",
+"done": 14.649,
+"ported_bytes": 523635,
+"absorbed_bytes": 949,
+"missing_bytes": 3802333,
+"ported_functions": 1874,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:00",
+"done": 14.657,
+"ported_bytes": 523993,
+"absorbed_bytes": 949,
+"missing_bytes": 3801975,
+"ported_functions": 1881,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:02",
+"done": 14.668,
+"ported_bytes": 524493,
+"absorbed_bytes": 949,
+"missing_bytes": 3801492,
+"ported_functions": 1894,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:07",
+"done": 14.684,
+"ported_bytes": 525035,
+"absorbed_bytes": 949,
+"missing_bytes": 3800774,
+"ported_functions": 1902,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:09",
+"done": 14.693,
+"ported_bytes": 525466,
+"absorbed_bytes": 949,
+"missing_bytes": 3800343,
+"ported_functions": 1911,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:13",
+"done": 14.716,
+"ported_bytes": 526121,
+"absorbed_bytes": 949,
+"missing_bytes": 3799327,
+"ported_functions": 1921,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:16",
+"done": 14.733,
+"ported_bytes": 526733,
+"absorbed_bytes": 949,
+"missing_bytes": 3798586,
+"ported_functions": 1927,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:20",
+"done": 14.744,
+"ported_bytes": 527211,
+"absorbed_bytes": 949,
+"missing_bytes": 3798108,
+"ported_functions": 1937,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:23",
+"done": 14.754,
+"ported_bytes": 527732,
+"absorbed_bytes": 949,
+"missing_bytes": 3797656,
+"ported_functions": 1943,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:24",
+"done": 14.761,
+"ported_bytes": 528051,
+"absorbed_bytes": 949,
+"missing_bytes": 3797337,
+"ported_functions": 1948,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:28",
+"done": 14.78,
+"ported_bytes": 528907,
+"absorbed_bytes": 949,
+"missing_bytes": 3796470,
+"ported_functions": 1954,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:30",
+"done": 14.803,
+"ported_bytes": 529902,
+"absorbed_bytes": 949,
+"missing_bytes": 3795475,
+"ported_functions": 1961,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:33",
+"done": 14.821,
+"ported_bytes": 530550,
+"absorbed_bytes": 949,
+"missing_bytes": 3794649,
+"ported_functions": 1971,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:35",
+"done": 14.844,
+"ported_bytes": 531570,
+"absorbed_bytes": 949,
+"missing_bytes": 3793629,
+"ported_functions": 1973,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:38",
+"done": 14.851,
+"ported_bytes": 531866,
+"absorbed_bytes": 949,
+"missing_bytes": 3793317,
+"ported_functions": 1975,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:45",
+"done": 14.953,
+"ported_bytes": 534238,
+"absorbed_bytes": 949,
+"missing_bytes": 3788786,
+"ported_functions": 2013,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:49",
+"done": 14.991,
+"ported_bytes": 535597,
+"absorbed_bytes": 949,
+"missing_bytes": 3787099,
+"ported_functions": 2028,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 00:55",
+"done": 15.217,
+"ported_bytes": 543740,
+"absorbed_bytes": 949,
+"missing_bytes": 3777039,
+"ported_functions": 2112,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:03",
+"done": 15.313,
+"ported_bytes": 547098,
+"absorbed_bytes": 949,
+"missing_bytes": 3772723,
+"ported_functions": 2134,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:04",
+"done": 15.361,
+"ported_bytes": 548975,
+"absorbed_bytes": 949,
+"missing_bytes": 3770592,
+"ported_functions": 2155,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:05",
+"done": 15.448,
+"ported_bytes": 551504,
+"absorbed_bytes": 949,
+"missing_bytes": 3766712,
+"ported_functions": 2172,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:06",
+"done": 15.702,
+"ported_bytes": 561763,
+"absorbed_bytes": 949,
+"missing_bytes": 3755402,
+"ported_functions": 2270,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:07",
+"done": 15.871,
+"ported_bytes": 566486,
+"absorbed_bytes": 949,
+"missing_bytes": 3747865,
+"ported_functions": 2283,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:12",
+"done": 15.942,
+"ported_bytes": 569149,
+"absorbed_bytes": 949,
+"missing_bytes": 3744723,
+"ported_functions": 2314,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:16",
+"done": 16.048,
+"ported_bytes": 573237,
+"absorbed_bytes": 949,
+"missing_bytes": 3740004,
+"ported_functions": 2329,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:21",
+"done": 16.135,
+"ported_bytes": 576708,
+"absorbed_bytes": 949,
+"missing_bytes": 3736110,
+"ported_functions": 2347,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:25",
+"done": 16.291,
+"ported_bytes": 580677,
+"absorbed_bytes": 949,
+"missing_bytes": 3729184,
+"ported_functions": 2376,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:28",
+"done": 17.01,
+"ported_bytes": 602502,
+"absorbed_bytes": 949,
+"missing_bytes": 3697145,
+"ported_functions": 2529,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:30",
+"done": 17.125,
+"ported_bytes": 607073,
+"absorbed_bytes": 949,
+"missing_bytes": 3692017,
+"ported_functions": 2549,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:33",
+"done": 17.227,
+"ported_bytes": 611645,
+"absorbed_bytes": 949,
+"missing_bytes": 3687487,
+"ported_functions": 2573,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-01 01:35",
+"done": 17.293,
+"ported_bytes": 615477,
+"absorbed_bytes": 949,
+"missing_bytes": 3684530,
+"ported_functions": 2592,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 15:36",
+"done": 17.96,
+"ported_bytes": 641270,
+"absorbed_bytes": 949,
+"missing_bytes": 3654802,
+"ported_functions": 2760,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 17:11",
+"done": 18.409,
+"ported_bytes": 660706,
+"absorbed_bytes": 949,
+"missing_bytes": 3634795,
+"ported_functions": 2883,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 17:23",
+"done": 18.809,
+"ported_bytes": 678551,
+"absorbed_bytes": 949,
+"missing_bytes": 3616994,
+"ported_functions": 2975,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 17:39",
+"done": 19.22,
+"ported_bytes": 696628,
+"absorbed_bytes": 949,
+"missing_bytes": 3598688,
+"ported_functions": 3078,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 17:51",
+"done": 19.55,
+"ported_bytes": 710319,
+"absorbed_bytes": 949,
+"missing_bytes": 3583988,
+"ported_functions": 3181,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 17:59",
+"done": 19.881,
+"ported_bytes": 724854,
+"absorbed_bytes": 949,
+"missing_bytes": 3569259,
+"ported_functions": 3280,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 18:26",
+"done": 20.304,
+"ported_bytes": 742738,
+"absorbed_bytes": 949,
+"missing_bytes": 3550403,
+"ported_functions": 3389,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 18:29",
+"done": 20.643,
+"ported_bytes": 757120,
+"absorbed_bytes": 949,
+"missing_bytes": 3535280,
+"ported_functions": 3503,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 18:42",
+"done": 20.925,
+"ported_bytes": 768084,
+"absorbed_bytes": 949,
+"missing_bytes": 3522717,
+"ported_functions": 3575,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 18:48",
+"done": 21.21,
+"ported_bytes": 778665,
+"absorbed_bytes": 949,
+"missing_bytes": 3510029,
+"ported_functions": 3624,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 18:57",
+"done": 21.461,
+"ported_bytes": 789534,
+"absorbed_bytes": 949,
+"missing_bytes": 3498862,
+"ported_functions": 3706,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:06",
+"done": 21.828,
+"ported_bytes": 803282,
+"absorbed_bytes": 949,
+"missing_bytes": 3482515,
+"ported_functions": 3819,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:12",
+"done": 21.965,
+"ported_bytes": 808351,
+"absorbed_bytes": 949,
+"missing_bytes": 3476393,
+"ported_functions": 3842,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:22",
+"done": 22.185,
+"ported_bytes": 815939,
+"absorbed_bytes": 949,
+"missing_bytes": 3466615,
+"ported_functions": 3887,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:26",
+"done": 22.262,
+"ported_bytes": 819447,
+"absorbed_bytes": 949,
+"missing_bytes": 3463155,
+"ported_functions": 3909,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:29",
+"done": 22.355,
+"ported_bytes": 823112,
+"absorbed_bytes": 949,
+"missing_bytes": 3459020,
+"ported_functions": 3943,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:34",
+"done": 22.44,
+"ported_bytes": 826702,
+"absorbed_bytes": 949,
+"missing_bytes": 3455235,
+"ported_functions": 3966,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:37",
+"done": 22.541,
+"ported_bytes": 830818,
+"absorbed_bytes": 949,
+"missing_bytes": 3450761,
+"ported_functions": 3981,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:49",
+"done": 22.772,
+"ported_bytes": 837704,
+"absorbed_bytes": 949,
+"missing_bytes": 3440435,
+"ported_functions": 4029,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:53",
+"done": 22.865,
+"ported_bytes": 843316,
+"absorbed_bytes": 949,
+"missing_bytes": 3436323,
+"ported_functions": 4066,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 19:57",
+"done": 22.944,
+"ported_bytes": 846960,
+"absorbed_bytes": 949,
+"missing_bytes": 3432795,
+"ported_functions": 4081,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 20:02",
+"done": 23.025,
+"ported_bytes": 850804,
+"absorbed_bytes": 949,
+"missing_bytes": 3429183,
+"ported_functions": 4095,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 20:07",
+"done": 23.193,
+"ported_bytes": 857970,
+"absorbed_bytes": 949,
+"missing_bytes": 3421702,
+"ported_functions": 4132,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 20:11",
+"done": 23.348,
+"ported_bytes": 865093,
+"absorbed_bytes": 949,
+"missing_bytes": 3414770,
+"ported_functions": 4174,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 20:18",
+"done": 23.549,
+"ported_bytes": 872719,
+"absorbed_bytes": 949,
+"missing_bytes": 3405848,
+"ported_functions": 4213,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 20:23",
+"done": 23.683,
+"ported_bytes": 879948,
+"absorbed_bytes": 949,
+"missing_bytes": 3399880,
+"ported_functions": 4245,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 20:27",
+"done": 23.848,
+"ported_bytes": 887024,
+"absorbed_bytes": 949,
+"missing_bytes": 3392505,
+"ported_functions": 4293,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 20:46",
+"done": 24.04,
+"ported_bytes": 894366,
+"absorbed_bytes": 949,
+"missing_bytes": 3383956,
+"ported_functions": 4351,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 20:52",
+"done": 24.202,
+"ported_bytes": 901356,
+"absorbed_bytes": 949,
+"missing_bytes": 3376729,
+"ported_functions": 4407,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 20:57",
+"done": 24.357,
+"ported_bytes": 908559,
+"absorbed_bytes": 949,
+"missing_bytes": 3369820,
+"ported_functions": 4447,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 21:07",
+"done": 24.536,
+"ported_bytes": 915662,
+"absorbed_bytes": 949,
+"missing_bytes": 3361853,
+"ported_functions": 4517,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 21:16",
+"done": 24.686,
+"ported_bytes": 922808,
+"absorbed_bytes": 949,
+"missing_bytes": 3355175,
+"ported_functions": 4576,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 21:25",
+"done": 24.864,
+"ported_bytes": 930152,
+"absorbed_bytes": 949,
+"missing_bytes": 3347233,
+"ported_functions": 4620,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 21:30",
+"done": 25.061,
+"ported_bytes": 937324,
+"absorbed_bytes": 949,
+"missing_bytes": 3338474,
+"ported_functions": 4650,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 21:44",
+"done": 25.2,
+"ported_bytes": 944644,
+"absorbed_bytes": 949,
+"missing_bytes": 3332272,
+"ported_functions": 4709,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 21:51",
+"done": 25.441,
+"ported_bytes": 952059,
+"absorbed_bytes": 949,
+"missing_bytes": 3321527,
+"ported_functions": 4755,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 21:56",
+"done": 25.449,
+"ported_bytes": 955748,
+"absorbed_bytes": 949,
+"missing_bytes": 3321193,
+"ported_functions": 4763,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 22:01",
+"done": 25.603,
+"ported_bytes": 962907,
+"absorbed_bytes": 949,
+"missing_bytes": 3314315,
+"ported_functions": 4815,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 22:06",
+"done": 25.71,
+"ported_bytes": 966413,
+"absorbed_bytes": 949,
+"missing_bytes": 3309560,
+"ported_functions": 4829,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 22:21",
+"done": 25.805,
+"ported_bytes": 970599,
+"absorbed_bytes": 949,
+"missing_bytes": 3305323,
+"ported_functions": 4850,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 22:26",
+"done": 25.93,
+"ported_bytes": 976390,
+"absorbed_bytes": 949,
+"missing_bytes": 3299761,
+"ported_functions": 4884,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 22:32",
+"done": 26.048,
+"ported_bytes": 981538,
+"absorbed_bytes": 949,
+"missing_bytes": 3294517,
+"ported_functions": 4924,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 22:51",
+"done": 26.227,
+"ported_bytes": 988693,
+"absorbed_bytes": 949,
+"missing_bytes": 3286517,
+"ported_functions": 4990,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 22:57",
+"done": 26.298,
+"ported_bytes": 992304,
+"absorbed_bytes": 949,
+"missing_bytes": 3283375,
+"ported_functions": 5029,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:03",
+"done": 26.458,
+"ported_bytes": 999438,
+"absorbed_bytes": 949,
+"missing_bytes": 3276241,
+"ported_functions": 5084,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:09",
+"done": 26.622,
+"ported_bytes": 1006664,
+"absorbed_bytes": 949,
+"missing_bytes": 3268937,
+"ported_functions": 5146,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:16",
+"done": 26.78,
+"ported_bytes": 1012753,
+"absorbed_bytes": 949,
+"missing_bytes": 3261891,
+"ported_functions": 5183,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:22",
+"done": 26.952,
+"ported_bytes": 1019156,
+"absorbed_bytes": 949,
+"missing_bytes": 3254227,
+"ported_functions": 5214,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:28",
+"done": 27.124,
+"ported_bytes": 1025627,
+"absorbed_bytes": 949,
+"missing_bytes": 3246567,
+"ported_functions": 5238,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:34",
+"done": 27.248,
+"ported_bytes": 1032489,
+"absorbed_bytes": 949,
+"missing_bytes": 3241064,
+"ported_functions": 5271,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:40",
+"done": 27.517,
+"ported_bytes": 1039475,
+"absorbed_bytes": 949,
+"missing_bytes": 3229069,
+"ported_functions": 5320,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:50",
+"done": 27.552,
+"ported_bytes": 1041167,
+"absorbed_bytes": 949,
+"missing_bytes": 3227517,
+"ported_functions": 5321,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:54",
+"done": 27.618,
+"ported_bytes": 1043039,
+"absorbed_bytes": 949,
+"missing_bytes": 3224581,
+"ported_functions": 5322,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-03 23:59",
+"done": 27.802,
+"ported_bytes": 1049757,
+"absorbed_bytes": 949,
+"missing_bytes": 3216352,
+"ported_functions": 5357,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:03",
+"done": 28.008,
+"ported_bytes": 1055456,
+"absorbed_bytes": 949,
+"missing_bytes": 3207191,
+"ported_functions": 5395,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:08",
+"done": 28.065,
+"ported_bytes": 1056984,
+"absorbed_bytes": 949,
+"missing_bytes": 3204669,
+"ported_functions": 5396,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:14",
+"done": 28.241,
+"ported_bytes": 1063082,
+"absorbed_bytes": 949,
+"missing_bytes": 3196822,
+"ported_functions": 5441,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:19",
+"done": 28.434,
+"ported_bytes": 1069792,
+"absorbed_bytes": 949,
+"missing_bytes": 3188216,
+"ported_functions": 5474,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:25",
+"done": 28.534,
+"ported_bytes": 1072600,
+"absorbed_bytes": 949,
+"missing_bytes": 3183754,
+"ported_functions": 5520,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:30",
+"done": 28.626,
+"ported_bytes": 1074397,
+"absorbed_bytes": 949,
+"missing_bytes": 3179670,
+"ported_functions": 5521,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:36",
+"done": 28.698,
+"ported_bytes": 1077869,
+"absorbed_bytes": 949,
+"missing_bytes": 3176433,
+"ported_functions": 5546,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:42",
+"done": 28.812,
+"ported_bytes": 1081025,
+"absorbed_bytes": 949,
+"missing_bytes": 3171350,
+"ported_functions": 5586,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:47",
+"done": 28.9,
+"ported_bytes": 1084500,
+"absorbed_bytes": 949,
+"missing_bytes": 3167436,
+"ported_functions": 5609,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:53",
+"done": 29.004,
+"ported_bytes": 1087877,
+"absorbed_bytes": 949,
+"missing_bytes": 3162828,
+"ported_functions": 5653,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 00:58",
+"done": 29.044,
+"ported_bytes": 1090801,
+"absorbed_bytes": 949,
+"missing_bytes": 3161018,
+"ported_functions": 5675,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 01:04",
+"done": 29.094,
+"ported_bytes": 1092732,
+"absorbed_bytes": 949,
+"missing_bytes": 3158826,
+"ported_functions": 5676,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 01:10",
+"done": 29.138,
+"ported_bytes": 1095993,
+"absorbed_bytes": 949,
+"missing_bytes": 3156851,
+"ported_functions": 5703,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 01:17",
+"done": 29.183,
+"ported_bytes": 1099239,
+"absorbed_bytes": 949,
+"missing_bytes": 3154827,
+"ported_functions": 5746,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 01:22",
+"done": 29.361,
+"ported_bytes": 1102545,
+"absorbed_bytes": 949,
+"missing_bytes": 3146898,
+"ported_functions": 5770,
+"absorbed_functions": 52,
+"scope_open": 0
+},
+{
+"t": "2026-12-04 01:29",
+"done": 29.446,
+"ported_bytes": 1105934,
+"absorbed_bytes": 949,
+"missing_bytes": 3143147,
+"ported_functions": 5780,
+"absorbed_functions": 52,
+"scope_open": 0
+}
+]

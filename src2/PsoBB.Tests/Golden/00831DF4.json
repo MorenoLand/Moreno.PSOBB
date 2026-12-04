@@ -1,0 +1,16 @@
+[
+	{
+		"lightingFlags": 0,
+		"shadeIndexOut": -1,
+		"drawPhaseOut": 0,
+		"vertexColorModeOut": 0,
+		"streamFlagsOut": 0
+	},
+	{
+		"lightingFlags": 32768,
+		"shadeIndexOut": -1,
+		"drawPhaseOut": 0,
+		"vertexColorModeOut": 0,
+		"streamFlagsOut": 33
+	}
+]

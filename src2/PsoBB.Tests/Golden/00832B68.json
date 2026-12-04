@@ -1,0 +1,89 @@
+[
+	{
+		"record": [
+			0,
+			4,
+			1
+		],
+		"streamFlags": 0,
+		"renderStates": [
+			[
+				19,
+				5
+			],
+			[
+				20,
+				2
+			]
+		],
+		"drawPhaseOut": 0
+	},
+	{
+		"record": [
+			0,
+			4,
+			1
+		],
+		"streamFlags": 32,
+		"renderStates": [],
+		"drawPhaseOut": 0
+	},
+	{
+		"record": [
+			0,
+			1,
+			2
+		],
+		"streamFlags": 0,
+		"renderStates": [
+			[
+				19,
+				2
+			],
+			[
+				20,
+				3
+			]
+		],
+		"drawPhaseOut": 1
+	},
+	{
+		"record": [
+			0,
+			1,
+			2
+		],
+		"streamFlags": 32,
+		"renderStates": [],
+		"drawPhaseOut": 1
+	},
+	{
+		"record": [
+			0,
+			2,
+			2
+		],
+		"streamFlags": 0,
+		"renderStates": [
+			[
+				19,
+				3
+			],
+			[
+				20,
+				3
+			]
+		],
+		"drawPhaseOut": 1
+	},
+	{
+		"record": [
+			0,
+			2,
+			2
+		],
+		"streamFlags": 32,
+		"renderStates": [],
+		"drawPhaseOut": 1
+	}
+]

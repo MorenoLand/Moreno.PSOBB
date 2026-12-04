@@ -1,0 +1,78 @@
+[
+	{
+		"inShorts": [
+			100,
+			200,
+			300,
+			50,
+			75,
+			10
+		],
+		"inExp": 5000,
+		"inDeltaShorts": [
+			25,
+			-50,
+			-400,
+			100,
+			-100,
+			32760
+		],
+		"inDeltaExp": -6000,
+		"outShorts": [
+			125,
+			150,
+			0,
+			150,
+			0,
+			-32766
+		],
+		"outExp": 0,
+		"outDeltaShorts": [
+			25,
+			-50,
+			-300,
+			100,
+			-75,
+			32760
+		],
+		"outDeltaExp": -5000
+	},
+	{
+		"inShorts": [
+			10,
+			0,
+			10,
+			0,
+			10,
+			0
+		],
+		"inExp": 10,
+		"inDeltaShorts": [
+			-20,
+			15,
+			-5,
+			5,
+			0,
+			-1
+		],
+		"inDeltaExp": 25,
+		"outShorts": [
+			0,
+			15,
+			5,
+			5,
+			10,
+			0
+		],
+		"outExp": 35,
+		"outDeltaShorts": [
+			-10,
+			15,
+			-5,
+			5,
+			0,
+			0
+		],
+		"outDeltaExp": 25
+	}
+]

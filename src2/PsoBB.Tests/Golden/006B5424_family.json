@@ -1,0 +1,75 @@
+[
+	{
+		"entry": 7033892,
+		"targetIndex": 0,
+		"byteCellHex": "22"
+	},
+	{
+		"entry": 7033904,
+		"targetIndex": 0,
+		"wordSpanHex": "00000000000000000000000000000000"
+	},
+	{
+		"entry": 7034100,
+		"targetIndex": 4,
+		"frameHex": "0000000000000000",
+		"found": true,
+		"ctorThisHex": "a0ffff2f",
+		"ctorArgEbpHex": "14000000",
+		"ctorArgEdiHex": "77770000",
+		"evaluateFrameHex": "00401240",
+		"querySlotHex": "a0ffff2f",
+		"queryFrameHex": "00401240",
+		"commitSlotHex": "a0ffff2f",
+		"commitFrameHex": "00000000"
+	},
+	{
+		"entry": 7034100,
+		"targetIndex": 9,
+		"frameHex": "0000000000000000",
+		"found": true,
+		"ctorThisHex": "a0ffff2f",
+		"ctorArgEbpHex": "14000000",
+		"ctorArgEdiHex": "77770000",
+		"evaluateFrameHex": "00000000",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "00000000",
+		"commitSlotHex": "00000000",
+		"commitFrameHex": "00000000"
+	},
+	{
+		"entry": 7034100,
+		"targetIndex": 10,
+		"frameHex": "",
+		"found": false,
+		"ctorThisHex": "00000000",
+		"ctorArgEbpHex": "00000000",
+		"ctorArgEdiHex": "00000000",
+		"evaluateFrameHex": "00000000",
+		"querySlotHex": "00000000",
+		"queryFrameHex": "00000000",
+		"commitSlotHex": "00000000",
+		"commitFrameHex": "00000000"
+	},
+	{
+		"entry": 7034500,
+		"targetIndex": 4,
+		"queryFrameHex": "0000000000000000",
+		"queryFound": true,
+		"tableSlotHex": "01000000"
+	},
+	{
+		"entry": 7034500,
+		"targetIndex": 9,
+		"queryFrameHex": "0000000000000000",
+		"queryFound": true,
+		"tableSlotHex": "01000000"
+	},
+	{
+		"entry": 7034500,
+		"targetIndex": 10,
+		"queryFrameHex": "",
+		"queryFound": false,
+		"tableSlotHex": "00000000"
+	}
+]

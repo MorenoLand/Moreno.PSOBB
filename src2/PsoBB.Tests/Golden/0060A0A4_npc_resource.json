@@ -1,0 +1,112 @@
+[
+	{
+		"entry": 6333952,
+		"bound": 0,
+		"source": 324478056,
+		"initialHex": "919aa3acb5bec7d0d9e2ebf4fd060f1800000000454e576069727b848d969fa8",
+		"returned": 0,
+		"afterHex": "919aa3acb5bec7d0d9e2ebf4fd060f1800000000454e576069727b848d969fa8",
+		"outsideUnchanged": true,
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6333952,
+		"bound": 1,
+		"source": 324478056,
+		"initialHex": "929ba4adb6bfc8d1dae3ecf5fe07101901000000464f58616a737c858e97a0a9",
+		"returned": 1,
+		"afterHex": "929ba4adb6bfc8d1dae3ecf5fe07101900000000464f58616a737c858e97a0a9",
+		"outsideUnchanged": true,
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6333952,
+		"bound": 2147483648,
+		"source": 324478056,
+		"initialHex": "939ca5aeb7c0c9d2dbe4edf6ff08111a00000080475059626b747d868f98a1aa",
+		"returned": 2147483648,
+		"afterHex": "939ca5aeb7c0c9d2dbe4edf6ff08111a00000000475059626b747d868f98a1aa",
+		"outsideUnchanged": true,
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6333952,
+		"bound": 3735928559,
+		"source": 324478056,
+		"initialHex": "949da6afb8c1cad3dce5eef70009121befbeadde48515a636c757e879099a2ab",
+		"returned": 3735928559,
+		"afterHex": "949da6afb8c1cad3dce5eef70009121b0000000048515a636c757e879099a2ab",
+		"outsideUnchanged": true,
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6333952,
+		"bound": 4294967295,
+		"source": 324478056,
+		"initialHex": "959ea7b0b9c2cbd4dde6eff8010a131cffffffff49525b646d767f88919aa3ac",
+		"returned": 4294967295,
+		"afterHex": "959ea7b0b9c2cbd4dde6eff8010a131c0000000049525b646d767f88919aa3ac",
+		"outsideUnchanged": true,
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6333972,
+		"bound": 195948557,
+		"source": 324478056,
+		"initialHex": "969fa8b1bac3ccd5dee7f0f9020b141d0df0ad0b4a535c656e778089929ba4ad",
+		"returned": 0,
+		"afterHex": "969fa8b10000803f000000410000c03f0df0ad0b4a535c656e778089929ba4ad",
+		"outsideUnchanged": true,
+		"sourceAfter": 324478056
+	},
+	{
+		"entry": 6333972,
+		"bound": 0,
+		"source": 0,
+		"initialHex": "97a0a9b2bbc4cdd6dfe8f1fa030c151e000000004b545d666f78818a939ca5ae",
+		"returned": 0,
+		"afterHex": "97a0a9b20000803f000000410000c03f000000004b545d666f78818a939ca5ae",
+		"outsideUnchanged": true,
+		"sourceAfter": 0
+	},
+	{
+		"entry": 6334004,
+		"bound": 0,
+		"source": 305419896,
+		"initialHex": "98a1aab3bcc5ced7e0e9f2fb040d161f000000004c555e677079828b949da6af",
+		"returned": 305419896,
+		"afterHex": "98a1aab3bcc5ced7e0e9f2fb040d161f785634124c555e677079828b949da6af",
+		"outsideUnchanged": true,
+		"sourceAfter": 305419896
+	},
+	{
+		"entry": 6334004,
+		"bound": 3735928559,
+		"source": 0,
+		"initialHex": "99a2abb4bdc6cfd8e1eaf3fc050e1720efbeadde4d565f68717a838c959ea7b0",
+		"returned": 0,
+		"afterHex": "99a2abb4bdc6cfd8e1eaf3fc050e1720000000004d565f68717a838c959ea7b0",
+		"outsideUnchanged": true,
+		"sourceAfter": 0
+	},
+	{
+		"entry": 6334004,
+		"bound": 5,
+		"source": 4294967295,
+		"initialHex": "9aa3acb5bec7d0d9e2ebf4fd060f1821050000004e576069727b848d969fa8b1",
+		"returned": 4294967295,
+		"afterHex": "9aa3acb5bec7d0d9e2ebf4fd060f1821ffffffff4e576069727b848d969fa8b1",
+		"outsideUnchanged": true,
+		"sourceAfter": 4294967295
+	},
+	{
+		"entry": 6334004,
+		"bound": 1073741824,
+		"source": 2147483649,
+		"initialHex": "9ba4adb6bfc8d1dae3ecf5fe07101922000000404f58616a737c858e97a0a9b2",
+		"returned": 2147483649,
+		"afterHex": "9ba4adb6bfc8d1dae3ecf5fe07101922010000804f58616a737c858e97a0a9b2",
+		"outsideUnchanged": true,
+		"sourceAfter": 2147483649
+	}
+]

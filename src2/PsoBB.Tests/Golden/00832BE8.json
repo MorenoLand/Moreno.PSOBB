@@ -1,0 +1,26 @@
+[
+	{
+		"record": [
+			0,
+			4,
+			1
+		],
+		"drawPhaseOut": 0
+	},
+	{
+		"record": [
+			0,
+			1,
+			2
+		],
+		"drawPhaseOut": 1
+	},
+	{
+		"record": [
+			0,
+			2,
+			2
+		],
+		"drawPhaseOut": 1
+	}
+]

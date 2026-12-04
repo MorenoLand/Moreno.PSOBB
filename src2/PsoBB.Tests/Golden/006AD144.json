@@ -1,0 +1,18 @@
+[
+	{
+		"value": 0,
+		"valid": true
+	},
+	{
+		"value": 15,
+		"valid": true
+	},
+	{
+		"value": 16,
+		"valid": false
+	},
+	{
+		"value": 255,
+		"valid": false
+	}
+]

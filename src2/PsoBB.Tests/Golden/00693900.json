@@ -1,0 +1,404 @@
+[
+	{
+		"label": "scale_planar",
+		"mode": "vec_helper",
+		"va": [
+			7.5,
+			0.0,
+			0.0
+		],
+		"vb": [
+			3.0,
+			0.0,
+			4.0
+		],
+		"scalar": 7.5,
+		"out": [
+			4.499443531036377,
+			0.0,
+			6.000412940979004
+		]
+	},
+	{
+		"label": "project_planar",
+		"mode": "vec_helper",
+		"va": [
+			3.0,
+			4.0,
+			0.0
+		],
+		"vb": [
+			1.0,
+			0.0,
+			2.0
+		],
+		"scalar": 0.0,
+		"out": [
+			2.2360599040985107,
+			0.0,
+			4.472137451171875
+		]
+	},
+	{
+		"label": "slide_along_normal",
+		"mode": "vec_helper",
+		"va": [
+			4.0,
+			1.0,
+			6.0
+		],
+		"vb": [
+			-0.7071067690849304,
+			0.0,
+			-0.7071067690849304
+		],
+		"scalar": 0.0,
+		"out": [
+			-0.9999998211860657,
+			1.0,
+			1.0000001192092896
+		]
+	},
+	{
+		"label": "boundary_disabled",
+		"mode": "boundary",
+		"navFlags": 0,
+		"minSq": 25.0,
+		"anchorXZ": [
+			0.0,
+			0.0
+		],
+		"cand": [
+			100.0,
+			0.0,
+			0.0
+		],
+		"result": false
+	},
+	{
+		"label": "boundary_inside",
+		"mode": "boundary",
+		"navFlags": 1,
+		"minSq": 100.0,
+		"anchorXZ": [
+			10.0,
+			20.0
+		],
+		"cand": [
+			13.0,
+			0.0,
+			24.0
+		],
+		"result": false
+	},
+	{
+		"label": "boundary_exceeded",
+		"mode": "boundary",
+		"navFlags": 1,
+		"minSq": 25.0,
+		"anchorXZ": [
+			10.0,
+			20.0
+		],
+		"cand": [
+			13.0,
+			0.0,
+			24.0
+		],
+		"result": true
+	},
+	{
+		"label": "slide_diagonal_wall",
+		"mode": "wall_slide",
+		"pos": [
+			4.0,
+			0.0,
+			4.0
+		],
+		"vel": [
+			0.5,
+			0.0,
+			4.0
+		],
+		"look": [
+			10.0,
+			0.0,
+			12.0
+		],
+		"colFlags": 0,
+		"rad": 2.0,
+		"stepSpd": 1.5,
+		"navFlags": 0,
+		"yaw": 0,
+		"bndSq": 100.0,
+		"valOk": 1,
+		"result": 0,
+		"endPos": [
+			3.596698760986328,
+			0.0,
+			3.596698760986328
+		],
+		"endVel": [
+			-2.8504395484924316,
+			0.0,
+			2.8504395484924316
+		],
+		"endLook": [
+			-3.0710701942443848,
+			0.0,
+			11.071069717407227
+		]
+	},
+	{
+		"label": "ring_grazing_wall",
+		"mode": "wall_slide",
+		"pos": [
+			0.0,
+			0.0,
+			23.5
+		],
+		"vel": [
+			1.0,
+			0.0,
+			0.2
+		],
+		"look": [
+			10.0,
+			0.0,
+			24.0
+		],
+		"colFlags": 0,
+		"rad": 2.5,
+		"stepSpd": 1.0,
+		"navFlags": 0,
+		"yaw": 12288,
+		"bndSq": 100.0,
+		"valOk": 1,
+		"result": 0,
+		"endPos": [
+			0.0,
+			0.0,
+			22.348543167114258
+		],
+		"endVel": [
+			1.0,
+			0.0,
+			0.20000000298023224
+		],
+		"endLook": [
+			10.0,
+			0.0,
+			24.0
+		]
+	},
+	{
+		"label": "blocked_headon_wall",
+		"mode": "wall_slide",
+		"pos": [
+			0.0,
+			0.0,
+			22.0
+		],
+		"vel": [
+			0.0,
+			0.0,
+			4.0
+		],
+		"look": [
+			0.0,
+			0.0,
+			30.0
+		],
+		"colFlags": 0,
+		"rad": 2.0,
+		"stepSpd": 1.0,
+		"navFlags": 0,
+		"yaw": 0,
+		"bndSq": 100.0,
+		"valOk": 1,
+		"result": 11123868,
+		"endPos": [
+			0.0,
+			0.0,
+			22.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			4.0
+		],
+		"endLook": [
+			0.0,
+			0.0,
+			30.0
+		]
+	},
+	{
+		"label": "clear_open_space",
+		"mode": "wall_slide",
+		"pos": [
+			-15.0,
+			0.0,
+			-15.0
+		],
+		"vel": [
+			1.0,
+			0.0,
+			1.0
+		],
+		"look": [
+			-5.0,
+			0.0,
+			-5.0
+		],
+		"colFlags": 0,
+		"rad": 1.5,
+		"stepSpd": 1.0,
+		"navFlags": 0,
+		"yaw": 0,
+		"bndSq": 100.0,
+		"valOk": 1,
+		"result": 0,
+		"endPos": [
+			-15.0,
+			0.0,
+			-15.0
+		],
+		"endVel": [
+			1.0,
+			0.0,
+			1.0
+		],
+		"endLook": [
+			-5.0,
+			0.0,
+			-5.0
+		]
+	},
+	{
+		"label": "eval_invalid_move",
+		"mode": "eval",
+		"pos": [
+			-15.0,
+			0.0,
+			-15.0
+		],
+		"vel": [
+			1.0,
+			0.0,
+			1.0
+		],
+		"look": [
+			-5.0,
+			0.0,
+			-5.0
+		],
+		"colFlags": 0,
+		"rad": 1.5,
+		"stepSpd": 1.0,
+		"navFlags": 0,
+		"yaw": 0,
+		"bndSq": 100.0,
+		"valOk": 0,
+		"result": 1,
+		"endPos": [
+			-15.0,
+			0.0,
+			-15.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endLook": [
+			-5.0,
+			0.0,
+			-5.0
+		]
+	},
+	{
+		"label": "eval_collider_locked",
+		"mode": "eval",
+		"pos": [
+			-15.0,
+			0.0,
+			-15.0
+		],
+		"vel": [
+			1.0,
+			0.0,
+			1.0
+		],
+		"look": [
+			-5.0,
+			0.0,
+			-5.0
+		],
+		"colFlags": 4718592,
+		"rad": 1.5,
+		"stepSpd": 1.0,
+		"navFlags": 0,
+		"yaw": 0,
+		"bndSq": 100.0,
+		"valOk": 1,
+		"result": 4,
+		"endPos": [
+			-15.0,
+			0.0,
+			-15.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endLook": [
+			-5.0,
+			0.0,
+			-5.0
+		]
+	},
+	{
+		"label": "eval_boundary_hit",
+		"mode": "eval",
+		"pos": [
+			-15.0,
+			0.0,
+			-15.0
+		],
+		"vel": [
+			1.0,
+			0.0,
+			1.0
+		],
+		"look": [
+			-5.0,
+			0.0,
+			-5.0
+		],
+		"colFlags": 0,
+		"rad": 1.5,
+		"stepSpd": 1.0,
+		"navFlags": 1,
+		"yaw": 0,
+		"bndSq": 1.0,
+		"valOk": 1,
+		"result": 3,
+		"endPos": [
+			-15.0,
+			0.0,
+			-15.0
+		],
+		"endVel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endLook": [
+			-5.0,
+			0.0,
+			-5.0
+		]
+	}
+]

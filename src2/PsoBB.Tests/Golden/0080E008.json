@@ -1,0 +1,159 @@
+[
+	{
+		"mode": "variants_and_lookups",
+		"label": "lookups_ok",
+		"primary2": 5,
+		"primaryOob": -1,
+		"secondary2": 11,
+		"updatedSecondary2": 777,
+		"roomObj4": 104,
+		"roomEnm4": 204,
+		"subCount_1_66": 30,
+		"subCount_6_132": 8,
+		"subCount_1_65": 0,
+		"objWeight_1_1": 0
+	},
+	{
+		"mode": "assign_and_commit",
+		"label": "assign3_variant1_commit_room2",
+		"nextHandle": 41,
+		"nextInst": 56,
+		"records": [
+			[
+				66,
+				0,
+				20,
+				30,
+				0,
+				4101
+			],
+			[
+				65,
+				0,
+				51,
+				3,
+				0,
+				4132
+			],
+			[
+				64,
+				0,
+				55,
+				0,
+				0,
+				4136
+			]
+		],
+		"commitOk": true,
+		"commitOverflowOk": false,
+		"totalCommitted": 13,
+		"room2Count": 3
+	},
+	{
+		"mode": "generate_room",
+		"label": "gen_room2_variant5",
+		"seed": 2882400001,
+		"roomIndex": 2,
+		"eventCount": 3,
+		"bytecodeLen": 6,
+		"enemyCount": 7,
+		"roomTableAllocated": true,
+		"nextHandle": 20,
+		"nextInst": 20,
+		"events": [
+			[
+				100,
+				1,
+				2,
+				3,
+				1,
+				11,
+				4
+			],
+			[
+				10101,
+				1,
+				2,
+				3,
+				2,
+				6,
+				16
+			],
+			[
+				200,
+				4,
+				5,
+				8,
+				0,
+				10,
+				32
+			]
+		],
+		"enemies": [
+			[
+				65,
+				0,
+				1,
+				4096,
+				3,
+				1,
+				4099
+			],
+			[
+				68,
+				2,
+				4,
+				4098,
+				3,
+				1,
+				4100
+			],
+			[
+				68,
+				7,
+				2,
+				4103,
+				3,
+				2,
+				4100
+			],
+			[
+				65,
+				10,
+				2,
+				4106,
+				3,
+				2,
+				4099
+			],
+			[
+				65,
+				13,
+				1,
+				4109,
+				3,
+				2,
+				4096
+			],
+			[
+				65,
+				15,
+				1,
+				4111,
+				3,
+				2,
+				4098
+			],
+			[
+				68,
+				17,
+				2,
+				4113,
+				8,
+				0,
+				4103
+			]
+		],
+		"bytecodeHex": "0c7527000001"
+	}
+]

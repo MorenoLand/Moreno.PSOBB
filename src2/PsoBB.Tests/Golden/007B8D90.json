@@ -1,0 +1,518 @@
+[
+	{
+		"label": "signed_delta_1000_3000",
+		"mode": "signed_delta",
+		"target": 1000,
+		"current": 3000,
+		"expected": 2000
+	},
+	{
+		"label": "signed_delta_-1000_30000",
+		"mode": "signed_delta",
+		"target": -1000,
+		"current": 30000,
+		"expected": 31000
+	},
+	{
+		"label": "signed_delta_30000_-30000",
+		"mode": "signed_delta",
+		"target": 30000,
+		"current": -30000,
+		"expected": 5536
+	},
+	{
+		"label": "signed_delta_0_-32768",
+		"mode": "signed_delta",
+		"target": 0,
+		"current": -32768,
+		"expected": -32768
+	},
+	{
+		"label": "check_dist_sq_hit",
+		"mode": "pair_check",
+		"hit": 1,
+		"bField18": 7,
+		"hitEntity0": true,
+		"limit": 100.0,
+		"fn": "0x007B65B4"
+	},
+	{
+		"label": "check_dist_sq_miss",
+		"mode": "pair_check",
+		"hit": 0,
+		"bField18": 7,
+		"hitEntity0": false,
+		"limit": 5.0,
+		"fn": "0x007B65B4"
+	},
+	{
+		"label": "check_radius_hit",
+		"mode": "pair_check",
+		"hit": 1,
+		"bField18": 67108871,
+		"hitEntity0": true,
+		"limit": 10.0,
+		"fn": "0x007B8338"
+	},
+	{
+		"label": "check_radius_miss",
+		"mode": "pair_check",
+		"hit": 0,
+		"bField18": 7,
+		"hitEntity0": false,
+		"limit": 2.0,
+		"fn": "0x007B8338"
+	},
+	{
+		"label": "scan_npcs_radius",
+		"mode": "scan_radius",
+		"aField18": 524295,
+		"bField18": 67108871,
+		"hitEntity0": true
+	},
+	{
+		"label": "box_push_slide_x",
+		"mode": "push_out",
+		"fn": "0x007B6E14",
+		"eidA": 1,
+		"posA": [
+			2.0,
+			0.0,
+			2.0
+		],
+		"prevA": [
+			1.0,
+			0.0,
+			0.5
+		],
+		"rotA": 0,
+		"eidB": 1,
+		"posB": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"rotB": 0,
+		"colB": [
+			4.0,
+			5.0,
+			1,
+			536870919
+		],
+		"probePos": [
+			7.5,
+			0.0,
+			9.5
+		],
+		"result": 1,
+		"endPos": [
+			2.0,
+			0.0,
+			2.0999999046325684
+		],
+		"endPrevPos": [
+			1.0,
+			0.0,
+			0.5
+		]
+	},
+	{
+		"label": "box_push_dual_axis",
+		"mode": "push_out",
+		"fn": "0x007B6E14",
+		"eidA": 1,
+		"posA": [
+			2.0,
+			0.0,
+			2.0
+		],
+		"prevA": [
+			0.5,
+			0.0,
+			3.0
+		],
+		"rotA": 0,
+		"eidB": 1,
+		"posB": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"rotB": 0,
+		"colB": [
+			4.0,
+			4.0,
+			1,
+			7
+		],
+		"probePos": [
+			8.25,
+			1.0,
+			4.5
+		],
+		"result": 1,
+		"endPos": [
+			2.009999990463257,
+			1.0,
+			2.0999999046325684
+		],
+		"endPrevPos": [
+			0.5,
+			0.0,
+			3.0
+		]
+	},
+	{
+		"label": "box_push_fallback_snap",
+		"mode": "push_out",
+		"fn": "0x007B6E14",
+		"eidA": 4097,
+		"posA": [
+			2.0,
+			0.0,
+			2.0
+		],
+		"prevA": [
+			0.0,
+			0.0,
+			-5.0
+		],
+		"rotA": 0,
+		"eidB": 16384,
+		"posB": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"rotB": 0,
+		"colB": [
+			4.0,
+			4.0,
+			1,
+			7
+		],
+		"probePos": [
+			1.25,
+			0.0,
+			-3.5
+		],
+		"result": 1,
+		"endPos": [
+			0.0,
+			0.0,
+			-5.0
+		],
+		"endPrevPos": [
+			0.0,
+			0.0,
+			-5.0
+		]
+	},
+	{
+		"label": "box_push_angle_skip",
+		"mode": "push_out",
+		"fn": "0x007B6E14",
+		"eidA": 4097,
+		"posA": [
+			2.0,
+			0.0,
+			2.0
+		],
+		"prevA": [
+			0.0,
+			0.0,
+			-5.0
+		],
+		"rotA": 0,
+		"eidB": 16384,
+		"posB": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"rotB": 32768,
+		"colB": [
+			4.0,
+			4.0,
+			1,
+			7
+		],
+		"probePos": [
+			1.25,
+			0.0,
+			-3.5
+		],
+		"result": 1,
+		"endPos": [
+			0.0,
+			0.0,
+			-5.0
+		],
+		"endPrevPos": [
+			0.0,
+			0.0,
+			-5.0
+		]
+	},
+	{
+		"label": "sphere_push_tangent_enemy",
+		"mode": "push_out",
+		"fn": "0x007B7704",
+		"eidA": 4097,
+		"posA": [
+			0.0,
+			0.0,
+			1.0
+		],
+		"prevA": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"rotA": 2000,
+		"eidB": 4098,
+		"posB": [
+			0.0,
+			0.0,
+			5.0
+		],
+		"rotB": 0,
+		"colB": [
+			3.0,
+			0.0,
+			0,
+			7
+		],
+		"probePos": [
+			6.0,
+			0.0,
+			2.0
+		],
+		"result": 1,
+		"endPos": [
+			0.25,
+			0.0,
+			0.0
+		],
+		"endPrevPos": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"label": "sphere_push_deadband_skip",
+		"mode": "push_out",
+		"fn": "0x007B7704",
+		"eidA": 4097,
+		"posA": [
+			0.0,
+			0.0,
+			1.0
+		],
+		"prevA": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"rotA": 32768,
+		"eidB": 4098,
+		"posB": [
+			0.0,
+			0.0,
+			5.0
+		],
+		"rotB": 0,
+		"colB": [
+			3.0,
+			0.0,
+			0,
+			7
+		],
+		"probePos": [
+			6.0,
+			0.0,
+			2.0
+		],
+		"result": 0,
+		"endPos": [
+			0.0,
+			0.0,
+			1.0
+		],
+		"endPrevPos": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"label": "sphere_push_npc_fallback",
+		"mode": "push_out",
+		"fn": "0x007B7704",
+		"eidA": 1,
+		"posA": [
+			0.0,
+			0.0,
+			1.0
+		],
+		"prevA": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"rotA": 1000,
+		"eidB": 4098,
+		"posB": [
+			0.0,
+			0.0,
+			5.0
+		],
+		"rotB": 0,
+		"colB": [
+			3.0,
+			0.0,
+			0,
+			7
+		],
+		"probePos": [
+			3.5,
+			0.25,
+			4.5
+		],
+		"result": 1,
+		"endPos": [
+			0.0,
+			0.25,
+			0.0
+		],
+		"endPrevPos": [
+			0.0,
+			0.25,
+			0.0
+		]
+	},
+	{
+		"label": "scan_npcs_push_excluded",
+		"mode": "category_push",
+		"aField18": 532487,
+		"aWorldCenter": [
+			10.0,
+			0.0,
+			4.0
+		],
+		"endPos": [
+			10.0,
+			0.0,
+			5.0
+		]
+	},
+	{
+		"label": "scan_npcs_no_hit_transforms",
+		"mode": "category_push",
+		"aField18": 7,
+		"aWorldCenter": [
+			12.0,
+			0.0,
+			5.0
+		],
+		"endPos": [
+			10.0,
+			0.0,
+			5.0
+		]
+	},
+	{
+		"label": "scan_enemies_push",
+		"mode": "category_push",
+		"aField18": 9437191,
+		"aWorldCenter": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endPos": [
+			0.25,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"label": "scan_objects_push",
+		"mode": "category_push",
+		"aField18": 18874375,
+		"aWorldCenter": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"endPos": [
+			0.0,
+			0.0,
+			0.0
+		]
+	},
+	{
+		"label": "sweep_npcs",
+		"mode": "query_sweep",
+		"q0World": [
+			11.414214134216309,
+			1.5,
+			22.828428268432617
+		],
+		"q1World": [
+			10.707106590270996,
+			0.0,
+			22.121320724487305
+		],
+		"pairCount": 1,
+		"pairs": [
+			[
+				0,
+				0
+			]
+		]
+	},
+	{
+		"label": "sweep_enemies",
+		"mode": "query_sweep",
+		"q0World": [
+			11.414214134216309,
+			1.5,
+			22.828428268432617
+		],
+		"q1World": [
+			10.707106590270996,
+			0.0,
+			22.121320724487305
+		],
+		"pairCount": 1,
+		"pairs": [
+			[
+				1,
+				0
+			]
+		]
+	},
+	{
+		"label": "sweep_objects",
+		"mode": "query_sweep",
+		"q0World": [
+			11.414214134216309,
+			1.5,
+			22.828428268432617
+		],
+		"q1World": [
+			10.707106590270996,
+			0.0,
+			22.121320724487305
+		],
+		"pairCount": 1,
+		"pairs": [
+			[
+				2,
+				0
+			]
+		]
+	}
+]

@@ -1,0 +1,82 @@
+[
+	{
+		"record": [
+			0,
+			1,
+			0
+		],
+		"stageSelector": 0,
+		"stageStates": [
+			[
+				0,
+				13,
+				2
+			],
+			[
+				0,
+				14,
+				3
+			]
+		]
+	},
+	{
+		"record": [
+			0,
+			1,
+			0
+		],
+		"stageSelector": 1,
+		"stageStates": [
+			[
+				1,
+				13,
+				2
+			],
+			[
+				1,
+				14,
+				3
+			]
+		]
+	},
+	{
+		"record": [
+			0,
+			0,
+			1
+		],
+		"stageSelector": 0,
+		"stageStates": [
+			[
+				0,
+				13,
+				3
+			],
+			[
+				0,
+				14,
+				2
+			]
+		]
+	},
+	{
+		"record": [
+			0,
+			0,
+			1
+		],
+		"stageSelector": 1,
+		"stageStates": [
+			[
+				1,
+				13,
+				3
+			],
+			[
+				1,
+				14,
+				2
+			]
+		]
+	}
+]

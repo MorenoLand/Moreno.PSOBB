@@ -1,0 +1,26 @@
+[
+	{
+		"value": -32768,
+		"valid": false
+	},
+	{
+		"value": -1,
+		"valid": false
+	},
+	{
+		"value": 0,
+		"valid": true
+	},
+	{
+		"value": 18,
+		"valid": true
+	},
+	{
+		"value": 19,
+		"valid": false
+	},
+	{
+		"value": 32767,
+		"valid": false
+	}
+]

@@ -1,0 +1,146 @@
+[
+	{
+		"lightingFlags": 0,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 3735928559,
+		"streamFlagsOut": 4,
+		"vertexColorModeOut": 0,
+		"expectedState": 147,
+		"expectedValue": 1,
+		"firstState": 145,
+		"firstValue": 1
+	},
+	{
+		"lightingFlags": 0,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 3735928559,
+		"streamFlagsOut": 4,
+		"vertexColorModeOut": 0,
+		"expectedState": 147,
+		"expectedValue": 1,
+		"firstState": 145,
+		"firstValue": 1
+	},
+	{
+		"lightingFlags": 0,
+		"ambient": [
+			1073741824,
+			1056964608,
+			1048576000,
+			1065353216
+		],
+		"constantColorOut": 3735928559,
+		"streamFlagsOut": 4,
+		"vertexColorModeOut": 0,
+		"expectedState": 147,
+		"expectedValue": 1,
+		"firstState": 145,
+		"firstValue": 1
+	},
+	{
+		"lightingFlags": 16,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 1070422399,
+		"streamFlagsOut": 5,
+		"vertexColorModeOut": 8,
+		"expectedState": 147,
+		"expectedValue": 1,
+		"firstState": 145,
+		"firstValue": 1
+	},
+	{
+		"lightingFlags": 16,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 2172584447,
+		"streamFlagsOut": 5,
+		"vertexColorModeOut": 8,
+		"expectedState": 147,
+		"expectedValue": 1,
+		"firstState": 145,
+		"firstValue": 1
+	},
+	{
+		"lightingFlags": 16,
+		"ambient": [
+			1073741824,
+			1056964608,
+			1048576000,
+			1065353216
+		],
+		"constantColorOut": 4269752319,
+		"streamFlagsOut": 4,
+		"vertexColorModeOut": 8,
+		"expectedState": 147,
+		"expectedValue": 1,
+		"firstState": 145,
+		"firstValue": 1
+	},
+	{
+		"lightingFlags": 32,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 1070422399,
+		"streamFlagsOut": 4,
+		"vertexColorModeOut": 16,
+		"expectedState": 147,
+		"expectedValue": 1,
+		"firstState": 145,
+		"firstValue": 1
+	},
+	{
+		"lightingFlags": 32,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 2172584447,
+		"streamFlagsOut": 5,
+		"vertexColorModeOut": 16,
+		"expectedState": 147,
+		"expectedValue": 1,
+		"firstState": 145,
+		"firstValue": 1
+	},
+	{
+		"lightingFlags": 32,
+		"ambient": [
+			1073741824,
+			1056964608,
+			1048576000,
+			1065353216
+		],
+		"constantColorOut": 4269752319,
+		"streamFlagsOut": 4,
+		"vertexColorModeOut": 16,
+		"expectedState": 147,
+		"expectedValue": 1,
+		"firstState": 145,
+		"firstValue": 1
+	}
+]

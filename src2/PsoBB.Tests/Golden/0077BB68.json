@@ -1,0 +1,520 @@
+[
+	{
+		"mode": "beat_reset",
+		"label": "reset_defaults",
+		"offsetTicks": 1728000,
+		"timerBits": 0
+	},
+	{
+		"mode": "parse_digits",
+		"label": "digits_00",
+		"bytes": [
+			48,
+			48
+		],
+		"result": 0
+	},
+	{
+		"mode": "parse_digits",
+		"label": "digits_09",
+		"bytes": [
+			48,
+			57
+		],
+		"result": 9
+	},
+	{
+		"mode": "parse_digits",
+		"label": "digits_23",
+		"bytes": [
+			50,
+			51
+		],
+		"result": 23
+	},
+	{
+		"mode": "parse_digits",
+		"label": "digits_59",
+		"bytes": [
+			53,
+			57
+		],
+		"result": 59
+	},
+	{
+		"mode": "parse_digits",
+		"label": "digits_signed_high",
+		"bytes": [
+			255,
+			128
+		],
+		"result": -666
+	},
+	{
+		"mode": "parse_timestamp",
+		"label": "ts_midnight",
+		"recordHex": "323032363a31313a32383a2030303a30303a3030",
+		"ticks": 0
+	},
+	{
+		"mode": "parse_timestamp",
+		"label": "ts_midday",
+		"recordHex": "323032363a31313a32383a2031323a33343a3536",
+		"ticks": 1358880
+	},
+	{
+		"mode": "parse_timestamp",
+		"label": "ts_endday",
+		"recordHex": "323032363a31313a32383a2032333a35393a3539",
+		"ticks": 2591970
+	},
+	{
+		"mode": "sync_and_beat",
+		"label": "sync_utc_to_bmt",
+		"localTime": [
+			0,
+			0,
+			0
+		],
+		"recordHex": "323032363a31313a32383a2030303a30303a3030",
+		"queryTime": [
+			0,
+			0,
+			0
+		],
+		"offsetTicks": 108000,
+		"beatTicks": 108000,
+		"swatchBeat": 41
+	},
+	{
+		"mode": "sync_and_beat",
+		"label": "sync_wrap_midnight",
+		"localTime": [
+			23,
+			50,
+			0
+		],
+		"recordHex": "323032363a31313a32383a2030303a30353a3030",
+		"queryTime": [
+			23,
+			59,
+			59
+		],
+		"offsetTicks": 135000,
+		"beatTicks": 2726970,
+		"swatchBeat": 52
+	},
+	{
+		"mode": "sync_and_beat",
+		"label": "sync_midday_diff",
+		"localTime": [
+			18,
+			15,
+			30
+		],
+		"recordHex": "323032363a31313a32383a2030363a31353a3330",
+		"queryTime": [
+			18,
+			15,
+			30
+		],
+		"offsetTicks": 1404000,
+		"beatTicks": 3375900,
+		"swatchBeat": 302
+	},
+	{
+		"mode": "sync_and_beat",
+		"label": "sync_sub_negative_step",
+		"localTime": [
+			23,
+			0,
+			0
+		],
+		"recordHex": "323032363a31313a32383a2030303a30303a3030",
+		"queryTime": [
+			5,
+			30,
+			0
+		],
+		"offsetTicks": 216000,
+		"beatTicks": 810000,
+		"swatchBeat": 312
+	},
+	{
+		"mode": "seeded_beat",
+		"label": "beat_neg_small",
+		"offsetTicks": -5184,
+		"queryTime": [
+			0,
+			0,
+			0
+		],
+		"beatTicks": -5184,
+		"swatchBeat": -2
+	},
+	{
+		"mode": "seeded_beat",
+		"label": "beat_neg_large",
+		"offsetTicks": -3000000,
+		"queryTime": [
+			0,
+			0,
+			0
+		],
+		"beatTicks": -3000000,
+		"swatchBeat": -157
+	},
+	{
+		"mode": "seeded_beat",
+		"label": "beat_max_day",
+		"offsetTicks": 0,
+		"queryTime": [
+			23,
+			59,
+			59
+		],
+		"beatTicks": 2591970,
+		"swatchBeat": 999
+	},
+	{
+		"mode": "pack_alpha",
+		"label": "alpha_zero",
+		"alpha": 0.0,
+		"result": 0
+	},
+	{
+		"mode": "pack_alpha",
+		"label": "alpha_quarter",
+		"alpha": 0.25,
+		"result": 1056964608
+	},
+	{
+		"mode": "pack_alpha",
+		"label": "alpha_half",
+		"alpha": 0.5,
+		"result": 2130706432
+	},
+	{
+		"mode": "pack_alpha",
+		"label": "alpha_one",
+		"alpha": 1.0,
+		"result": 4278190080
+	},
+	{
+		"mode": "pack_alpha",
+		"label": "alpha_neg",
+		"alpha": -0.5,
+		"result": 2164260864
+	},
+	{
+		"mode": "hud_y",
+		"label": "hud_scene_lobby",
+		"scene": 11,
+		"result": -220.0
+	},
+	{
+		"mode": "hud_y",
+		"label": "hud_scene_city",
+		"scene": 3,
+		"result": -163.0
+	},
+	{
+		"mode": "hud_y",
+		"label": "hud_scene_zero",
+		"scene": 0,
+		"result": -163.0
+	},
+	{
+		"mode": "sound_loc",
+		"label": "loc_neg1",
+		"trackId": -1,
+		"valid": false,
+		"offset": 0,
+		"mask": 0
+	},
+	{
+		"mode": "sound_loc",
+		"label": "loc_0",
+		"trackId": 0,
+		"valid": true,
+		"offset": 47764,
+		"mask": 1
+	},
+	{
+		"mode": "sound_loc",
+		"label": "loc_31",
+		"trackId": 31,
+		"valid": true,
+		"offset": 47764,
+		"mask": 2147483648
+	},
+	{
+		"mode": "sound_loc",
+		"label": "loc_32",
+		"trackId": 32,
+		"valid": true,
+		"offset": 47768,
+		"mask": 1
+	},
+	{
+		"mode": "sound_loc",
+		"label": "loc_48",
+		"trackId": 48,
+		"valid": true,
+		"offset": 47768,
+		"mask": 65536
+	},
+	{
+		"mode": "sound_loc",
+		"label": "loc_49",
+		"trackId": 49,
+		"valid": false,
+		"offset": 0,
+		"mask": 0
+	},
+	{
+		"mode": "sound_names",
+		"label": "name_neg1",
+		"trackId": -1,
+		"title": null,
+		"filename": null
+	},
+	{
+		"mode": "sound_names",
+		"label": "name_0",
+		"trackId": 0,
+		"title": "A song for eternal story",
+		"filename": "title.adx"
+	},
+	{
+		"mode": "sound_names",
+		"label": "name_10",
+		"trackId": 10,
+		"title": "Mother earth of dishonesty PART1",
+		"filename": "forest_n.adx"
+	},
+	{
+		"mode": "sound_names",
+		"label": "name_48",
+		"trackId": 48,
+		"title": "World with me -EPISODE2 ENDING THEME-",
+		"filename": "CUBE_ENDING.adx"
+	},
+	{
+		"mode": "sound_names",
+		"label": "name_49",
+		"trackId": 49,
+		"title": null,
+		"filename": null
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_track_11_chain",
+		"op": "unlock_track",
+		"argInt": 11,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 3072
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_track_2_multi",
+		"op": "unlock_track",
+		"argInt": 2,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 8589934599
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_track_36_highword",
+		"op": "unlock_track",
+		"argInt": 36,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 103213432832
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_track_48_crossword",
+		"op": "unlock_track",
+		"argInt": 48,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 281475513581584
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_track_already_set",
+		"op": "unlock_track",
+		"argInt": 11,
+		"argStr": "",
+		"initFlags": 2048,
+		"returnVal": 0,
+		"outFlags": 2048
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_track_oob_neg",
+		"op": "unlock_track",
+		"argInt": -1,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 0
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_track_oob_49",
+		"op": "unlock_track",
+		"argInt": 49,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 0
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_area_0",
+		"op": "unlock_area",
+		"argInt": 0,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 3072
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_area_4",
+		"op": "unlock_area",
+		"argInt": 4,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 4194304
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_area_7_high",
+		"op": "unlock_area",
+		"argInt": 7,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 103213432832
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_area_11_zero",
+		"op": "unlock_area",
+		"argInt": 11,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 1
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_area_oob_12",
+		"op": "unlock_area",
+		"argInt": 12,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 0
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_file_forest_b",
+		"op": "unlock_filename",
+		"argInt": 0,
+		"argStr": "forest_b.adx",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 3072
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_file_ending",
+		"op": "unlock_filename",
+		"argInt": 0,
+		"argStr": "ending.adx",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 4563402768
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_file_advr",
+		"op": "unlock_filename",
+		"argInt": 0,
+		"argStr": "advr.adx",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 8589934599
+	},
+	{
+		"mode": "sound_op",
+		"label": "unlock_file_missing",
+		"op": "unlock_filename",
+		"argInt": 0,
+		"argStr": "missing.adx",
+		"initFlags": 0,
+		"returnVal": 0,
+		"outFlags": 0
+	},
+	{
+		"mode": "sound_op",
+		"label": "is_unlocked_hit_48",
+		"op": "is_unlocked",
+		"argInt": 48,
+		"argStr": "",
+		"initFlags": 281474976710656,
+		"returnVal": 1,
+		"outFlags": 281474976710656
+	},
+	{
+		"mode": "sound_op",
+		"label": "is_unlocked_miss_48",
+		"op": "is_unlocked",
+		"argInt": 48,
+		"argStr": "",
+		"initFlags": 140737488355328,
+		"returnVal": 0,
+		"outFlags": 140737488355328
+	},
+	{
+		"mode": "sound_op",
+		"label": "is_unlocked_oob",
+		"op": "is_unlocked",
+		"argInt": 49,
+		"argStr": "",
+		"initFlags": 562949953421311,
+		"returnVal": 0,
+		"outFlags": 562949953421311
+	},
+	{
+		"mode": "sound_op",
+		"label": "query_playable_locked",
+		"op": "query_playable",
+		"argInt": 5,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 1,
+		"outFlags": 0
+	},
+	{
+		"mode": "sound_op",
+		"label": "query_playable_oob",
+		"op": "query_playable",
+		"argInt": 99,
+		"argStr": "",
+		"initFlags": 0,
+		"returnVal": 1,
+		"outFlags": 0
+	}
+]

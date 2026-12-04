@@ -1,0 +1,42 @@
+[
+	{
+		"source": "hello bad world",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "hello !@% world"
+	},
+	{
+		"source": "BAD B!A@D",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "B@% B!A@D"
+	},
+	{
+		"source": "no\tbad hit",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "no\tbad hit"
+	},
+	{
+		"source": "hi \uff76\uff80 there",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "hi #! there"
+	},
+	{
+		"source": "",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": ""
+	}
+]

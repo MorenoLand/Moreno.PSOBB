@@ -1,0 +1,602 @@
+[
+	{
+		"streamFlags": 0,
+		"lightingFlags": 0,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 2154848336,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 0,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 2154848336,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 0,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 1348497536,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 0,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 1348497536,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 16,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 16,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 16,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 16,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 32,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 3208427983,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 32,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 15663183,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 32,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 2402077183,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 0,
+		"lightingFlags": 32,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 14614655,
+		"materialFloats": [
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0,
+			0.0
+		],
+		"materialPointer": 0
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 0,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 2154848336,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.43921568989753723,
+			0.3764705955982208,
+			0.3137255012989044,
+			0.501960813999176,
+			0.1882352977991104,
+			0.125490203499794,
+			0.062745101749897,
+			0.250980406999588
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 0,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 2154848336,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.43921568989753723,
+			0.3764705955982208,
+			0.3137255012989044,
+			0.501960813999176,
+			0.1882352977991104,
+			0.125490203499794,
+			0.062745101749897,
+			0.250980406999588
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 0,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 1348497536,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.3764705955982208,
+			0.43921568989753723,
+			0.501960813999176,
+			0.3137255012989044,
+			0.125490203499794,
+			0.1882352977991104,
+			0.250980406999588,
+			0.062745101749897
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 0,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 1348497536,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.3764705955982208,
+			0.43921568989753723,
+			0.501960813999176,
+			0.3137255012989044,
+			0.125490203499794,
+			0.1882352977991104,
+			0.250980406999588,
+			0.062745101749897
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 16,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.43921568989753723,
+			0.3764705955982208,
+			0.3137255012989044,
+			0.501960813999176,
+			0.1882352977991104,
+			0.125490203499794,
+			0.062745101749897,
+			0.250980406999588
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 16,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.43921568989753723,
+			0.3764705955982208,
+			0.3137255012989044,
+			0.501960813999176,
+			0.1882352977991104,
+			0.125490203499794,
+			0.062745101749897,
+			0.250980406999588
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 16,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.3764705955982208,
+			0.43921568989753723,
+			0.501960813999176,
+			0.3137255012989044,
+			0.125490203499794,
+			0.1882352977991104,
+			0.250980406999588,
+			0.062745101749897
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 16,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 0,
+		"materialFloats": [
+			0.3764705955982208,
+			0.43921568989753723,
+			0.501960813999176,
+			0.3137255012989044,
+			0.125490203499794,
+			0.1882352977991104,
+			0.250980406999588,
+			0.062745101749897
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 32,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 3208427983,
+		"materialFloats": [
+			0.43921568989753723,
+			0.3764705955982208,
+			0.3137255012989044,
+			0.501960813999176,
+			0.1882352977991104,
+			0.125490203499794,
+			0.062745101749897,
+			0.250980406999588
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 32,
+		"ambientColor": 1076895760,
+		"diffuseColor": 2154848336,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 15663183,
+		"materialFloats": [
+			0.43921568989753723,
+			0.3764705955982208,
+			0.3137255012989044,
+			0.501960813999176,
+			0.1882352977991104,
+			0.125490203499794,
+			0.062745101749897,
+			0.250980406999588
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 32,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			1048576000,
+			3192704205,
+			1051931443,
+			1056964608
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 2402077183,
+		"materialFloats": [
+			0.3764705955982208,
+			0.43921568989753723,
+			0.501960813999176,
+			0.3137255012989044,
+			0.125490203499794,
+			0.1882352977991104,
+			0.250980406999588,
+			0.062745101749897
+		],
+		"materialPointer": 11321632
+	},
+	{
+		"streamFlags": 8,
+		"lightingFlags": 32,
+		"ambientColor": 270544960,
+		"diffuseColor": 1348497536,
+		"ambient": [
+			3204448256,
+			1056964608,
+			3212836864,
+			1065353216
+		],
+		"constantColorOut": 0,
+		"ambientColorOut": 14614655,
+		"materialFloats": [
+			0.3764705955982208,
+			0.43921568989753723,
+			0.501960813999176,
+			0.3137255012989044,
+			0.125490203499794,
+			0.1882352977991104,
+			0.250980406999588,
+			0.062745101749897
+		],
+		"materialPointer": 11321632
+	}
+]

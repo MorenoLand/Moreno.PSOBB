@@ -1,0 +1,28 @@
+[
+	{
+		"entry": 7038024,
+		"targetIndex": 4,
+		"found": true,
+		"applyResultHex": "00401240",
+		"applyValueHex": "5a5a5a5a"
+	},
+	{
+		"entry": 7038024,
+		"targetIndex": 9,
+		"found": false,
+		"applyResultHex": "00000000",
+		"applyValueHex": "00000000"
+	},
+	{
+		"entry": 7038168,
+		"index": 0,
+		"offset": 16,
+		"recordHex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f00000000"
+	},
+	{
+		"entry": 7038168,
+		"index": 0,
+		"offset": 0,
+		"recordHex": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30313233"
+	}
+]

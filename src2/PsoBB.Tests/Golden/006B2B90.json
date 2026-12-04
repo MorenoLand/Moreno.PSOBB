@@ -1,0 +1,35 @@
+[
+	{
+		"index": 0,
+		"busy": 1515870810,
+		"ctxPresent": true,
+		"initWord": 0,
+		"eax": 119,
+		"recordHex": "69030000aa0a01000000bb0b",
+		"prepHex": "0100000000400000000020410000a0410000f041",
+		"notifyHex": "0100000094ffff2f00400000",
+		"finalWordHex": "0000"
+	},
+	{
+		"index": 4,
+		"busy": 0,
+		"ctxPresent": true,
+		"initWord": 65531,
+		"eax": 119,
+		"recordHex": "690300003c00000000002d00",
+		"prepHex": "000000008e23000000a02a4500b03b4500002042",
+		"notifyHex": "0000000094ffff2f8e230000",
+		"finalWordHex": "fbff"
+	},
+	{
+		"index": 2,
+		"busy": 0,
+		"ctxPresent": false,
+		"initWord": 0,
+		"eax": 119,
+		"recordHex": "690300002800000000003200",
+		"prepHex": "00000000775708000000f0410000b44200a02a45",
+		"notifyHex": "0000000094ffff2f77570800",
+		"finalWordHex": "0000"
+	}
+]

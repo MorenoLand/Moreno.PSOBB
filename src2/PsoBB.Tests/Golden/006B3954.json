@@ -1,0 +1,32 @@
+[
+	{
+		"entry": 7027028,
+		"index": 0,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "000020410000a0410000f041",
+		"fixedHex": "55950700",
+		"float4Hex": "0000b442",
+		"dwordHex": "bb0b0000cc0c000028000000",
+		"innerArg1Hex": "74ffff2f"
+	},
+	{
+		"entry": 7027028,
+		"index": 3,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "0000b44200a02a4500b03b45",
+		"fixedHex": "711c0000",
+		"float4Hex": "00c04c45",
+		"dwordHex": "320000003c0000002d000000",
+		"innerArg1Hex": "74ffff2f"
+	},
+	{
+		"entry": 7027028,
+		"index": 5,
+		"tailHex": "000000000000000000000000",
+		"floatHex": "00b03b4500c04c4500002042",
+		"fixedHex": "aa2a0000",
+		"float4Hex": "00004842",
+		"dwordHex": "2d0000001111000022220000",
+		"innerArg1Hex": "74ffff2f"
+	}
+]

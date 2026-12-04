@@ -1,0 +1,36 @@
+[
+	{
+		"entry": 7039792,
+		"index": 0,
+		"found": true,
+		"slotFloatsHex": "abaa2a41abaa2a41abaa2a41",
+		"floatsSeen": [
+			10.6667,
+			10.6667,
+			10.6667
+		]
+	},
+	{
+		"entry": 7039792,
+		"index": 2,
+		"found": false,
+		"slotFloatsHex": "000020410000a0410000f041",
+		"floatsSeen": [
+			10.0,
+			20.0,
+			30.0
+		]
+	},
+	{
+		"entry": 7040952,
+		"index": 0,
+		"found": true,
+		"recordHex": "42035a00000020410000f041"
+	},
+	{
+		"entry": 7040952,
+		"index": 2,
+		"found": false,
+		"recordHex": ""
+	}
+]

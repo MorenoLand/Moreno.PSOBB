@@ -1,0 +1,995 @@
+[
+	{
+		"entry": 6610488,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373312
+		],
+		"allocated": [
+			1075838976
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece00000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"00009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"600ab30020f6a800cececececececececececececececececececececececececececececececececececececececece000000600100a040000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececece00008040000030410000c040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece000080400000a0400000c040cececececececececececececececececececececececececececececececececece0000cececececececececececece0000c843000020410000c843cececececececececececececececececececececececececececece000096430100000000000000cececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"00009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370",
+			"00770748 ecx=40200000 40920000",
+			"0061120c ecx=40200348",
+			"007ba33c ecx=40200000 40d00000",
+			"00611408 ecx=40200348",
+			"005b8610 ecx=40910000 00000001",
+			"007b9a88 ecx=40200000 009c77ac 00000001",
+			"007b4f54 ecx=40200000"
+		]
+	},
+	{
+		"entry": 6610488,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373313
+		],
+		"allocated": [
+			0
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 0,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece01000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"01009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece01000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"01009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370"
+		]
+	},
+	{
+		"entry": 6610488,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373314
+		],
+		"allocated": [
+			1075838976
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece02000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"02009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"600ab30020f6a800cececececececececececececececececececececececececececececececececececececececece020000600100a040000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececece00008040000030410000c040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece000080400000a0400000c040cececececececececececececececececececececececececececececececececece0000cececececececececececece0000c843000020410000c843cececececececececececececececececececececececececececece000096430100000000000000cececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"02009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370",
+			"00770748 ecx=40200000 40920002",
+			"0061120c ecx=40200348",
+			"007ba33c ecx=40200000 40d00002",
+			"00611408 ecx=40200348",
+			"005b8610 ecx=40910000 00000001",
+			"007b9a88 ecx=40200000 009c77ac 00000001",
+			"007b4f54 ecx=40200000"
+		]
+	},
+	{
+		"entry": 6610488,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373315
+		],
+		"allocated": [
+			1075838976
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece03000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"03009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"600ab30020f6a800cececececececececececececececececececececececececececececececececececececececece030000600100a040000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececece00008040000030410000c040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece000080400000a0400000c040cececececececececececececececececececececececececececececececececece0000cececececececececececece0000c843000020410000c843cececececececececececececececececececececececececececece000096430100000000000000cececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"03009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370",
+			"00770748 ecx=40200000 40920003",
+			"0061120c ecx=40200348",
+			"007ba33c ecx=40200000 40d00003",
+			"00611408 ecx=40200348",
+			"005b8610 ecx=40910000 00000001",
+			"007b9a88 ecx=40200000 009c77ac 00000001",
+			"007b4f54 ecx=40200000"
+		]
+	},
+	{
+		"entry": 6612072,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373312
+		],
+		"allocated": [
+			1075838976
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece00000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"00009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"c00bb3001cf6a800cececececececececececececececececececececececececececececececececececececececece000000600100a040000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececece00008040000030410000c040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece000080400000a0400000c040cececececececececececececececececececececececececececececececececece0000cececececececececececece0000c843000020410000c843cececececececececececececececececececececececececececece000096430100000000000000cececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"00009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370",
+			"00770748 ecx=40200000 40920000",
+			"0061120c ecx=40200348",
+			"007ba33c ecx=40200000 40d00000",
+			"00611408 ecx=40200348",
+			"005b8610 ecx=40910000 00000001",
+			"007b9a88 ecx=40200000 009c77ac 00000001",
+			"007b4f54 ecx=40200000"
+		]
+	},
+	{
+		"entry": 6612072,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373313
+		],
+		"allocated": [
+			0
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 0,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece01000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"01009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece01000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"01009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370"
+		]
+	},
+	{
+		"entry": 6612072,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373314
+		],
+		"allocated": [
+			1075838976
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece02000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"02009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"c00bb3001cf6a800cececececececececececececececececececececececececececececececececececececececece020000600100a040000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececece00008040000030410000c040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece000080400000a0400000c040cececececececececececececececececececececececececececececececececece0000cececececececececececece0000c843000020410000c843cececececececececececececececececececececececececececece000096430100000000000000cececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"02009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370",
+			"00770748 ecx=40200000 40920002",
+			"0061120c ecx=40200348",
+			"007ba33c ecx=40200000 40d00002",
+			"00611408 ecx=40200348",
+			"005b8610 ecx=40910000 00000001",
+			"007b9a88 ecx=40200000 009c77ac 00000001",
+			"007b4f54 ecx=40200000"
+		]
+	},
+	{
+		"entry": 6612072,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373315
+		],
+		"allocated": [
+			1075838976
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece03000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"03009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"c00bb3001cf6a800cececececececececececececececececececececececececececececececececececececececece030000600100a040000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececece00008040000030410000c040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece000080400000a0400000c040cececececececececececececececececececececececececececececececececece0000cececececececececececece0000c843000020410000c843cececececececececececececececececececececececececececece000096430100000000000000cececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"03009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370",
+			"00770748 ecx=40200000 40920003",
+			"0061120c ecx=40200348",
+			"007ba33c ecx=40200000 40d00003",
+			"00611408 ecx=40200348",
+			"005b8610 ecx=40910000 00000001",
+			"007b9a88 ecx=40200000 009c77ac 00000001",
+			"007b4f54 ecx=40200000"
+		]
+	},
+	{
+		"entry": 6613248,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373312
+		],
+		"allocated": [
+			1075838976
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece00000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"00009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece00000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"00009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370",
+			"0064e97c ecx=40200000 40920000 40d00000"
+		]
+	},
+	{
+		"entry": 6613248,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373313
+		],
+		"allocated": [
+			0
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 0,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece01000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"01009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece01000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"01009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370"
+		]
+	},
+	{
+		"entry": 6613248,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373314
+		],
+		"allocated": [
+			1075838976
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece02000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"02009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece02000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"02009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370",
+			"0064e97c ecx=40200000 40920002 40d00002"
+		]
+	},
+	{
+		"entry": 6613248,
+		"ecx": 1075838976,
+		"edx": 0,
+		"stack": [
+			1087373315
+		],
+		"allocated": [
+			1075838976
+		],
+		"models": [
+			1084227585,
+			1084227586
+		],
+		"eax": 1075838976,
+		"regions": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece03000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"03009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"after": [
+			[
+				1075838976,
+				"cececececececececececececececececececececececececececececececececececececececececececececececece03000000cececece000080400000a0400000c040cececececececececececececececececececececececececececececececececececece00000040cececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececececece"
+			],
+			[
+				11688992,
+				"7874610024d8640040d86400b0cd6100448a61003ca37b00680a7700e801560038a67b0068a47b0058c36d00dc6740006c0c7700a80c77001c0d770040137700"
+			],
+			[
+				10254224,
+				"4444444424f6a80020f6a8001cf6a800444444444444444444444444444444440000c04044444444"
+			],
+			[
+				9660400,
+				"00000000"
+			],
+			[
+				11073028,
+				"00009140"
+			],
+			[
+				11314000,
+				"03009240"
+			],
+			[
+				1093664768,
+				"7856341200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+			]
+		],
+		"calls": [
+			"005caba4 00000370",
+			"0064e97c ecx=40200000 40920003 40d00003"
+		]
+	}
+]

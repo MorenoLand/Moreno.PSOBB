@@ -1,0 +1,104 @@
+[
+	{
+		"lightPriCount1": 4,
+		"lightEntryHex1": "000000bf0000403f0000803e4433221155443322665544337766554400000000000000000000000034120000",
+		"lightPriCount2": 32,
+		"rulesHex": [
+			"0000fa4300007041000016430000204100000a0014000400aa2a0000551500000a000a000000000000000000",
+			"0000af4300007041000016430000204100000a0014000400aa2a0000551500000a000a000000000000000000",
+			"0000964400007041000016430000204100000a0014000400aa2a0000551500000a000a000000000000000000",
+			"0000fa4300007041000016430000204100000a0014000400aa2a0000551500000a000a000000000000000000",
+			"0000164300007041000016430000204100000a001400040055150000551500000a000a000000000000000000",
+			"0000000000007041000016430000204100000a001400040055150000551500000a000a000000000000000000"
+		],
+		"priCount": 2,
+		"priLast": 101,
+		"priSlotsHex": "650000000000964402000000650000000000af4301000000ffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffff",
+		"secCount": 2,
+		"secLast": 203,
+		"secSlotsHex": "ca0000000000164304000000cb0000000000fa4300000000ffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffffffff000000000000ffffffff",
+		"lzssPacketHex": "150000000b0000006f41424344eef75859eef2",
+		"lzssRet": 21,
+		"lzssOutHex": "414243444142434441424344414258594142434441",
+		"turnCases": [
+			{
+				"ret": 1,
+				"state": 1,
+				"cycles": 0,
+				"accum": 0
+			},
+			{
+				"ret": 2,
+				"state": 2,
+				"cycles": 0,
+				"accum": 0
+			},
+			{
+				"ret": 3,
+				"state": 3,
+				"cycles": 0,
+				"accum": 0
+			},
+			{
+				"ret": 4,
+				"state": 4,
+				"cycles": 0,
+				"accum": 0
+			},
+			{
+				"ret": 5,
+				"state": 5,
+				"cycles": 0,
+				"accum": 0
+			},
+			{
+				"ret": 7000,
+				"state": 1,
+				"cycles": 0,
+				"accum": 7000
+			},
+			{
+				"ret": 2,
+				"state": 2,
+				"cycles": 3,
+				"accum": 9102
+			},
+			{
+				"ret": 5,
+				"state": 5,
+				"cycles": 4,
+				"accum": 9102
+			},
+			{
+				"ret": 1,
+				"state": 1,
+				"cycles": 2,
+				"accum": -9102
+			},
+			{
+				"ret": 5,
+				"state": 5,
+				"cycles": 4,
+				"accum": -9102
+			},
+			{
+				"ret": 5,
+				"state": 5,
+				"cycles": 1,
+				"accum": 65535
+			},
+			{
+				"ret": 5,
+				"state": 5,
+				"cycles": 1,
+				"accum": -65535
+			},
+			{
+				"ret": 0,
+				"state": 0,
+				"cycles": 0,
+				"accum": 0
+			}
+		]
+	}
+]

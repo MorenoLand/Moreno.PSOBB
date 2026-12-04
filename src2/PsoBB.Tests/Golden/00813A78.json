@@ -1,0 +1,56 @@
+[
+	{
+		"enabled": false,
+		"source": "say bad twice bad",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "say bad twice bad"
+	},
+	{
+		"enabled": false,
+		"source": "skip\tbad ok",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "skip\tbad ok"
+	},
+	{
+		"enabled": false,
+		"source": "\uff22\uff21\uff24! word",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "\uff22\uff21\uff24! word"
+	},
+	{
+		"enabled": true,
+		"source": "say bad twice bad",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "say !@% twice !@%"
+	},
+	{
+		"enabled": true,
+		"source": "skip\tbad ok",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "skip\tbad ok"
+	},
+	{
+		"enabled": true,
+		"source": "\uff22\uff21\uff24! word",
+		"patterns": [
+			" bad ",
+			"\u30ab\u30bf"
+		],
+		"filtered": "\uff22@%! word"
+	}
+]

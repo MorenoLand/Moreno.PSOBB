@@ -1,0 +1,79 @@
+[
+	{
+		"nameplateCases": [
+			{
+				"slot": 0,
+				"color": 4294506744
+			},
+			{
+				"slot": 1,
+				"color": 4288872349
+			},
+			{
+				"slot": 3,
+				"color": 4294506744
+			},
+			{
+				"slot": 12,
+				"color": 4294506744
+			}
+		],
+		"cursorAfterWrap": 0,
+		"headByteAfterWrap": 0,
+		"dialogAfterMode1": [
+			3,
+			0
+		],
+		"dialogAfterMode2": [
+			5,
+			1
+		],
+		"visAllOk": true,
+		"visOneOff": false,
+		"dispatchCalls": [
+			[
+				0,
+				0
+			],
+			[
+				1,
+				0
+			],
+			[
+				2,
+				0
+			],
+			[
+				3,
+				0
+			],
+			[
+				0,
+				5
+			],
+			[
+				4,
+				-2
+			],
+			[
+				2,
+				7
+			]
+		],
+		"rowHeight21": 32,
+		"rowHeight10": 16,
+		"bannerValue": 222,
+		"bannerActiveId": 2,
+		"bannerFlags": 17,
+		"alignedW0": [
+			108.0,
+			58.0
+		],
+		"alignedW1": [
+			108.0,
+			58.0
+		],
+		"stepNextWrapped": 1,
+		"stepPrevClamped": 1
+	}
+]

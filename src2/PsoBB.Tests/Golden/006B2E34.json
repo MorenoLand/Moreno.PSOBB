@@ -1,0 +1,29 @@
+[
+	{
+		"angle": 16384.5,
+		"arg": 3003,
+		"created": true,
+		"blockHex": "080000000900000000000000",
+		"truncated": 16384,
+		"createHex": "9cffff2fbb0b00000000000000400000",
+		"destroyHex": "00e0114040000000"
+	},
+	{
+		"angle": 1281.0,
+		"arg": 3003,
+		"created": false,
+		"blockHex": "080000000900000000000000",
+		"truncated": 1281,
+		"createHex": "9cffff2fbb0b00000000000001050000",
+		"destroyHex": "0000000000000000"
+	},
+	{
+		"angle": 32768.25,
+		"arg": 4660,
+		"created": true,
+		"blockHex": "080000000900000000000000",
+		"truncated": 32768,
+		"createHex": "9cffff2f341200000000000000800000",
+		"destroyHex": "00e0114040000000"
+	}
+]

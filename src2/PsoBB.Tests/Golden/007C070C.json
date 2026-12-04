@@ -1,0 +1,76 @@
+[
+	{
+		"masks": [
+			1048576,
+			2097152,
+			4194304,
+			8388608,
+			16777216,
+			33554432,
+			67108864,
+			134217728,
+			65536,
+			131072,
+			262144,
+			524288
+		],
+		"auxMasks": [
+			1,
+			4
+		],
+		"repeatMasks": [
+			32,
+			128
+		],
+		"cases": [
+			{
+				"rawMask": 0,
+				"mapToClear": 0,
+				"remapSourceOnly": 0,
+				"expandMapped": 0
+			},
+			{
+				"rawMask": 65536,
+				"mapToClear": 1114112,
+				"remapSourceOnly": 16777216,
+				"expandMapped": 17891328
+			},
+			{
+				"rawMask": 131072,
+				"mapToClear": 2228224,
+				"remapSourceOnly": 33554432,
+				"expandMapped": 35782656
+			},
+			{
+				"rawMask": 262144,
+				"mapToClear": 4456448,
+				"remapSourceOnly": 67108864,
+				"expandMapped": 71565312
+			},
+			{
+				"rawMask": 524288,
+				"mapToClear": 8912896,
+				"remapSourceOnly": 134217728,
+				"expandMapped": 143130624
+			},
+			{
+				"rawMask": 1048576,
+				"mapToClear": 1048576,
+				"remapSourceOnly": 1048576,
+				"expandMapped": 1048576
+			},
+			{
+				"rawMask": 16777216,
+				"mapToClear": 0,
+				"remapSourceOnly": 16777216,
+				"expandMapped": 16777216
+			},
+			{
+				"rawMask": 252641317,
+				"mapToClear": 16711717,
+				"remapSourceOnly": 251658277,
+				"expandMapped": 268369957
+			}
+		]
+	}
+]

@@ -1,0 +1,83 @@
+[
+	{
+		"record": [
+			0,
+			1
+		],
+		"streamFlagsIn": 0,
+		"streamFlagsOut": 2,
+		"drawPhaseOut": 0,
+		"stageStates": [
+			[
+				0,
+				24,
+				2
+			],
+			[
+				0,
+				11,
+				65536
+			]
+		],
+		"transformState": 16,
+		"matrixSource": "A21800"
+	},
+	{
+		"record": [
+			0,
+			1
+		],
+		"streamFlagsIn": 2,
+		"streamFlagsOut": 2,
+		"drawPhaseOut": 0,
+		"stageStates": [
+			[
+				0,
+				24,
+				2
+			],
+			[
+				0,
+				11,
+				65536
+			]
+		],
+		"transformState": 16,
+		"matrixSource": "A21800"
+	},
+	{
+		"record": [
+			0,
+			0
+		],
+		"streamFlagsIn": 0,
+		"streamFlagsOut": 0,
+		"drawPhaseOut": 5,
+		"stageStates": [],
+		"transformState": 0,
+		"matrixSource": "none"
+	},
+	{
+		"record": [
+			0,
+			0
+		],
+		"streamFlagsIn": 2,
+		"streamFlagsOut": 0,
+		"drawPhaseOut": 5,
+		"stageStates": [
+			[
+				0,
+				24,
+				0
+			],
+			[
+				0,
+				11,
+				0
+			]
+		],
+		"transformState": 16,
+		"matrixSource": "ACC000"
+	}
+]

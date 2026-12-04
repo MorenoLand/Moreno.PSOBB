@@ -1,0 +1,20 @@
+[
+	{
+		"indexBufferId": -1,
+		"indexCalls": 0,
+		"indexHandle": 0,
+		"indexBufferIdOut": 0
+	},
+	{
+		"indexBufferId": 1110,
+		"indexCalls": 1,
+		"indexHandle": 1929,
+		"indexBufferIdOut": 1110
+	},
+	{
+		"indexBufferId": 2457,
+		"indexCalls": 0,
+		"indexHandle": 0,
+		"indexBufferIdOut": 0
+	}
+]

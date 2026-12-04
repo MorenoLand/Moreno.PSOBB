@@ -1,0 +1,20 @@
+[
+	{
+		"slotFound": true,
+		"slotFlags": 1048576,
+		"eax": 90,
+		"recordHex": "40040500000020410000a04108000000"
+	},
+	{
+		"slotFound": true,
+		"slotFlags": 0,
+		"eax": 90,
+		"recordHex": "40040500000020410000a04100000000"
+	},
+	{
+		"slotFound": false,
+		"slotFlags": 0,
+		"eax": 0,
+		"recordHex": "00000000000000000000000000000000"
+	}
+]

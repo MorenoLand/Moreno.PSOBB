@@ -1,0 +1,50 @@
+[
+	{
+		"entry": 7033580,
+		"valueHex": "33"
+	},
+	{
+		"entry": 7033620,
+		"valueHex": "33330000"
+	},
+	{
+		"entry": 7033632,
+		"valueHex": "33330000"
+	},
+	{
+		"entry": 7033644,
+		"valueHex": "01000000"
+	},
+	{
+		"entry": 7033644,
+		"valueHex": "01000000"
+	},
+	{
+		"entry": 7033656,
+		"valueHex": "00000000"
+	},
+	{
+		"entry": 7033668,
+		"valueHex": "01000000"
+	},
+	{
+		"entry": 7033668,
+		"valueHex": "01000000"
+	},
+	{
+		"entry": 7033680,
+		"valueHex": "00000000"
+	},
+	{
+		"entry": 7033708,
+		"index": 0,
+		"wordHex": "0a000000",
+		"frameHex": "141e5a00"
+	},
+	{
+		"entry": 7033708,
+		"index": 3,
+		"wordHex": "5a000000",
+		"frameHex": "aabbcc00"
+	}
+]

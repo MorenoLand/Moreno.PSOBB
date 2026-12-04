@@ -1,0 +1,167 @@
+[
+	{
+		"clearedHits": [
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			0
+		],
+		"assignIdCases": [
+			{
+				"name": "npc_auto",
+				"returnId": 42,
+				"entryId": 42,
+				"nextObjectId": 16384,
+				"nextEnemyId": 4096,
+				"nextNpcId": 45
+			},
+			{
+				"name": "enemy_normal",
+				"returnId": 4176,
+				"entryId": 4176,
+				"nextObjectId": 16384,
+				"nextEnemyId": 4180,
+				"nextNpcId": 0
+			},
+			{
+				"name": "enemy_wrap",
+				"returnId": 4096,
+				"entryId": 4096,
+				"nextObjectId": 16384,
+				"nextEnemyId": 4099,
+				"nextNpcId": 0
+			},
+			{
+				"name": "obj_wrap",
+				"returnId": 16384,
+				"entryId": 16384,
+				"nextObjectId": 16385,
+				"nextEnemyId": 4096,
+				"nextNpcId": 0
+			},
+			{
+				"name": "already_set",
+				"returnId": 9029,
+				"entryId": 9029,
+				"nextObjectId": 16384,
+				"nextEnemyId": 4096,
+				"nextNpcId": 10
+			}
+		],
+		"registerWithAutoId": {
+			"returnId": 16896,
+			"entryId": 16896,
+			"entityCount": 1,
+			"objectCount": 1,
+			"slot0Matched": true
+		},
+		"motionPresetCases": [
+			{
+				"entryIndex": 2,
+				"returnFlags": 4294901893,
+				"poseWordB8": 2,
+				"poseWordBA": 2,
+				"poseWordBC": 2,
+				"poseTimerA": 17,
+				"poseTimerB": 536870976,
+				"blendScalar0": 0.0,
+				"blendScalar1": 2147483648.0,
+				"blendScalar2": 2.75,
+				"blendAlpha": 0.0,
+				"blendSpeed": 0.0,
+				"activeHandleF4": 801,
+				"boundIsSlot1": true,
+				"e4MatchesBound": true,
+				"e8MatchesBound": true,
+				"slot0Flags": 2,
+				"slot1Flags": 133
+			},
+			{
+				"entryIndex": 3,
+				"returnFlags": 16,
+				"poseWordB8": 3,
+				"poseWordBA": 3,
+				"poseWordBC": 3,
+				"poseTimerA": 17,
+				"poseTimerB": 16,
+				"blendScalar0": 0.0,
+				"blendScalar1": 45.0,
+				"blendScalar2": -1.5,
+				"blendAlpha": 0.0,
+				"blendSpeed": 0.0,
+				"activeHandleF4": 1110,
+				"boundIsSlot1": false,
+				"e4MatchesBound": true,
+				"e8MatchesBound": true,
+				"slot0Flags": 2,
+				"slot1Flags": 5
+			}
+		],
+		"cutsceneTriggerCases": [
+			{
+				"opMode": 0,
+				"camFlags": 4,
+				"clipIndex": 7,
+				"activeModeIndex": 5,
+				"overrideFov": 16930,
+				"storedFov": 13653,
+				"clipBankIndex": 0,
+				"modeClipIndex": 7,
+				"cutsceneFlags": 0,
+				"currentFrame": 0.0,
+				"frameStep": 1.0,
+				"cameraOrigin": [
+					12.5,
+					-4.0,
+					25.25
+				],
+				"motionOrigin": [
+					12.5,
+					-4.0,
+					25.25
+				],
+				"motionYawAngle": 12345,
+				"motionTag": 1426063367,
+				"triggered": 1
+			},
+			{
+				"opMode": 14,
+				"camFlags": 0,
+				"clipIndex": 9,
+				"activeModeIndex": 2,
+				"overrideFov": 16930,
+				"storedFov": 13653,
+				"clipBankIndex": 1,
+				"modeClipIndex": 9,
+				"cutsceneFlags": 0,
+				"currentFrame": 0.0,
+				"frameStep": 1.0,
+				"cameraOrigin": [
+					12.5,
+					-4.0,
+					25.25
+				],
+				"motionOrigin": [
+					12.5,
+					-4.0,
+					25.25
+				],
+				"motionYawAngle": 12345,
+				"motionTag": 1711276041,
+				"triggered": 1
+			}
+		]
+	}
+]

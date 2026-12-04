@@ -1,0 +1,168 @@
+[
+	{
+		"kind": "turn",
+		"label": "turn_left_limited",
+		"yawStart": 0,
+		"pos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"dst": [
+			10.0,
+			0.0,
+			10.0
+		],
+		"step": 2048,
+		"result": 6144,
+		"yawEnd": 2048
+	},
+	{
+		"kind": "turn",
+		"label": "turn_snap_exact",
+		"yawStart": 8192,
+		"pos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"dst": [
+			0.0,
+			0.0,
+			10.0
+		],
+		"step": 16384,
+		"result": 0,
+		"yawEnd": 0
+	},
+	{
+		"kind": "gravity",
+		"label": "gravity_falling_air",
+		"pos": [
+			1.0,
+			10.0,
+			3.0
+		],
+		"vyStart": -0.5,
+		"hover": 0.5,
+		"hasFloor": 1,
+		"result": 0,
+		"flagsEnd": 0,
+		"yEnd": 9.391111373901367,
+		"vyEnd": -0.6088888645172119
+	},
+	{
+		"kind": "gravity",
+		"label": "gravity_land_clamp",
+		"pos": [
+			1.0,
+			2.3,
+			3.0
+		],
+		"vyStart": -0.5,
+		"hover": 0.5,
+		"hasFloor": 1,
+		"result": 8388608,
+		"flagsEnd": 8388608,
+		"yEnd": 2.5,
+		"vyEnd": 0.0
+	},
+	{
+		"kind": "gravity",
+		"label": "gravity_no_floor",
+		"pos": [
+			1.0,
+			5.0,
+			3.0
+		],
+		"vyStart": -0.5,
+		"hover": 0.5,
+		"hasFloor": 0,
+		"result": 0,
+		"flagsEnd": 0,
+		"yEnd": 5.0,
+		"vyEnd": -0.5
+	},
+	{
+		"kind": "knockback",
+		"label": "knockback_standard",
+		"tPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"aPos": [
+			3.0,
+			0.0,
+			4.0
+		],
+		"kRes": 5.0,
+		"vx": -9.0,
+		"vz": -12.0
+	},
+	{
+		"kind": "knockback",
+		"label": "knockback_high_resist",
+		"tPos": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"aPos": [
+			0.0,
+			0.0,
+			10.0
+		],
+		"kRes": 25.0,
+		"vx": -0.0,
+		"vz": -0.0
+	},
+	{
+		"kind": "weighted",
+		"label": "weighted_pick_mid",
+		"weights": [
+			10,
+			30,
+			60,
+			-1
+		],
+		"randW": 1073741824,
+		"result": 1
+	},
+	{
+		"kind": "weighted",
+		"label": "weighted_pick_last",
+		"weights": [
+			10,
+			30,
+			60,
+			-1
+		],
+		"randW": 3758096384,
+		"result": 2
+	},
+	{
+		"kind": "hud",
+		"label": "hud_compact_ok",
+		"fn": 7841548,
+		"slot": 3,
+		"result": 1,
+		"pendingFlag": 1
+	},
+	{
+		"kind": "hud",
+		"label": "hud_extended_ok",
+		"fn": 7842244,
+		"slot": 5,
+		"result": 1,
+		"pendingFlag": 1
+	},
+	{
+		"kind": "hud",
+		"label": "hud_full_reject",
+		"fn": 7841548,
+		"slot": 96,
+		"result": 0,
+		"pendingFlag": 0
+	}
+]

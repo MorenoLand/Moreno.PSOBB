@@ -1,0 +1,107 @@
+[
+	{
+		"builtDescHex": "03000107000000000000a3457856341200000000",
+		"descMatchOk": true,
+		"descMatchMiss": false,
+		"hotbarCases": [
+			{
+				"label": "monomate_ok",
+				"action": 0,
+				"hp": 50,
+				"maxHp": 100,
+				"opMode": 2,
+				"trapCnt": 0,
+				"trapSlotVal": 0,
+				"ok": true,
+				"sentCount": 1,
+				"sentPktHex": "2702010000110011",
+				"lastSfx": -1,
+				"clearedPair0": 77
+			},
+			{
+				"label": "monomate_full_sfx23",
+				"action": 0,
+				"hp": 100,
+				"maxHp": 100,
+				"opMode": 2,
+				"trapCnt": 0,
+				"trapSlotVal": 0,
+				"ok": false,
+				"sentCount": 0,
+				"sentPktHex": null,
+				"lastSfx": 23,
+				"clearedPair0": 77
+			},
+			{
+				"label": "dimate_ok",
+				"action": 1,
+				"hp": 50,
+				"maxHp": 100,
+				"opMode": 2,
+				"trapCnt": 0,
+				"trapSlotVal": 0,
+				"ok": true,
+				"sentCount": 1,
+				"sentPktHex": "2702010000220022",
+				"lastSfx": -1,
+				"clearedPair0": 77
+			},
+			{
+				"label": "telepipe_clears_bar",
+				"action": 10,
+				"hp": 100,
+				"maxHp": 100,
+				"opMode": 2,
+				"trapCnt": 0,
+				"trapSlotVal": 0,
+				"ok": true,
+				"sentCount": 1,
+				"sentPktHex": "2702010000330033",
+				"lastSfx": -1,
+				"clearedPair0": -1
+			},
+			{
+				"label": "trap_ok",
+				"action": 14,
+				"hp": 100,
+				"maxHp": 100,
+				"opMode": 2,
+				"trapCnt": 3,
+				"trapSlotVal": 0,
+				"ok": true,
+				"sentCount": 1,
+				"sentPktHex": "8302010001000300",
+				"lastSfx": -1,
+				"clearedPair0": 77
+			},
+			{
+				"label": "trap_blocked_mode",
+				"action": 14,
+				"hp": 100,
+				"maxHp": 100,
+				"opMode": 0,
+				"trapCnt": 3,
+				"trapSlotVal": 0,
+				"ok": false,
+				"sentCount": 0,
+				"sentPktHex": null,
+				"lastSfx": -1,
+				"clearedPair0": 77
+			},
+			{
+				"label": "action_oob",
+				"action": 17,
+				"hp": 100,
+				"maxHp": 100,
+				"opMode": 2,
+				"trapCnt": 0,
+				"trapSlotVal": 0,
+				"ok": false,
+				"sentCount": 0,
+				"sentPktHex": null,
+				"lastSfx": -1,
+				"clearedPair0": 77
+			}
+		]
+	}
+]

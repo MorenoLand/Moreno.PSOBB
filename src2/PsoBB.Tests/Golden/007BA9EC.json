@@ -1,0 +1,30 @@
+[
+	{
+		"entityId": 65535,
+		"kind": 65535
+	},
+	{
+		"entityId": 0,
+		"kind": 0
+	},
+	{
+		"entityId": 5,
+		"kind": 0
+	},
+	{
+		"entityId": 4101,
+		"kind": 4096
+	},
+	{
+		"entityId": 16385,
+		"kind": 16384
+	},
+	{
+		"entityId": 20771,
+		"kind": 20480
+	},
+	{
+		"entityId": 45055,
+		"kind": 0
+	}
+]

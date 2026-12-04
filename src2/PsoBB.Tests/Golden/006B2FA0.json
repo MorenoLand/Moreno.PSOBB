@@ -1,0 +1,20 @@
+[
+	{
+		"entityFound": true,
+		"created": true,
+		"createHex": "a8ffff2f050000000000000034120000",
+		"destroyHex": "00e0114040000000"
+	},
+	{
+		"entityFound": true,
+		"created": false,
+		"createHex": "a8ffff2f050000000000000034120000",
+		"destroyHex": "0000000000000000"
+	},
+	{
+		"entityFound": false,
+		"created": false,
+		"createHex": "00000000000000000000000000000000",
+		"destroyHex": "0000000000000000"
+	}
+]
