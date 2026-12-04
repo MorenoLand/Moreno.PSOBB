@@ -250,6 +250,35 @@ public static class CompositeBlastTaskObject
 		if ((flags & 1) != 0)
 			host.FreeMemory(member);
 	}
+
+	/// <summary>The cdecl callback <see cref="CreateSecondMemberForPlayer"/> stores at +0x20 of the task (<see cref="SetSecondMemberTargetFlags"/>).</summary>
+	public const uint SecondMemberFlagCallback = 0x00691F5C;
+
+	/// <summary>
+	/// Creates the 0x24-byte <see cref="SecondMemberVtable"/> task for a player (thiscall on the player): the task base takes the player as parent, +0x1C gets the player id word and +0x20 <see cref="SecondMemberFlagCallback"/>.
+	/// Returns the task, or zero when the allocation fails.
+	/// </summary>
+	[Original(0x00691ECC)]
+	public static uint CreateSecondMemberForPlayer(uint player, INativeMemory memory, INativeObjectHost host)
+	{
+		uint task = host.Allocate(0x24);
+		if (task == 0)
+			return 0;
+		ushort id = memory.ReadUInt16(player + 0x1C);
+		host.ConstructBase(task, player);
+		memory.WriteUInt32(task, SecondMemberVtable);
+		memory.WriteUInt16(task + 0x1C, id);
+		memory.WriteUInt32(task + 0x20, SecondMemberFlagCallback);
+		return task;
+	}
+
+	/// <summary>The <see cref="SecondMemberFlagCallback"/> callback: sets bits 0xA00 of the dword at +0x30 of a non-null target (cdecl).</summary>
+	[Original(0x00691F5C)]
+	public static void SetSecondMemberTargetFlags(uint target, INativeMemory memory)
+	{
+		if (target != 0)
+			memory.WriteUInt32(target + 0x30, memory.ReadUInt32(target + 0x30) | 0xA00);
+	}
 }
 
 /// <summary>
