@@ -5,10 +5,10 @@ the latest batches and the next unported addresses.
 
 ## Live state
 <!-- live-state:start -->
-- Updated 2026-12-04 02:00 UTC.
-- Last pushed: Batch 260 (this commit). See PROGRESS.md for the current % and test count. Branch `feature/csharp` on MorenoLand/Moreno.PSOBB (PR #3).
+- Updated 2026-12-04 02:15 UTC.
+- Last pushed: Batch 261 (this commit). See PROGRESS.md for the current % and test count. Branch `feature/csharp` on MorenoLand/Moreno.PSOBB (PR #3).
 - In flight in the porting session's cloud container (NOT in git until each batch is pushed):
-  - Batches 261-275 ported and passing in helper worktrees, waiting to be shipped one by one (rest of 0x6960E4-0x6A5200).
+  - Batches 262-275 ported and passing in helper worktrees, waiting to be shipped one by one (rest of 0x6960E4-0x6A5200).
   - 0x6A5200-0x6A8000: helpers were stopped before finishing; nothing kept. Port it again from missing.py.
 - If that container is gone, everything after the last pushed batch is lost: start again from the "Next up" addresses
   in PROGRESS.md (or `missing.py` from the last pushed range's end). Nothing else needs undoing.
