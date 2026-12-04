@@ -477,7 +477,7 @@ public static class PlayerStatusController
 		int dfpRaw = unchecked((short)(BinaryPrimitives.ReadInt16LittleEndian(unitBonuses.Slice(28, 2)) + BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(8, 2))));
 		short dfp = dfpRaw <= 0 ? (short)0 : unchecked((short)dfpRaw);
 		short mst = BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(2, 2));
-		short ataSum = unchecked((short)(BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(10, 2)) + BinaryPrimitives.ReadInt16LittleEndian(weaponStats.Slice(4, 2))));
+		int ataSum = BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(10, 2)) + BinaryPrimitives.ReadInt16LittleEndian(weaponStats.Slice(4, 2));
 		short ata = unchecked((short)FloatingPointMath.TruncateToInt32((double)ataSum * 0.1f));
 		int evpRaw = unchecked((short)(BinaryPrimitives.ReadInt16LittleEndian(unitBonuses.Slice(0, 2)) + BinaryPrimitives.ReadInt16LittleEndian(itemBonuses.Slice(4, 2))));
 		short evp = evpRaw <= 0 ? (short)0 : unchecked((short)evpRaw);
