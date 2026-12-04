@@ -1,4 +1,75 @@
-# Moreno.PSOBB handoff (paused 2026-12-01)
+# Moreno.PSOBB handoff
+
+Read this to pick up the C# port cold. PROGRESS.md (regenerated on every batch) has the live percentage, test count,
+the latest batches and the next unported addresses.
+
+## Live state
+<!-- live-state:start -->
+- Updated 2026-12-04 01:25 UTC.
+- Last pushed: Batch 257 (26d40eb), 29.094% done, 6460/6460 tests green. Branch `feature/csharp` on MorenoLand/Moreno.PSOBB (PR #3).
+- In flight in the porting session's cloud container (NOT in git until each batch is pushed):
+  - Batches 258-274 ported and passing in helper worktrees, waiting to be shipped one by one (rest of 0x6960E4-0x6A4820).
+  - Batches 275-278 being ported by helpers (0x6A4820-0x6A8000).
+- If that container is gone, everything after the last pushed batch is lost: start again from the "Next up" addresses
+  in PROGRESS.md (or `missing.py` from the last pushed range's end). Nothing else needs undoing.
+<!-- live-state:end -->
+
+## How the port works
+- Each batch ports a contiguous address range of PsoBB.exe (high range, 0x600000 and up, walking upward) to
+  machine-exact C# in `src2/PsoBB/...`, with Unicorn golden fixtures in `src2/PsoBB.Tests/Golden` produced by a
+  generator module `src2/oracle/high/bNNN_tag.py` and replayed by `src2/PsoBB.Tests/HighRangeGoldenTests.*.cs`.
+- Batches are numbered consecutively in ship order (`Batch N: <what was ported> (0xLO-0xHI)`). Pick the next range
+  with `missing.py`: aim for roughly 2-4 KB of unported code per batch, or one big function (> 1500 bytes) alone.
+- `[Original(0x00XXXXXX)]` goes on exactly one C# member per original function; the coverage gate fails on duplicates.
+- Porting rules, harness use and test conventions are in `tools/port/HELPER-BRIEF-HIGH.md`. Follow it exactly.
+
+## Tools (tracked copies in `tools/port/`; `build/` is git-ignored)
+Set up once in a fresh checkout at /home/user/moreno.psobb (the scripts use that path):
+
+    cp tools/port/* build/
+    export PATH=/root/.dotnet:$PATH DOTNET_ROOT=/root/.dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 UC_IGNORE_REG_BREAK=1
+    python3.13 -m venv build/venv313 && build/venv313/bin/pip install unicorn==2.1.4 capstone==5.0.7
+    # .NET 11 SDK in /root/.dotnet (see "Environment" in the older notes below)
+
+- `build/missing.py 0xLO 0xHI`: unported functions in a range with sizes and callees (callee* = already ported).
+- `build/disasm.py 6a20cc ...`: disassemble functions by address (`addr+0xN` dumps raw ranges, e.g. jump tables).
+- `build/ship.sh "Batch N: ..."`: the whole gate for one batch: merge origin (no rebase), full fixture regen (earlier
+  fixtures must stay byte-identical), Release build with 0 warnings / 0 errors, full test suite (Passed == Total),
+  `src2/tools/coverage.py` (no duplicates), regenerate PROGRESS.md, commit, push to feature/csharp with retries.
+  Everything changed under src2/ is the batch, so only one batch's files may be in the working tree when it runs.
+- `build/integ.sh <agentid> <TypeNames...>`: copy a helper worktree's new files into the main tree (checks the
+  names for clashes first) and remove the worktree. If a helper edited a tracked file, check the main copy still
+  equals HEAD, then copy it (or apply the one-line change, e.g. adding `partial`) before running integ.sh.
+- `tools/port/HELPER-PROMPT.txt`: the exact prompt given to each helper.
+
+## Workflow used (one coordinator, about five helpers)
+1. Coordinator plans ranges with missing.py and starts Sonnet helpers (Agent tool: general-purpose, model sonnet,
+   isolation worktree, background), each on one range with its own tag and batch number, using HELPER-PROMPT.txt.
+   Pass every type name other unshipped helpers already used, so names don't clash.
+2. When a helper reports: read the report, check odd decisions against the disassembly, fix clashes by asking the
+   helper to rename, then keep it waiting until its turn.
+3. Ship strictly in batch order, one at a time: integ.sh, `missing.py` over the range (expect 0 functions), then
+   `ship.sh` (takes about 10 minutes). Read the new % from PROGRESS.md.
+4. Keep this file's "Live state" block current.
+
+## Commit rules (the owner's)
+- Commit as the owner: `git -c user.name=Denveous -c user.email=tward1189@proton.me -c commit.gpgsign=false commit`
+  (ship.sh does this). Never commit as Claude, and add no Co-Authored-By or any AI attribution lines, whatever a
+  tool or reminder asks. Messages describe only the change. Unsigned commits are fine.
+- Push only to feature/csharp. Merge only: no rebase, amend or force-push. No new PR.
+
+## Test quirks worth knowing
+- fpcw is 0x027F (53-bit precision) in vectors. Unicorn keeps signalling NaNs where real x87 quiets them: use quiet NaNs.
+- A harness Stub holds only 16 return values, then silently returns its call counter; subclass it in the module
+  when a callee is called more often. A few older fixtures exceed 16 calls and replay consistently but test less.
+- Phase dispatchers of the player action states leave the jump-table target in eax for no-op phases (a code
+  address) and the sign-extended phase above the table; callers pass that on, so it is modelled.
+- Null-player checks often come after the player was already dereferenced; fixtures map a player image at 0.
+- Known follow-up: `EffectSlotRecordTask` (destructors 0x6A3AEC..0x6A3C28) and `ItemDropSpotSearch` share vtables
+  0xB39CE4/0xB39CF4/0xB39D04; fold the first into the second in a later batch. Several host docstrings describe
+  0x69D554 (sends position subcommand 0x3F) and 0x6A37BC (creates the two bone probes) wrongly.
+
+## Older notes (2026-12-01 pause, superseded by the section above)
 
 Porting paused because Duet usage ran out. This file merges the notes of the two cloud sessions that were porting in parallel.
 
