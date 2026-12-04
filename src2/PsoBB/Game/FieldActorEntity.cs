@@ -122,7 +122,7 @@ public interface IFieldActorEntityHost : INativeObjectHost
 /// The field actor entity, vtable <c>0x00B39460</c> (0xEC0 bytes): its constructor, its slot in the actor table, its
 /// subsystem blocks, the locked-motion flag and the subcommands it sends.
 /// </summary>
-public static class FieldActorEntity
+public static partial class FieldActorEntity
 {
 	/// <summary>The vtable the base constructor stores.</summary>
 	public const uint Vtable = 0x00B39460;
